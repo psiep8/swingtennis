@@ -83,9 +83,13 @@ test('terra, Mediterranean garden: cypresses, fan palms and flowering oleanders 
   assert.ok(tallBehind.some((p) => Math.abs(p.z) > size.backZ && p.x > 0) && tallBehind.some((p) => Math.abs(p.z) > size.backZ && p.x < 0), 'tall oleanders along both long sides');
 });
 
-test('terra: orange-red clay (photos 03-04, 07-08), worn tape lines and dust on bounce (photos 05-06)', () => {
+test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce marks, grainy dust and worn tape lines', () => {
   const nature = readFileSync('src/render/nature.ts', 'utf8');
-  assert.ok(nature.includes('ground-clay.glb'), 'Red Sand photo ground');
+  assert.ok(nature.includes('ground-clay.glb'), 'mixed clay photo ground (Red Sand + Red Mud Stones + Red Clay Soil)');
+  // 26/12 review: the old GLB had a 16x texture transform, so the photo tiled every 15 cm and read as hard court.
+  assert.ok(nature.includes('t.repeat.set(1, 1)'), 'the clay photo repeats once per tile, not 16 times');
+  assert.ok(nature.includes('const TILE = 2.6;'), 'clay tile 2.6 m');
+  assert.ok(nature.includes('clayPatches(m, 0.85)') && nature.includes("customProgramCacheKey = () => 'clay-patches'"), 'wide soft dry/damp patches (no tile repeat, no flat colour)');
   const tint = (name: string): number[] => {
     const m = new RegExp(`${name}\\.color\\.setRGB\\(([^)]+)\\)`).exec(nature);
     assert.ok(m, `${name} tint found`);
@@ -94,21 +98,28 @@ test('terra: orange-red clay (photos 03-04, 07-08), worn tape lines and dust on 
   const swept = tint('swept');
   const surround = tint('surround');
   const outer = tint('outer');
-  // Orange-red crushed brick: red is pushed up, green lowered and blue cut to a few percent of the old value.
+  // The orange-red is baked into the mixed photo (mean 199, 87, 44 sRGB); the material colour is now only a warm
+  // brightness multiplier: red >= green >= blue, near 1 on the swept court.
   for (const [name, t] of [['swept', swept], ['surround', surround], ['outer', outer]] as [string, number[]][]) {
     assert.ok(t.length === 3 && t.every((v) => Number.isFinite(v) && v > 0), `${name} tint is three positive numbers`);
-    assert.ok(t[0]! > 1 && t[1]! < t[0]! * 0.35 && t[2]! < t[0]! * 0.05, `${name} is orange-red (red >> green >> blue)`);
+    assert.ok(t[0]! >= t[1]! && t[1]! >= t[2]!, `${name} is a warm tint (red >= green >= blue)`);
+    assert.ok(t[0]! > 0.3 && t[0]! <= 1.2, `${name} is a near-neutral brightness multiplier, not the old 2.9 push`);
   }
   assert.ok(swept[0]! > surround[0]! && surround[0]! > outer[0]!, 'playing area brightest, surround mid, outer ground dark');
-  assert.ok(swept[1]! < 0.92 && swept[2]! < 0.2, 'swept clay no longer the pale pink-brown of Tappa 4 (1.55, 0.92, 0.86)');
-  // Crushed-brick clods, not pale pebbles: dark red-brown instead of the old pale (0.6, 0.29, 0.19).
+  // Few tiny clay-coloured clods (200, mostly in the surround), not 560 dark pebbles scattered on the court.
+  assert.ok(nature.includes('const N = 200;'), '200 crumbs instead of 560');
   assert.ok(
-    nature.includes('C.setRGB(0.36 * v, 0.11 * v * (0.9 + rnd() * 0.2), 0.045 * v * (0.85 + rnd() * 0.3))'),
-    'crumbs are red-brown clods',
+    nature.includes('C.setRGB(0.72 * v, 0.31 * v * (0.9 + rnd() * 0.2), 0.17 * v * (0.85 + rnd() * 0.3))'),
+    'crumbs are clay-coloured clods, not dark pebbles',
   );
   const court = readFileSync('src/render/court.ts', 'utf8');
   assert.ok(court.includes("clay: { surround: '#9c5443', court: '#a55c48', line: '#efe9e0', ground: 0x4a3324 }"), 'fallback palette unchanged (hidden under the photo ground)');
   assert.ok(court.includes('wearClayTape(g, lines, px, py, m, rnd)'), 'clay lines get the worn tape pass');
+  // No painted streaks or pale patches on the clay any more: those read as fake streaks, pale rectangles and
+  // doodles from the game cameras (owner's review 26/12). Streaks come from play (bounce and skid marks).
+  for (const gone of ['Raked clay', 'Scuffed, paler zones', 'Painted wear behind both baselines', 'Cleat marks', 'rgba(255,214,176']) {
+    assert.ok(!court.includes(gone), `painted clay streak removed: ${gone}`);
+  }
   // Lines keep their ITF size and position: 11 rectangles, each as wide as COURT.lineWidth across.
   const lines = clayTapeLines();
   assert.equal(lines.length, 11, '4 sidelines, centre line, 2 baselines, 2 service lines, 2 centre marks');
@@ -116,13 +127,20 @@ test('terra: orange-red clay (photos 03-04, 07-08), worn tape lines and dust on 
   // Worn tape: paint erased so the clay shows through, dust veil, ridges and cracks drawn over it.
   const tape = readFileSync('src/render/clayLines.ts', 'utf8');
   for (const part of ['destination-out', 'source-over', 'wearClayTape']) assert.ok(tape.includes(part), `worn tape: ${part}`);
-  // Dust on bounce (clay): a plume of pale orange dust, a low skirt and heavier grains from the same spawnBounce.
+  // Dust on bounce (clay): a fine grainy spray of pale orange dust, a low skirt and heavier grains, drawn with the
+  // speckled grainTexture (not the soft radial blob: fewer fake clouds, more real powder).
   const fx = readFileSync('src/render/effects.ts', 'utf8');
   const clayFx = fx.slice(fx.indexOf("if (surface === 'clay') {", fx.indexOf('const spawnBounce')));
-  assert.ok(clayFx.includes('const plume = Math.round(14 + 12 * k)'), 'plume particles grow with impact strength');
+  assert.ok(fx.includes('function grainTexture()') && fx.includes("surface === 'clay' ? grainTexture() : radialTexture(1, true)"), 'clay dust uses the speckled grain texture');
+  assert.ok(clayFx.includes('const spray = Math.round(18 + 16 * k)'), 'spray particles grow with impact strength');
   assert.ok(clayFx.includes('const skirt') && clayFx.includes('const grains'), 'skirt and grains too');
-  assert.ok(/r: rnd\(0\.96, 1\.0\), gcol: rnd\(0\.45, 0\.55\), b: rnd\(0\.24, 0\.32\)/.test(clayFx), 'dust is pale orange, lighter than the clay');
-  assert.ok(clayFx.indexOf('emit(') < clayFx.indexOf('if (marksOn) mark'), 'dust is emitted before the mark');
+  assert.ok(/r: rnd\(0\.96, 1\.0\), gcol: rnd\(0\.56, 0\.66\), b: rnd\(0\.36, 0\.46\)/.test(clayFx), 'dust is pale orange-peach, lighter than the clay');
+  // Bounce marks: life and max were swapped (0.72 s instead of 7 s on clay, same error on every surface).
+  assert.ok(clayFx.includes('mark(x, z, 7, 7, 0.46 + 0.16 * k, 0.93, 0.53, 0.32)'), 'clay bounce mark: pale dust halo, 7 s');
+  assert.ok(clayFx.includes('mark(x, z, 7, 7, 0.2 + 0.08 * k, 0.52, 0.22, 0.115)'), 'clay bounce mark: dark crater over the halo, 7 s');
+  assert.ok(fx.includes('mark(x, z, 6, 6,') && fx.includes('mark(x, z, 1.6, 1.6,') && fx.includes('mark(x, z, 1.3, 1.3,'), 'grass 6 s, hard 1.6 s, indoor 1.3 s marks too');
+  assert.ok(fx.includes('mark(cx + nx * 0.085') && fx.includes('mark(cx - nx * 0.085'), 'skid mark leaves three parallel dragged streaks');
+  assert.ok(clayFx.indexOf('emit(') < clayFx.indexOf('if (marksOn) {'), 'dust is emitted before the mark');
   // The clay surface comes from nature.ts + the markings overlay only: the bowl and garden add no ground layer.
   const bowl = readFileSync('src/render/clubBowl.ts', 'utf8');
   const med = readFileSync('src/render/mediterranean.ts', 'utf8');

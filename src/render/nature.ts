@@ -1,11 +1,15 @@
-// Photographed clay and grass grounds, built only from free CC0 GLB assets (Poly Haven, see assets/CREDITS.md):
-// - ground-clay.glb: fine red sand photo (Poly Haven "Red Sand", CC0) with normal and roughness maps, tinted
-//   orange-red like crushed brick (tiled every 2.4 m, owner's photos 03-04 and 07-08);
+// Photographed clay and grass grounds, built only from free CC0 GLB assets (Poly Haven, Meshy, see assets/CREDITS.md):
+// - ground-clay.glb: orange-red clay court photo mixed from three CC0 photos by tools/build_clay.py (Poly Haven
+//   "Red Sand" + "Red Mud Stones", Meshy "Red Clay Soil") with normal and roughness maps, tiled every 2.6 m;
+//   26/12: the old GLB carried a 16x texture transform from gltfpack, so the photo tiled every 15 cm and the court
+//   read as flat hard court; the repeat is reset to one per tile and a second, 4x wider sample adds soft dry/damp
+//   patches (clayPatches);
 // - ground-lawn.glb / ground-worn.glb: real lawn photo texture and a worn mossy lawn for the outer ground;
 // - grass-tufts.glb: four crossed-card grass tufts cut from "Grass Medium 01" (1.1 million blades photo atlas),
 //   scattered by the thousand on the court and around it so the lawn is never a flat green plane;
-// - drawMarkings() from court.ts adds mowing stripes, raked clay streaks, worn baseline patches and the worn lines;
-// Small 3D clay crumbs (flat-shaded clods) add relief to the clay near the camera.
+// - drawMarkings() from court.ts adds mowing stripes on grass and the worn lines; nothing is painted on the clay
+//   (streaks and smears come only from play: bounce and skid marks in effects.ts).
+// Small 3D clay crumbs (flat-shaded clods) add a little relief near the camera.
 import * as THREE from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from './gltf.ts';
@@ -100,6 +104,34 @@ function addMarkings(court: THREE.Group, added: THREE.Mesh[], surface: 'clay' | 
   return mesh;
 }
 
+// Linear mean luminance of the clay photo (printed by tools/build_clay.py): reference for the large-patch shading.
+const CLAY_MEAN = 0.1944;
+
+/**
+ * Large, soft dry/damp patches on the clay (owner's review 26/12: the court must not look flat like a hard court and
+ * must not repeat its tile): the same clay photo is sampled a second time about four times wider (≈ 11 m) and its
+ * brightness gently modulates the surface. No painted streaks, no hard edges.
+ */
+function clayPatches(mat: THREE.MeshStandardMaterial, mix: number): void {
+  const uniforms = { uClayMean: { value: CLAY_MEAN }, uClayMix: { value: mix } };
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uClayMean;\nuniform float uClayMix;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          vec3 big = texture2D(map, vMapUv * 0.23 + vec2(0.41, 0.63)).rgb;
+          float lum = dot(big, vec3(0.2126, 0.7152, 0.0722));
+          diffuseColor.rgb *= 1.0 + uClayMix * clamp(lum / uClayMean - 1.0, -0.55, 0.55);
+        }`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'clay-patches';
+  mat.needsUpdate = true;
+}
+
 async function dressClay(court: THREE.Group, base: string): Promise<NatureView> {
   const { w: WORLD_W, d: WORLD_D } = courtWorld('clay'); // A6: run-off of the Arena antica
   const loader = gltfLoader();
@@ -108,19 +140,23 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
   hideDrawnGround(court);
   const added: THREE.Mesh[] = [];
   const disposed: (THREE.Material | THREE.BufferGeometry | THREE.Texture)[] = [clay];
+  // 26/12 bug fix: the old GLB had a KHR_texture_transform scale 16 baked in by gltfpack, so the photo repeated
+  // 16 times inside our world-metre UVs (a tile every 15 cm instead of 2.6 m) and the clay looked like a flat hard
+  // court. Our planes carry their own UVs in metres: the photo must repeat once per tile.
+  for (const t of [clay.map, clay.normalMap, clay.roughnessMap, clay.metalnessMap]) if (t) t.repeat.set(1, 1);
 
-  // Tints (linear multipliers over the brownish sand photo): the Red Sand photo is a muted brown (green 0.70 and
-  // blue 0.54 of red), so the orange-red of crushed brick comes from pushing red up and cutting blue hard. Swept
-  // playing area is the brightest and cleanest, the surround a little darker, the outer ground in the shade.
-  // Tuned on screen against photos 03-04 and 07-08 (the sunlit clay reads about 220, 100, 60 instead of 175, 100, 70).
+  // The mixed clay photo is already orange-red (mean 199, 87, 44 sRGB: Red Sand + Red Mud Stones + Red Clay Soil), so
+  // the material colour now only sets the relative brightness: swept playing area brightest and cleanest, the
+  // surround a little darker, the outer ground in the shade. Tuned on screen against photos 03-04 and 07-08.
   const swept = clay.clone();
-  swept.color.setRGB(2.9, 0.64, 0.055); // 26/12: orange-red crushed brick (was 1.55, 0.92, 0.86 brick red)
+  swept.color.setRGB(1.05, 1.0, 0.96);
   const surround = clay.clone();
-  surround.color.setRGB(2.15, 0.48, 0.055);
+  surround.color.setRGB(0.8, 0.76, 0.73);
   const outer = clay.clone();
-  outer.color.setRGB(1.15, 0.28, 0.045);
+  outer.color.setRGB(0.46, 0.43, 0.41);
   disposed.push(swept, surround, outer);
-  const TILE = 2.4; // metres covered by one 2K tile of sand photo (the scan is 3 m wide; 2.4 m hides the repeat)
+  for (const m of [swept, surround, outer]) clayPatches(m, 0.85);
+  const TILE = 2.6; // metres covered by one 2K tile of the mixed clay photo (sources are 3 m, 1.5 m and 0.8 m wide)
   // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the terrain melts into the
   // horizon haze and no rectangle edge is visible (the far scenery sits on it).
   addPlane(court, added, 520, 520, TILE * 1.5, -0.02, outer);
@@ -128,12 +164,14 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
   addPlane(court, added, COURT.length, COURT.doublesWidth, TILE, 0.006, swept, 0.31);
   addMarkings(court, added, 'clay');
 
-  // ---- Loose clay crumbs: small flat-shaded pebbles catching the low sun (one instanced draw call). ----
+  // ---- Loose clay crumbs: a few tiny flat-shaded clods near the edges and the surround (one instanced draw call).
+  // 26/12: 560 crumbs over the court read as pebbles on a hard court from the game cameras; now 200 small ones,
+  // almost all in the surround, coloured like the clay itself. ----
   const rnd = seeded(55119);
   const crumbGeo = new THREE.IcosahedronGeometry(0.5, 0);
   const crumbMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, flatShading: true });
   disposed.push(crumbGeo, crumbMat);
-  const N = 560;
+  const N = 200;
   const crumbs = new THREE.InstancedMesh(crumbGeo, crumbMat, N);
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
@@ -142,7 +180,7 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
   for (let i = 0; i < N; i++) {
     let x: number;
     let z: number;
-    if (i % 4 === 0) {
+    if (i % 8 === 0) {
       // on the playing area, denser near both baselines and along the sidelines
       const pick = rnd();
       if (pick < 0.45) {
@@ -170,14 +208,14 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
         z = (rnd() * 2 - 1) * (WORLD_D / 2 - 0.2);
       }
     }
-    const s = 0.018 + rnd() * 0.04;
+    const s = 0.012 + rnd() * 0.03;
     E.set(rnd() * 0.8, rnd() * Math.PI * 2, rnd() * 0.8);
     Q.setFromEuler(E);
     M.compose(new THREE.Vector3(x, 0.004 + rnd() * 0.012, z), Q, new THREE.Vector3(s, s * (0.45 + rnd() * 0.35), s * (0.7 + rnd() * 0.5)));
     crumbs.setMatrixAt(i, M);
-    // Crushed-brick clods: darker red-brown than the swept clay (they were pale beige pebbles before).
-    const v = 0.82 + rnd() * 0.36;
-    C.setRGB(0.36 * v, 0.11 * v * (0.9 + rnd() * 0.2), 0.045 * v * (0.85 + rnd() * 0.3));
+    // Tiny crushed-clay clods: close to the clay colour, so they read as loose earth, not dark pebbles (26/12).
+    const v = 0.8 + rnd() * 0.36;
+    C.setRGB(0.72 * v, 0.31 * v * (0.9 + rnd() * 0.2), 0.17 * v * (0.85 + rnd() * 0.3));
     crumbs.setColorAt(i, C);
   }
   crumbs.instanceMatrix.needsUpdate = true;
