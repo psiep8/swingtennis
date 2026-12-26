@@ -81,6 +81,12 @@ export type MatchState = {
   cord: boolean; // the current flight clipped the net cord
   lastHitBy: Player | null;
   bounces: number; // bounces since the last hit (or serve)
+  // Last ground bounce (physics, any surface): id grows on each bounce; position and impact strength 0.35..1.5
+  // let the renderer put the dust and the marks exactly where the ball landed, whatever the frame rate.
+  bounceId: number;
+  bounceX: number;
+  bounceZ: number;
+  bounceK: number;
   ballId: number; // increments on every serve or hit
   deadT: number; // countdown while the ball is dead
   playerX: number; // depth of the human player (m): PLAYER.x behind the baseline, up to PLAYER.xMax one metre from the net

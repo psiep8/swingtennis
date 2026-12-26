@@ -14,7 +14,8 @@ test('quality: four tiers from low to ultra, parsed from the query string, each 
   // Shadow maps: none, 1024, 2048, 4096.
   assert.deepEqual(QUALITY_TIERS.map((t) => QUALITY[t].shadowMap), [0, 1024, 2048, 4096]);
   assert.equal(QUALITY.bassa.crowd, 'cards');
-  assert.equal(QUALITY.alta.clayMarks, true);
+  // Clay bounce and slide marks on every tier: media and bassa are the phone tiers too.
+  assert.deepEqual(QUALITY_TIERS.map((t) => QUALITY[t].clayMarks), [true, true, true, true]);
   assert.equal(QUALITY.bassa.tufts, false);
   assert.equal(QUALITY.ultra.resHeight, 2160);
   assert.ok(QUALITY.ultra.realCrowd > QUALITY.alta.realCrowd && QUALITY.ultra.crowdCount > QUALITY.alta.crowdCount);

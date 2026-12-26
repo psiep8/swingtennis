@@ -10,15 +10,13 @@ export type EffectsInput = {
   x: number;
   y: number;
   z: number;
-  vy: number; // current vertical speed (interpolated flight)
-  prevVy: number; // vertical speed before the last sim steps
-  prevY: number;
   speed: number; // horizontal speed (m/s)
   dt: number;
   camera: THREE.Camera;
 };
 export type EffectsView = {
   update(a: EffectsInput): void;
+  bounce(x: number, z: number, k: number): void; // ground bounce from the sim: dust and marks at the contact point
   setMarks(on: boolean): void;
   slideDust(x: number, z: number, dir: number, dt: number): void; // F9: dust cloud at the feet while sliding (dir = lateral slide direction)
   slideMark(x0: number, z0: number, x1: number, z1: number): void; // F9: skid mark along the slide segment
@@ -98,7 +96,7 @@ function grainTexture(): THREE.CanvasTexture {
 }
 
 export function createEffects(scene: THREE.Scene, surface: SurfaceName): EffectsView {
-  let marksOn = true; // persistent clay marks only on the high quality tier (setMarks)
+  let marksOn = true; // persistent clay marks, on every quality tier (setMarks follows QUALITY[tier].clayMarks)
   // ---- Trail ribbon ----
   const trailPos = new Float32Array(TRAIL_N * 2 * 3);
   const trailCol = new Float32Array(TRAIL_N * 2 * 4);
@@ -130,6 +128,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
   pMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   pMesh.frustumCulled = false;
   pMesh.renderOrder = 6;
+  pMesh.name = 'fx-particles'; // the match bot reads the live instances by name
   const white = new THREE.Color(1, 1, 1);
   // Start with every instance collapsed to zero scale: unused instances must never draw at the origin
   // (a white disc on the floor under the net).
@@ -159,6 +158,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
   mMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mMesh.frustumCulled = false;
   mMesh.renderOrder = 2;
+  mMesh.name = 'fx-marks'; // the match bot reads the live instances by name
   for (let i = 0; i < MAX_MARKS; i++) mMesh.setMatrixAt(i, ZERO);
   mMesh.instanceMatrix.needsUpdate = true;
   for (let i = 0; i < MAX_MARKS; i++) mMesh.setColorAt(i, white);
@@ -346,11 +346,6 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
   const update = (a: EffectsInput): void => {
     const { dt, camera } = a;
 
-    // Bounce detection from the sim state (prev = state before the last sim steps, now = interpolated).
-    if (a.prevVy < -0.6 && a.vy > 0.05 && a.prevY <= 0.45 && a.y <= 0.2) {
-      spawnBounce(a.x, a.z, Math.min(1.5, Math.max(0.35, -a.prevVy / 9)));
-    }
-
     // ---- Trail ----
     for (const p of pts) p.age += dt;
     while (pts.length > 0 && pts[0].age > TRAIL_AGE) pts.shift();
@@ -473,6 +468,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
 
   return {
     update,
+    bounce: spawnBounce,
     setMarks(on: boolean) {
       marksOn = on;
     },

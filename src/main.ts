@@ -386,6 +386,7 @@ let lastPz = match.playerZ;
 let lastAiZ = match.ai.z; // previous far player z, for footsteps in two-player mode
 // F9: slide dust and skid mark (live only) for both human players: remembers where each slide began.
 const slideFx = [false, false];
+let fxBounceId = match.bounceId; // last ground bounce of the sim already turned into dust and marks
 const slideFxX = [0, 0];
 const slideFxZ = [0, 0];
 const footX = [0, 0]; // last footfall stamped on the floor state map (Tappa 2)
@@ -430,6 +431,7 @@ function resetMatch(c: MenuChoices): void {
   phoneNeed = needAtStart(twoPlayer, link.status().slots);
   pauseKey = '';
   Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface, twoPlayer));
+  fxBounceId = match.bounceId;
   match.backhand = query.get('rovescio') === '1' ? 1 : 2;
   rewind.reset();
   histN = 0;
@@ -667,6 +669,13 @@ stage.renderer.setAnimationLoop(() => {
       pendingAimY2 = undefined;
       pendingTimingAim2 = false;
       stepMatch(match, input, DT);
+      // Ground bounce from the sim: dust and marks at the exact contact point, even when the frame runs more
+      // than one sim step (checking only the last step's vertical speed missed about half of the bounces at 60 fps).
+      // A rewind can move the counter back (the replayed steps may drop a bounce): resync without drawing it again.
+      if (match.bounceId !== fxBounceId) {
+        if (match.bounceId > fxBounceId) fx.bounce(match.bounceX, match.bounceZ, match.bounceK);
+        fxBounceId = match.bounceId;
+      }
       steps++;
       // Wall time at the end of this step, for the rewind history.
       rewind.record(frameWall - (accStart - steps * DT) * 1000, input, match);
@@ -746,7 +755,9 @@ stage.renderer.setAnimationLoop(() => {
     stadiumView?.update(frameDt, rBall); // the front rows watch the recorded ball in replays
     const rPlay = r0.inPlay === 1;
     ballView.update(rbxO, rby, rbz);
-    fx.update({ x: rbxO, y: rby, z: rbz, vy: rvy, prevVy: r0.bvy, prevY: r0.by, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
+    fx.update({ x: rbxO, y: rby, z: rbz, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
+    // Recorded bounce in the slow-motion replay: the same dust and mark at the bounce point.
+    if (r0.bvy < -0.6 && rvy > 0.05 && r0.by <= 0.45 && rby <= 0.2) fx.bounce(rbxO, rbz, Math.min(1.5, Math.max(0.35, -r0.bvy / 9)));
     playerView.update({
       t: rt, x: L(r0.px, r1.px), z: L(r0.pz, r1.pz), swingT: r0.pSw, stroke: r0.pStroke,
       serveT: r0.pSv, ball: rBall, incoming: rPlay && r0.hitBy === 1 && rvx < 0, mood: 'none', moodT: 0, surface,
@@ -768,7 +779,7 @@ stage.renderer.setAnimationLoop(() => {
     const bxO = bx + netView.ballOffsetX(by, bz); // the ball presses into the net pocket
     stadiumView?.update(frameDt, { x: bxO, y: by, z: bz });
     ballView.update(bxO, by, bz);
-    fx.update({ x: bxO, y: by, z: bz, vy: ball.v.y, prevVy: pb.v.y, prevY: pb.p.y, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera });
+    fx.update({ x: bxO, y: by, z: bz, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera });
     // F9: dust at the feet while sliding, then the skid mark along the slide when it ends (both human players).
     const slidingNow = match.auto.slideT > 0;
     const sliding2 = twoPlayer && match.auto2.slideT > 0;

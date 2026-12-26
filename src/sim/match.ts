@@ -97,6 +97,10 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     cord: false,
     lastHitBy: null,
     bounces: 0,
+    bounceId: 0,
+    bounceX: 0,
+    bounceZ: 0,
+    bounceK: 0,
     ballId: 0,
     deadT: 0,
     playerX: PLAYER.x,
@@ -403,6 +407,11 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   if (res.net === 'cord') s.cord = true;
 
   if (res.bounced) {
+    // Report the bounce to the renderer (dust and marks): exact contact point and impact strength.
+    s.bounceId++;
+    s.bounceX = b.p.x;
+    s.bounceZ = b.p.z;
+    s.bounceK = Math.min(1.5, Math.max(0.35, -s.prev.v.y / 9));
     if (s.isServe) {
       const inBox = isServeBoxIn(s.score.server, s.serveSide, b.p.x, b.p.z);
       if (inBox && s.cord) {

@@ -63,7 +63,7 @@ Effetti e luci:
 
 - **Scia della pallina** (`src/render/effects.ts`): nastro luminoso dietro la pallina quando viaggia sopra i 5 m/s, si spegne dopo 0,24 s.
 - **Polvere e zolle**: particelle a facciata (billboard) lanciate a ogni rimbalzo, diverse per superficie; colpi forti = più particelle. Il rimbalzo si riconosce dal cambio di velocità verticale tra due passi della simulazione, senza modificare la fisica.
-- **Segni sul campo**: macchie morbide che compaiono dove rimbalza la pallina (terra battuta 7 s — alone chiaro di polvere e buca scura, erba 6 s, cemento 1,3–1,6 s) e strisce trascinate dalle scivolate sulla terra (7 s); sulla terra compaiono in qualità alta e ultra.
+- **Segni sul campo**: macchie morbide che compaiono dove rimbalza la pallina (terra battuta 7 s — alone chiaro di polvere e buca scura, erba 6 s, cemento 1,3–1,6 s) e strisce trascinate dalle scivolate sulla terra (7 s); sulla terra compaiono in tutte le qualità (alta, ultra, media e bassa: anche il telefono).
 - **Rete reale**: rimane il modello 3D `net/net-3dassets.glb` (12,8 m con pali) in mezzo al campo, ora proietta l'ombra sulla superficie; maglie forate grazie al ritaglio alfa.
 - **Ombre**: una sola luce con ombra (sole o luce dall'alto in indoor), mappa 4096 px con filtro morbido PCF; proiettano ombra pallina, racchette, giocatori, rete, sedia e arbitro. La sala indoor è in `src/render/venue.ts` (`applyVenue`), che imposta cielo, nebbia, luci e pareti per ogni superficie.
 - Le partite indoor non montano il campo coperto esterno (nascosto dalle pareti della sala). `npm test` copre i nuovi valori: 53 test.
