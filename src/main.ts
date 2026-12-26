@@ -82,8 +82,7 @@ const query = new URLSearchParams(location.search);
 // ?qualita=bassa|media|alta|ultra (quality "auto" = picked from the first seconds of frame time; ultra only by hand). The TV menu can change them.
 const startChoices = choicesFromQuery(location.search);
 const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.quality;
-const ballChoice = startChoices.ball; // G4: readable ball (12 cm) or the real 6.7 cm ball
-const ballRadius = ballChoice === 'real' ? RENDER.ballRealRadius : RENDER.ballVisualRadius;
+const ballRadius = RENDER.ballRealRadius; // the real 6.7 cm ball (27/12: the giant 12 cm "readable" ball was removed from the menu)
 const surface: SurfaceName = startChoices.surface;
 const courtView = createCourt(surface);
 const court = courtView.group;
@@ -429,7 +428,7 @@ const PAUSE_LINE = { text: PAUSE_TEXT, tone: 'none' } as const;
 
 /** Choices the game is playing with right now (quality may also change with the Q key or the button). */
 function currentChoices(): MenuChoices {
-  return { players: twoPlayer ? 2 : 1, difficulty, surface, quality: quality.auto ? 'auto' : quality.current, ball: ballChoice };
+  return { players: twoPlayer ? 2 : 1, difficulty, surface, quality: quality.auto ? 'auto' : quality.current };
 }
 
 /** Start or restart a match in place with these choices (same court). */
@@ -507,7 +506,7 @@ function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): v
     return;
   }
   const use = cmd === 'rematch' ? currentChoices() : choices;
-  if (use.surface !== surface || use.ball !== ballChoice) {
+  if (use.surface !== surface) {
     // Another court: the venue is built at load, so reload with the new address (?avvio=1 skips this menu).
     location.search = menuUrl(use, location.search);
     return;

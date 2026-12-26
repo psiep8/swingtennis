@@ -17,7 +17,7 @@ import {
 } from '../src/ui/menu.ts';
 import { parseMessage, type MenuKey } from '../src/net/protocol.ts';
 
-const base: MenuChoices = { players: 1, difficulty: 'normal', surface: 'hard', quality: 'auto', ball: 'big' };
+const base: MenuChoices = { players: 1, difficulty: 'normal', surface: 'hard', quality: 'auto' };
 
 const press = (m: MenuState, ...keys: MenuKey[]) => {
   let state = m;
@@ -31,12 +31,13 @@ const press = (m: MenuState, ...keys: MenuKey[]) => {
 };
 
 test('menu: choices from the address, with defaults and aliases', () => {
-  assert.deepEqual(choicesFromQuery(''), { players: 1, difficulty: 'normal', surface: 'hard', quality: 'auto', ball: 'big' });
-  assert.deepEqual(choicesFromQuery('?giocatori=2&difficolta=hard&superficie=terra&qualita=alta&pallareale=1'), {
-    players: 2, difficulty: 'hard', surface: 'clay', quality: 'alta', ball: 'real',
+  assert.deepEqual(choicesFromQuery(''), { players: 1, difficulty: 'normal', surface: 'hard', quality: 'auto' });
+  assert.deepEqual(choicesFromQuery('?giocatori=2&difficolta=hard&superficie=terra&qualita=alta'), {
+    players: 2, difficulty: 'hard', surface: 'clay', quality: 'alta',
   });
-  assert.equal(choicesFromQuery('?pallareale=0').ball, 'big');
-  assert.equal(choicesFromQuery('?pallareale=1').ball, 'real', 'G4: real 6.7 cm ball');
+  // 27/12: the giant "readable" ball and its row are gone; the old ?pallareale parameter is ignored.
+  assert.deepEqual(choicesFromQuery('?pallareale=1'), base);
+  assert.deepEqual(choicesFromQuery('?pallareale=0'), base);
   assert.equal(choicesFromQuery('?superficie=clay').surface, 'clay');
   assert.equal(choicesFromQuery('?superficie=grass').surface, 'grass');
   assert.equal(choicesFromQuery('?superficie=indoor').surface, 'indoor');
@@ -51,7 +52,7 @@ test('menu: choices from the address, with defaults and aliases', () => {
 });
 
 test('menu: menuUrl writes the choices with avvio=1 and keeps unrelated parameters', () => {
-  const url = menuUrl({ players: 2, difficulty: 'hard', surface: 'clay', quality: 'bassa', ball: 'big' }, '?nomi=MARCO,GIULIA&stadio=0&avvio=1');
+  const url = menuUrl({ players: 2, difficulty: 'hard', surface: 'clay', quality: 'bassa' }, '?nomi=MARCO,GIULIA&stadio=0&avvio=1');
   const q = new URLSearchParams(url.slice(1));
   assert.equal(q.get('avvio'), '1');
   assert.equal(q.get('giocatori'), '2');
@@ -60,24 +61,24 @@ test('menu: menuUrl writes the choices with avvio=1 and keeps unrelated paramete
   assert.equal(q.get('qualita'), 'bassa');
   assert.equal(q.get('nomi'), 'MARCO,GIULIA');
   assert.equal(q.get('stadio'), '0');
-  assert.equal(q.has('pallareale'), false, 'default big ball leaves the parameter out');
-  // Real ball writes ?pallareale=1 and survives the round-trip; default values are left out, old ones removed.
-  const real = new URLSearchParams(menuUrl({ ...base, ball: 'real' }, '?palla=3dassets').slice(1));
-  assert.equal(real.get('pallareale'), '1');
-  assert.equal(real.get('palla'), '3dassets', 'ball model parameter kept');
+  assert.equal(q.has('pallareale'), false, 'no giant-ball parameter any more');
+  // Old ?pallareale is dropped, the ball model parameter (?palla=) is kept.
+  const old = new URLSearchParams(menuUrl(base, '?palla=3dassets&pallareale=1').slice(1));
+  assert.equal(old.has('pallareale'), false, 'old giant-ball parameter removed');
+  assert.equal(old.get('palla'), '3dassets', 'ball model parameter kept');
   const d = new URLSearchParams(menuUrl(base, '?giocatori=2&difficolta=hard&superficie=indoor&qualita=alta&pallareale=1').slice(1));
   assert.equal(d.get('avvio'), '1');
   for (const k of ['giocatori', 'difficolta', 'superficie', 'qualita', 'pallareale']) assert.equal(d.has(k), false);
   // Round-trip.
-  const c: MenuChoices = { players: 2, difficulty: 'easy', surface: 'grass', quality: 'media', ball: 'real' };
+  const c: MenuChoices = { players: 2, difficulty: 'easy', surface: 'grass', quality: 'media' };
   assert.deepEqual(choicesFromQuery(menuUrl(c, '')), c);
 });
 
-test('menu: setup rows list players, difficulty, surface, quality, ball, character and start', () => {
+test('menu: setup rows list players, difficulty, surface, quality, character and start (no ball row)', () => {
   const rows = menuRows(newSetupMenu(base));
-  assert.deepEqual(rows.map((r) => r.id), ['players', 'difficulty', 'surface', 'quality', 'ball', 'character', 'start']);
-  assert.deepEqual(rows.map((r) => (r.kind === 'option' ? r.value : r.label)), ['1 giocatore', 'Normale', 'Cemento', 'Auto', 'Grande · 12 cm', 'Personaggio', 'Inizia a giocare']);
-  assert.deepEqual(menuRows(newSetupMenu({ ...base, ball: 'real' }))[4], { kind: 'option', id: 'ball', label: 'Palla', value: 'Reale · 6,7 cm', disabled: false });
+  assert.deepEqual(rows.map((r) => r.id), ['players', 'difficulty', 'surface', 'quality', 'character', 'start']);
+  assert.deepEqual(rows.map((r) => (r.kind === 'option' ? r.value : r.label)), ['1 giocatore', 'Normale', 'Cemento', 'Auto', 'Personaggio', 'Inizia a giocare']);
+  assert.ok(!rows.some((r) => (r.id as string) === 'ball'), 'the giant ball option is gone from the menu');
   assert.deepEqual(menuRows(newSetupMenu({ ...base, quality: 'ultra' }))[3], { kind: 'option', id: 'quality', label: 'Qualità', value: 'Ultra', disabled: false });
 });
 
@@ -92,26 +93,24 @@ test('menu: left/right cycles every option and wraps around', () => {
   assert.equal(press(m, 'down', 'down', 'down', 'left').state.choices.quality, 'ultra'); // auto wraps back to ultra
   assert.equal(press(m, 'down', 'down', 'down', 'right').state.choices.quality, 'bassa');
   assert.equal(press(m, 'down', 'down', 'down', 'right', 'right').state.choices.quality, 'media');
-  assert.equal(press(m, 'down', 'down', 'down', 'down', 'right').state.choices.ball, 'real');
-  assert.equal(press(m, 'down', 'down', 'down', 'down', 'right', 'right').state.choices.ball, 'big');
 });
 
 test('menu: up/down move with wrap; OK on an option confirms and goes to the next row', () => {
   const m = newSetupMenu(base);
-  assert.equal(press(m, 'up').state.row, 6);
+  assert.equal(press(m, 'up').state.row, 5);
   assert.equal(press(m, 'down', 'down').state.row, 2);
   assert.equal(press(m, 'ok').state.row, 1);
-  assert.equal(menuSelect(m, 99).row, 6);
+  assert.equal(menuSelect(m, 99).row, 5);
   assert.equal(menuSelect(m, -3).row, 0);
 });
 
 test('menu: OK or right on «Inizia a giocare» starts the match with the chosen values', () => {
   const m = newSetupMenu(base);
-  // difficulty=hard, surface=clay, quality=bassa, then down past ball and character to the start row.
-  const r = press(m, 'down', 'right', 'down', 'right', 'down', 'right', 'down', 'down', 'down');
-  assert.equal(r.state.row, 6);
+  // difficulty=hard, surface=clay, quality=bassa, then down past character to the start row.
+  const r = press(m, 'down', 'right', 'down', 'right', 'down', 'right', 'down', 'down');
+  assert.equal(r.state.row, 5);
   assert.equal(r.command, null);
-  assert.deepEqual(r.state.choices, { players: 1, difficulty: 'hard', surface: 'clay', quality: 'bassa', ball: 'big' });
+  assert.deepEqual(r.state.choices, { players: 1, difficulty: 'hard', surface: 'clay', quality: 'bassa' });
   assert.equal(press(r.state, 'ok').command, 'start');
   assert.equal(press(r.state, 'right').command, 'start');
   // 2 players: difficulty stays as it was.
@@ -120,8 +119,8 @@ test('menu: OK or right on «Inizia a giocare» starts the match with the chosen
 
 test('menu: the «Personaggio» row opens the character creator (F10)', () => {
   const m = newSetupMenu(base);
-  const r = press(m, 'down', 'down', 'down', 'down', 'down');
-  assert.equal(r.state.row, 5);
+  const r = press(m, 'down', 'down', 'down', 'down');
+  assert.equal(r.state.row, 4);
   assert.equal(press(r.state, 'ok').command, 'character');
   assert.equal(press(r.state, 'right').command, 'character');
 });

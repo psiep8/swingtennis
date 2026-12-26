@@ -34,8 +34,8 @@ test('Club Open physical board: 40, advantage and tie-break cells', () => {
   assert.equal(pointCell([6, 5], true, 1), '5');
 });
 
-test('G4 ball option: real 6.7 cm ball and readable 12 cm ball are both configured', () => {
+test('G4 ball: only the real 6.7 cm ball remains (the giant 12 cm readable ball was removed from the menu on 27/12)', () => {
   assert.ok(Math.abs(RENDER.ballRealRadius - 0.0335) < 1e-6, 'real ball radius: 6.7 cm diameter');
   assert.ok(RENDER.ballRealRadius * 2 >= 0.0654 && RENDER.ballRealRadius * 2 <= 0.0686, 'ITF type 2 diameter range');
-  assert.equal(RENDER.ballVisualRadius * 2, 0.12, 'readable ball diameter: 12 cm');
+  assert.equal('ballVisualRadius' in RENDER, false, 'no giant readable ball any more');
 });

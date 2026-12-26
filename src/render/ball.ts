@@ -1,6 +1,6 @@
 // Ball mesh: imported high-detail tennis ball (CC0, see assets/CREDITS.md) plus a blob shadow that is always visible.
 // Falls back to the procedural felt ball if the model file cannot be loaded. The radius is passed in by main.ts
-// (G4, "Palla: reale | grande": real ball 6.7 cm diameter, default readable ball 12 cm, see config.ts).
+// (the real ball, 6.7 cm diameter: the giant readable ball was removed on 27/12, see config.ts).
 import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
 import { BALL_RADIUS } from '../sim/ball.ts';
@@ -78,7 +78,7 @@ async function modelBall(url: string, radius: number): Promise<THREE.Group> {
   return holder;
 }
 
-export async function createBallView(scene: THREE.Scene, url?: string, radius: number = RENDER.ballVisualRadius): Promise<BallView> {
+export async function createBallView(scene: THREE.Scene, url?: string, radius: number = RENDER.ballRealRadius): Promise<BallView> {
   let mesh: THREE.Object3D | null = null;
   if (url) {
     try {

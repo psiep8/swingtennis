@@ -701,3 +701,18 @@ Metodo: stesse condizioni delle Tappe 1–3 — Edge headless (`--headless=new`,
 
 - Tappa 5 (suoni veri), vento e condizioni, gli altri circoli, la versione leggera (`DOCUMENTO-REALTA.md` § 13).
 - Rifiniture rimaste: per la terra l'eventuale manto alternativo senza la foto Meshy (solo Red Mud Stones + Red Sand) e la prova su telefono vero; per l'erba le qualità alta/ultra (i ciuffi 3D) e la prova su telefono vero; per il cemento outdoor gli spalti, il tetto, le luci dello stadio e lo skyline delle foto hard/01–04; per tutti la prova su telefono vero.
+
+## Pallina gigante tolta dal menu, sempre palla vera (27/12)
+
+- **Cosa è stato fatto**: la voce «Palla» (Grande · 12 cm / Reale · 6,7 cm) è stata tolta dal menu iniziale, insieme al tipo `MenuBall` e alla costante `ballVisualRadius`. La partita gioca sempre con la pallina vera da 6,7 cm di diametro (`RENDER.ballRealRadius`, 0,0335 m di raggio, misura ITF tipo 2); `createBallView` usa lo stesso raggio come valore predefinito. Il vecchio parametro d'indirizzo `?pallareale` viene ignorato e tolto dall'indirizzo quando si cambia campo dal menu; `?palla=<modello>` (scelta del file GLB) resta.
+- **Menu ora**: Giocatori, Difficoltà, Superficie, Qualità, Personaggio, Inizia a giocare (6 righe invece di 7).
+- **Verifica**: 240 test verdi (`tests/menu.test.ts` aggiornato: righe senza «Palla», `?pallareale` ignorato e rimosso, sequenze di tasti con 6 righe; `tests/clubBoard.test.ts`: resta solo la palla reale, nessun `ballVisualRadius`), typecheck e build puliti; schermata del menu di prova in `docs/screenshots/realismo/menu-senza-palla-menu.png`.
+- **Limiti**: la voce è sparita dal menu e dagli indirizzi, ma il modello GLB e la fisica non sono cambiati (restano per la tappa «pallina reale»).
+- **File toccati**: `src/ui/menu.ts`, `src/main.ts`, `src/config.ts`, `src/render/ball.ts`, `tests/menu.test.ts`, `tests/clubBoard.test.ts`, `docs/REALISMO-TAPPE.md`, `docs/screenshots/realismo/menu-senza-palla-menu.png`.
+
+## Prossime tappe (aggiornate 27/12)
+
+1. **Pallina reale**: modello GLB di qualità (feltro e cucitura da vicino), rotazione visibile secondo il tipo di colpo (spin della simulazione) e pelo che si alza quando tocca la racchetta nei replay al rallentatore.
+2. **Rete da asset reale** (non costruita in codice), mantenendo nastro bianco, fascia centrale, pali e piega quando la palla la tocca.
+3. **Asset dei venue** da `docs/REALISMO-ASSET.md` (edere, soffitto a tralicci indoor, cubo schermo e anelli led, banchi di luce, tetto ad archi hard, skyline; modelli Sketchfab di pini marittimi, cipressi, palme, oleandri).
+4. **Colpi, corsa e movimenti del giocatore e telecamera in game dinamici** in base ai movimenti del giocatore (non fermi).
