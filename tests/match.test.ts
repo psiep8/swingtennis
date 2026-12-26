@@ -453,3 +453,105 @@ test('auto-move: without arrow keys the player reaches the incoming ball and ret
   }
   assert.ok(hits.some((h) => h.label !== 'weak'), `hit qualities ${hits.map((h) => h.quality.toFixed(2)).join(', ')}`);
 });
+
+type BounceRec = { id: number; x: number; z: number; k: number; bx: number; bz: number; by: number; px: number; pz: number; vyBefore: number };
+
+/** Step and record every bounce signal the sim emits: counter, contact point and strength. */
+function watchBounces(s: MatchState, maxSteps = 240 * 6, stopAfter = 99): BounceRec[] {
+  const out: BounceRec[] = [];
+  let id = s.bounceId;
+  for (let i = 0; i < maxSteps && out.length < stopAfter && s.phase !== 'dead' && s.phase !== 'over'; i++) {
+    const px = s.ball.p.x;
+    const pz = s.ball.p.z;
+    const vy = s.ball.v.y;
+    stepMatch(s, NONE, DT);
+    assert.ok(s.bounceId >= id, 'bounceId never goes backwards');
+    if (s.bounceId !== id) {
+      assert.equal(s.bounceId, id + 1, 'every bounce adds exactly one to bounceId');
+      out.push({ id: s.bounceId, x: s.bounceX, z: s.bounceZ, k: s.bounceK, bx: s.ball.p.x, bz: s.ball.p.z, by: s.ball.p.y, px, pz, vyBefore: vy });
+      id = s.bounceId;
+    }
+  }
+  return out;
+}
+
+/** A clay rally ball dropped on the far court (opponent side for lastHitBy 0), with no serve rules. */
+function dropOnClay(y: number, vy = 0): MatchState {
+  const s = newMatchState(7, 'normal', 1, 'clay');
+  assert.equal(launchServe(s, 0.9), true);
+  s.phase = 'rally';
+  s.isServe = false;
+  s.bounces = 0;
+  s.lastHitBy = 0;
+  setBall(s, [4, y, 0.5], [0, vy, 0]);
+  return s;
+}
+
+/** The dust and the mark of a bounce follow bounceId, bounceX, bounceZ and bounceK: those must be exact and never skipped. */
+test('bounce signal: bounceId grows on every ground contact with the contact point and the impact strength', () => {
+  // 1) Ball in the air: no signal, the fields stay at zero.
+  const air = dropOnClay(3.0);
+  for (let i = 0; i < 30; i++) stepMatch(air, NONE, DT);
+  assert.equal(air.bounceId, 0, 'no bounce while the ball is in the air');
+  assert.equal(air.bounceX, 0);
+  assert.equal(air.bounceZ, 0);
+  assert.equal(air.bounceK, 0);
+
+  const check = (r: BounceRec, n: number) => {
+    assert.equal(r.id, n, `bounce ${n}: bounceId grows by one`);
+    assert.equal(r.x, r.bx, 'bounceX is the x of the ball at the contact step');
+    assert.equal(r.z, r.bz, 'bounceZ is the z of the ball at the contact step');
+    assert.ok(Math.abs(r.by - BALL_RADIUS) < 1e-9, 'the contact is on the ground (ball centre at one radius)');
+    assert.ok(Math.abs(r.x - r.px) < 0.2 && Math.abs(r.z - r.pz) < 0.2, 'the contact point lies inside the last flight step');
+    assert.ok(r.vyBefore < 0, 'the ball was falling');
+    const want = Math.min(1.5, Math.max(0.35, -r.vyBefore / 9));
+    assert.ok(Math.abs(r.k - want) < 1e-12, `bounce ${n}: strength ${r.k} comes from the fall speed ${r.vyBefore.toFixed(2)} m/s`);
+    assert.ok(r.k >= 0.35 && r.k <= 1.5, 'strength stays inside 0.35..1.5');
+  };
+
+  // 2) High drop (3 m): the first bounce is counted once, with the exact contact point and a strong signal.
+  const high = watchBounces(air, 240 * 2, 1)[0];
+  assert.ok(high, 'the dropped ball bounces');
+  check(high!, 1);
+
+  // 3) Low drop (0.6 m): the ball bounces twice in a row; the second bounce ends the point (not in the opponent court
+  //    for the receiver side) and no further bounce is counted.
+  const two = dropOnClay(0.6);
+  const recs = watchBounces(two, 240 * 4, 2);
+  assert.equal(recs.length, 2, 'two ground contacts before the point is over');
+  check(recs[0]!, 1);
+  check(recs[1]!, 2);
+  assert.equal(two.phase, 'dead', 'the second bounce on the opponent court ends the point');
+  for (let i = 0; i < 30; i++) stepMatch(two, NONE, DT);
+  assert.equal(two.bounceId, 2, 'no more bounces after the point is dead');
+
+  // 4) Strength follows the fall speed: the 3 m drop is clearly stronger than the 0.6 m one.
+  assert.ok(high!.k > recs[0]!.k + 0.2, `higher drop, stronger signal (${high!.k.toFixed(2)} vs ${recs[0]!.k.toFixed(2)})`);
+  assert.ok(high!.vyBefore < recs[0]!.vyBefore, 'the higher drop hits the ground faster');
+
+  // 5) Limits: a hard smash clamps at 1.5, a ball that barely falls clamps at 0.35.
+  const smash = watchBounces(dropOnClay(1.2, -16), 60, 1)[0];
+  assert.ok(smash, 'the smashed ball bounces');
+  check(smash!, 1);
+  assert.equal(smash!.k, 1.5, 'strongest impact clamps to 1.5');
+  const soft = watchBounces(dropOnClay(0.16), 60, 1)[0];
+  assert.ok(soft, 'the gentle drop bounces');
+  check(soft!, 1);
+  assert.equal(soft!.k, 0.35, 'lightest impact clamps to 0.35');
+
+  // 6) A served rally played by the brain: bounceId counts exactly the bounces the sim emits, none is skipped.
+  const m = newMatchState(11, 'normal', 1, 'clay');
+  let counted = 0;
+  let prevId = m.bounceId;
+  for (let i = 0; i < 240 * 25 && m.phase !== 'over'; i++) {
+    stepMatch(m, brain(m), DT);
+    drainMatchEvents(m);
+    if (m.bounceId !== prevId) {
+      assert.equal(m.bounceId, prevId + 1, 'one signal per bounce');
+      counted++;
+      prevId = m.bounceId;
+    }
+  }
+  assert.ok(counted >= 3, `a served rally point has several ground contacts (${counted} counted)`);
+  assert.equal(m.bounceId, counted, 'bounceId equals the number of bounces seen step by step');
+});

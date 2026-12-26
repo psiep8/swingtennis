@@ -17,7 +17,11 @@ import { COURT, courtWorld } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { drawMarkings } from './court.ts';
 
-export type NatureView = { dispose(): void; setTufts(on: boolean): void };
+export type NatureView = {
+  dispose(): void;
+  setTufts(on: boolean): void;
+  setWear(w: number): void; // clay wear 0..1 over the match: 0 = freshly dragged, 1 = fully worn (no-op on other surfaces)
+};
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -112,12 +116,12 @@ const CLAY_MEAN = 0.1944;
  * must not repeat its tile): the same clay photo is sampled a second time about four times wider (≈ 11 m) and its
  * brightness gently modulates the surface. No painted streaks, no hard edges.
  */
-function clayPatches(mat: THREE.MeshStandardMaterial, mix: number): void {
-  const uniforms = { uClayMean: { value: CLAY_MEAN }, uClayMix: { value: mix } };
+function clayPatches(mat: THREE.MeshStandardMaterial, mix: number, rake: number): { setWear(w: number): void } {
+  const uniforms = { uClayMean: { value: CLAY_MEAN }, uClayMix: { value: 0 }, uClayFresh: { value: 1 } };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uClayMean;\nuniform float uClayMix;')
+      .replace('#include <common>', '#include <common>\nuniform float uClayMean;\nuniform float uClayMix;\nuniform float uClayFresh;')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -125,18 +129,38 @@ function clayPatches(mat: THREE.MeshStandardMaterial, mix: number): void {
           vec3 big = texture2D(map, vMapUv * 0.23 + vec2(0.41, 0.63)).rgb;
           float lum = dot(big, vec3(0.2126, 0.7152, 0.0722));
           diffuseColor.rgb *= 1.0 + uClayMix * clamp(lum / uClayMean - 1.0, -0.55, 0.55);
+          // Fresh court (wear 0): faint lanes left by the drag mat along the court (0.45 m, 0.15 m and 0.06 m apart),
+          // on the swept area only. The finer the lanes, the sooner they fade out with distance (no moire far away);
+          // all of them go away as the wear grows and the patches above take over.
+          float dist = length(vViewPosition);
+          float phase = 0.9 * sin(vMapUv.x * 5.1) + 0.4 * sin(vMapUv.x * 13.7);
+          float lanesBroad = sin(vMapUv.y * 36.3 + phase);
+          float lanesMid = sin(vMapUv.y * 108.9 + 1.7 * phase);
+          float lanesFine = sin(vMapUv.y * 272.3 + 1.3 * sin(vMapUv.x * 9.3));
+          float fresh = ${rake.toFixed(2)} * uClayFresh;
+          diffuseColor.rgb *= 1.0 + fresh * (0.020
+            + 0.042 * lanesBroad * (1.0 - smoothstep(10.0, 40.0, dist))
+            + 0.030 * lanesMid * (1.0 - smoothstep(8.0, 26.0, dist))
+            + 0.024 * lanesFine * (1.0 - smoothstep(5.0, 14.0, dist)));
         }`,
       );
   };
-  mat.customProgramCacheKey = () => 'clay-patches';
+  mat.customProgramCacheKey = () => `clay-patches-${rake.toFixed(2)}`;
   mat.needsUpdate = true;
+  return {
+    setWear(w: number) {
+      const t = Math.min(1, Math.max(0, w));
+      uniforms.uClayMix.value = mix * t;
+      uniforms.uClayFresh.value = 1 - t;
+    },
+  };
 }
 
 async function dressClay(court: THREE.Group, base: string): Promise<NatureView> {
   const { w: WORLD_W, d: WORLD_D } = courtWorld('clay'); // A6: run-off of the Arena antica
   const loader = gltfLoader();
   const clay = await loadGround(loader, base, 'ground-clay.glb');
-  if (!clay) return { dispose() {}, setTufts() {} };
+  if (!clay) return { dispose() {}, setTufts() {}, setWear() {} };
   hideDrawnGround(court);
   const added: THREE.Mesh[] = [];
   const disposed: (THREE.Material | THREE.BufferGeometry | THREE.Texture)[] = [clay];
@@ -155,7 +179,7 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
   const outer = clay.clone();
   outer.color.setRGB(0.46, 0.43, 0.41);
   disposed.push(swept, surround, outer);
-  for (const m of [swept, surround, outer]) clayPatches(m, 0.85);
+  const wear = [clayPatches(swept, 0.85, 1), clayPatches(surround, 0.85, 0), clayPatches(outer, 0.85, 0)]; // mat lanes on the swept court only
   const TILE = 2.6; // metres covered by one 2K tile of the mixed clay photo (sources are 3 m, 1.5 m and 0.8 m wide)
   // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the terrain melts into the
   // horizon haze and no rectangle edge is visible (the far scenery sits on it).
@@ -234,6 +258,9 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
       for (const d of disposed) d.dispose();
     },
     setTufts() {},
+    setWear(w: number) {
+      for (const c of wear) c.setWear(w);
+    },
   };
 }
 
@@ -244,7 +271,7 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
     loadGround(loader, base, 'ground-lawn.glb'),
     loader.loadAsync(`${base}models/nature/grass-tufts.glb`).catch(() => null),
   ]);
-  if (!lawn) return { dispose() {}, setTufts() {} };
+  if (!lawn) return { dispose() {}, setTufts() {}, setWear() {} };
   hideDrawnGround(court);
   const added: THREE.Mesh[] = [];
   const disposed: (THREE.Material | THREE.BufferGeometry | THREE.Texture)[] = [lawn];
@@ -395,11 +422,12 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
     setTufts(on: boolean) {
       for (const im of inst) im.visible = on;
     },
+    setWear() {},
   };
 }
 
 export async function dressNature(court: THREE.Group, base: string, surface: SurfaceName): Promise<NatureView> {
   if (surface === 'grass') return dressGrass(court, base);
   if (surface === 'clay') return dressClay(court, base);
-  return { dispose() {}, setTufts() {} };
+  return { dispose() {}, setTufts() {}, setWear() {} };
 }

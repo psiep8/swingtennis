@@ -89,7 +89,17 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   // 26/12 review: the old GLB had a 16x texture transform, so the photo tiled every 15 cm and read as hard court.
   assert.ok(nature.includes('t.repeat.set(1, 1)'), 'the clay photo repeats once per tile, not 16 times');
   assert.ok(nature.includes('const TILE = 2.6;'), 'clay tile 2.6 m');
-  assert.ok(nature.includes('clayPatches(m, 0.85)') && nature.includes("customProgramCacheKey = () => 'clay-patches'"), 'wide soft dry/damp patches (no tile repeat, no flat colour)');
+  assert.ok(
+    nature.includes('clayPatches(swept, 0.85, 1), clayPatches(surround, 0.85, 0), clayPatches(outer, 0.85, 0)') && nature.includes('`clay-patches-${rake.toFixed(2)}`'),
+    'wide soft dry/damp patches (no tile repeat, no flat colour), with the drag-mat lanes on the swept court only',
+  );
+  // 26/12: the court starts freshly dragged and gains the worn look as the match goes on (CLAY_WEAR, points played).
+  assert.ok(nature.includes('uniform float uClayFresh;') && nature.includes('uniforms.uClayMix.value = mix * t;') && nature.includes('uniforms.uClayFresh.value = 1 - t;'), 'clay wear: patches grow with wear, fresh lanes fade out');
+  assert.ok(
+    nature.includes('1.0 + fresh * (0.020') && nature.includes('lanesBroad') && nature.includes('lanesMid') && nature.includes('lanesFine') && nature.includes('1.0 - smoothstep(10.0, 40.0, dist)') && nature.includes('1.0 - smoothstep(5.0, 14.0, dist)'),
+    'fresh swept court: slightly brighter with mat lanes (0.45 / 0.15 / 0.06 m) that fade far away',
+  );
+  assert.ok(nature.includes('setWear(w: number) {') && nature.includes('for (const c of wear) c.setWear(w);'), 'NatureView.setWear drives the three clay layers');
   const tint = (name: string): number[] => {
     const m = new RegExp(`${name}\\.color\\.setRGB\\(([^)]+)\\)`).exec(nature);
     assert.ok(m, `${name} tint found`);
@@ -127,17 +137,26 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   // Worn tape: paint erased so the clay shows through, dust veil, ridges and cracks drawn over it.
   const tape = readFileSync('src/render/clayLines.ts', 'utf8');
   for (const part of ['destination-out', 'source-over', 'wearClayTape']) assert.ok(tape.includes(part), `worn tape: ${part}`);
-  // Dust on bounce (clay): a fine grainy spray of pale orange dust, a low skirt and heavier grains, drawn with the
-  // speckled grainTexture (not the soft radial blob: fewer fake clouds, more real powder).
+  // Dust on bounce (clay): orange dust made of distinct grains (grainTexture rewritten 26/12: faint haze, few dozen
+  // grains in three sizes), a low skirt and heavier dark grit, sizes 4-14 cm (smaller than before).
   const fx = readFileSync('src/render/effects.ts', 'utf8');
   const clayFx = fx.slice(fx.indexOf("if (surface === 'clay') {", fx.indexOf('const spawnBounce')));
-  assert.ok(fx.includes('function grainTexture()') && fx.includes("surface === 'clay' ? grainTexture() : radialTexture(1, true)"), 'clay dust uses the speckled grain texture');
-  assert.ok(clayFx.includes('const spray = Math.round(18 + 16 * k)'), 'spray particles grow with impact strength');
-  assert.ok(clayFx.includes('const skirt') && clayFx.includes('const grains'), 'skirt and grains too');
+  assert.ok(fx.includes('function grainTexture()') && fx.includes("surface === 'clay' ? grainTexture() : radialTexture(1, true)"), 'clay dust uses the grainy texture');
+  assert.ok(fx.includes('rgba(255,255,255,0.10)') && fx.includes('for (let cl = 0; cl < 16; cl++)'), 'dust texture: only a faint haze (0.10, was 0.26) with grains grouped in clumps');
+  assert.ok(clayFx.includes('const spray = Math.round(22 + 20 * k)'), 'spray particles grow with impact strength (more, smaller grains)');
+  assert.ok(clayFx.includes('const skirt = Math.round(5 + 5 * k)') && clayFx.includes('const grains = Math.round(8 + 8 * k)'), 'skirt and grit grains too (grit: 8 + 8 k)');
+  assert.ok(clayFx.includes('life: rnd(0.35, 0.8), s0: rnd(0.036, 0.056), s1: rnd(0.08, 0.13), g: -0.7, drag: 1.6'), 'spray sizes 4-13 cm (was 5-20 cm)');
+  assert.ok(clayFx.includes('life: rnd(0.3, 0.55), s0: rnd(0.014, 0.022), s1: 0.012, g: -5.5, drag: 0.5'), 'heavy grit arcs and falls back, dark clay colour');
   assert.ok(/r: rnd\(0\.96, 1\.0\), gcol: rnd\(0\.56, 0\.66\), b: rnd\(0\.36, 0\.46\)/.test(clayFx), 'dust is pale orange-peach, lighter than the clay');
   // Bounce marks: life and max were swapped (0.72 s instead of 7 s on clay, same error on every surface).
-  assert.ok(clayFx.includes('mark(x, z, 7, 7, 0.46 + 0.16 * k, 0.93, 0.53, 0.32)'), 'clay bounce mark: pale dust halo, 7 s');
-  assert.ok(clayFx.includes('mark(x, z, 7, 7, 0.2 + 0.08 * k, 0.52, 0.22, 0.115)'), 'clay bounce mark: dark crater over the halo, 7 s');
+  // 26/12 refinement: oval pressed scar along the ball direction (rot), broken-edge blotch, softer colours.
+  assert.ok(fx.includes('function claySmearTexture()') && fx.includes("surface === 'clay' ? claySmearTexture() : radialTexture(0.95, true)"), 'clay mark uses the broken-edge blotch; hard/indoor keep the old round soft mark');
+  assert.ok(fx.includes("g.globalCompositeOperation = 'destination-out'") && fx.includes("g.globalCompositeOperation = 'source-over'"), 'blotch: lobes added and bites removed toward the rim (no clean circle)');
+  assert.ok(clayFx.includes('const halo = 0.36 + 0.10 * k;') && clayFx.includes('const crater = 0.21 + 0.07 * k;'), 'oval sizes');
+  assert.ok(clayFx.includes('mark(x, z, 7, 7, halo, 0.92, 0.55, 0.34, halo * 1.5, rot)'), 'clay bounce mark: pale dust halo 1.5x longer than wide along the ball direction, 7 s');
+  assert.ok(clayFx.includes('mark(x, z, 7, 7, crater, 0.6, 0.255, 0.135, crater * 1.8, rot)'), 'clay bounce mark: softer darker centre 1.8x longer (was 0.52, 0.22, 0.115 round), 7 s');
+  assert.ok(clayFx.includes('mark(x - ux * 0.1, z - uz * 0.1, 7, 7, 0.055 + 0.015 * k, 0.62, 0.26, 0.14, 0.24 + 0.1 * k, rot)'), 'small trailing skid behind the contact point along the ball direction');
+  assert.ok(fx.includes('const MAX_MARKS = 32;') && fx.includes('const MAX_P = 320;'), 'room for 3 mark layers per bounce and more grains');
   assert.ok(fx.includes('mark(x, z, 6, 6,') && fx.includes('mark(x, z, 1.6, 1.6,') && fx.includes('mark(x, z, 1.3, 1.3,'), 'grass 6 s, hard 1.6 s, indoor 1.3 s marks too');
   assert.ok(fx.includes('mark(cx + nx * 0.085') && fx.includes('mark(cx - nx * 0.085'), 'skid mark leaves three parallel dragged streaks');
   assert.ok(clayFx.indexOf('emit(') < clayFx.indexOf('if (marksOn) {'), 'dust is emitted before the mark');
@@ -147,4 +166,11 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   assert.ok(!/ground/i.test(bowl) && !/ground/i.test(med), 'no ground plane added by the stands or the garden');
   const world = readFileSync('src/config.ts', 'utf8');
   assert.ok(world.includes('runBack: { hard: 9.0, clay: 9.75, grass: 8.23, indoor: 8.23 }'), 'clay run-off unchanged');
+  // Wear over the match: constant in config.ts, counted on the point event in main.ts, reset on a new match.
+  assert.ok(world.includes('export const CLAY_WEAR = { pointsFull: 24 } as const;'), 'clay wear constant: full worn look after 24 points');
+  const mainTs = readFileSync('src/main.ts', 'utf8');
+  assert.ok(mainTs.includes('pointsPlayed++;') && mainTs.includes('natureView.setWear(Math.min(1, pointsPlayed / CLAY_WEAR.pointsFull));'), 'every point adds wear');
+  assert.ok(mainTs.includes('pointsPlayed = 0;') && mainTs.includes('natureView.setWear(0); // freshly dragged court at the first point'), 'a new match starts freshly dragged');
+  // The oval mark uses the ball direction, live and in the replay (hard/indoor colour of the mark unchanged).
+  assert.ok(mainTs.includes('Math.atan2(-bv.z, bv.x) : 0)') && mainTs.includes('Math.atan2(-rvz, rvx) : 0)'), 'bounce rotation from the ball velocity in play and in the replay');
 });

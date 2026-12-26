@@ -1,8 +1,10 @@
 // Ball trail, bounce debris and bounce marks, different for each surface:
-// clay kicks up a fine grainy spray of pale orange dust from the bounce point (owner's photo 05; grainTexture, no
-// soft cotton balls) plus a low skirt on the ground and leaves a smudge that lasts 7 s (26/12: the life and max
-// arguments were swapped, so marks died after 0.7 s instead of 7 s); grass throws green blades and soil; hard/indoor
-// only pale specks. F9: slides trail dust (slideDust each frame) and leave dragged skid streaks on the floor (slideMark).
+// clay kicks up orange dust made of distinct grains (grainTexture: fine specks, mid grains and heavier grit that arcs
+// and falls back) plus a low skirt on the ground; the mark lasts 7 s (26/12: the life and max arguments were swapped,
+// so marks died after 0.7 s instead of 7 s). 26/12 refinement: the clay mark is an oval pressed scar along the ball
+// direction (soft broken-edged blotch, claySmearTexture, with a darker centre and a small trailing skid), not a round
+// dark hole; grass throws green blades and soil; hard/indoor only pale specks and keep the old soft round mark.
+// F9: slides trail dust (slideDust each frame) and leave dragged skid streaks on the floor (slideMark).
 import * as THREE from 'three';
 import type { SurfaceName } from '../sim/ball.ts';
 
@@ -16,7 +18,7 @@ export type EffectsInput = {
 };
 export type EffectsView = {
   update(a: EffectsInput): void;
-  bounce(x: number, z: number, k: number): void; // ground bounce from the sim: dust and marks at the contact point
+  bounce(x: number, z: number, k: number, rot?: number): void; // ground bounce from the sim: dust and marks at the contact point (rot = ball travel direction on the floor, for the oval)
   setMarks(on: boolean): void;
   slideDust(x: number, z: number, dir: number, dt: number): void; // F9: dust cloud at the feet while sliding (dir = lateral slide direction)
   slideMark(x0: number, z0: number, x1: number, z1: number): void; // F9: skid mark along the slide segment
@@ -24,8 +26,8 @@ export type EffectsView = {
 
 const TRAIL_N = 26;
 const TRAIL_AGE = 0.24; // seconds a trail point lives
-const MAX_P = 240;
-const MAX_MARKS = 24;
+const MAX_P = 320;
+const MAX_MARKS = 32;
 
 type Particle = {
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
@@ -57,38 +59,91 @@ function radialTexture(inner: number, soft: boolean): THREE.CanvasTexture {
 }
 
 /**
- * Speckled clay-dust cluster for the clay particles: a faint powder haze with many small grains inside, so a quad
- * reads as a puff of powder breaking up in the air instead of a soft white ball (owner's review 26/12).
+ * Clay bounce mark: a soft blotch with broken, uneven edges (lobes added and a few bites taken out toward the rim),
+ * so the scar reads as clay pressed down by the ball and blends into the surface instead of a clean round disc.
+ * Drawn white with alpha only: the colour comes from the instance colour (pale halo, darker centre).
+ */
+function claySmearTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  let s = 9137;
+  const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const lobe = (x: number, y: number, rad: number, al: number) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, `rgba(255,255,255,${al.toFixed(2)})`);
+    gr.addColorStop(0.55, `rgba(255,255,255,${(al * 0.72).toFixed(2)})`);
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(x, y, rad, 0, Math.PI * 2);
+    g.fill();
+  };
+  lobe(64, 64, 44, 0.5);
+  for (let i = 0; i < 26; i++) {
+    const a = r() * Math.PI * 2;
+    const d = 6 + r() * 28;
+    lobe(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 6 + r() * 12, 0.1 + r() * 0.2);
+  }
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 12; i++) {
+    const a = r() * Math.PI * 2;
+    const d = 32 + r() * 14;
+    lobe(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 5 + r() * 9, 0.22 + r() * 0.3);
+  }
+  g.globalCompositeOperation = 'source-over';
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/**
+ * Clay dust cluster: only a very faint powder haze to bind the grains, with a few dozen distinct grains of three
+ * sizes (fine specks, mid grains, a few larger crumbs) grouped in small clumps. A particle quad then reads as
+ * flying grit instead of a soft white ball or a uniform speckle (owner's request 26/12: "polvere a granelli più veri").
  */
 function grainTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 128;
   const g = c.getContext('2d')!;
-  // Soft powder haze that fades out well before the quad edge (no square outline).
   const gr = g.createRadialGradient(64, 64, 0, 64, 64, 58);
-  gr.addColorStop(0, 'rgba(255,255,255,0.26)');
-  gr.addColorStop(0.5, 'rgba(255,255,255,0.13)');
+  gr.addColorStop(0, 'rgba(255,255,255,0.10)');
+  gr.addColorStop(0.55, 'rgba(255,255,255,0.05)');
   gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr;
   g.fillRect(0, 0, 128, 128);
   let s = 4217;
   const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i < 170; i++) {
-    // small soft specks kept inside a circle at 72% of the quad, dimmer toward the edge
-    const a = r() * Math.PI * 2;
-    const d = Math.sqrt(r()) * 46;
-    const x = 64 + Math.cos(a) * d;
-    const y = 64 + Math.sin(a) * d;
-    const rad = 1.4 + r() * 2.6 * (1 - d / 56);
-    const al = (0.24 + r() * 0.46) * (1 - d / 52);
-    const dot = g.createRadialGradient(x, y, 0, x, y, rad);
-    dot.addColorStop(0, `rgba(255,255,255,${al.toFixed(2)})`);
-    dot.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = dot;
+  const grain = (x: number, y: number, rad: number, al: number) => {
+    const halo = g.createRadialGradient(x, y, rad * 0.6, x, y, rad * 2.1);
+    halo.addColorStop(0, `rgba(255,255,255,${(al * 0.28).toFixed(2)})`);
+    halo.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = halo;
+    g.beginPath();
+    g.arc(x, y, rad * 2.1, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = `rgba(255,255,255,${al.toFixed(2)})`;
     g.beginPath();
     g.arc(x, y, rad, 0, Math.PI * 2);
     g.fill();
+  };
+  for (let cl = 0; cl < 16; cl++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * 40;
+    const cx = 64 + Math.cos(a) * d;
+    const cy = 64 + Math.sin(a) * d;
+    const n = 1 + Math.floor(r() * 3);
+    for (let i = 0; i < n; i++) {
+      const k = r();
+      const x = cx + (r() * 2 - 1) * 11;
+      const y = cy + (r() * 2 - 1) * 11;
+      const dd = Math.hypot(x - 64, y - 64);
+      if (dd > 52) continue;
+      const rad = (k < 0.45 ? 1.1 + r() * 1.3 : k < 0.8 ? 2.3 + r() * 1.8 : 4.0 + r() *2.6) * (1 - dd / 130);
+      grain(x, y, rad, (0.55 + r() * 0.4) * (1 - dd / 85));
+    }
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -151,7 +206,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
   // ---- Bounce marks (flat quads on the floor) ----
   const marks: Mark[] = [];
   for (let i = 0; i < MAX_MARKS; i++) marks.push({ x: 0, z: 0, life: 0, max: 1, w: 0.3, len: 0.3, rot: 0, r: 1, gcol: 1, b: 1, alive: false });
-  const mTex = radialTexture(0.95, true);
+  const mTex = surface === 'clay' ? claySmearTexture() : radialTexture(0.95, true); // hard/indoor keep the round soft mark
   const mGeo = new THREE.PlaneGeometry(1, 1);
   mGeo.rotateX(-Math.PI / 2);
   const mMesh = new THREE.InstancedMesh(mGeo, new THREE.MeshBasicMaterial({ map: mTex, transparent: true, depthWrite: false }), MAX_MARKS);
@@ -176,13 +231,13 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
   };
   const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
-  const spawnBounce = (x: number, z: number, k: number) => {
-    // k: impact strength 0.35..1.5
+  const spawnBounce = (x: number, z: number, k: number, rot = 0) => {
+    // k: impact strength 0.35..1.5; rot: direction the ball is travelling on the floor (oval marks point that way)
     const j = () => rnd(-1, 1);
     if (surface === 'clay') {
-      // Photo 05: a gritty spray of pale orange dust from the contact point. Many small grainy particles (speckled
-      // grainTexture, sizes 5-20 cm) that rise and thin out; no big soft blobs.
-      const spray = Math.round(18 + 16 * k);
+      // Photo 05: a gritty spray of pale orange dust from the contact point, made of distinct grains (grainTexture:
+      // sizes 4-14 cm) that rise and thin out; no big soft blobs, no cotton balls.
+      const spray = Math.round(22 + 20 * k);
       for (let i = 0; i < spray; i++) {
         const a = rnd(0, Math.PI * 2);
         const rad = rnd(0, 0.09);
@@ -190,36 +245,41 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
         emit({
           x: x + Math.cos(a) * rad, y: 0.03 + rnd(0, 0.05), z: z + Math.sin(a) * rad,
           vx: Math.cos(a) * rnd(0.06, 0.36) + j() * 0.09, vy: up, vz: Math.sin(a) * rnd(0.06, 0.36) + j() * 0.09,
-          life: rnd(0.35, 0.8), s0: rnd(0.05, 0.08), s1: rnd(0.11, 0.2), g: -0.7, drag: 1.6,
+          life: rnd(0.35, 0.8), s0: rnd(0.036, 0.056), s1: rnd(0.08, 0.13), g: -0.7, drag: 1.6,
           r: rnd(0.96, 1.0), gcol: rnd(0.56, 0.66), b: rnd(0.36, 0.46),
         });
       }
       // 2) low skirt: dust that hugs the ground and spreads sideways.
-      const skirt = Math.round(4 + 4 * k);
+      const skirt = Math.round(5 + 5 * k);
       for (let i = 0; i < skirt; i++) {
         const a = (i / skirt) * Math.PI * 2 + rnd(-0.4, 0.4);
         emit({
           x: x + Math.cos(a) * 0.06, y: 0.025, z: z + Math.sin(a) * 0.06,
           vx: Math.cos(a) * rnd(0.3, 0.7), vy: rnd(0.06, 0.25) * k, vz: Math.sin(a) * rnd(0.3, 0.7),
-          life: rnd(0.4, 0.7), s0: rnd(0.06, 0.09), s1: rnd(0.14, 0.22), g: -0.3, drag: 2.2,
+          life: rnd(0.4, 0.7), s0: rnd(0.042, 0.064), s1: rnd(0.095, 0.15), g: -0.3, drag: 2.2,
           r: rnd(0.92, 0.98), gcol: rnd(0.5, 0.58), b: rnd(0.3, 0.38),
         });
       }
-      // 3) heavier grains that arc up and fall back (gritty kick).
-      const grains = Math.round(4 + 5 * k);
+      // 3) heavier grit that arcs up and falls back (darker clay crumbs, small on screen).
+      const grains = Math.round(8 + 8 * k);
       for (let i = 0; i < grains; i++) {
         emit({
           x: x + j() * 0.04, y: 0.03, z: z + j() * 0.04,
-          vx: j() * 0.8, vy: rnd(1.1, 2.6) * k, vz: j() * 0.8,
-          life: rnd(0.3, 0.55), s0: rnd(0.026, 0.034), s1: 0.02, g: -4.6, drag: 0.5,
-          r: rnd(0.78, 0.88), gcol: rnd(0.36, 0.44), b: rnd(0.22, 0.28),
+          vx: j() * 0.9, vy: rnd(1.2, 3.0) * k, vz: j() * 0.9,
+          life: rnd(0.3, 0.55), s0: rnd(0.014, 0.022), s1: 0.012, g: -5.5, drag: 0.5,
+          r: rnd(0.74, 0.86), gcol: rnd(0.33, 0.42), b: rnd(0.2, 0.26),
         });
       }
-      // 7 s on the court (docs/ASSETS.md): life = max = 7 s, fades out over its last 30%. Two layers: a soft pale
-      // dust halo and, over it, the darker crater where the ball dug into the clay.
+      // 7 s on the court (docs/ASSETS.md): life = max = 7 s, fades out over its last 30%. Oval pressed scar along the
+      // ball direction: a pale dust halo, a softer darker centre and a small trailing skid behind the contact point.
       if (marksOn) {
-        mark(x, z, 7, 7, 0.46 + 0.16 * k, 0.93, 0.53, 0.32);
-        mark(x, z, 7, 7, 0.2 + 0.08 * k, 0.52, 0.22, 0.115);
+        const ux = Math.cos(rot);
+        const uz = -Math.sin(rot); // local +x of the floor quad = ball direction
+        const halo = 0.36 + 0.10 * k;
+        const crater = 0.21 + 0.07 * k;
+        mark(x, z, 7, 7, halo, 0.92, 0.55, 0.34, halo * 1.5, rot);
+        mark(x, z, 7, 7, crater, 0.6, 0.255, 0.135, crater * 1.8, rot);
+        mark(x - ux * 0.1, z - uz * 0.1, 7, 7, 0.055 + 0.015 * k, 0.62, 0.26, 0.14, 0.24 + 0.1 * k, rot);
       }
     } else if (surface === 'grass') {
       const blades = Math.round(5 + 5 * k);
@@ -273,7 +333,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
         emit({
           x: x + j() * 0.1, y: 0.04 + rnd(0, 0.05), z: z + j() * 0.1,
           vx: j() * 0.45, vy: rnd(0.25, 0.85), vz: -dir * rnd(0.3, 1.1) + j() * 0.35,
-          life: rnd(0.4, 0.8), s0: rnd(0.055, 0.08), s1: rnd(0.12, 0.22), g: -0.6, drag: 2.0,
+          life: rnd(0.4, 0.8), s0: rnd(0.04, 0.06), s1: rnd(0.09, 0.15), g: -0.6, drag: 2.0,
           r: rnd(0.95, 1.0), gcol: rnd(0.54, 0.64), b: rnd(0.34, 0.44),
         });
       }
@@ -324,7 +384,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
       if (surface === 'clay') {
         emit({
           x, y: 0.05, z, vx: rnd(-0.4, 0.4), vy: rnd(0.35, 0.95), vz: rnd(-0.4, 0.4),
-          life: rnd(0.4, 0.75), s0: 0.06, s1: rnd(0.14, 0.24), g: -0.7, drag: 2.2,
+          life: rnd(0.4, 0.75), s0: 0.045, s1: rnd(0.1, 0.16), g: -0.7, drag: 2.2,
           r: rnd(0.95, 1.0), gcol: rnd(0.54, 0.64), b: rnd(0.34, 0.44),
         });
       } else if (surface === 'grass') {

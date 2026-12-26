@@ -55,7 +55,7 @@ import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
 import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed } from './net/presence.ts';
-import { MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA } from './config.ts';
+import { CLAY_WEAR, MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -387,6 +387,7 @@ let lastAiZ = match.ai.z; // previous far player z, for footsteps in two-player 
 // F9: slide dust and skid mark (live only) for both human players: remembers where each slide began.
 const slideFx = [false, false];
 let fxBounceId = match.bounceId; // last ground bounce of the sim already turned into dust and marks
+let pointsPlayed = 0; // points played in this match: drives the clay court wear (CLAY_WEAR, natureView.setWear)
 const slideFxX = [0, 0];
 const slideFxZ = [0, 0];
 const footX = [0, 0]; // last footfall stamped on the floor state map (Tappa 2)
@@ -432,6 +433,8 @@ function resetMatch(c: MenuChoices): void {
   pauseKey = '';
   Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface, twoPlayer));
   fxBounceId = match.bounceId;
+  pointsPlayed = 0;
+  natureView.setWear(0); // freshly dragged court at the first point
   match.backhand = query.get('rovescio') === '1' ? 1 : 2;
   rewind.reset();
   histN = 0;
@@ -673,7 +676,10 @@ stage.renderer.setAnimationLoop(() => {
       // than one sim step (checking only the last step's vertical speed missed about half of the bounces at 60 fps).
       // A rewind can move the counter back (the replayed steps may drop a bounce): resync without drawing it again.
       if (match.bounceId !== fxBounceId) {
-        if (match.bounceId > fxBounceId) fx.bounce(match.bounceX, match.bounceZ, match.bounceK);
+        if (match.bounceId > fxBounceId) {
+          const bv = match.ball.v;
+          fx.bounce(match.bounceX, match.bounceZ, match.bounceK, Math.hypot(bv.x, bv.z) > 0.4 ? Math.atan2(-bv.z, bv.x) : 0);
+        }
         fxBounceId = match.bounceId;
       }
       steps++;
@@ -705,6 +711,9 @@ stage.renderer.setAnimationLoop(() => {
       if (e.kind === 'let') audio.net('cord');
       else if (e.kind === 'net') audio.net('body');
     } else if (e.type === 'point') {
+      // Clay wears a little more with every point: from the freshly dragged look to the full worn look (CLAY_WEAR).
+      pointsPlayed++;
+      natureView.setWear(Math.min(1, pointsPlayed / CLAY_WEAR.pointsFull));
       moods = { player: e.winner === 0 ? 'celebrate' : 'down', ai: e.winner === 1 ? 'celebrate' : 'down', t: match.t };
       autoReplay = true;
       cheer = rallyHits >= 6 ? { level: 2, strength: 1.3 } : rallyHits >= 3 ? { level: 1, strength: 1.05 } : { level: 0, strength: 0.8 };
@@ -757,7 +766,9 @@ stage.renderer.setAnimationLoop(() => {
     ballView.update(rbxO, rby, rbz);
     fx.update({ x: rbxO, y: rby, z: rbz, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
     // Recorded bounce in the slow-motion replay: the same dust and mark at the bounce point.
-    if (r0.bvy < -0.6 && rvy > 0.05 && r0.by <= 0.45 && rby <= 0.2) fx.bounce(rbxO, rbz, Math.min(1.5, Math.max(0.35, -r0.bvy / 9)));
+    if (r0.bvy < -0.6 && rvy > 0.05 && r0.by <= 0.45 && rby <= 0.2) {
+      fx.bounce(rbxO, rbz, Math.min(1.5, Math.max(0.35, -r0.bvy / 9)), Math.hypot(rvx, rvz) > 0.4 ? Math.atan2(-rvz, rvx) : 0);
+    }
     playerView.update({
       t: rt, x: L(r0.px, r1.px), z: L(r0.pz, r1.pz), swingT: r0.pSw, stroke: r0.pStroke,
       serveT: r0.pSv, ball: rBall, incoming: rPlay && r0.hitBy === 1 && rvx < 0, mood: 'none', moodT: 0, surface,

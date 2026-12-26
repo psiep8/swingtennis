@@ -364,3 +364,9 @@ export const QUALITY = {
   alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 8200, realCrowd: 72, tufts: true, clayMarks: true, ao: 'medium', taa: true, bloom: true },
   ultra: { resHeight: 2160, shadowMap: 4096, crowd: 'real', crowdCount: 9600, realCrowd: 96, tufts: true, clayMarks: true, ao: 'high', taa: true, bloom: true },
 } as const;
+
+// Clay court wear over a match (nature.ts clayPatches, main.ts pointsPlayed): at the first point the swept court is
+// freshly dragged (no big patches, slightly brighter, faint mat lanes); every point played adds 1/pointsFull of the
+// worn look, which is the full look the court had before, once pointsFull points are played. A new match starts
+// freshly dragged again. Real clay is dragged between sets and before a match, not during the games.
+export const CLAY_WEAR = { pointsFull: 24 } as const;
