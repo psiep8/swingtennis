@@ -1,11 +1,11 @@
 // Photographed clay and grass grounds, built only from free CC0 GLB assets (Poly Haven, see assets/CREDITS.md):
-// - ground-clay.glb: fine red sand photo (Poly Haven "Red Sand", CC0) with normal and roughness maps, tinted brick
-//   red (tiled every 2.4 m);
+// - ground-clay.glb: fine red sand photo (Poly Haven "Red Sand", CC0) with normal and roughness maps, tinted
+//   orange-red like crushed brick (tiled every 2.4 m, owner's photos 03-04 and 07-08);
 // - ground-lawn.glb / ground-worn.glb: real lawn photo texture and a worn mossy lawn for the outer ground;
 // - grass-tufts.glb: four crossed-card grass tufts cut from "Grass Medium 01" (1.1 million blades photo atlas),
 //   scattered by the thousand on the court and around it so the lawn is never a flat green plane;
-// - drawMarkings() from court.ts adds mowing stripes, raked clay streaks, worn baseline patches and the lines.
-// Small 3D clay crumbs (flat-shaded pebbles) add relief to the clay near the camera.
+// - drawMarkings() from court.ts adds mowing stripes, raked clay streaks, worn baseline patches and the worn lines;
+// Small 3D clay crumbs (flat-shaded clods) add relief to the clay near the camera.
 import * as THREE from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from './gltf.ts';
@@ -109,14 +109,16 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
   const added: THREE.Mesh[] = [];
   const disposed: (THREE.Material | THREE.BufferGeometry | THREE.Texture)[] = [clay];
 
-  // Tints (linear multipliers over the brownish-red sand photo): swept playing area is the cleanest and reddest,
-  // the surround slightly darker, the outer ground in the shade.
+  // Tints (linear multipliers over the brownish sand photo): the Red Sand photo is a muted brown (green 0.70 and
+  // blue 0.54 of red), so the orange-red of crushed brick comes from pushing red up and cutting blue hard. Swept
+  // playing area is the brightest and cleanest, the surround a little darker, the outer ground in the shade.
+  // Tuned on screen against photos 03-04 and 07-08 (the sunlit clay reads about 220, 100, 60 instead of 175, 100, 70).
   const swept = clay.clone();
-  swept.color.setRGB(1.55, 0.92, 0.86); // Tappa 4: brick red on fine sand, less brown than the old mud scan
+  swept.color.setRGB(2.9, 0.64, 0.055); // 26/12: orange-red crushed brick (was 1.55, 0.92, 0.86 brick red)
   const surround = clay.clone();
-  surround.color.setRGB(1.25, 0.78, 0.74);
+  surround.color.setRGB(2.15, 0.48, 0.055);
   const outer = clay.clone();
-  outer.color.setRGB(0.72, 0.46, 0.44);
+  outer.color.setRGB(1.15, 0.28, 0.045);
   disposed.push(swept, surround, outer);
   const TILE = 2.4; // metres covered by one 2K tile of sand photo (the scan is 3 m wide; 2.4 m hides the repeat)
   // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the terrain melts into the
@@ -168,13 +170,14 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
         z = (rnd() * 2 - 1) * (WORLD_D / 2 - 0.2);
       }
     }
-    const s = 0.022 + rnd() * 0.05;
+    const s = 0.018 + rnd() * 0.04;
     E.set(rnd() * 0.8, rnd() * Math.PI * 2, rnd() * 0.8);
     Q.setFromEuler(E);
     M.compose(new THREE.Vector3(x, 0.004 + rnd() * 0.012, z), Q, new THREE.Vector3(s, s * (0.45 + rnd() * 0.35), s * (0.7 + rnd() * 0.5)));
     crumbs.setMatrixAt(i, M);
+    // Crushed-brick clods: darker red-brown than the swept clay (they were pale beige pebbles before).
     const v = 0.82 + rnd() * 0.36;
-    C.setRGB(0.6 * v, 0.29 * v * (0.9 + rnd() * 0.2), 0.19 * v * (0.85 + rnd() * 0.3));
+    C.setRGB(0.36 * v, 0.11 * v * (0.9 + rnd() * 0.2), 0.045 * v * (0.85 + rnd() * 0.3));
     crumbs.setColorAt(i, C);
   }
   crumbs.instanceMatrix.needsUpdate = true;

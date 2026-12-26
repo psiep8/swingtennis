@@ -6,6 +6,7 @@ import { VENUES } from '../src/render/venues/index.ts';
 import { INNERS } from '../src/render/bowlPlan.ts';
 import { CLUB_BOWL, buildClubBowl, clubSize } from '../src/render/clubBowl.ts';
 import { PLANTS } from '../src/render/mediterranean.ts';
+import { clayTapeLines } from '../src/render/clayLines.ts';
 
 test('terra, green club bowl: spectator seats on the steps of all four sides, none on the court or outside the walls', () => {
   const c = VENUES.clay;
@@ -82,15 +83,47 @@ test('terra, Mediterranean garden: cypresses, fan palms and flowering oleanders 
   assert.ok(tallBehind.some((p) => Math.abs(p.z) > size.backZ && p.x > 0) && tallBehind.some((p) => Math.abs(p.z) > size.backZ && p.x < 0), 'tall oleanders along both long sides');
 });
 
-test('terra: the clay colour is not touched (same sand photo and same tints as Tappa 4)', () => {
+test('terra: orange-red clay (photos 03-04, 07-08), worn tape lines and dust on bounce (photos 05-06)', () => {
   const nature = readFileSync('src/render/nature.ts', 'utf8');
   assert.ok(nature.includes('ground-clay.glb'), 'Red Sand photo ground');
-  assert.ok(nature.includes('swept.color.setRGB(1.55, 0.92, 0.86)'), 'playing area tint unchanged');
-  assert.ok(nature.includes('surround.color.setRGB(1.25, 0.78, 0.74)'), 'surround tint unchanged');
-  assert.ok(nature.includes('outer.color.setRGB(0.72, 0.46, 0.44)'), 'outer ground tint unchanged');
+  const tint = (name: string): number[] => {
+    const m = new RegExp(`${name}\\.color\\.setRGB\\(([^)]+)\\)`).exec(nature);
+    assert.ok(m, `${name} tint found`);
+    return m![1]!.split(',').map(Number);
+  };
+  const swept = tint('swept');
+  const surround = tint('surround');
+  const outer = tint('outer');
+  // Orange-red crushed brick: red is pushed up, green lowered and blue cut to a few percent of the old value.
+  for (const [name, t] of [['swept', swept], ['surround', surround], ['outer', outer]] as [string, number[]][]) {
+    assert.ok(t.length === 3 && t.every((v) => Number.isFinite(v) && v > 0), `${name} tint is three positive numbers`);
+    assert.ok(t[0]! > 1 && t[1]! < t[0]! * 0.35 && t[2]! < t[0]! * 0.05, `${name} is orange-red (red >> green >> blue)`);
+  }
+  assert.ok(swept[0]! > surround[0]! && surround[0]! > outer[0]!, 'playing area brightest, surround mid, outer ground dark');
+  assert.ok(swept[1]! < 0.92 && swept[2]! < 0.2, 'swept clay no longer the pale pink-brown of Tappa 4 (1.55, 0.92, 0.86)');
+  // Crushed-brick clods, not pale pebbles: dark red-brown instead of the old pale (0.6, 0.29, 0.19).
+  assert.ok(
+    nature.includes('C.setRGB(0.36 * v, 0.11 * v * (0.9 + rnd() * 0.2), 0.045 * v * (0.85 + rnd() * 0.3))'),
+    'crumbs are red-brown clods',
+  );
   const court = readFileSync('src/render/court.ts', 'utf8');
-  assert.ok(court.includes("clay: { surround: '#9c5443', court: '#a55c48', line: '#efe9e0', ground: 0x4a3324 }"), 'fallback palette unchanged');
-  // The clay surface comes from nature.ts + the markings overlay only: the new bowl and garden add no ground layer.
+  assert.ok(court.includes("clay: { surround: '#9c5443', court: '#a55c48', line: '#efe9e0', ground: 0x4a3324 }"), 'fallback palette unchanged (hidden under the photo ground)');
+  assert.ok(court.includes('wearClayTape(g, lines, px, py, m, rnd)'), 'clay lines get the worn tape pass');
+  // Lines keep their ITF size and position: 11 rectangles, each as wide as COURT.lineWidth across.
+  const lines = clayTapeLines();
+  assert.equal(lines.length, 11, '4 sidelines, centre line, 2 baselines, 2 service lines, 2 centre marks');
+  assert.ok(lines.every((l) => Math.abs(l.w - 0.06) < 1e-9 || Math.abs(l.d - 0.06) < 1e-9), 'every line is 6 cm wide across');
+  // Worn tape: paint erased so the clay shows through, dust veil, ridges and cracks drawn over it.
+  const tape = readFileSync('src/render/clayLines.ts', 'utf8');
+  for (const part of ['destination-out', 'source-over', 'wearClayTape']) assert.ok(tape.includes(part), `worn tape: ${part}`);
+  // Dust on bounce (clay): a plume of pale orange dust, a low skirt and heavier grains from the same spawnBounce.
+  const fx = readFileSync('src/render/effects.ts', 'utf8');
+  const clayFx = fx.slice(fx.indexOf("if (surface === 'clay') {", fx.indexOf('const spawnBounce')));
+  assert.ok(clayFx.includes('const plume = Math.round(14 + 12 * k)'), 'plume particles grow with impact strength');
+  assert.ok(clayFx.includes('const skirt') && clayFx.includes('const grains'), 'skirt and grains too');
+  assert.ok(/r: rnd\(0\.96, 1\.0\), gcol: rnd\(0\.45, 0\.55\), b: rnd\(0\.24, 0\.32\)/.test(clayFx), 'dust is pale orange, lighter than the clay');
+  assert.ok(clayFx.indexOf('emit(') < clayFx.indexOf('if (marksOn) mark'), 'dust is emitted before the mark');
+  // The clay surface comes from nature.ts + the markings overlay only: the bowl and garden add no ground layer.
   const bowl = readFileSync('src/render/clubBowl.ts', 'utf8');
   const med = readFileSync('src/render/mediterranean.ts', 'utf8');
   assert.ok(!/ground/i.test(bowl) && !/ground/i.test(med), 'no ground plane added by the stands or the garden');

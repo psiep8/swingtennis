@@ -487,6 +487,40 @@ Metodo: stesse condizioni delle Tappe 1–3 — Edge headless (`--headless=new`,
 - **Limiti**: misure solo su questo PC (Qualcomm Adreno X1-45, Edge headless 1280×720, vsync a 120); non provato su telefono vero né con altre GPU. Il colore del campo hard e indoor non è stato toccato; per la terra non sono cambiate né la sabbia né le tinte.
 - **File toccati**: nuovi `src/render/clubBowl.ts`, `src/render/mediterranean.ts`, `tests/terra.test.ts`; modificati `src/render/venues/{clay,types}.ts`, `src/render/{bowl,bowlPlan,stands,pines,backdrop,sky}.ts`, `tests/{venue,pines,sky}.test.ts`, `docs/{REALISMO-TAPPE,REALISMO-ASSET}.md`, `assets/CREDITS.md`, `docs/screenshots/realismo/terra/**`.
 
+## Terra completa: colore arancio-rosso, righe consumate, polvere al rimbalzo (26/12, foto 03–08)
+
+**Cosa è cambiato**
+
+- **Colore arancio-rosso** (`src/render/nature.ts`): la sabbia rossa Red Sand resta la stessa foto (nessun asset nuovo), ma le tinte sono rifatte. Prima la terra in gioco era rosa-mattone spento, con verde a 0,55–0,58 e blu a 0,38–0,43 del rosso; ora è arancio-rosso di mattone tritato, con verde a 0,41–0,44 e blu a 0,22–0,27. Tinte lineari sul materiale: campo giocabile `(2.9, 0.64, 0.055)` (era `(1.55, 0.92, 0.86)`), contorno `(2.15, 0.48, 0.055)` (era `(1.25, 0.78, 0.74)`), terreno esterno `(1.15, 0.28, 0.045)` (era `(0.72, 0.46, 0.44)`). Valori scelti guardando le schermate e misurando i pixel, non a occhio: la sabbia di partenza è un marrone spento (128, 90, 70), quindi serve alzare il rosso e tagliare il blu a pochi punti percentuali. Le zolle 3D (560) sono diventate più piccole (1,8–5,8 cm) e rosso-marroni scuri (`(0.36, 0.11, 0.045)`): prima erano sassolini beige chiari che sembravano ghiaia.
+- **Righe consumate** (`src/render/clayLines.ts`, nuovo; `src/render/court.ts`): le 11 righe restano alle misure ITF di sempre (stesse posizioni e 6 cm di larghezza, elenco in `clayTapeLines()`), ma dopo averle dipinte il nuovo `wearClayTape()` le consuma: pezzi di pittura cancellati con `destination-out` (così sotto si vede la terra fotografata, non un colore piatto), giunzioni di fondo e servizio più consumate, bordi mangiati, fori puntiformi, crepe sottili, velo di polvere color terra (rgba 214,104,52), polvere chiara sui bordi, solco scuro e cresta chiara di terra spinta ai due lati, briciole scure e chiare sparse vicino al nastro. La pittura di base è color `#f3ead9` al 94% di opacità.
+- **Polvere al rimbalzo** (`src/render/effects.ts`): prima a ogni rimbalzo uscivano 12–20 nuvolette rosse sparse (quasi invisibili). Ora, come in foto 05, dal punto di contatto sale una **colonna stretta di polvere arancio chiaro**: 17–27 sbuffi che partono da un anellino di 8 cm e salgono dritti (1,0–3,0 m/s per forza del colpo) allargandosi piano, più 4–7 sbuffi bassi che si allargano sul terreno e 4–8 granelli più pesanti che salgono e ricadono. Colore polvere più chiaro della terra (arancio pesca, `r 0.96–1.0, g 0.45–0.55, b 0.24–0.32`); rifatti anche il colore della polvere di scivolata e dei segni sul campo. Il pool delle particelle sale da 120 a 160 posti. Nessuna modifica a `main.ts`: lo stesso `fx.update` a ogni rimbalzo accende la polvere.
+- **Test** (`tests/terra.test.ts`): il test del colore ora controlla le nuove tinte arancio-rosso (rosso > verde > blu, campo più chiaro del contorno, contorno più chiaro dell'esterno), le zolle scure, le 11 righe ITF, il passaggio di usura e la colonna di polvere; restano i controlli che catino e giardino non aggiungono superfici a terra. Hard e indoor non sono stati toccati.
+
+**Colore misurato** (media RGB dei pixel della terra nelle schermate 1280×720, qualità alta; tra parentesi verde/rosso e blu/rosso):
+
+| Zona | Prima | Dopo | Foto vere |
+| --- | --- | --- | --- |
+| Vicina, campo davanti al giocatore | 175, 95, 67 (0,55 · 0,38) | 217, 89, 48 (0,41 · 0,22) | 07: 215, 99, 37 (0,46 · 0,17) · 03: 179, 89, 41 (0,50 · 0,23) |
+| TV bassa, campo | 178, 103, 77 (0,58 · 0,43) | 219, 97, 59 (0,44 · 0,27) | 05: 186, 83, 32 (0,45 · 0,17) · 08: 220, 73, 21 (0,33 · 0,10) |
+| Lontana, campo | 178, 102, 74 (0,57 · 0,42) | 219, 95, 54 (0,43 · 0,25) | — |
+| TV alta, campo | 114, 63, 47 (0,55 · 0,41) | 149, 57, 35 (0,38 · 0,24) | — |
+
+**Misure** (`tools/measure.mjs`, qualità alta, vista Lontana, 1280×720, 2 serie per giro; «prima» = commit `54bad92` in un worktree separato sul server 5174, «dopo» = codice attuale sul 5173, giri alternati prima/dopo nello stesso momento; 0 errori di pagina):
+
+| Terra | Giro | fps (serie) | CPU ms (serie) | Chiamate | Triangoli | Texture | Geometrie | Programmi | Heap MB | Scaricati MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Prima | 1 | 82,5 · 92,4 | 2,57 · 2,87 | 139 | 921 236 | 147 | 95 | 109 | 79,0 | 26,66 |
+| Dopo | 1 | 80,2 · 78,5 | 3,29 · 4,09 | 139 | 921 316 | 147 | 95 | 109 | 87,3 | 25,14 (lettura in cache) |
+| Prima | 2 | 94,5 · 95,2 | 2,20 · 2,96 | 139 | 921 236 | 147 | 95 | 109 | 89,5 | 26,66 |
+| Dopo | 2 | 92,4 · 87,8 | 2,60 · 2,89 | 139 | 921 316 | 147 | 95 | 109 | 81,2 | 26,66 |
+
+- **Cosa dicono i numeri**: chiamate, texture, geometrie e programmi sono identici. I triangoli salgono di 80: sono i 40 posti in più nel pool delle particelle (160 invece di 120, 2 triangoli l'uno), non geometria della scena. Nessun asset nuovo: scaricati identici (26,66 MB; il 25,14 del primo giro «dopo» è una lettura con file in cache). fps e CPU ballano su questo PC tra 78 e 95 in tutti e quattro i giri (la stessa vecchia pagina, misurata da sola stamattina, dava 113): il dopo sta nella stessa fascia, 0–8% sotto a seconda del giro, dentro il rumore; nessun gruppo nuovo pesa sulle prestazioni.
+- **Schermate** in `docs/screenshots/realismo/terra-completa/`: `prima|dopo-tv-alta.png`, `prima|dopo-lontana.png`, `prima|dopo-vicina.png`, `prima|dopo-tv-bassa.png`; due primi piani con telecamera fissa (fov 30°): `prima|dopo-righe.png` (angolo di fondo e laterale sinistra, 0,55 m da terra) e `prima|dopo-polvere.png` (rimbalzo a 3,5 m, 0,42 m da terra, polvere accesa con lo stesso ingresso che `main.ts` passa a `fx.update` al rimbalzo e poi 22 passi da 1/60 s); `confronto-07-colore.jpg` (dopo-vicina con la foto 07), `confronto-06-righe.jpg` (dopo-righe con la foto 06), `confronto-05-polvere.jpg` (dopo-polvere con la foto 05).
+- **Cosa si vede**: la terra ora è arancio-rosso acceso in tutte le viste, con le zolle scure sparse; in Vicina il campo è quasi dello stesso tono della foto 07. Da vicino la riga non è più un nastro bianco pulito: ha macchie chiare di polvere, pezzi cancellati, bordi mangiati, solco scuro e cresta chiara ai lati. Al rimbalzo si alza una colonna di polvere arancio chiaro alta circa mezzo metro, con uno sbuffo basso alla base.
+- **Cosa resta lontano dalle foto**: la grana della terra è la foto Red Sand tinta, non una foto di mattone tritato (più fine e uniforme); le crepe delle righe sono dipinte, non vere fessure; i primi piani delle righe sono a 30° e mostrano il dettaglio del canvas 4096 px (1 px ≈ 1 cm); la polvere è fatta di sbuffi morbidi (billboard tondi), non di granelli fini come lo spruzzo della foto 05; le righe si vedono ancora bene da tutte le telecamere di gioco.
+- **Limiti**: misure solo su questo PC (Qualcomm Adreno X1-45, Edge headless 1280×720, vsync a 120) e con il PC usato in parallèlo (fps 78–95); non provato su telefono vero. La polvere del primo piano è accesa con un rimbalzo simulato via `fx.update` (stesso ingresso del gioco), non ballando una partita vera; la logica che la accende a ogni rimbalzo in `main.ts` non è cambiata.
+- **File toccati**: nuovi `src/render/clayLines.ts`, `docs/screenshots/realismo/terra-completa/**`; modificati `src/render/nature.ts`, `src/render/court.ts`, `src/render/effects.ts`, `tests/terra.test.ts`, `docs/REALISMO-TAPPE.md`, `docs/REALISMO-ASSET.md`.
+
 ## Riferimenti del proprietario e fonti asset (26/12)
 
 - **22 foto di riferimento** fornite dal proprietario (le ultime due della terra il 26/12), divise per tipo di campo in `docs/screenshots/realismo/riferimenti/proprietario-26-12/` (`terra` 8, `erba` 7, `indoor` 3, `hard` 4), con descrizioni e cosa prendere in `INDICE.md`. Sono solo riferimento interno: niente marchi né nomi di tornei copiati; il colore del campo indoor e hard resta quello attuale.
@@ -495,7 +529,8 @@ Metodo: stesse condizioni delle Tappe 1–3 — Edge headless (`--headless=new`,
 - **Cielo e luce dei venue all'aperto** (26/12): fatto — vedi la sezione qui sopra.
 - **Pubblico negli spalti** (26/12): fatto — atlante da 13 scansioni, 50 celle, più posti e più cartoncini; vedi la sezione qui sopra.
 - **Fusione della terra** (26/12): fatta — catino verde pieno di pubblico (foto 01) con pini, cipressi, palme e oleandri dietro e attorno (foto 02), colore del campo invariato; vedi la sezione «Terra: spalti verdi e giardino mediterraneo» qui sopra.
+- **Terra completa** (26/12): fatta — terra arancio-rosso come le foto 03–04 e 07–08, righe consumate (06–08), polvere a colonna al rimbalzo (05); misure, schermate e confronti nella sezione «Terra completa» qui sopra.
 
 ## Prossime tappe
 
-- Terra, il resto delle foto 03–08: terra arancio-rossa da «Cracked Red Ground» con prova a confronto, righe consumate, polvere al rimbalzo. Poi Tappa 5 (suoni veri), vento e condizioni, gli altri circoli, la versione leggera (`DOCUMENTO-REALTA.md` § 13).
+- Tappa 5 (suoni veri), vento e condizioni, gli altri circoli, la versione leggera (`DOCUMENTO-REALTA.md` § 13). Per la terra restano solo rifiniture: eventuale terra da «Cracked Red Ground» (foto 03–04) e spruzzo di polvere più fine della colonna a sbuffi.

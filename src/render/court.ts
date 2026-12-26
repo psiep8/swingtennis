@@ -8,6 +8,7 @@ import { COURT, courtWorld } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { createNet, type NetView } from './net.ts';
 import { tarpLine } from './tarps.ts';
+import { clayTapeLines, wearClayTape } from './clayLines.ts';
 
 const TEXTURE_W = 4096; // pixels along the court; same pixels per metre across it (A6: run-off per venue)
 
@@ -229,9 +230,7 @@ export function drawMarkings(surface: 'clay' | 'grass'): HTMLCanvasElement {
   const py = (z: number) => (z + worldD / 2) * m;
   const rnd = seeded(surface === 'clay' ? 7719 : 8831);
   const half = COURT.length / 2;
-  const sw = COURT.singlesWidth / 2;
   const dw = COURT.doublesWidth / 2;
-  const sl = COURT.serviceLine;
 
   if (surface === 'grass') {
     // Mown stripes across the whole lawn (16 bands along z), roughly 2.3 m each.
@@ -416,23 +415,14 @@ export function drawMarkings(surface: 'clay' | 'grass'): HTMLCanvasElement {
     }
   }
 
-  // White lines, centred on their nominal position.
-  g.fillStyle = surface === 'clay' ? '#f7efe3' : '#f5f7f2';
-  const W = COURT.lineWidth;
-  const line = (x: number, z: number, w: number, d: number) => {
-    g.fillRect(px(x - w / 2), py(z - d / 2), w * m, d * m);
-  };
-  line(-half, 0, W, COURT.doublesWidth + W); // baselines
-  line(half, 0, W, COURT.doublesWidth + W);
-  line(0, -sw, COURT.length + W, W); // singles sidelines
-  line(0, sw, COURT.length + W, W);
-  line(0, -dw, COURT.length + W, W); // doubles sidelines
-  line(0, dw, COURT.length + W, W);
-  line(-sl, 0, W, COURT.singlesWidth + W); // service lines
-  line(sl, 0, W, COURT.singlesWidth + W);
-  line(0, 0, 2 * sl, W); // centre service line
-  line(-half + COURT.centreMark / 2, 0, COURT.centreMark, W); // centre marks
-  line(half - COURT.centreMark / 2, 0, COURT.centreMark, W);
+  // White lines, centred on their nominal position. On clay the tape is then worn down (clayLines.ts): broken paint,
+  // dust, cracks and little clay ridges along the edges, as in the owner's photos 06-08.
+  const lines = clayTapeLines();
+  g.fillStyle = surface === 'clay' ? '#f3ead9' : '#f5f7f2';
+  g.globalAlpha = surface === 'clay' ? 0.94 : 1;
+  for (const ln of lines) g.fillRect(px(ln.x - ln.w / 2), py(ln.z - ln.d / 2), ln.w * m, ln.d * m);
+  g.globalAlpha = 1;
+  if (surface === 'clay') wearClayTape(g, lines, px, py, m, rnd);
   return canvas;
 }
 
