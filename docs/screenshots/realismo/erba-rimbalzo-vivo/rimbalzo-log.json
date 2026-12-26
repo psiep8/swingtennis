@@ -1,0 +1,241 @@
+{
+ "url": "http://127.0.0.1:4173/?superficie=grass&vista=pov&qualita=media&avvio=1&set=1",
+ "mode": "bounce",
+ "startedAt": "2026-12-26T20:37:46.890Z",
+ "events": [
+  "16.5s servizio a serveT=0.8 (palla 0,0,0,0,0,0, servizio n.1, replay=false)",
+  "18.5s rimbalzo  x=-8.2 z=-2.95 pz=-2.92 rallyHits=1 k=0.66 -> servizio",
+  "18.7s colpo a x=-10.711 y=0.589 z=-3.031 pz=-2.92 zv=-3.03 (tEntry -0.037, bounces 1, serve false)",
+  "18.8s restituita (scambio, colpi 2)",
+  "19.8s rimbalzo  x=-8.86 z=2.16 pz=0.75 rallyHits=3 k=0.6 -> ok",
+  "19.8s armato rimbalzo 1 a x=-8.86 z=2.16 (foto a ~0,3 s)",
+  "19.9s colpo a x=-10.779 y=0.428 z=2.454 pz=1.48 zv=2.45 (tEntry -0.031, bounces 1, serve false)",
+  "20.1s restituita (scambio, colpi 4)",
+  "20.3s FOTO rimbalzo 1: x=-8.86 z=2.16 k=0.6 rallyHits=3 pz=0.75 | 184ms 9(8f,1t)",
+  "21.5s punto 1: 0,0,0,0,1,0 (dead, replay=true)",
+  "24.1s servizio a serveT=0.821 (palla 0,0,0,0,1,0, servizio n.1, replay=true)",
+  "26.3s rimbalzo  x=-10.13 z=-3.48 pz=-4.08 rallyHits=1 k=0.75 -> servizio",
+  "26.3s colpo a x=-11.378 y=0.452 z=-3.85 pz=-4.08 zv=-3.89 (tEntry 0.010, bounces 1, serve false)",
+  "26.4s restituita (scambio, colpi 2)",
+  "27.6s punto 2: 0,0,0,0,2,0 (dead, replay=true)",
+  "30.0s servizio a serveT=0.783 (palla 0,0,0,0,2,0, servizio n.1, replay=true)",
+  "32.2s rimbalzo  x=-8.73 z=3.99 pz=5.16 rallyHits=1 k=0.71 -> servizio",
+  "32.3s colpo a x=-10.882 y=0.629 z=4.754 pz=5.16 zv=4.75 (tEntry -0.028, bounces 1, serve false)",
+  "32.4s restituita (scambio, colpi 2)",
+  "33.8s punto 3: 0,0,0,0,3,0 (dead, replay=true)",
+  "36.3s servizio a serveT=0.787 (palla 0,0,0,0,3,0, servizio n.1, replay=true)",
+  "38.4s rimbalzo  x=-10.02 z=2.81 pz=2.77 rallyHits=1 k=0.7 -> servizio",
+  "38.4s colpo a x=-10.706 y=0.233 z=2.822 pz=2.77 zv=2.82 (tEntry -0.037, bounces 1, serve false)",
+  "38.5s restituita (scambio, colpi 2)",
+  "39.6s rimbalzo  x=-10.2 z=-3.5 pz=-1.77 rallyHits=3 k=0.66 -> ok",
+  "39.6s armato rimbalzo 2 a x=-10.2 z=-3.5 (foto a ~0,3 s)",
+  "40.1s FOTO rimbalzo 2: x=-10.2 z=-3.5 k=0.66 rallyHits=3 pz=-1.77 | 176ms 9(8f,1t)",
+  "40.1s punto 4: 0,0,0,0,3,1 (dead, replay=true)",
+  "42.5s servizio a serveT=0.817 (palla 0,0,0,0,3,1, servizio n.1, replay=true)",
+  "44.6s rimbalzo  x=-10.29 z=-4.11 pz=-4.12 rallyHits=1 k=0.71 -> servizio",
+  "44.6s colpo a x=-11.069 y=0.271 z=-4.118 pz=-4.12 zv=-4.12 (tEntry -0.013, bounces 1, serve false)",
+  "44.7s restituita (scambio, colpi 2)",
+  "45.8s colpo a x=-10.81 y=0.056 z=-3.814 pz=-4.12 zv=-3.81 (tEntry -0.022, bounces 0, serve false)",
+  "45.9s restituita (scambio, colpi 4)",
+  "46.0s rimbalzo  x=-10.89 z=-3.83 pz=-4.12 rallyHits=4 k=0.6 -> dietro",
+  "47.0s rimbalzo  x=-10.66 z=2.11 pz=-0.21 rallyHits=5 k=0.7 -> ok",
+  "47.0s armato rimbalzo 3 a x=-10.66 z=2.11 (foto a ~0,3 s)",
+  "47.5s FOTO rimbalzo 3: x=-10.66 z=2.11 k=0.7 rallyHits=5 pz=-0.21 | 167ms 9(8f,1t)",
+  "47.6s punto 5: 0,0,0,0,3,2 (dead, replay=true)",
+  "49.8s servizio a serveT=0.796 (palla 0,0,0,0,3,2, servizio n.1, replay=true)",
+  "51.6s rimbalzo  x=-5.42 z=3.31 pz=2.6 rallyHits=1 k=0.6 -> servizio",
+  "51.9s colpo a x=-10.613 y=0.613 z=3.759 pz=3.83 zv=3.76 (tEntry -0.044, bounces 1, serve false)",
+  "52.0s restituita (scambio, colpi 2)",
+  "53.2s rimbalzo  x=-10.57 z=-2.99 pz=-0.67 rallyHits=3 k=0.63 -> ok",
+  "53.2s armato rimbalzo 4 a x=-10.57 z=-2.99 (foto a ~0,3 s)",
+  "53.7s FOTO rimbalzo 4: x=-10.57 z=-2.99 k=0.63 rallyHits=3 pz=-0.67 | 180ms 9(8f,1t)",
+  "53.7s punto 6: 0,0,0,0,3,3 (dead, replay=true)",
+  "56.0s servizio a serveT=0.812 (palla 0,0,0,0,3,3, servizio n.1, replay=true)",
+  "58.0s rimbalzo  x=-8.1 z=2.64 pz=3.7 rallyHits=1 k=0.67 -> servizio",
+  "58.2s colpo a x=-11.021 y=0.666 z=3.363 pz=3.7 zv=3.36 (tEntry -0.016, bounces 1, serve false)",
+  "58.3s restituita (scambio, colpi 2)",
+  "59.4s punto 7: 0,0,0,0,4,3 (dead, replay=true)",
+  "61.9s servizio a serveT=0.808 (palla 0,0,0,0,4,3, servizio n.1, replay=true)",
+  "63.9s rimbalzo  x=-7.85 z=-2.99 pz=-4.28 rallyHits=1 k=0.67 -> servizio",
+  "64.1s colpo a x=-10.896 y=0.697 z=-3.909 pz=-4.28 zv=-3.91 (tEntry -0.026, bounces 1, serve false)",
+  "64.2s restituita (scambio, colpi 2)",
+  "65.3s punto 8: 0,0,1,0,0,0 (dead, replay=true)",
+  "69.7s rimbalzo  x=-3.47 z=2.74 pz=1.3 rallyHits=0 k=0.75 -> servizio",
+  "70.5s punto 9: 0,0,1,0,0,1 (dead, replay=true)",
+  "74.4s rimbalzo  x=-2.9 z=-2.35 pz=-1.3 rallyHits=0 k=0.75 -> servizio",
+  "75.3s punto 10: 0,0,1,0,0,2 (dead, replay=true)",
+  "79.3s rimbalzo  x=-5.32 z=0.89 pz=1.65 rallyHits=0 k=0.8 -> servizio",
+  "79.9s colpo a x=-10.928 y=1.149 z=1.709 pz=1.65 zv=1.71 (tEntry -0.036, bounces 1, serve false)",
+  "80.0s restituita (scambio, colpi 1)",
+  "82.4s punto 11: 0,0,1,0,1,2 (dead, replay=true)",
+  "86.3s rimbalzo  x=-4.63 z=-2.58 pz=-1.3 rallyHits=0 k=0.76 -> servizio",
+  "87.2s punto 12: 0,0,1,0,1,3 (dead, replay=true)",
+  "91.2s rimbalzo  x=-4.93 z=1.27 pz=2.35 rallyHits=0 k=0.77 -> servizio",
+  "91.7s colpo a x=-10.947 y=1.03 z=2.175 pz=2.35 zv=2.17 (tEntry -0.032, bounces 1, serve false)",
+  "91.8s restituita (scambio, colpi 1)",
+  "93.9s rimbalzo  x=-10.74 z=-3.66 pz=-3.75 rallyHits=2 k=0.83 -> ok",
+  "93.9s armato rimbalzo 5 a x=-10.74 z=-3.66 (foto a ~0,3 s)",
+  "93.9s colpo a x=-10.796 y=0.056 z=-3.67 pz=-3.75 zv=-3.67 (tEntry -0.036, bounces 1, serve false)",
+  "94.0s restituita (scambio, colpi 3)",
+  "94.5s FOTO rimbalzo 5: x=-10.74 z=-3.66 k=0.83 rallyHits=2 pz=-3.75 | 176ms 8(7f,1t)",
+  "96.4s punto 13: 0,0,1,0,2,3 (dead, replay=true)",
+  "100.4s rimbalzo  x=-4.43 z=-1.35 pz=-1.3 rallyHits=0 k=0.78 -> servizio",
+  "101.3s punto 14: 0,0,1,1,0,0 (dead, replay=true)"
+ ],
+ "shots": [],
+ "bounces": [
+  {
+   "n": 1,
+   "bounceId": 3,
+   "x": -8.86,
+   "z": 2.16,
+   "k": 0.6,
+   "phase": "rally",
+   "lastHitBy": 1,
+   "rallyHits": 3,
+   "ptsFinished": 0,
+   "pz": 0.75,
+   "px": -12.35,
+   "armedAt": 1798317470400,
+   "shots": [
+    {
+     "name": "rimbalzo-1.png",
+     "ok": true,
+     "msAfterArm": 184,
+     "particles": {
+      "live": 9,
+      "blades": 8,
+      "specks": 1
+     }
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "bounceId": 13,
+   "x": -10.2,
+   "z": -3.5,
+   "k": 0.66,
+   "phase": "rally",
+   "lastHitBy": 1,
+   "rallyHits": 3,
+   "ptsFinished": 3,
+   "pz": -1.77,
+   "px": -12.35,
+   "armedAt": 1798317490256,
+   "shots": [
+    {
+     "name": "rimbalzo-2.png",
+     "ok": true,
+     "msAfterArm": 176,
+     "particles": {
+      "live": 9,
+      "blades": 8,
+      "specks": 1
+     }
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "bounceId": 17,
+   "x": -10.66,
+   "z": 2.11,
+   "k": 0.7,
+   "phase": "rally",
+   "lastHitBy": 1,
+   "rallyHits": 5,
+   "ptsFinished": 4,
+   "pz": -0.21,
+   "px": -12.35,
+   "armedAt": 1798317497596,
+   "shots": [
+    {
+     "name": "rimbalzo-3.png",
+     "ok": true,
+     "msAfterArm": 167,
+     "particles": {
+      "live": 9,
+      "blades": 8,
+      "specks": 1
+     }
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "bounceId": 20,
+   "x": -10.57,
+   "z": -2.99,
+   "k": 0.63,
+   "phase": "rally",
+   "lastHitBy": 1,
+   "rallyHits": 3,
+   "ptsFinished": 5,
+   "pz": -0.67,
+   "px": -12.35,
+   "armedAt": 1798317503805,
+   "shots": [
+    {
+     "name": "rimbalzo-4.png",
+     "ok": true,
+     "msAfterArm": 180,
+     "particles": {
+      "live": 9,
+      "blades": 8,
+      "specks": 1
+     }
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "bounceId": 38,
+   "x": -10.74,
+   "z": -3.66,
+   "k": 0.83,
+   "phase": "rally",
+   "lastHitBy": 1,
+   "rallyHits": 2,
+   "ptsFinished": 12,
+   "pz": -3.75,
+   "px": -12.35,
+   "armedAt": 1798317544563,
+   "shots": [
+    {
+     "name": "rimbalzo-5.png",
+     "ok": true,
+     "msAfterArm": 176,
+     "particles": {
+      "live": 8,
+      "blades": 7,
+      "specks": 1
+     }
+    }
+   ]
+  }
+ ],
+ "final": {
+  "sets": [
+   0,
+   0
+  ],
+  "games": [
+   1,
+   1
+  ],
+  "pts": [
+   0,
+   0
+  ],
+  "winner": null,
+  "phase": "serve"
+ },
+ "seconds": 240,
+ "ptsFinished": 14,
+ "swings": 21,
+ "returns": 13,
+ "maxRallyHits": 5,
+ "bouncesSeen": 42,
+ "errors": []
+}
