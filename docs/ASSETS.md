@@ -7,7 +7,7 @@ Le dimensioni sono quelle reali dopo la normalizzazione. I file grossi sono stat
 
 | Cosa | File | Come si cambia |
 | --- | --- | --- |
-| Pallina | `balls/ball-sf-cecile.glb` (Sketchfab, 11.430 triangoli, feltro giallo-verde) | `?palla=grab3d`, `mint67`, `3dassets`, `sf-arman` (25k), `sf-tentrox`, `sf-simple` |
+| Pallina | `balls/ball-sf-artel.glb` (Sketchfab ARTEL_3D_STUDIO, 49.962 triangoli, feltro con cucitura, 497 KB; **predefinita dal 27/12**, ruota con lo spin) | `?palla=sf-artel`, `sf-arman`, `sf-tentrox`, `sf-simple`, `grab3d`, `mint67`, `3dassets` (`sf-cecile` tolta il 27/12: file non più caricabile) |
 | Racchetta giocatore | `rackets/racket-sf-yanez.glb` (Sketchfab, 16.294 triangoli, blu/bianca/nera; il telaio prende il colore scelto nel creatore) | `?racchetta=<id>` |
 | Racchetta avversaria | `rackets/racket-sf-rhcreations.glb` (Sketchfab, 2.881 triangoli, bianca) | `?avversaria=<id>` |
 | Rete | **In codice** `src/render/net.ts` (23/12): griglia di corde spesse 1,5 cm, nastro bianco da 5,5 cm, pali e tirante; si flette quando arriva la pallina | vedi sotto, "Rete in codice"; `net/net-3dassets.glb`, `net/net-mint.glb` e `arena/arena-net.glb` non vengono più caricati |

@@ -5,8 +5,11 @@ import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
 import { BALL_RADIUS } from '../sim/ball.ts';
 import { RENDER } from '../config.ts';
+import { identityQ, stepQuat, visualSpin, type V3 } from './ballSpin.ts';
 
-export type BallView = { update(x: number, y: number, z: number): void };
+// (x, y, z) position; `spin` = true angular velocity w from the sim (rad/s) and `dt` the seconds to turn for:
+// the ball rolls on screen at SPIN_VISUAL_SCALE of the true spin about the same axis (see ballSpin.ts).
+export type BallView = { update(x: number, y: number, z: number, spin?: V3, dt?: number): void };
 
 function feltTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -100,9 +103,14 @@ export async function createBallView(scene: THREE.Scene, url?: string, radius: n
   blob.renderOrder = 1;
   scene.add(blob);
 
+  let q = identityQ();
   return {
-    update(x, y, z) {
+    update(x, y, z, spin, dt) {
       ball.position.set(x, y, z);
+      if (spin && dt && dt > 0) {
+        q = stepQuat(q, visualSpin(spin), dt);
+        ball.quaternion.set(q.x, q.y, q.z, q.w);
+      }
       blob.position.set(x, 0.012, z);
       const h = Math.max(0, y - BALL_RADIUS);
       const k = 1 + h * 0.12;

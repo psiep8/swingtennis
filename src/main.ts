@@ -29,6 +29,7 @@ import { dressCourtside } from './render/courtside.ts';
 import { dressFloorDetail } from './render/floorDetail.ts';
 import { chairFor } from './render/courtsideKit.ts';
 import { createEffects } from './render/effects.ts';
+import { createFeltFx } from './render/felt.ts';
 import {
   applyCamera,
   applyReplayCamera,
@@ -90,6 +91,7 @@ const netView = courtView.net; // net, tape and posts: they bend when the ball h
 stage.scene.add(court);
 applyVenue(stage, court, surface);
 const fx = createEffects(stage.scene, surface);
+const felt = createFeltFx(stage.scene); // felt fibres at the racket contact, shown in the slow-motion replays
 const contactShadows = createContactShadows(stage.scene); // G6: soft contact shadow under both players
 // F4: ground mark of the aimed target, shown while charging a shot on Easy and Normal (not on Hard).
 const aimMark = new THREE.Mesh(
@@ -104,16 +106,17 @@ stage.scene.add(aimMark);
 const audio = createGameAudio(base, surface);
 // Imported rackets and ball (see assets/CREDITS.md); pick others with ?racchetta=<id>&avversaria=<id>&palla=<id>&sedia=sketchfab.
 // Defaults chosen from the preview: player sf-yanez (real GLB, its frame takes the colour chosen in the creator),
-// opponent sf-rhcreations, ball sf-cecile.
+// opponent sf-rhcreations, ball sf-artel (real felt ball, 27/12).
 const racketFor = (id: string | null, color: number, fallback: string): { racket: number; racketUrl: string } => {
   // A1: always a real racket GLB (no racket drawn by code); an unknown id falls back to the real default.
   const model = RACKETS.find((r) => r.id === id) ?? RACKETS.find((r) => r.id === fallback) ?? RACKETS[0]!;
   return { racket: color, racketUrl: `${base}models/rackets/${model.file}` };
 };
+// 27/12: default ball = sf-artel (ARTEL_3D_STUDIO, real felt with sewn seam); sf-cecile removed (its file no longer loaded).
 const ballModel = {
   mint67: 'ball-mint67.glb', grab3d: 'ball-grab3d.glb', '3dassets': 'ball-3dassets.glb',
-  'sf-tentrox': 'ball-sf-tentrox.glb', 'sf-cecile': 'ball-sf-cecile.glb', 'sf-simple': 'ball-sf-simple.glb', 'sf-arman': 'ball-sf-arman.glb',
-}[query.get('palla') ?? ''] ?? 'ball-sf-cecile.glb';
+  'sf-tentrox': 'ball-sf-tentrox.glb', 'sf-simple': 'ball-sf-simple.glb', 'sf-arman': 'ball-sf-arman.glb', 'sf-artel': 'ball-sf-artel.glb',
+}[query.get('palla') ?? ''] ?? 'ball-sf-artel.glb';
 // Umpire chair: each venue has its own (courtsideKit.ts); ?sedia=sketchfab|mint forces a model.
 const chair = chairFor(surface, query.get('sedia'));
 // Each surface has its own venue (stands around the court, floodlights, scoreboard), from Sketchfab CC BY 4.0 models.
@@ -199,19 +202,24 @@ type Rec = {
   px: number; pz: number; az: number; ax: number; pSw: number; aSw: number; pSv: number; aSv: number; hitBy: number; inPlay: number; t: number;
   pStroke: StrokeName; aStroke: StrokeName;
   npId: number; npKind: NetPing['kind'] | ''; npZ: number; npY: number; npSide: number; npSpeed: number; // net contact (for the replay)
+  bwx: number; bwy: number; bwz: number; // ball spin w (rad/s) for the visible rotation
+  hitN: number; // racket hits so far: a jump means a racket met the ball (felt burst in the replay)
 };
 const hist: Rec[] = Array.from({ length: REC_N }, () => ({
   bx: 0, by: 0, bz: 0, bvx: 0, bvy: 0, bvz: 0, px: PLAYER.x, pz: 0, az: 0, ax: AI_X, pSw: -1, aSw: -1, pSv: -1, aSv: -1, hitBy: -1, inPlay: 0, t: 0,
   pStroke: 'forehand', aStroke: 'forehand',
   npId: 0, npKind: '', npZ: 0, npY: 0, npSide: 1, npSpeed: 0,
+  bwx: 0, bwy: 0, bwz: 0, hitN: 0,
 }));
 let histN = 0;
+let liveHits = 0; // racket hits of the whole match (never reset; recorded as r.hitN)
 const recordStep = (): void => {
   const r = hist[histN % REC_N];
   const b = match.ball;
   const serving = match.phase === 'serve';
   r.bx = b.p.x; r.by = b.p.y; r.bz = b.p.z;
   r.bvx = b.v.x; r.bvy = b.v.y; r.bvz = b.v.z;
+  r.bwx = b.w.x; r.bwy = b.w.y; r.bwz = b.w.z; r.hitN = liveHits;
   r.px = match.playerX;
   r.pz = match.playerZ;
   r.az = match.ai.z;
@@ -264,6 +272,7 @@ let replay: ReplayState | null = null;
 let replayShotIdx = 0;
 let lastLiveNet = 0; // last net contact already played live (match.netPing.id)
 let lastReplayNet = 0; // last net contact already played in the slow-motion replay
+let lastReplayHit = 0; // last racket hit (r.hitN) already shown with its felt burst in the replay
 function startReplay(shot?: ReplayShot): void {
   if (histN < 30) return;
   const to = histN;
@@ -273,6 +282,7 @@ function startReplay(shot?: ReplayShot): void {
   replayShotIdx++;
   replay = { from, to, cursor: from, shot: s };
   lastReplayNet = from > 0 ? hist[(from - 1) % REC_N]!.npId : 0; // only contacts inside the replay window play
+  lastReplayHit = hist[from % REC_N]!.hitN; // same for the racket hits: only those inside the window burst
   replayShotEl.textContent = REPLAY_LABEL[s];
   replayBanner.classList.add('show');
   replayBtn.classList.add('on');
@@ -556,7 +566,7 @@ if (query.get('avvio') !== '1') menuView.openSetup(startChoices);
 if (import.meta.env.DEV) {
   Object.assign(window, {
     renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, keys,
-    views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView,
+    views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView, felt,
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing; opts: F7 power, calibrated
     // gesture direction (-1 left .. +1 right) and how long ago the peak was).
     swing: (slot: number, shot: SwingType = 'topspin', opts: { power?: number; dir?: number; agoMs?: number } = {}) =>
@@ -721,6 +731,7 @@ stage.renderer.setAnimationLoop(() => {
   for (const e of events) {
     if (e.type === 'hit') {
       rallyHits++;
+      liveHits++;
       const shot = e.serve ? 'serve' : e.by === 0 ? match.swingShot : twoPlayer ? match.aiShot : 'topspin';
       audio.hit(shot, e.label, e.by === 0 || twoPlayer);
       // Tappa 3: light impact shake on the TV camera (it decays by itself in a fraction of a second).
@@ -788,8 +799,16 @@ stage.renderer.setAnimationLoop(() => {
     const rBall = { x: rbxO, y: rby, z: rbz };
     stadiumView?.update(frameDt, rBall); // the front rows watch the recorded ball in replays
     const rPlay = r0.inPlay === 1;
-    ballView.update(rbxO, rby, rbz);
+    // Visible spin: the recorded w, stepped with the slow-motion dt so the seam turns slowly in the replay.
+    const rSpin = { x: L(r0.bwx, r1.bwx), y: L(r0.bwy, r1.bwy), z: L(r0.bwz, r1.bwz) };
+    ballView.update(rbxO, rby, rbz, rSpin, frameDt * REPLAY_SPEED);
     fx.update({ x: rbxO, y: rby, z: rbz, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
+    // A racket just met the ball (r.hitN jumped): a puff of felt fibres leaves the ball along its new direction.
+    if (r0.hitN !== lastReplayHit) {
+      lastReplayHit = r0.hitN;
+      const rvy2 = L(r0.bvy, r1.bvy);
+      felt.burst(rbxO, rby, rbz, rvx, rvy2, rvz, Math.min(1, Math.hypot(rvx, rvy2, rvz) / 34));
+    }
     // Recorded bounce in the slow-motion replay: the same dust and mark at the bounce point.
     if (r0.bvy < -0.6 && rvy > 0.05 && r0.by <= 0.45 && rby <= 0.2) {
       fx.bounce(rbxO, rbz, Math.min(1.5, Math.max(0.35, -r0.bvy / 9)), Math.hypot(rvx, rvz) > 0.4 ? Math.atan2(-rvz, rvx) : 0);
@@ -814,7 +833,7 @@ stage.renderer.setAnimationLoop(() => {
     const bz = pb.p.z + (ball.p.z - pb.p.z) * alpha;
     const bxO = bx + netView.ballOffsetX(by, bz); // the ball presses into the net pocket
     stadiumView?.update(frameDt, { x: bxO, y: by, z: bz });
-    ballView.update(bxO, by, bz);
+    ballView.update(bxO, by, bz, ball.w, frameDt);
     fx.update({ x: bxO, y: by, z: bz, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera });
     // F9: dust at the feet while sliding, then the skid mark along the slide when it ends (both human players).
     const slidingNow = match.auto.slideT > 0;
@@ -934,5 +953,6 @@ stage.renderer.setAnimationLoop(() => {
 
   // Net, tape and posts settle; they move in slow motion during a replay and stay frozen while the TV menu is open.
   if (!menuView.open) netView.update(replay ? frameDt * REPLAY_SPEED : frameDt);
+  felt.update(replay ? frameDt * REPLAY_SPEED : frameDt, stage.renderer.domElement.height);
   post.render();
 });

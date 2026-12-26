@@ -181,10 +181,13 @@ export class TvCamera {
 }
 
 // ---- Slow-motion replay shots ----
-export type ReplayShot = 'venue' | 'court' | 'spalla' | 'gradoni';
-export const REPLAY_SHOTS: ReplayShot[] = ['venue', 'court', 'spalla', 'gradoni'];
+export type ReplayShot = 'venue' | 'contatto' | 'court' | 'spalla' | 'gradoni';
+// 'contatto' (27/12): phantom camera close to the ball (about 1.5 m, 34° lens): shows the seam rolling with the spin
+// and the felt fibres flying off the strings at the racket contact.
+export const REPLAY_SHOTS: ReplayShot[] = ['contatto', 'venue', 'court', 'spalla', 'gradoni'];
 export const REPLAY_LABEL: Record<ReplayShot, string> = {
   venue: 'Venue dall’alto',
+  contatto: 'Primo piano palla',
   court: 'Campo dal lato rete',
   spalla: 'Bassa dietro il giocatore',
   gradoni: 'Dagli spalti',
@@ -194,12 +197,20 @@ export type ReplayOverview = { r: number; y: number; a?: [number, number] }; // 
 
 /** Cinematic camera for a replay frame. `u` goes from 0 (start) to 1 (end) of the replay. */
 export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayShot, at: CameraTarget, u: number, overview?: ReplayOverview): void {
-  const fov = 44;
+  const fov = shot === 'contatto' ? 34 : 44;
   if (camera.fov !== fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
   switch (shot) {
+    case 'contatto': {
+      // Close on the ball, slightly behind and beside it on the +z half: the player, the strings and the felt stay in frame.
+      const bx = Math.max(-10.6, Math.min(10.6, at.ball.x));
+      const by = Math.max(0.25, at.ball.y);
+      camera.position.set(bx + 0.85 + u * 0.15, by + 0.32, at.ball.z + 1.05);
+      camera.lookAt(at.ball.x, at.ball.y + 0.02, at.ball.z);
+      break;
+    }
     case 'venue': {
       // Slow crane/orbit above the stands, showing the whole venue and the court (above flags and roofs).
       const a = overview?.a ? overview.a[0] + u * (overview.a[1] - overview.a[0]) : -2.35 + u * 0.55;

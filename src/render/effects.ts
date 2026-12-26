@@ -417,7 +417,11 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
     for (const p of pts) p.age += dt;
     while (pts.length > 0 && pts[0].age > TRAIL_AGE) pts.shift();
     const last = pts[pts.length - 1];
-    const moving = a.speed > 5 && a.y > 0.12;
+    // The ribbon is a broadcast-scale cue: very close to the ball (the 'contatto' replay close-up) it would read as a
+    // solid white board, so it fades out under ~5 m and is gone within ~2.2 m of the camera (27/12).
+    const camD = Math.hypot(camera.position.x - a.x, camera.position.y - a.y, camera.position.z - a.z);
+    const near = Math.min(1, Math.max(0, (camD - 2.2) / 3));
+    const moving = a.speed > 5 && a.y > 0.12 && near > 0.02;
     if (moving && (!last || Math.hypot(a.x - last.x, a.y - last.y, a.z - last.z) > 0.05)) {
       pts.push({ x: a.x, y: a.y, z: a.z, age: 0 });
       if (pts.length > TRAIL_N) pts.shift();
@@ -436,7 +440,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
         if (l > 1e-6) side.multiplyScalar(1 / l);
         else side.set(0, 0, 0);
         const u = i / (n - 1);
-        const w = 0.055 * u ** 0.8;
+        const w = 0.055 * u ** 0.8 * near;
         const o = i * 6;
         trailPos[o] = p.x + side.x * w;
         trailPos[o + 1] = p.y + side.y * w;
@@ -444,7 +448,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
         trailPos[o + 3] = p.x - side.x * w;
         trailPos[o + 4] = p.y - side.y * w;
         trailPos[o + 5] = p.z - side.z * w;
-        const alpha = 0.75 * u ** 1.5 * Math.min(1, (a.speed - 5) / 8);
+        const alpha = 0.75 * u ** 1.5 * Math.min(1, (a.speed - 5) / 8) * near;
         const c = i * 8;
         for (let k = 0; k < 2; k++) {
           trailCol[c + k * 4] = 1.0;
