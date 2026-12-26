@@ -13,6 +13,10 @@ from PIL import Image
 
 out = sys.argv[4]
 diff, nor, arm = sys.argv[1], sys.argv[2], sys.argv[3]
+# Optional sizes: --diff-side 2048 (default), --map-side 1024 (normal and ARM; default)
+_extra = sys.argv[5:]
+diff_side = int(_extra[_extra.index('--diff-side') + 1]) if '--diff-side' in _extra else 2048
+map_side = int(_extra[_extra.index('--map-side') + 1]) if '--map-side' in _extra else 1024
 
 
 def encode(path, side, quality):
@@ -23,9 +27,9 @@ def encode(path, side, quality):
 
 
 def main():
-    diff_b = encode(diff, 2048, 80)
-    nor_b = encode(nor, 1024, 82)
-    arm_b = encode(arm, 1024, 78)
+    diff_b = encode(diff, diff_side, 80)
+    nor_b = encode(nor, map_side, 82)
+    arm_b = encode(arm, map_side, 78)
     # Piano 2 x 2 m nel piano XZ (y = 0), normale verso l'alto, UV 0..1.
     pos = struct.pack("<12f", -1, 0, 1, 1, 0, 1, -1, 0, -1, 1, 0, -1)
     nrm = struct.pack("<12f", 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0)

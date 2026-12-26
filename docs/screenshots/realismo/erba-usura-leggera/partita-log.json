@@ -1,0 +1,194 @@
+{
+ "url": "http://127.0.0.1:4173/?superficie=grass&tv=alta&qualita=media&avvio=1",
+ "seconds": 640,
+ "ptsFinished": 50,
+ "shots": [
+  {
+   "name": "inizio.png",
+   "target": 0,
+   "wear": 0,
+   "ptsFinished": 0,
+   "sets": [
+    0,
+    0
+   ],
+   "games": [
+    0,
+    0
+   ],
+   "pts": [
+    0,
+    0
+   ],
+   "phase": "serve",
+   "server": 0,
+   "regia": "tv",
+   "mode": "lontana"
+  },
+  {
+   "name": "punti-10.png",
+   "target": 10,
+   "wear": 0.425,
+   "ptsFinished": 17,
+   "sets": [
+    0,
+    0
+   ],
+   "games": [
+    3,
+    0
+   ],
+   "pts": [
+    0,
+    0
+   ],
+   "phase": "serve",
+   "server": 1,
+   "regia": "tv",
+   "mode": "lontana"
+  },
+  {
+   "name": "punti-20.png",
+   "target": 20,
+   "wear": 0.5,
+   "ptsFinished": 20,
+   "sets": [
+    0,
+    0
+   ],
+   "games": [
+    3,
+    0
+   ],
+   "pts": [
+    3,
+    0
+   ],
+   "phase": "serve",
+   "server": 1,
+   "regia": "tv",
+   "mode": "lontana"
+  },
+  {
+   "name": "punti-30.png",
+   "target": 30,
+   "wear": 0.775,
+   "ptsFinished": 31,
+   "sets": [
+    1,
+    0
+   ],
+   "games": [
+    0,
+    0
+   ],
+   "pts": [
+    0,
+    0
+   ],
+   "phase": "serve",
+   "server": 0,
+   "regia": "tv",
+   "mode": "lontana"
+  },
+  {
+   "name": "punti-41.png",
+   "target": 41,
+   "wear": 1,
+   "ptsFinished": 49,
+   "sets": [
+    1,
+    0
+   ],
+   "games": [
+    3,
+    0
+   ],
+   "pts": [
+    1,
+    0
+   ],
+   "phase": "serve",
+   "server": 1,
+   "regia": "tv",
+   "mode": "lontana"
+  }
+ ],
+ "swings": 228,
+ "returns": 181,
+ "maxRally": 42,
+ "final": {
+  "sets": [
+   1,
+   0
+  ],
+  "games": [
+   3,
+   0
+  ],
+  "pts": [
+   2,
+   0
+  ],
+  "phase": "rally",
+  "winner": null
+ },
+ "errors": [],
+ "events": [
+  "26.2s foto inizio.png (usura 0.00, serve, 0,0,0,0,0,0)",
+  "34.3s punto 1: 0,0,0,0,1,0 (dead, replay=true)",
+  "45.8s punto 2: 0,0,0,0,2,0 (dead, replay=true)",
+  "51.8s punto 3: 0,0,0,0,3,0 (dead, replay=true)",
+  "58.3s punto 4: 0,0,0,0,3,1 (dead, replay=true)",
+  "64.2s punto 5: 0,0,1,0,0,0 (dead, replay=true)",
+  "81.6s punto 6: 0,0,1,0,1,0 (dead, replay=true)",
+  "133.8s punto 7: 0,0,1,0,2,0 (dead, replay=true)",
+  "146.8s punto 8: 0,0,1,0,3,0 (dead, replay=true)",
+  "172.4s punto 9: 0,0,2,0,0,0 (dead, replay=true)",
+  "181.1s punto 10: 0,0,2,0,1,0 (dead, replay=true)",
+  "189.4s punto 11: 0,0,2,0,1,1 (dead, replay=true)",
+  "195.3s punto 12: 0,0,2,0,2,1 (dead, replay=true)",
+  "202.6s punto 13: 0,0,2,0,2,2 (dead, replay=true)",
+  "209.7s punto 14: 0,0,2,0,3,2 (dead, replay=true)",
+  "218.0s punto 15: 0,0,2,0,3,3 (dead, replay=true)",
+  "223.9s punto 16: 0,0,2,0,4,3 (dead, replay=true)",
+  "230.9s punto 17: 0,0,3,0,0,0 (dead, replay=true)",
+  "233.8s foto punti-10.png (usura 0.42, serve, 0,0,3,0,0,0)",
+  "258.3s punto 18: 0,0,3,0,1,0 (dead, replay=true)",
+  "303.4s punto 19: 0,0,3,0,2,0 (dead, replay=true)",
+  "319.6s punto 20: 0,0,3,0,3,0 (dead, replay=true)",
+  "322.0s foto punti-20.png (usura 0.50, serve, 0,0,3,0,3,0)",
+  "331.2s punto 21: 0,0,4,0,0,0 (dead, replay=true)",
+  "337.5s punto 22: 0,0,4,0,1,0 (dead, replay=true)",
+  "343.9s punto 23: 0,0,4,0,1,1 (dead, replay=true)",
+  "348.5s punto 24: 0,0,4,0,2,1 (dead, replay=true)",
+  "355.8s punto 25: 0,0,4,0,2,2 (dead, replay=true)",
+  "363.1s punto 26: 0,0,4,0,3,2 (dead, replay=true)",
+  "369.1s punto 27: 0,0,5,0,0,0 (dead, replay=true)",
+  "387.1s punto 28: 0,0,5,0,1,0 (dead, replay=true)",
+  "419.4s punto 29: 0,0,5,0,2,0 (dead, replay=true)",
+  "432.2s punto 30: 0,0,5,0,3,0 (dead, replay=true)",
+  "455.2s punto 31: 1,0,0,0,0,0 (dead, replay=true)",
+  "458.6s foto punti-30.png (usura 0.78, serve, 1,0,0,0,0,0)",
+  "462.9s punto 32: 1,0,0,0,1,0 (dead, replay=true)",
+  "470.3s punto 33: 1,0,0,0,2,0 (dead, replay=true)",
+  "476.2s punto 34: 1,0,0,0,3,0 (dead, replay=true)",
+  "487.0s punto 35: 1,0,0,0,3,1 (dead, replay=true)",
+  "493.0s punto 36: 1,0,1,0,0,0 (dead, replay=true)",
+  "504.3s punto 37: 1,0,1,0,1,0 (dead, replay=true)",
+  "513.8s punto 38: 1,0,1,0,2,0 (dead, replay=true)",
+  "538.4s punto 39: 1,0,1,0,3,0 (dead, replay=true)",
+  "550.3s punto 40: 1,0,2,0,0,0 (dead, replay=true)",
+  "556.9s punto 41: 1,0,2,0,0,1 (dead, replay=true)",
+  "563.0s punto 42: 1,0,2,0,0,2 (dead, replay=true)",
+  "569.1s punto 43: 1,0,2,0,1,2 (dead, replay=true)",
+  "575.3s punto 44: 1,0,2,0,1,3 (dead, replay=true)",
+  "581.3s punto 45: 1,0,2,0,2,3 (dead, replay=true)",
+  "587.4s punto 46: 1,0,2,0,3,3 (dead, replay=true)",
+  "593.4s punto 47: 1,0,2,0,4,3 (dead, replay=true)",
+  "603.0s punto 48: 1,0,3,0,0,0 (dead, replay=true)",
+  "619.3s punto 49: 1,0,3,0,1,0 (dead, replay=true)",
+  "621.7s foto punti-41.png (usura 1.00, serve, 1,0,3,0,1,0)",
+  "635.6s punto 50: 1,0,3,0,2,0 (dead, replay=true)"
+ ]
+}

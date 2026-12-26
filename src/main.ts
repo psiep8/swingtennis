@@ -565,6 +565,13 @@ if (import.meta.env.DEV) {
         slot, t: nowMs() - (opts.agoMs ?? 0), shot, power: opts.power ?? 0.8, direction: opts.dir ?? 0, elevation: 0,
         aimX: 0, aimY: 0,
       }),
+    // Development helper: show the surface at a given wear (0 = fresh, 1 = fully worn) without playing the points;
+    // the next point played replaces it (same wear path as the match: applySurfaceWear).
+    previewWear: (w: number) => {
+      const full = surface === 'clay' ? CLAY_WEAR.pointsFull : surface === 'grass' ? GRASS_WEAR.pointsFull : 0;
+      pointsPlayed = Math.round(Math.min(1, Math.max(0, w)) * full);
+      applySurfaceWear();
+    },
     cam: {
       setCamMode, setRegia, startReplay, stopReplay,
       get mode() { return camMode; },

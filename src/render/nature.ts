@@ -298,13 +298,17 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
   };
 }
 
-// Grass court wear (owner's request 26/12 sera): the lawn starts lush and full; as the match goes on the grass wears
-// out at the baseline ends, where the players slide and serve — drier, straw-coloured, thinner, with bare soil
-// showing in the strongest spots. Much slower than clay and it never regrows during a match (GRASS_WEAR in
-// config.ts); a new set does not reset it, only a new match starts from a lush lawn. The same photo is blended twice
-// (plain tile + a copy rotated 58° and enlarged 1.27x), like the clay, so the 2 m tile repeat is broken up.
+// Grass court wear (owner's request 26/12 sera, softened 27/12): the lawn starts lush and full; as the match goes on
+// the grass at the baseline ends turns a paler yellow-green and thins out, with only a touch of bare earth in the
+// strongest spots. Owner's review 27/12 with a real grass-court photo: the old wear (dark bare soil patches) was far
+// too strong and made the venue ugly, so the look is now gentle — the baselines stay readable as slightly worn lawn.
+// Owner's review 27/12 (same day): the lawn itself stays the old "Leafy Grass" photo with its old colours, more real
+// and less saturated than the short-mown-photo trial (Grass005/Grass008, discarded). Much slower than clay and it
+// never regrows during a match (GRASS_WEAR in config.ts); a new set does not reset it, only a new match starts from
+// a lush lawn. The same photo is blended twice (plain tile + a copy rotated 58° and enlarged 1.27x), like the clay,
+// so the 2 m tile repeat is broken up.
 const GRASS_LAYERS = { c: 0.5299, s: 0.8480, scale: 1.27, ox: 0.19, oy: 0.43, mix: 0.45 };
-const GRASS_LOOK = { dryR: 4.2, dryG: 1.15, dryB: 0.4, dryAdd: [0.18, 0.13, 0.045], soil: [0.17, 0.12, 0.075], rich: [0.94, 1.06, 0.94] };
+const GRASS_LOOK = { dryR: 1.3, dryG: 1.1, dryB: 0.6, dryAdd: [0.045, 0.045, 0.015], soil: [0.22, 0.18, 0.11], earth: 0.22, rich: [0.94, 1.06, 0.94] };
 
 /** GLSL for the wear mask at the baseline ends: p = metres from the court centre (along the court, across it). */
 function grassWearGlsl(): string {
@@ -312,13 +316,13 @@ function grassWearGlsl(): string {
     float grassWearAt(vec2 p) {
       float dx = p.x - sign(p.x) * ${HALF_L.toFixed(3)}; // signed distance from the nearer baseline (negative = inside the court)
       float lz = abs(p.y);
-      float along = dx > 0.0 ? exp(-dx * dx / 5.2) : exp(-dx * dx / 4.0); // about 2 m behind the line, 1.7 m in front
-      float across = exp(-lz * lz / 9.0) + 0.35 * exp(-(lz - 2.8) * (lz - 2.8) / 1.6);
+      float along = dx > 0.0 ? exp(-dx * dx / 4.2) : exp(-dx * dx / 3.2); // about 1.8 m behind the line, 1.5 m in front
+      float across = exp(-lz * lz / 6.5) + 0.15 * exp(-(lz - 2.8) * (lz - 2.8) / 1.6);
       float base = along * across;
-      float mid = exp(-p.x * p.x / 12.25) * exp(-lz * lz / 2.0) * 0.45;
-      float net = exp(-p.x * p.x / 0.81) * (1.0 - smoothstep(4.5, 6.2, lz)) * 0.3;
-      float gn = 0.65 + 0.35 * sin(p.x * 2.9 + p.y * 1.9 + 0.7) * sin(p.x * 1.3 - p.y * 3.7);
-      return clamp(uGrassWear * (base * 1.9 + mid + net) * gn, 0.0, 1.0);
+      float mid = exp(-p.x * p.x / 12.25) * exp(-lz * lz / 2.0) * 0.3;
+      float net = exp(-p.x * p.x / 0.81) * (1.0 - smoothstep(4.5, 6.2, lz)) * 0.2;
+      float gn = 0.78 + 0.22 * sin(p.x * 2.9 + p.y * 1.9 + 0.7) * sin(p.x * 1.3 - p.y * 3.7);
+      return clamp(uGrassWear * (base * 1.25 + mid + net) * gn, 0.0, 1.0);
     }`;
 }
 
@@ -339,11 +343,14 @@ function grassPatches(mat: THREE.MeshStandardMaterial, tile: number, wear: { val
           float wear = grassWearAt(vMapUv * ${tile.toFixed(2)});
           // Lush, rich lawn at the start (wear 0): deeper green that fades as the match goes on.
           diffuseColor.rgb *= mix(vec3(1.0), vec3(${GRASS_LOOK.rich.map((v) => v.toFixed(2)).join(', ')}), 1.0 - uGrassWear);
-          // Worn grass: dry, straw-coloured blades first, then bare soil where the wear is strongest.
-          vec3 dry = diffuseColor.rgb * vec3(${GRASS_LOOK.dryR.toFixed(2)}, ${GRASS_LOOK.dryG.toFixed(2)}, ${GRASS_LOOK.dryB.toFixed(2)}) + vec3(${GRASS_LOOK.dryAdd.map((v) => v.toFixed(3)).join(', ')});
-          diffuseColor.rgb = mix(diffuseColor.rgb, dry, smoothstep(0.05, 0.95, wear));
+          // Worn grass, gently: thinner pale yellow-green blades first (the photo grain stays visible, so no flat
+          // painted patch), then a touch of bare earth only where the wear is strongest.
+          float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+          vec3 dry = vec3(lum) * vec3(${GRASS_LOOK.dryR.toFixed(2)}, ${GRASS_LOOK.dryG.toFixed(2)}, ${GRASS_LOOK.dryB.toFixed(2)}) + vec3(${GRASS_LOOK.dryAdd.map((v) => v.toFixed(3)).join(', ')});
+          diffuseColor.rgb = mix(diffuseColor.rgb, dry, smoothstep(0.08, 0.92, wear) * 0.85);
           float gn2 = 0.75 + 0.5 * sin(vMapUv.x * 9.0 + 1.3) * sin(vMapUv.y * 11.0 + 0.4);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${GRASS_LOOK.soil.map((v) => v.toFixed(2)).join(', ')}) * (0.7 + 0.5 * gn2), smoothstep(0.72, 1.0, wear) * 0.8);
+          vec3 earth = vec3(${GRASS_LOOK.soil.map((v) => v.toFixed(2)).join(', ')}) * (0.65 + 0.55 * gn2) * (0.55 + 0.9 * lum);
+          diffuseColor.rgb = mix(diffuseColor.rgb, earth, smoothstep(0.86, 1.0, wear) * ${GRASS_LOOK.earth.toFixed(2)});
         }`,
       );
   };
@@ -369,7 +376,7 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
 
   // The leafy-grass photo is a sunny yellow-green lawn: push it toward the rich mown green of a grass court.
   const field = lawn.clone();
-  field.color.setRGB(0.17, 0.6, 0.23); // 26/12 sera: deeper, richer lawn (was pale yellow-green)
+  field.color.setRGB(0.17, 0.6, 0.23); // 26/12 sera: deeper, richer lawn (was pale yellow-green); 27/12: kept (owner prefers it)
   const outer = lawn.clone();
   outer.color.setRGB(0.2, 0.46, 0.26);
   disposed.push(field, outer);
