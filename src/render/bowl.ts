@@ -29,6 +29,7 @@ export type BowlResult = {
 const SIDES: SideName[] = ['near', 'far', 'left', 'right'];
 const TREAD = 0.85; // step depth (m)
 const SEAT_PITCH = 0.52;
+const SEAT_FILL = 0.97; // share of seat positions that get a spectator slot (0.92 before the crowd milestone)
 const AISLE_EVERY = 13;
 const WALL_UP = 1.05; // back wall above the last row (m)
 const SEAT_BACK = 0.16; // steel seat beam sits this far behind the seat centre (m)
@@ -192,7 +193,7 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
             const x = e.ax + (e.bx - e.ax) * u;
             const z = e.az + (e.bz - e.az) * u;
             if (!bench) seats.push({ x, y: top, z, face: e.face + (rnd() - 0.5) * 0.08 });
-            const pick = rnd() < 0.92;
+            const pick = rnd() < SEAT_FILL;
             if (pick) slots.push({ x, y: top + seatBase, z, face: e.face, piece, row: r });
             cursor += SEAT_PITCH;
             inSection++;

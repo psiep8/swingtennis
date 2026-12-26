@@ -405,13 +405,57 @@ Metodo: stesse condizioni delle Tappe 1–3 — Edge headless (`--headless=new`,
 - **Limiti**: in TV alta e Lontana gli spalti riempiono il bordo alto, quindi il cielo si vede solo in Vicina, POV e panoramica del replay. Non verificato su telefono vero né con GPU diverse da quella di questo PC; il colore del campo hard è misurato solo in TV alta (in POV la quota di campo è minore).
 - File toccati: `src/render/sky.ts`, `public/sky/{day,dusk}.hdr`, `tests/sky.test.ts`, `assets/CREDITS.md`, `docs/REALISMO-ASSET.md`, `docs/REALISMO-TAPPE.md`, `docs/screenshots/realismo/cielo/**`, `docs/screenshots/realismo/riferimenti/proprietario-26-12/{INDICE.md,terra/07-*.jpg,terra/08-*.jpg}`.
 
+## Pubblico negli spalti (26/12, punto 1)
+
+**Cosa è cambiato** (`public/models/crowd/atlas.webp`, `src/render/crowd.ts`, `src/config.ts`, `src/render/bowl.ts`; nuovi `tools/crowd-atlas.mjs`, `tools/crowd-atlas.html`).
+
+- **Atlante rifatto da 13 scansioni del progetto** (prima 4): 10 × 5 celle da 192 × 240 px (1920 × 1200, WebP con trasparente, **143 KB** contro 55 KB). Quattro scansioni sedute restore50 (`seated`, `windowpane`, `phone`, `leather`) × 5 angoli (−28°, −14°, 0°, +14°, +28°); nove scansioni in piedi tagliate all'anca a 6 cm sotto la linea del gradino (`cane`, `burgundy`, `denim`, `casual`, `stride`, `groom`, `dennis`, `nathan`, `sophia`) × 3–4 angoli (−24°…+24°). Le teste stanno a 0,89 m come quelle sedute, il bordo inferiore dei busti cade sotto il gradino. `fabienne` resta fuori: la scansione ritrae una mamma con il bimbo. Rigenerabile con `node tools/crowd-atlas.mjs` (three.js in Edge headless, ffmpeg libwebp); 50 immagini diverse nei cartoncini invece di 12.
+- **Distribuzione a sacchetto bilanciato** (`pickCells` in `crowd.ts`): ogni cella esce lo stesso numero di volte (differenza al massimo 1) e due cartoncini di fila non hanno mai la stessa cella. Prima ogni cartoncino pescava a caso tra le 12 celle, quindi la stessa posa capitava spesso di fianco a sé stessa.
+- **Più posti e più cartoncini**: in `bowl.ts` `SEAT_FILL` da 0,92 a 0,97 (posti: hard 7.472 → 7.885, erba 1.697 → 1.778, indoor 3.985 → 4.211, terra 29 invariati); in `config.ts` `QUALITY.crowdCount`: bassa 3.400 → 4.200, media 6.000 → 7.000, alta 7.600 → 8.200, ultra 9.000 → 9.600. Tifosi leggeri e persone 3D (0 / 40 / 72 / 96) invariati.
+
+**Cartoncini negli spalti** (`audience-cards.count` nella pagina, Edge headless, 1280×720; prima = commit `fc2798b` su una copia di lavoro, dopo = codice attuale):
+
+| Venue | Qualità | Prima | Dopo |
+| --- | --- | --- | --- |
+| Hard | bassa | 3.400 (tetto) | 4.200 (tetto) |
+| Hard | media | 6.000 (tetto) | 7.000 (tetto) |
+| Hard | alta | 7.170 (tutti i posti liberi) | 7.584 (tutti i posti liberi) |
+| Erba | bassa, media, alta | 1.296 | 1.340 |
+| Indoor | bassa | 3.400 (tetto) | 3.794 (tutti i posti liberi) |
+| Indoor | media, alta | 3.568 | 3.794 |
+| Terra | tutte | 0 | 0 |
+
+**Misure** (`tools/measure.mjs`, qualità alta, vista Lontana, 127.0.0.1, 2 serie; hard misurato due volte con gli stessi numeri; 0 errori di pagina in tutte le misure):
+
+| Venue | Stato | fps (serie) | CPU ms (serie) | Chiamate | Triangoli | Texture | Geometrie | Programmi | Heap MB | Scaricati MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Hard | prima | 120,0 · 120,0 | 3,74 · 3,55 | 136 | 494 718 | 145 | 93 | 102 | 67,4 | 21,63 |
+| Hard | dopo | 119,9 · 120,1 | 4,06 · 3,21 | 138 | 499 598 | 147 | 93 | 102 | 58,7 | 21,70 |
+| Erba | prima | 119,9 · 116,2 | 3,32 · 2,74 | 133 | 430 163 | 140 | 95 | 96 | 60,2 | 25,24 |
+| Erba | dopo | 119,9 · 119,9 | 3,55 · 3,23 | 134 | 440 827 | 141 | 95 | 96 | 61,1 | 25,30 |
+| Indoor | prima | 120,0 · 120,0 | 3,72 · 3,77 | 143 | 439 742 | 147 | 95 | 108 | 61,9 | 21,47 |
+| Indoor | dopo | 120,3 · 120,0 | 3,31 · 3,17 | 143 | 440 741 | 147 | 95 | 108 | 61,7 | 21,53 |
+| Terra | prima | 114,7 · 114,4 | 2,19 · 1,97 | 122 | 723 021 | 126 | 79 | 103 | 86,7 | 26,48 |
+| Terra | dopo | 114,2 · 115,0 | 1,88 · 1,92 | 122 | 723 021 | 126 | 79 | 103 | 73,9 | 26,55 |
+
+- fps a 120 = tetto del vsync (hard, erba, indoor); la terra resta sui 114,5 in tutti e due gli stati. CPU nella stessa fascia (2,9–4,1 ms).
+- Hard: +414 cartoncini = +828 triangoli; i triangoli salgono di 4.880 (+1,0%) e chiamate e texture di 2; il resto non viene dai cartoncini: il seme del mix di tifosi e scansioni 3D dipende da `slots.length` (`seeded(4411 + slots.length * 17)` in `stadium.ts`), quindi a parità di vista la scena non è identica a prima. Erba: +44 cartoncini, +10.664 triangoli (+2,5%, più tifosi nelle prime tre file: 528 posti contro ~500), +1 chiamata, +1 texture. Indoor: +226 cartoncini, +999 triangoli (+0,2%), chiamate e texture invariate. Terra: identica in tutto.
+- Scaricato: +0,07 MB su hard, erba e terra, +0,06 MB indoor, cioè solo l'atlante più pesante (55 → 143 KB); nessun GLB o asset nuovo.
+- **Schermate** in `docs/screenshots/realismo/pubblico/`: `prima|dopo-hard-tv-alta.png`, `prima|dopo-hard-lontana.png`, `prima|dopo-grass-vicina.png`, `prima|dopo-grass-tv-alta.png`, `prima|dopo-indoor-tv-alta.png`, `prima|dopo-clay-vicina.png`, `prima|dopo-hard-bassa-tv-alta.png`; `atlante-prima.webp`, `atlante-dopo.webp`, `confronto-atlante.jpg` (prima sopra, dopo sotto).
+- **Cosa si vede**: in TV alta sul hard, prima i cartoncini erano quasi tutti lo stesso signore in giacca scamosciata ripetuto tra molti seggiolini blu vuoti; dopo ci sono 13 persone e 50 pose diverse (giacche, camicie bianche, jeans, abiti, donne in top bianco) e i seggiolini vuoti si contano. Sull'erba la fascia alta degli spalti, prima quasi solo seggiolini bianchi vuoti con cartoncini tutti uguali, ora è piena e varia; anche in bassa (solo cartoncini) il catino è più pieno. Vicina dell'erba: spalti dietro il campo più fitti. Terra: nessuna differenza visibile (muretto basso, 29 spettatori a bordo campo, 0 cartoncini).
+- **Problema trovato (non risolto qui)**: dopo la dieta (commit `7aec71b`) i GLB restore50 in `public/models/people/` hanno circa 1.000 triangoli e le UV rovinate dalla semplificazione: rigenerando l'atlante da quei file le loro celle escono a mosaico. L'atlante usa quindi i GLB restore50 a 12.000 triangoli di prima della dieta (`git show "7aec71b^:…"`, opzione `--persone` di `tools/crowd-atlas.mjs`); le scansioni Renderpeople (`dennis`, `nathan`, `sophia`, `fabienne`) e i GLB rifatti con `-si 0.5` non hanno il problema. In gioco le persone 3D restore50 delle prime file restano quelle leggere; vanno rifatte (o rimesse quelle piene, +4 MB di GLB e troppi triangoli per il tetto di 500.000).
+- **Terra**: il Circolo dei Pini resta senza spalti (muretto, 29 posti); la fusione chiesta dal proprietario — spalti verdi pieni come `terra/01-spalti-circolo-terra.jpg` con vegetazione dietro e attorno come `terra/02-vegetazione-terra-mare.jpg` — è la prossima tappa e non è toccata qui.
+- **Limiti**: misure solo in Edge headless su questo PC (1280×720, vsync a 120); non verificato su telefono vero né con altre GPU. Il colore del campo hard e indoor non è stato toccato.
+- File toccati: `public/models/crowd/atlas.webp`, `src/render/crowd.ts`, `src/config.ts`, `src/render/bowl.ts`, `tests/venue.test.ts`, `tools/crowd-atlas.mjs`, `tools/crowd-atlas.html`, `assets/CREDITS.md`, `docs/REALISMO-ASSET.md`, `docs/REALISMO-TAPPE.md`, `docs/screenshots/realismo/pubblico/**`.
+
 ## Riferimenti del proprietario e fonti asset (26/12)
 
 - **22 foto di riferimento** fornite dal proprietario (le ultime due della terra il 26/12), divise per tipo di campo in `docs/screenshots/realismo/riferimenti/proprietario-26-12/` (`terra` 8, `erba` 7, `indoor` 3, `hard` 4), con descrizioni e cosa prendere in `INDICE.md`. Sono solo riferimento interno: niente marchi né nomi di tornei copiati; il colore del campo indoor e hard resta quello attuale.
 - **Elenco fonti asset** per i quattro venue in `docs/REALISMO-ASSET.md`: per ogni elemento (superfici, vegetazione, spalti, tetti, luci, cielo) l'asset migliore trovato, URL, licenza (CC0 / CC BY 4.0 / MIT), qualità e peso; più le fonti da evitare e le lacune (pini marittimi, cipressi, palme, skyline con cielo rosso). I due cieli nuovi sono Poly Haven CC0, citati in `assets/CREDITS.md`.
 - **Ombre dei pini** (26/12): fatta — proiettano l'ombra solo i 6 pini vicini al campo; misure rifatte nella tabella della Tappa 4 qui sopra.
 - **Cielo e luce dei venue all'aperto** (26/12): fatto — vedi la sezione qui sopra.
+- **Pubblico negli spalti** (26/12): fatto — atlante da 13 scansioni, 50 celle, più posti e più cartoncini; vedi la sezione qui sopra. Resta la fusione spalti verdi + vegetazione per la terra (foto 01–02).
 
 ## Prossime tappe
 
-- Tappa 5 (suoni veri), poi vento e condizioni, pubblico, gli altri circoli, la versione leggera (`DOCUMENTO-REALTA.md` § 13).
+- Fusione per la terra: spalti verdi pieni come `terra/01` con vegetazione (pini marittimi, cipressi, palme, oleandri) dietro e attorno come `terra/02`; poi Tappa 5 (suoni veri), vento e condizioni, gli altri circoli, la versione leggera (`DOCUMENTO-REALTA.md` § 13).

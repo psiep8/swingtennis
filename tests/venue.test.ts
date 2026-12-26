@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { COURT } from '../src/config.ts';
 import { VENUES, venueFor, type SideName } from '../src/render/venues/index.ts';
@@ -7,7 +8,7 @@ import { INNERS, RECT_GAP, innerOf, insideBowl, loop, ovalPoint, type E } from '
 import { applyReplayCamera } from '../src/render/cameras.ts';
 import { seatGeometry } from '../src/render/seat.ts';
 import { tube } from '../src/render/bowlSweep.ts';
-import { ATLAS, CARD } from '../src/render/crowd.ts';
+import { ATLAS, CARD, pickCells } from '../src/render/crowd.ts';
 
 const SURFACES = ['hard', 'clay', 'grass', 'indoor'] as const;
 const SIDES: SideName[] = ['near', 'far', 'left', 'right'];
@@ -260,8 +261,16 @@ test('every venue is unique: its own name, plan, landmarks, wall, roof, court ki
 });
 
 test('ultra-real dressing: photo crowd atlas and the oval bowl flags in its style only', () => {
+  assert.equal(ATLAS.cols, 10);
+  assert.equal(ATLAS.rows, 5);
   assert.equal(ATLAS.cols * ATLAS.rows, ATLAS.cells);
-  assert.equal(ATLAS.cells, 12);
+  assert.equal(ATLAS.cells, 50, '4 seated scans x 5 angles + 9 standing scans x 3-4 angles');
+  // The WebP on disk is a 10 x 5 grid of 192 x 240 px cells (RIFF/WEBP/VP8X, canvas size at bytes 24..29).
+  const webp = readFileSync(`public/${ATLAS.file}`);
+  assert.equal(webp.toString('latin1', 0, 4), 'RIFF');
+  assert.equal(webp.toString('latin1', 8, 16), 'WEBPVP8X', 'extended WebP with alpha channel');
+  assert.deepEqual([1 + webp.readUIntLE(24, 3), 1 + webp.readUIntLE(27, 3)], [ATLAS.cols * ATLAS.cellW, ATLAS.rows * ATLAS.cellH]);
+  assert.ok(webp.length < 350 * 1024, `atlas weight ${Math.round(webp.length / 1024)} KB`);
   assert.ok(CARD.w > 0.6 && CARD.h > 1.2 && CARD.drop > 0.3, 'seated scan cards keep real proportions');
   assert.equal(VENUES.hard.style.led, true);
   assert.equal(VENUES.hard.style.glassRail, true);
@@ -271,4 +280,24 @@ test('ultra-real dressing: photo crowd atlas and the oval bowl flags in its styl
     assert.ok(!VENUES[s].style.led, `${s}: printed boards`);
     assert.ok(!VENUES[s].style.glassRail, `${s}: steel tube railings`);
   }
+});
+
+test('crowd cards: one balanced bag of atlas cells, never the same cell on two cards in a row, seeded', () => {
+  const lcg = (seed: number) => () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const n = 370; // more than seven full bags of 50 cells
+  const cells = pickCells(n, ATLAS.cells, lcg(5));
+  assert.equal(cells.length, n);
+  const used = new Array<number>(ATLAS.cells).fill(0);
+  for (let i = 0; i < n; i++) {
+    const c = cells[i]!;
+    assert.ok(Number.isInteger(c) && c >= 0 && c < ATLAS.cells, `cell ${c} out of the atlas`);
+    if (i > 0) assert.notEqual(c, cells[i - 1], `card ${i} repeats the cell of the card before it`);
+    used[c]!++;
+  }
+  assert.ok(Math.max(...used) - Math.min(...used) <= 1, `cells used unevenly: ${used.join(',')}`);
+  assert.deepEqual(Array.from(pickCells(n, ATLAS.cells, lcg(5))), Array.from(cells), 'same seed, same crowd');
+  assert.ok(Array.from(pickCells(n, ATLAS.cells, lcg(6))).some((c, i) => c !== cells[i]), 'another seed deals other cells');
 });

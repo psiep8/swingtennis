@@ -21,6 +21,7 @@ Regole (da `AGENTS.md` e `docs/REALISMO-PIANO.md`): solo CC0, CC BY, CC BY-SA, M
 ## Cosa c'è già nel progetto (da non rifare)
 
 - Persone 3D scannerizzate (`public/models/people/*.glb`), giocatori Grab3D, sedia arbitro, racchette, pallina.
+- Pubblico degli spalti: cartoncini fotografici dall'atlante `public/models/crowd/atlas.webp` (26/12: 13 scansioni, 50 celle, rigenerabile con `tools/crowd-atlas.mjs`) più le persone 3D scannerizzate nelle prime file.
 - Terra: sabbia rossa **Red Sand** (Poly Haven CC0, `ground-clay.glb`), pianta `club`, muretto, casetta, pini EZ-Tree.
 - Erba: prato Poly Haven "Leafy Grass" (`ground-lawn.glb`) e ciuffi da "Grass Medium 01" (`grass-tufts.glb`).
 - Cemento e indoor: asfalto KTX2 Poly Haven "Asphalt Floor", cemento ambientCG `Concrete034`, mattoni Poly Haven "Red Brick 03", lamiera Poly Haven "Corrugated Iron"; cielo `day.hdr` (Kloofendal 48d Partly Cloudy, cumuli), `dusk.hdr` (The Sky Is On Fire, tramonto caldo con velo arancio-rosso in cielo), `night.hdr` (Qwantani Moonrise), `afternoon.hdr` (Qwantani Late Afternoon, pomeriggio caldo) — tutti Poly Haven CC0 (26/12: sostituiti `day.hdr` e `dusk.hdr`).
@@ -107,9 +108,10 @@ Regole (da `AGENTS.md` e `docs/REALISMO-PIANO.md`): solo CC0, CC BY, CC BY-SA, M
 
 1. **Pini del Circolo dei Pini** — **fatto (26/12)**: l'ombra è accesa solo ai 6 pini più vicini al campo (`src/render/pines.ts`), misure rifatte nella Tappa 4 di `docs/REALISMO-TAPPE.md`.
 2. **Cielo e luce dei tre venue all'aperto** — **fatto (26/12)**: erba con cumuli (Kloofendal 48d Partly Cloudy), hard con tramonto arancio-rosso in cielo e colore del campo invariato, terra con pomeriggio caldo; misure e schermate nel diario `docs/REALISMO-TAPPE.md`.
-3. **Terra**: pini marittimi, cipressi, palme e oleandri (foto 01–02); terra arancio-rossa (foto 03–04, 07–08); righe consumate e polvere al rimbalzo (foto 05–06); spalti verdi pieni attorno al campo.
-4. **Erba**: prato corto con strisce, edere, sedie verdi (il cielo con cumuli è già fatto).
-5. **Indoor e hard**: tralicci, luci, HDRI e skyline; senza toccare il colore dei campi.
+3. **Pubblico negli spalti** — **fatto (26/12)**: atlante rifatto da 13 scansioni del progetto (50 celle), cartoncini distribuiti a sacchetto bilanciato, seggiolini riempiti al 97% invece del 92%, più cartoncini in tutte le qualità; misure e schermate prima/dopo in `docs/REALISMO-TAPPE.md`. Per la terra resta la fusione spalti verdi + vegetazione delle foto 01–02 (prossimo passo).
+4. **Terra**: pini marittimi, cipressi, palme e oleandri (foto 01–02); spalti verdi pieni come la foto 01 con vegetazione dietro e attorno come la foto 02; terra arancio-rossa (foto 03–04, 07–08); righe consumate e polvere al rimbalzo (foto 05–06).
+5. **Erba**: prato corto con strisce, edere, sedie verdi (il cielo con cumuli è già fatto).
+6. **Indoor e hard**: tralicci, luci, HDRI e skyline; senza toccare il colore dei campi.
 
 ## Limiti di questa ricerca
 

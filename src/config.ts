@@ -359,8 +359,8 @@ export const RENDER = {
 // Chain: bassa = plain renderer; media = N8AO(low, half res) + OutputPass; alta = N8AO(medium, half res) + TAA +
 // bloom + OutputPass; ultra = N8AO(high, full res) + TAA + bloom + OutputPass.
 export const QUALITY = {
-  bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 3400, realCrowd: 0, tufts: false, clayMarks: false, ao: 'off', taa: false, bloom: false },
-  media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 6000, realCrowd: 40, tufts: true, clayMarks: false, ao: 'low', taa: false, bloom: false },
-  alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 7600, realCrowd: 72, tufts: true, clayMarks: true, ao: 'medium', taa: true, bloom: true },
-  ultra: { resHeight: 2160, shadowMap: 4096, crowd: 'real', crowdCount: 9000, realCrowd: 96, tufts: true, clayMarks: true, ao: 'high', taa: true, bloom: true },
+  bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 4200, realCrowd: 0, tufts: false, clayMarks: false, ao: 'off', taa: false, bloom: false },
+  media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 7000, realCrowd: 40, tufts: true, clayMarks: false, ao: 'low', taa: false, bloom: false },
+  alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 8200, realCrowd: 72, tufts: true, clayMarks: true, ao: 'medium', taa: true, bloom: true },
+  ultra: { resHeight: 2160, shadowMap: 4096, crowd: 'real', crowdCount: 9600, realCrowd: 96, tufts: true, clayMarks: true, ao: 'high', taa: true, bloom: true },
 } as const;

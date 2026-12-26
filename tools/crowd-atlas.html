@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>Atlante del pubblico — Tennis Phone</title>
+    <style>
+      body { margin: 0; background: #2a2a2a; }
+      canvas { display: block; }
+    </style>
+    <script type="importmap">
+      { "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+    </script>
+  </head>
+  <body>
+    <script type="module">
+      // Rende le scansioni sedute e in piedi delle persone (public/models/people) in un atlante di cartoncini per il pubblico.
+      // Griglia e misure sono le stesse di src/render/crowd.ts: ATLAS = 10 x 5 celle da 192 x 240, CARD 0,8 x 1,36 m
+      // (0,44 m sotto il gradino, 0,92 m sopra). Le scansioni in piedi sono tagliate all'anca e appoggiate sul
+      // gradino, così sembrano sedute dietro la fila davanti. Il PNG viene salvato da tools/crowd-atlas.mjs.
+      import * as THREE from 'three';
+      import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+      import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+      const CELL_W = 192;
+      const CELL_H = 240;
+      const COLS = 10;
+      const ROWS = 5;
+      const SS = 2; // sovracampionamento: si disegna a 384 x 480 e si riduce alla cella
+      const DROP = 0.44; // m sotto il gradino (fondo del cartoncino, nascosto dal gradino)
+      const ABOVE = 0.92; // m sopra il gradino (cima della testa di una persona seduta)
+      const TOP = ABOVE - 0.03; // margine in alto
+      const SEAT_BOTTOM = -DROP + 0.01; // margine in basso per le scansioni sedute
+      const BUST_CUT = -0.06; // taglio delle scansioni in piedi: 6 cm sotto la linea del gradino
+      const VIEW_H = DROP + ABOVE;
+      const VIEW_W = (CELL_W / CELL_H) * VIEW_H;
+
+      // 4 scansioni sedute x 5 angoli + 6 scansioni in piedi x 3 angoli + 3 x 4 angoli = 50 celle.
+      // fabienne resta fuori: la scansione ritrae una mamma con il bimbo in braccio, non una persona sola.
+      const SEAT_ANGLES = [-28, -14, 0, 14, 28];
+      const BUST_ANGLES = [-20, 0, 20];
+      const BUST_WIDE = [-24, -8, 8, 24];
+      const SCANS = [
+        { id: 'seated', mode: 'seat', angles: SEAT_ANGLES },
+        { id: 'windowpane', mode: 'seat', angles: SEAT_ANGLES },
+        { id: 'phone', mode: 'seat', angles: SEAT_ANGLES },
+        { id: 'leather', mode: 'seat', angles: SEAT_ANGLES },
+        { id: 'cane', mode: 'bust', angles: BUST_ANGLES },
+        { id: 'burgundy', mode: 'bust', angles: BUST_ANGLES },
+        { id: 'denim', mode: 'bust', angles: BUST_ANGLES },
+        { id: 'casual', mode: 'bust', angles: BUST_ANGLES },
+        { id: 'stride', mode: 'bust', angles: BUST_ANGLES },
+        { id: 'groom', mode: 'bust', angles: BUST_ANGLES },
+        { id: 'dennis', mode: 'bust', angles: BUST_WIDE },
+        { id: 'nathan', mode: 'bust', angles: BUST_WIDE, anim: 0.5 },
+        { id: 'sophia', mode: 'bust', angles: BUST_WIDE, anim: 0.3 },
+      ];
+      const log = (s) => {
+        window.__log = (window.__log || []).concat(s);
+      };
+
+      function skinnedBox(root) {
+        root.updateMatrixWorld(true);
+        let box = new THREE.Box3().setFromObject(root);
+        root.traverse((n) => {
+          const sm = n;
+          if (!sm.isSkinnedMesh) return;
+          sm.skeleton.update();
+          sm.computeBoundingBox();
+          if (sm.boundingBox) {
+            const b = sm.boundingBox.clone().applyMatrix4(sm.matrixWorld);
+            box = box.isEmpty() ? b : box.union(b);
+          }
+        });
+        return box;
+      }
+
+      async function main() {
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+        renderer.setPixelRatio(1);
+        renderer.setSize(CELL_W * SS, CELL_H * SS, false);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.NoToneMapping;
+        renderer.setClearColor(0x000000, 0);
+        document.body.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        // Luce neutra da studio: cielo pieno + luce chiave da destra in alto, come nelle foto delle scansioni.
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 2.6));
+        const key = new THREE.DirectionalLight(0xffffff, 1.7);
+        key.position.set(2.5, 5, 7);
+        scene.add(key);
+        const fill = new THREE.DirectionalLight(0xfff2e0, 0.7);
+        fill.position.set(-4, 2, 5);
+        scene.add(fill);
+
+        const camera = new THREE.OrthographicCamera(-VIEW_W / 2, VIEW_W / 2, ABOVE, -DROP, 0.01, 30);
+        camera.position.set(0, 0, 10);
+        camera.lookAt(0, 0, 0);
+
+        const cutPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -BUST_CUT); // tiene y >= BUST_CUT
+
+        const atlas = document.createElement('canvas');
+        atlas.width = COLS * CELL_W;
+        atlas.height = ROWS * CELL_H;
+        const actx = atlas.getContext('2d');
+        actx.imageSmoothingEnabled = true;
+        actx.imageSmoothingQuality = 'high';
+
+        const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+        let cell = 0;
+        const usedScans = [];
+        for (const scan of SCANS) {
+          const gltf = await loader.loadAsync(`/scans/${scan.id}.glb`);
+          const model = gltf.scene;
+          let animated = false;
+          if (scan.anim !== undefined && gltf.animations.length > 0) {
+            const mixer = new THREE.AnimationMixer(model);
+            mixer.clipAction(gltf.animations[0]).play();
+            mixer.setTime(scan.anim);
+            animated = true;
+          }
+          const spin = new THREE.Group();
+          scene.add(spin);
+          spin.add(model);
+          const box = animated ? skinnedBox(model) : (model.updateMatrixWorld(true), new THREE.Box3().setFromObject(model));
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const h = Math.max(0.01, size.y);
+          let k;
+          let yPos;
+          if (scan.mode === 'seat') {
+            k = (TOP - SEAT_BOTTOM) / h;
+            yPos = SEAT_BOTTOM - box.min.y * k;
+          } else {
+            const cutFrac = scan.cut ?? 0.44;
+            const cut = box.min.y + cutFrac * h;
+            k = (TOP - BUST_CUT) / Math.max(0.01, box.max.y - cut);
+            yPos = BUST_CUT - cut * k;
+          }
+          model.position.set(-center.x * k, yPos, -center.z * k);
+          model.scale.setScalar(k);
+          if (!animated) model.updateMatrixWorld(true);
+          renderer.clippingPlanes = scan.mode === 'bust' ? [cutPlane] : [];
+          usedScans.push(scan.id);
+          // I GLB passati in gltfpack hanno le UV ridotte a 1/16 e un KHR_texture_transform (repeat ~15,8): qui la
+          // trasformazione viene cotta in UV float, così la texture si campiona come nel file originale.
+          model.traverse((n) => {
+            if (!n.isMesh) return;
+            const t = n.material.map;
+            if (!t) return;
+            const rep = t.repeat;
+            const off = t.offset;
+            if (Math.abs(rep.x - 1) < 1e-6 && Math.abs(rep.y - 1) < 1e-6 && Math.abs(off.x) < 1e-6 && Math.abs(off.y) < 1e-6) return;
+            const uv = n.geometry.attributes.uv;
+            const out = new Float32Array(uv.count * 2);
+            for (let i = 0; i < uv.count; i++) {
+              out[i * 2] = uv.getX(i) * rep.x + off.x;
+              out[i * 2 + 1] = uv.getY(i) * rep.y + off.y;
+            }
+            n.geometry.setAttribute('uv', new THREE.BufferAttribute(out, 2));
+            t.repeat.set(1, 1);
+            t.offset.set(0, 0);
+          });
+          for (const deg of scan.angles) {
+            spin.rotation.y = (deg * Math.PI) / 180;
+            spin.updateMatrixWorld(true);
+            renderer.render(scene, camera);
+            const cx = (cell % COLS) * CELL_W;
+            const cy = Math.floor(cell / COLS) * CELL_H;
+            actx.drawImage(renderer.domElement, 0, 0, CELL_W * SS, CELL_H * SS, cx, cy, CELL_W, CELL_H);
+            cell++;
+          }
+          scene.remove(spin);
+          log(`${scan.id} ${scan.mode}${animated ? ' anim' : ''} k=${k.toFixed(3)} h=${h.toFixed(2)}`);
+        }
+        log(`celle ${cell}, scansioni ${usedScans.length}`);
+        window.__atlas = { png: atlas.toDataURL('image/png'), cells: cell, scans: usedScans };
+        document.body.insertBefore(atlas, renderer.domElement);
+        renderer.domElement.style.display = 'none';
+      }
+      main().catch((e) => {
+        window.__atlasError = String(e && e.stack ? e.stack : e);
+      });
+    </script>
+  </body>
+</html>
