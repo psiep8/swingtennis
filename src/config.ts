@@ -365,8 +365,15 @@ export const QUALITY = {
   ultra: { resHeight: 2160, shadowMap: 4096, crowd: 'real', crowdCount: 9600, realCrowd: 96, tufts: true, clayMarks: true, ao: 'high', taa: true, bloom: true },
 } as const;
 
-// Clay court wear over a match (nature.ts clayPatches, main.ts pointsPlayed): at the first point the swept court is
-// freshly dragged (no big patches, slightly brighter, faint mat lanes); every point played adds 1/pointsFull of the
-// worn look, which is the full look the court had before, once pointsFull points are played. A new match starts
-// freshly dragged again. Real clay is dragged between sets and before a match, not during the games.
+// Clay court wear (nature.ts clayPatches, main.ts pointsPlayed): at the first point of a set the swept court is
+// freshly dragged (no big patches, slightly brighter, mat lanes); every point played adds 1/pointsFull of the worn
+// look, which is the full look the court had before, once pointsFull points are played. Like real clay, the court is
+// re-dragged in every new set: the wear goes back to 0 and the old bounce marks are cleared (main.ts, set event).
+// A new match starts freshly dragged again. Grass wears much more slowly: see GRASS_WEAR below.
 export const CLAY_WEAR = { pointsFull: 24 } as const;
+
+// Grass court wear (nature.ts grassWear, main.ts pointsPlayed): the lawn starts lush and full (rich green, mowing
+// stripes, full tufts); every point adds 1/pointsFull of wear, concentrated at the baseline ends where the players
+// slide and serve. Much slower than clay (40 points instead of 24), and it never goes back during a match: grass does
+// not regrow, so a new set does NOT reset it — only a new match starts from a fresh lawn.
+export const GRASS_WEAR = { pointsFull: 40 } as const;

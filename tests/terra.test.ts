@@ -95,9 +95,16 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   );
   // 26/12: the court starts freshly dragged and gains the worn look as the match goes on (CLAY_WEAR, points played).
   assert.ok(nature.includes('uniform float uClayFresh;') && nature.includes('uniforms.uClayMix.value = mix * t;') && nature.includes('uniforms.uClayFresh.value = fresh;'), 'clay wear: patches grow with wear, fresh lanes fade out');
+  // 26/12 sera: the lanes were almost invisible in TV Alta from the stands — stronger amplitudes and longer fades.
   assert.ok(
-    nature.includes('1.0 + clayFresh * (0.020') && nature.includes('lanesBroad') && nature.includes('lanesMid') && nature.includes('lanesFine') && nature.includes('1.0 - smoothstep(10.0, 40.0, dist)') && nature.includes('1.0 - smoothstep(5.0, 14.0, dist)'),
-    'fresh swept court: slightly brighter with mat lanes (0.45 / 0.15 / 0.06 m) that fade far away',
+    nature.includes('1.0 + clayFresh * (0.020') && nature.includes('lanesBroad') && nature.includes('lanesMid') && nature.includes('lanesFine') && nature.includes('0.075 * lanesBroad * (1.0 - smoothstep(16.0, 58.0, dist))') && nature.includes('0.042 * lanesMid * (1.0 - smoothstep(10.0, 32.0, dist))') && nature.includes('0.026 * lanesFine * (1.0 - smoothstep(6.0, 15.0, dist))'),
+    'fresh swept court: mat lanes (0.45 / 0.15 / 0.06 m) strong enough to read from the TV Alta distance, fading with distance',
+  );
+  // 26/12 sera: the same clods repeated every 2.6 m on a straight grid — the albedo now blends the photo twice
+  // (plain tile + a copy rotated 62° and enlarged 1.33x), so the two lattices never line up.
+  assert.ok(
+    nature.includes('const CLAY_LAYERS = { c: 0.4695, s: 0.8829, scale: 1.33, ox: 0.37, oy: 0.71, mix: 0.5 };') && nature.includes('vec2 clayUvB = mat2(${CLAY_LAYERS.c.toFixed(4)}, ${CLAY_LAYERS.s.toFixed(4)}, ${(-CLAY_LAYERS.s).toFixed(4)}, ${CLAY_LAYERS.c.toFixed(4)}) * vMapUv * ${CLAY_LAYERS.scale.toFixed(2)}') && nature.includes('diffuseColor *= mix(clayA, clayB, ${CLAY_LAYERS.mix.toFixed(2)});'),
+    'clay texture less regular: two rotated, differently scaled copies of the photo blended in the albedo',
   );
   // 26/12 review (owner: at the start the court must look much more even, no dark blotches): the freshly dragged swept
   // court flattens the photo's own contrast, relief, occlusion and roughness; everything returns as the wear grows.
@@ -162,6 +169,7 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   // Bounce marks: life and max were swapped (0.72 s instead of 7 s on clay, same error on every surface).
   // 26/12 refinement: oval pressed scar along the ball direction (rot), broken-edge blotch, softer colours.
   assert.ok(fx.includes('function claySmearTexture()') && fx.includes("surface === 'clay' ? claySmearTexture() : radialTexture(0.95, true)"), 'clay mark uses the broken-edge blotch; hard/indoor keep the old round soft mark');
+  assert.ok(fx.includes('setWear(w: number): void;') && fx.includes('clearMarks(): void;'), 'effects view: surface wear and re-drag mark clearing exposed to main.ts');
   assert.ok(fx.includes("g.globalCompositeOperation = 'destination-out'") && fx.includes("g.globalCompositeOperation = 'source-over'"), 'blotch: lobes added and bites removed toward the rim (no clean circle)');
   assert.ok(clayFx.includes('const halo = 0.36 + 0.10 * k;') && clayFx.includes('const crater = 0.21 + 0.07 * k;'), 'oval sizes');
   assert.ok(clayFx.includes('mark(x, z, 7, 7, halo, 0.92, 0.55, 0.34, halo * 1.5, rot)'), 'clay bounce mark: pale dust halo 1.5x longer than wide along the ball direction, 7 s');
@@ -180,8 +188,19 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   // Wear over the match: constant in config.ts, counted on the point event in main.ts, reset on a new match.
   assert.ok(world.includes('export const CLAY_WEAR = { pointsFull: 24 } as const;'), 'clay wear constant: full worn look after 24 points');
   const mainTs = readFileSync('src/main.ts', 'utf8');
-  assert.ok(mainTs.includes('pointsPlayed++;') && mainTs.includes('natureView.setWear(Math.min(1, pointsPlayed / CLAY_WEAR.pointsFull));'), 'every point adds wear');
-  assert.ok(mainTs.includes('pointsPlayed = 0;') && mainTs.includes('natureView.setWear(0); // freshly dragged court at the first point'), 'a new match starts freshly dragged');
+  assert.ok(mainTs.includes('pointsPlayed++;') && mainTs.includes('applySurfaceWear();'), 'every point adds wear (clay and grass, through the same helper)');
+  assert.ok(mainTs.includes('const w = full > 0 ? Math.min(1, pointsPlayed / full) : 0;') && mainTs.includes('natureView.setWear(w);') && mainTs.includes('fx.setWear(w);'), 'wear 0..1 shared by the ground look and the bounce effects');
+  assert.ok(mainTs.includes('pointsPlayed = 0;') && mainTs.includes('applySurfaceWear(); // freshly dragged clay / fresh lawn at the first point') && mainTs.includes('fx.clearMarks();'), 'a new match starts freshly dragged with no old marks');
+  // 26/12 sera: real clay is re-dragged between sets — the court is clean again and the wear starts over from 0.
+  assert.ok(
+    mainTs.includes("if (e.type === 'set' && surface === 'clay' && match.score.winner === null) {") && mainTs.includes('// New set on clay (the match goes on): like real groundskeepers, the court is re-dragged during the break —'),
+    'clay re-dragged in every new set: wear reset to 0 and old marks cleared; grass is not reset',
+  );
+  assert.ok(world.includes('export const GRASS_WEAR = { pointsFull: 40 } as const;'), 'grass wear constant: slower than clay (40 points instead of 24), never reset between sets');
+  const fxTs = readFileSync('src/render/effects.ts', 'utf8');
+  assert.ok(fxTs.includes('clearMarks() {') && fxTs.includes("marks[i]!.alive = false;\n        mMesh.setMatrixAt(i, ZERO);"), 'effects can clear every mark on a re-dragged court');
+  // Match format: best of three sets by default (so the set break exists), ?set=1 for a single set.
+  assert.ok(mainTs.includes("const setsToWin = query.get('set') === '1' ? 1 : 2;") && mainTs.includes('newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer)'), 'best of three sets by default, ?set=1 for a single set');
   // The oval mark uses the ball direction, live and in the replay (hard/indoor colour of the mark unchanged).
   assert.ok(mainTs.includes('Math.atan2(-bv.z, bv.x) : 0)') && mainTs.includes('Math.atan2(-rvz, rvx) : 0)'), 'bounce rotation from the ball velocity in play and in the replay');
 });

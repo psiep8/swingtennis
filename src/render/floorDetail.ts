@@ -103,7 +103,8 @@ export async function dressFloorDetail(court: THREE.Group, base: string, rendere
       t.needsUpdate = true;
     }
     mat.normalMap = nor;
-    const n = surface === 'indoor' ? 0.08 : 0.2;
+    // 26/12 sera: a little more aggregate relief on the outdoor hard court, so the close cameras read the acrylic grain.
+    const n = surface === 'indoor' ? 0.08 : 0.32;
     mat.normalScale.set(n, n);
     mat.roughnessMap = rough;
     mat.roughness = surface === 'indoor' ? 0.82 : 1;

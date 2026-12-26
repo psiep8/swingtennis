@@ -55,7 +55,7 @@ import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
 import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed } from './net/presence.ts';
-import { CLAY_WEAR, MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA } from './config.ts';
+import { CLAY_WEAR, GRASS_WEAR, MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -331,7 +331,9 @@ else setRegia('manuale');
 
 // Difficulty for a one-player match: ?difficolta=easy|normal|hard (default from config) or the TV menu.
 let difficulty: Difficulty = startChoices.difficulty;
-const match = newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface, twoPlayer);
+// Match format: best of three sets (first to 2 sets), like the real tour; ?set=1 plays a single set.
+const setsToWin = query.get('set') === '1' ? 1 : 2;
+const match = newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer);
 // Backhand animation hands: ?rovescio=1|2 (default two hands).
 match.backhand = query.get('rovescio') === '1' ? 1 : 2;
 const rewind = new MatchRewindBuffer();
@@ -387,7 +389,16 @@ let lastAiZ = match.ai.z; // previous far player z, for footsteps in two-player 
 // F9: slide dust and skid mark (live only) for both human players: remembers where each slide began.
 const slideFx = [false, false];
 let fxBounceId = match.bounceId; // last ground bounce of the sim already turned into dust and marks
-let pointsPlayed = 0; // points played in this match: drives the clay court wear (CLAY_WEAR, natureView.setWear)
+let pointsPlayed = 0; // points played in the current set (clay) or in the match (grass): drives the surface wear
+// Wear from the points played (CLAY_WEAR / GRASS_WEAR in config.ts): clay and grass go from fresh (0) to fully worn
+// (1); hard and indoor do not wear. The grass keeps its wear for the whole match (it does not regrow), the clay is
+// re-dragged in every new set (see the set event below).
+function applySurfaceWear(): void {
+  const full = surface === 'clay' ? CLAY_WEAR.pointsFull : surface === 'grass' ? GRASS_WEAR.pointsFull : 0;
+  const w = full > 0 ? Math.min(1, pointsPlayed / full) : 0;
+  natureView.setWear(w);
+  fx.setWear(w);
+}
 const slideFxX = [0, 0];
 const slideFxZ = [0, 0];
 const footX = [0, 0]; // last footfall stamped on the floor state map (Tappa 2)
@@ -431,10 +442,11 @@ function resetMatch(c: MenuChoices): void {
   updateHint();
   phoneNeed = needAtStart(twoPlayer, link.status().slots);
   pauseKey = '';
-  Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface, twoPlayer));
+  Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer));
   fxBounceId = match.bounceId;
   pointsPlayed = 0;
-  natureView.setWear(0); // freshly dragged court at the first point
+  applySurfaceWear(); // freshly dragged clay / fresh lawn at the first point
+  fx.clearMarks();
   match.backhand = query.get('rovescio') === '1' ? 1 : 2;
   rewind.reset();
   histN = 0;
@@ -711,9 +723,9 @@ stage.renderer.setAnimationLoop(() => {
       if (e.kind === 'let') audio.net('cord');
       else if (e.kind === 'net') audio.net('body');
     } else if (e.type === 'point') {
-      // Clay wears a little more with every point: from the freshly dragged look to the full worn look (CLAY_WEAR).
+      // Clay and grass wear a little more with every point: from the fresh look to the full worn look.
       pointsPlayed++;
-      natureView.setWear(Math.min(1, pointsPlayed / CLAY_WEAR.pointsFull));
+      applySurfaceWear();
       moods = { player: e.winner === 0 ? 'celebrate' : 'down', ai: e.winner === 1 ? 'celebrate' : 'down', t: match.t };
       autoReplay = true;
       cheer = rallyHits >= 6 ? { level: 2, strength: 1.3 } : rallyHits >= 3 ? { level: 1, strength: 1.05 } : { level: 0, strength: 0.8 };
@@ -722,6 +734,13 @@ stage.renderer.setAnimationLoop(() => {
       cheer = { level: 2, strength: 1.4 };
       // End of the match: the slow-motion replay plays, then the TV menu offers "Rigioca".
       if (e.type === 'match') overAt = nowMs() + OVER_MENU_DELAY;
+      // New set on clay (the match goes on): like real groundskeepers, the court is re-dragged during the break —
+      // clean and even again, the wear starts over from 0 and the old bounce and skid marks are gone.
+      if (e.type === 'set' && surface === 'clay' && match.score.winner === null) {
+        pointsPlayed = 0;
+        applySurfaceWear();
+        fx.clearMarks();
+      }
     }
   }
   // Net contact just happened live: the net dents, the tape dips or the post leans (in replay the recorded contacts play).

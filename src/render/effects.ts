@@ -22,6 +22,8 @@ export type EffectsView = {
   setMarks(on: boolean): void;
   slideDust(x: number, z: number, dir: number, dt: number): void; // F9: dust cloud at the feet while sliding (dir = lateral slide direction)
   slideMark(x0: number, z0: number, x1: number, z1: number): void; // F9: skid mark along the slide segment
+  setWear(w: number): void; // surface wear 0..1 (grass 0 = lush ... 1 = worn): how many grass blades a bounce kicks up
+  clearMarks(): void; // re-dragged court (clay, new set): every bounce and skid mark on the floor disappears
 };
 
 const TRAIL_N = 26;
@@ -152,6 +154,7 @@ function grainTexture(): THREE.CanvasTexture {
 
 export function createEffects(scene: THREE.Scene, surface: SurfaceName): EffectsView {
   let marksOn = true; // persistent clay marks, on every quality tier (setMarks follows QUALITY[tier].clayMarks)
+  let surfaceWear = 0; // 0 = fresh surface, 1 = fully worn (grass: sets how many blades a bounce kicks up)
   // ---- Trail ribbon ----
   const trailPos = new Float32Array(TRAIL_N * 2 * 3);
   const trailCol = new Float32Array(TRAIL_N * 2 * 4);
@@ -282,24 +285,28 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
         mark(x - ux * 0.1, z - uz * 0.1, 7, 7, 0.055 + 0.015 * k, 0.62, 0.26, 0.14, 0.24 + 0.1 * k, rot);
       }
     } else if (surface === 'grass') {
-      const blades = Math.round(5 + 5 * k);
+      // Lush lawn: the bounce kicks up little tufts of blades (more with a harder bounce). The more the court is
+      // worn, the fewer blades fly — on a bare, worn baseline almost none — and more soil specks come up instead.
+      const lush = 1 - surfaceWear;
+      const blades = Math.round((3 + 9 * k) * lush);
       for (let i = 0; i < blades; i++) {
         emit({
           x: x + j() * 0.04, y: 0.03, z: z + j() * 0.04,
-          vx: j() * 1.7 * k, vy: rnd(1.2, 3.0) * k, vz: j() * 1.7 * k,
-          life: rnd(0.45, 0.72), s0: rnd(0.035, 0.055), s1: 0.02, g: -7.5, drag: 0.4,
-          r: rnd(0.32, 0.46), gcol: rnd(0.6, 0.74), b: rnd(0.22, 0.3),
+          vx: j() * 1.6 * k, vy: rnd(1.4, 3.2) * k, vz: j() * 1.6 * k,
+          life: rnd(0.5, 0.85), s0: rnd(0.05, 0.08), s1: 0.025, g: -7.5, drag: 0.4,
+          r: rnd(0.45, 0.6), gcol: rnd(0.72, 0.86), b: rnd(0.24, 0.34),
         });
       }
-      for (let i = 0; i < 3; i++) {
+      const specks = Math.round((1 + 2 * k) * (0.3 + 0.7 * surfaceWear));
+      for (let i = 0; i < specks; i++) {
         emit({
           x: x + j() * 0.04, y: 0.04, z: z + j() * 0.04,
           vx: j() * 0.5, vy: rnd(0.4, 1.0) * k, vz: j() * 0.5,
-          life: rnd(0.35, 0.55), s0: 0.06, s1: rnd(0.16, 0.24), g: -2.2, drag: 2.2,
-          r: 0.44, gcol: 0.36, b: 0.24,
+          life: rnd(0.35, 0.55), s0: 0.06, s1: rnd(0.18, 0.28), g: -2.2, drag: 2.2,
+          r: 0.4, gcol: 0.32, b: 0.2,
         });
       }
-      mark(x, z, 6, 6, 0.26 + 0.1 * k, 0.24, 0.3, 0.17);
+      mark(x, z, 6, 6, (0.26 + 0.1 * k) * (0.55 + 0.45 * lush), 0.24, 0.3, 0.17);
     } else {
       // Hard / indoor: small pale specks of surface dust.
       const n = surface === 'indoor' ? Math.round(2 + 2 * k) : Math.round(3 + 3 * k);
@@ -338,7 +345,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
         });
       }
     } else if (surface === 'grass') {
-      if (Math.random() < 0.5 * k) {
+      if (Math.random() < 0.5 * k * (0.15 + 0.85 * (1 - surfaceWear))) {
         emit({
           x: x + j() * 0.08, y: 0.04, z: z + j() * 0.08,
           vx: j() * 1.2, vy: rnd(0.8, 2.0), vz: -dir * rnd(0.4, 1.2),
@@ -534,6 +541,16 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
     },
     slideDust,
     slideMark,
+    setWear(w: number) {
+      surfaceWear = Math.min(1, Math.max(0, w));
+    },
+    clearMarks() {
+      for (let i = 0; i < MAX_MARKS; i++) {
+        marks[i]!.alive = false;
+        mMesh.setMatrixAt(i, ZERO);
+      }
+      mMesh.instanceMatrix.needsUpdate = true;
+    },
   };
 }
 

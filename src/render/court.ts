@@ -148,21 +148,25 @@ function drawCourt(surface: SurfaceName): HTMLCanvasElement {
       g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
       g.fillRect(x, y, s, s);
     }
-    // Rubber scuffs: dark curved brake marks and short streaks near both baselines.
+    // Rubber scuffs: 26/12 sera — thin, short brake streaks near both baselines, mostly along the slide direction
+    // (across the court) with a slight bend. The old curly arcs and loops read as doodles from the TV cameras.
     g.lineCap = 'round';
     for (const bx of [-half, half]) {
-      for (let i = 0; i < 46; i++) {
+      for (let i = 0; i < 70; i++) {
         const side = rnd() < 0.5 ? -1 : 1; // in front of / behind the baseline
         const z = (rnd() * 2 - 1) * (dw - 0.2);
         const x = bx + side * (0.15 + rnd() * 2.4);
         if (Math.abs(x) > half + 2.0) continue;
-        const len = (0.25 + rnd() * 0.9) * m;
-        const w = (0.025 + rnd() * 0.05) * m;
-        g.strokeStyle = `rgba(24,28,32,${(0.06 + rnd() * 0.1).toFixed(3)})`;
-        g.lineWidth = w;
+        const len = (0.18 + rnd() * 0.55) * m;
+        const bend = (rnd() - 0.5) * 0.22 * len; // slight bend, never a curl
+        const tilt = (rnd() - 0.5) * 0.35; // mostly across the court, like the shoe drag
+        const sdx = Math.sin(tilt) * len;
+        const sdz = Math.cos(tilt) * len * (rnd() < 0.5 ? 1 : -1);
+        g.strokeStyle = `rgba(24,28,32,${(0.035 + rnd() * 0.055).toFixed(3)})`;
+        g.lineWidth = (0.018 + rnd() * 0.034) * m;
         g.beginPath();
-        const sweep = 1.6 + rnd() * 2.2;
-        g.arc(px(x), py(z), len, rnd() * Math.PI, rnd() * Math.PI + sweep * (rnd() < 0.5 ? 1 : -0.5));
+        g.moveTo(px(x - sdx), py(z - sdz));
+        g.quadraticCurveTo(px(x + bend * 0.4), py(z + bend), px(x + sdx), py(z + sdz));
         g.stroke();
       }
       // Faint lighter wear in front of the baseline (feet brushing the acrylic) and short dark streaks.
@@ -174,10 +178,10 @@ function drawCourt(surface: SurfaceName): HTMLCanvasElement {
       grad.addColorStop(1, 'rgba(235,240,238,0)');
       g.fillStyle = grad;
       g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
-      for (let k = 0; k < 14; k++) {
+      for (let k = 0; k < 12; k++) {
         const z = -2.4 + rnd() * 4.8;
         const x = bx + (rnd() < 0.5 ? 1 : -1) * (0.3 + rnd() * 1.8);
-        g.strokeStyle = `rgba(20,24,28,${(0.05 + rnd() * 0.07).toFixed(3)})`;
+        g.strokeStyle = `rgba(20,24,28,${(0.035 + rnd() * 0.05).toFixed(3)})`;
         g.lineWidth = (0.03 + rnd() * 0.04) * m;
         g.beginPath();
         g.moveTo(px(x), py(z));
@@ -229,39 +233,27 @@ export function drawMarkings(surface: 'clay' | 'grass'): HTMLCanvasElement {
   const px = (x: number) => (x + worldW / 2) * m;
   const py = (z: number) => (z + worldD / 2) * m;
   const rnd = seeded(surface === 'clay' ? 7719 : 8831);
-  const half = COURT.length / 2;
 
   if (surface === 'grass') {
-    // Mown stripes across the whole lawn (16 bands along z), roughly 2.3 m each.
+    // Mown stripes across the whole lawn (16 bands along z), roughly 2.3 m each. 26/12 sera: clearer bands, as in the
+    // owner's photo 06 (light and dark bands about 2.3 m wide read from the TV cameras).
     const bands = 16;
     const bh = H / bands;
     for (let i = 0; i < bands; i++) {
-      g.fillStyle = i % 2 === 0 ? 'rgba(236,255,214,0.035)' : 'rgba(10,30,8,0.04)'; // Tappa 2: softer mowing stripes
+      g.fillStyle = i % 2 === 0 ? 'rgba(232,255,190,0.075)' : 'rgba(6,28,8,0.08)';
       g.fillRect(0, i * bh, TEXTURE_W, bh);
       // soft seam between two bands (the mower roll line)
       g.fillStyle = 'rgba(0,0,0,0.03)';
       g.fillRect(0, i * bh - 1, TEXTURE_W, 2);
     }
-    // Worn grass: dusty tan patches where the players slide and serve (both baselines), lighter at the centre.
-    for (const bx of [-half, half]) {
-      for (const [bz, k] of [[0, 1], [-2.5, 0.56], [2.5, 0.56]] as [number, number][]) {
-        const r = 1.95 * m * k;
-        const cx = px(bx);
-        const cy = py(bz);
-        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
-        grad.addColorStop(0, 'rgba(150,124,70,0.5)');
-        grad.addColorStop(0.45, 'rgba(134,118,68,0.3)');
-        grad.addColorStop(1, 'rgba(120,110,70,0)');
-        g.fillStyle = grad;
-        g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
-      }
-    }
-    // Dry / thin specks all over, mostly outside the lines.
-    for (let i = 0; i < 2600; i++) {
+    // 26/12 sera: no painted worn patches any more — the lawn starts lush (every tuft standing, rich green) and the
+    // wear at the baselines comes from the live grass shader (nature.ts grassPatches, GRASS_WEAR in config.ts).
+    // Only a few faint dry/thin specks all over, mostly outside the lines.
+    for (let i = 0; i < 1600; i++) {
       const x = rnd() * TEXTURE_W;
       const y = rnd() * H;
       const r = (0.12 + rnd() * 0.35) * m * 0.1;
-      g.fillStyle = rnd() < 0.5 ? 'rgba(165,140,78,0.14)' : 'rgba(30,60,20,0.12)';
+      g.fillStyle = rnd() < 0.5 ? 'rgba(165,140,78,0.08)' : 'rgba(30,60,20,0.07)';
       g.beginPath();
       g.ellipse(x, y, r, r * (0.5 + rnd() * 0.6), rnd() * Math.PI, 0, Math.PI * 2);
       g.fill();
@@ -293,11 +285,16 @@ export function createCourt(surface: SurfaceName = 'hard'): CourtView {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   // Indoor: glossy acrylic sports floor (physical clear coat over the dark slate paint) that picks up the hall lights
-  // and the cube screen in its reflections; outdoor: matte acrylic.
+  // and the cube screen in its reflections. Outdoor hard (26/12 sera): painted acrylic under the evening floodlights —
+  // a soft clear-coat sheen that reflects the dusk sky and the light banks at grazing angles, strong enough to read
+  // both from the stands and close up; the blue paint and its colour are untouched. Clay and grass use their photo
+  // grounds instead (this floor is hidden there).
   const floorMat: THREE.MeshStandardMaterial =
     surface === 'indoor'
       ? new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.7, metalness: 0, clearcoat: 0.16, clearcoatRoughness: 0.36, envMapIntensity: 1.0 })
-      : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
+      : surface === 'hard'
+        ? new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.9, metalness: 0, clearcoat: 0.58, clearcoatRoughness: 0.36, envMapIntensity: 3.0 })
+        : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
   // Tappa 2: the acrylic micro-detail and the state map are attached by dressFloorDetail (floorDetail.ts) from the
   // KTX2 asphalt photo base, in two UV scales: no tiled procedural noise that can read as a pattern.
   const { w: worldW, d: worldD } = courtWorld(surface); // A6: floor plane covers the whole run-off

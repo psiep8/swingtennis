@@ -114,6 +114,10 @@ const CLAY_MEAN = 0.1944;
 // the photo's local contrast is pulled toward the mean tone, the relief and the occlusion are damped and the roughness
 // variation is evened out; all of it comes back as the wear grows, so wear 1 is the full photo look of before.
 const CLAY_FLAT = { contrast: 0.72, normal: 0.65, ao: 0.75, rough: 0.6 };
+// Owner's review 26/12 sera: the 2.6 m tile repeated on a straight grid and the same clods showed up at the same spots.
+// The albedo blends the photo twice: the plain tile plus a copy rotated 62° and enlarged 1.33x, so the two lattices
+// never line up. Values already in GLSL form (cos, sin of 62°, scale, offsets, weight of the second copy).
+const CLAY_LAYERS = { c: 0.4695, s: 0.8829, scale: 1.33, ox: 0.37, oy: 0.71, mix: 0.5 };
 
 /**
  * Large, soft dry/damp patches on the clay (owner's review 26/12: the court must not look flat like a hard court and
@@ -133,9 +137,14 @@ function clayPatches(mat: THREE.MeshStandardMaterial, mix: number, rake: number)
       .replace('#include <common>', '#include <common>\nuniform float uClayMean;\nuniform float uClayMix;\nuniform float uClayFresh;\nfloat clayFresh;')
       .replace(
         '#include <map_fragment>',
-        `#include <map_fragment>
-        {
+        `{
           clayFresh = ${rake.toFixed(2)} * uClayFresh;
+          // Same clay photo twice: the plain tile plus a rotated, slightly larger copy, so the 2.6 m repeat breaks up
+          // and the same clods no longer sit at the same spots.
+          vec4 clayA = texture2D(map, vMapUv);
+          vec2 clayUvB = mat2(${CLAY_LAYERS.c.toFixed(4)}, ${CLAY_LAYERS.s.toFixed(4)}, ${(-CLAY_LAYERS.s).toFixed(4)}, ${CLAY_LAYERS.c.toFixed(4)}) * vMapUv * ${CLAY_LAYERS.scale.toFixed(2)} + vec2(${CLAY_LAYERS.ox.toFixed(2)}, ${CLAY_LAYERS.oy.toFixed(2)});
+          vec4 clayB = texture2D(map, clayUvB);
+          diffuseColor *= mix(clayA, clayB, ${CLAY_LAYERS.mix.toFixed(2)});
           // Freshly dragged court: pull the photo's local tone toward the mean, so cracks, dark clods and pale stones
           // almost disappear and the swept court reads flat and even (the hue variation stays). Fades out with wear.
           float lumTex = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -143,18 +152,19 @@ function clayPatches(mat: THREE.MeshStandardMaterial, mix: number, rake: number)
           vec3 big = texture2D(map, vMapUv * 0.23 + vec2(0.41, 0.63)).rgb;
           float lum = dot(big, vec3(0.2126, 0.7152, 0.0722));
           diffuseColor.rgb *= 1.0 + uClayMix * clamp(lum / uClayMean - 1.0, -0.55, 0.55);
-          // Fresh court (wear 0): faint lanes left by the drag mat along the court (0.45 m, 0.15 m and 0.06 m apart),
-          // on the swept area only. The finer the lanes, the sooner they fade out with distance (no moire far away);
-          // all of them go away as the wear grows and the patches above take over.
+          // Fresh court (wear 0): lanes left by the drag mat along the court (0.45 m, 0.15 m and 0.06 m apart),
+          // on the swept area only. 26/12 sera: stronger and kept further away, so the TV Alta camera reads them
+          // (they were almost invisible from the stands). The fine lanes fade first (no moire far away); all of
+          // them go away as the wear grows and the patches above take over.
           float dist = length(vViewPosition);
           float phase = 0.9 * sin(vMapUv.x * 5.1) + 0.4 * sin(vMapUv.x * 13.7);
           float lanesBroad = sin(vMapUv.y * 36.3 + phase);
           float lanesMid = sin(vMapUv.y * 108.9 + 1.7 * phase);
           float lanesFine = sin(vMapUv.y * 272.3 + 1.3 * sin(vMapUv.x * 9.3));
           diffuseColor.rgb *= 1.0 + clayFresh * (0.020
-            + 0.042 * lanesBroad * (1.0 - smoothstep(10.0, 40.0, dist))
-            + 0.030 * lanesMid * (1.0 - smoothstep(8.0, 26.0, dist))
-            + 0.024 * lanesFine * (1.0 - smoothstep(5.0, 14.0, dist)));
+            + 0.075 * lanesBroad * (1.0 - smoothstep(16.0, 58.0, dist))
+            + 0.042 * lanesMid * (1.0 - smoothstep(10.0, 32.0, dist))
+            + 0.026 * lanesFine * (1.0 - smoothstep(6.0, 15.0, dist)));
         }`,
       )
       .replace(
@@ -288,6 +298,59 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
   };
 }
 
+// Grass court wear (owner's request 26/12 sera): the lawn starts lush and full; as the match goes on the grass wears
+// out at the baseline ends, where the players slide and serve — drier, straw-coloured, thinner, with bare soil
+// showing in the strongest spots. Much slower than clay and it never regrows during a match (GRASS_WEAR in
+// config.ts); a new set does not reset it, only a new match starts from a lush lawn. The same photo is blended twice
+// (plain tile + a copy rotated 58° and enlarged 1.27x), like the clay, so the 2 m tile repeat is broken up.
+const GRASS_LAYERS = { c: 0.5299, s: 0.8480, scale: 1.27, ox: 0.19, oy: 0.43, mix: 0.45 };
+const GRASS_LOOK = { dryR: 4.2, dryG: 1.15, dryB: 0.4, dryAdd: [0.18, 0.13, 0.045], soil: [0.17, 0.12, 0.075], rich: [0.94, 1.06, 0.94] };
+
+/** GLSL for the wear mask at the baseline ends: p = metres from the court centre (along the court, across it). */
+function grassWearGlsl(): string {
+  return `
+    float grassWearAt(vec2 p) {
+      float dx = p.x - sign(p.x) * ${HALF_L.toFixed(3)}; // signed distance from the nearer baseline (negative = inside the court)
+      float lz = abs(p.y);
+      float along = dx > 0.0 ? exp(-dx * dx / 5.2) : exp(-dx * dx / 4.0); // about 2 m behind the line, 1.7 m in front
+      float across = exp(-lz * lz / 9.0) + 0.35 * exp(-(lz - 2.8) * (lz - 2.8) / 1.6);
+      float base = along * across;
+      float mid = exp(-p.x * p.x / 12.25) * exp(-lz * lz / 2.0) * 0.45;
+      float net = exp(-p.x * p.x / 0.81) * (1.0 - smoothstep(4.5, 6.2, lz)) * 0.3;
+      float gn = 0.65 + 0.35 * sin(p.x * 2.9 + p.y * 1.9 + 0.7) * sin(p.x * 1.3 - p.y * 3.7);
+      return clamp(uGrassWear * (base * 1.9 + mid + net) * gn, 0.0, 1.0);
+    }`;
+}
+
+/** Lawn wear shader for the swept lawn plane (fragment) and the grass tufts (vertex: blades shrink where worn). */
+function grassPatches(mat: THREE.MeshStandardMaterial, tile: number, wear: { value: number }): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGrassWear = wear;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform float uGrassWear;\n${grassWearGlsl()}`)
+      .replace(
+        '#include <map_fragment>',
+        `{
+          // Same lawn photo twice (plain tile + rotated, slightly larger copy): the 2 m repeat breaks up.
+          vec4 lawnA = texture2D(map, vMapUv);
+          vec2 lawnUvB = mat2(${GRASS_LAYERS.c.toFixed(4)}, ${GRASS_LAYERS.s.toFixed(4)}, ${(-GRASS_LAYERS.s).toFixed(4)}, ${GRASS_LAYERS.c.toFixed(4)}) * vMapUv * ${GRASS_LAYERS.scale.toFixed(2)} + vec2(${GRASS_LAYERS.ox.toFixed(2)}, ${GRASS_LAYERS.oy.toFixed(2)});
+          vec4 lawnB = texture2D(map, lawnUvB);
+          diffuseColor *= mix(lawnA, lawnB, ${GRASS_LAYERS.mix.toFixed(2)});
+          float wear = grassWearAt(vMapUv * ${tile.toFixed(2)});
+          // Lush, rich lawn at the start (wear 0): deeper green that fades as the match goes on.
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(${GRASS_LOOK.rich.map((v) => v.toFixed(2)).join(', ')}), 1.0 - uGrassWear);
+          // Worn grass: dry, straw-coloured blades first, then bare soil where the wear is strongest.
+          vec3 dry = diffuseColor.rgb * vec3(${GRASS_LOOK.dryR.toFixed(2)}, ${GRASS_LOOK.dryG.toFixed(2)}, ${GRASS_LOOK.dryB.toFixed(2)}) + vec3(${GRASS_LOOK.dryAdd.map((v) => v.toFixed(3)).join(', ')});
+          diffuseColor.rgb = mix(diffuseColor.rgb, dry, smoothstep(0.05, 0.95, wear));
+          float gn2 = 0.75 + 0.5 * sin(vMapUv.x * 9.0 + 1.3) * sin(vMapUv.y * 11.0 + 0.4);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${GRASS_LOOK.soil.map((v) => v.toFixed(2)).join(', ')}) * (0.7 + 0.5 * gn2), smoothstep(0.72, 1.0, wear) * 0.8);
+        }`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'grass-patches';
+  mat.needsUpdate = true;
+}
+
 async function dressGrass(court: THREE.Group, base: string): Promise<NatureView> {
   const { w: WORLD_W, d: WORLD_D } = courtWorld('grass'); // A6: run-off of the Club del giardino
   const loader = gltfLoader();
@@ -299,14 +362,20 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
   hideDrawnGround(court);
   const added: THREE.Mesh[] = [];
   const disposed: (THREE.Material | THREE.BufferGeometry | THREE.Texture)[] = [lawn];
+  // 26/12 sera bug fix: like the clay GLB, the lawn GLB carries a KHR_texture_transform scale 16 baked by gltfpack, so
+  // the photo tiled every 12.5 cm (no visible grain) and the wear mask, read from the transformed UV, was scrambled.
+  // Our planes carry their own UVs in metres: the photo must repeat once per 2 m tile.
+  for (const t of [lawn.map, lawn.normalMap, lawn.roughnessMap, lawn.metalnessMap]) if (t) t.repeat.set(1, 1);
 
   // The leafy-grass photo is a sunny yellow-green lawn: push it toward the rich mown green of a grass court.
   const field = lawn.clone();
-  field.color.setRGB(0.3, 0.86, 0.42); // Tappa 2: deeper, richer lawn (was pale yellow-green)
+  field.color.setRGB(0.17, 0.6, 0.23); // 26/12 sera: deeper, richer lawn (was pale yellow-green)
   const outer = lawn.clone();
   outer.color.setRGB(0.2, 0.46, 0.26);
   disposed.push(field, outer);
   const TILE = 2.0; // metres covered by one 2K tile of lawn photo
+  const grassWear = { value: 0 }; // surface wear 0..1: drives the lawn colour and the tufts (setWear)
+  grassPatches(field, TILE, grassWear);
   // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the lawn melts into the
   // horizon haze and no rectangle edge is visible (the far scenery sits on it).
   addPlane(court, added, 520, 520, TILE * 1.4, -0.02, outer);
@@ -335,6 +404,24 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
         mat.roughnessMap = null;
         mat.metalnessMap = null;
         if (mat.map) mat.map.anisotropy = 4;
+        // Worn baselines: the blades shrink and thin out as the grass wears (the lawn plane below turns dry/soil).
+        mat.onBeforeCompile = (shader) => {
+          shader.uniforms.uGrassWear = grassWear;
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', `#include <common>\nuniform float uGrassWear;\n${grassWearGlsl()}`)
+            .replace(
+              '#include <begin_vertex>',
+              `#include <begin_vertex>
+              {
+                vec3 gp = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+                float gw = grassWearAt(vec2(gp.x, gp.z));
+                transformed.y *= 1.0 - 0.85 * gw;
+                transformed.x *= 1.0 - 0.35 * gw;
+                transformed.z *= 1.0 - 0.35 * gw;
+              }`,
+            );
+        };
+        mat.customProgramCacheKey = () => 'grass-tufts-wear';
       }
       parts.push({ key: m.name || (n.parent?.name ?? ''), geo: m.geometry });
     });
@@ -348,17 +435,6 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
         const r = rnd();
         return r < 0.42 ? 'a' : r < 0.78 ? 'b' : 'c';
       };
-      const wornAt = (x: number, z: number): boolean => {
-        // dusty worn zones at the baselines: fewer blades there
-        for (const bx of [-HALF_L, HALF_L]) {
-          for (const [bz, rad] of [[0, 1.9], [-2.5, 1.05], [2.5, 1.05]] as [number, number][]) {
-            const dx = x - bx;
-            const dz = z - bz;
-            if (dx * dx + dz * dz < rad * rad) return true;
-          }
-        }
-        return false;
-      };
       const ring = (): [number, number] => {
         if (rnd() < 0.6) {
           const side = rnd() < 0.5 ? 1 : -1;
@@ -367,12 +443,12 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
         const side = rnd() < 0.5 ? 1 : -1;
         return [side * (HALF_L + 0.12 + rnd() * (WORLD_W / 2 - HALF_L - 0.2)), (rnd() * 2 - 1) * (WORLD_D / 2 - 0.05)];
       };
-      // 1) Court: short fine mown blades all over (2-4 cm), thinner in the worn zones. Diet S4: fewer tufts
+      // 1) Court: short fine mown blades all over (2-4 cm). 26/12 sera: full at the start (every tuft stands on a
+      // lush lawn; the wear shader shrinks them at the baselines as the match goes on). Diet S4: fewer tufts
       // (each one costs 16 triangles), the photo lawn carries the rest of the green.
       for (let i = 0; i < 3000; i++) {
         const x = (rnd() * 2 - 1) * (HALF_L + 0.5);
         const z = (rnd() * 2 - 1) * (HALF_D + 0.5);
-        if (wornAt(x, z) && rnd() < 0.82) continue;
         const w = 0.055 + rnd() * 0.06;
         lists[pickKind()]!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.32 + rnd() * 0.16) });
       }
@@ -446,7 +522,9 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
     setTufts(on: boolean) {
       for (const im of inst) im.visible = on;
     },
-    setWear() {},
+    setWear(w: number) {
+      grassWear.value = Math.min(1, Math.max(0, w));
+    },
   };
 }
 
