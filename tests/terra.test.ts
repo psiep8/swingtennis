@@ -94,10 +94,21 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
     'wide soft dry/damp patches (no tile repeat, no flat colour), with the drag-mat lanes on the swept court only',
   );
   // 26/12: the court starts freshly dragged and gains the worn look as the match goes on (CLAY_WEAR, points played).
-  assert.ok(nature.includes('uniform float uClayFresh;') && nature.includes('uniforms.uClayMix.value = mix * t;') && nature.includes('uniforms.uClayFresh.value = 1 - t;'), 'clay wear: patches grow with wear, fresh lanes fade out');
+  assert.ok(nature.includes('uniform float uClayFresh;') && nature.includes('uniforms.uClayMix.value = mix * t;') && nature.includes('uniforms.uClayFresh.value = fresh;'), 'clay wear: patches grow with wear, fresh lanes fade out');
   assert.ok(
-    nature.includes('1.0 + fresh * (0.020') && nature.includes('lanesBroad') && nature.includes('lanesMid') && nature.includes('lanesFine') && nature.includes('1.0 - smoothstep(10.0, 40.0, dist)') && nature.includes('1.0 - smoothstep(5.0, 14.0, dist)'),
+    nature.includes('1.0 + clayFresh * (0.020') && nature.includes('lanesBroad') && nature.includes('lanesMid') && nature.includes('lanesFine') && nature.includes('1.0 - smoothstep(10.0, 40.0, dist)') && nature.includes('1.0 - smoothstep(5.0, 14.0, dist)'),
     'fresh swept court: slightly brighter with mat lanes (0.45 / 0.15 / 0.06 m) that fade far away',
+  );
+  // 26/12 review (owner: at the start the court must look much more even, no dark blotches): the freshly dragged swept
+  // court flattens the photo's own contrast, relief, occlusion and roughness; everything returns as the wear grows.
+  assert.ok(
+    nature.includes('const CLAY_FLAT = { contrast: 0.72, normal: 0.65, ao: 0.75, rough: 0.6 };') && nature.includes('diffuseColor.rgb *= pow(clamp(uClayMean / max(lumTex, 0.02), 0.3, 3.2), ${CLAY_FLAT.contrast.toFixed(2)} * clayFresh);'),
+    'fresh court: photo contrast pulled toward the mean tone (dark clods and pale stones flattened)',
+  );
+  assert.ok(nature.includes('roughnessFactor = mix(roughnessFactor, 0.9, ${CLAY_FLAT.rough.toFixed(2)} * clayFresh);'), 'fresh court: roughness variation evened out');
+  assert.ok(
+    nature.includes('if (mat.normalScale) mat.normalScale.set(baseNS.x * ns, baseNS.y * ns);') && nature.includes('mat.aoMapIntensity = baseAO * (1 - CLAY_FLAT.ao * fresh);') && nature.includes('if (rake > 0) {'),
+    'fresh swept court only: relief and occlusion damped at wear 0 (surround and outer ground unchanged)',
   );
   assert.ok(nature.includes('setWear(w: number) {') && nature.includes('for (const c of wear) c.setWear(w);'), 'NatureView.setWear drives the three clay layers');
   const tint = (name: string): number[] => {

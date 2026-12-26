@@ -110,22 +110,36 @@ function addMarkings(court: THREE.Group, added: THREE.Mesh[], surface: 'clay' | 
 
 // Linear mean luminance of the clay photo (printed by tools/build_clay.py): reference for the large-patch shading.
 const CLAY_MEAN = 0.1944;
+// Freshly dragged court (owner's review 26/12: at the start it must look much more even, no dark blotches): at wear 0
+// the photo's local contrast is pulled toward the mean tone, the relief and the occlusion are damped and the roughness
+// variation is evened out; all of it comes back as the wear grows, so wear 1 is the full photo look of before.
+const CLAY_FLAT = { contrast: 0.72, normal: 0.65, ao: 0.75, rough: 0.6 };
 
 /**
  * Large, soft dry/damp patches on the clay (owner's review 26/12: the court must not look flat like a hard court and
  * must not repeat its tile): the same clay photo is sampled a second time about four times wider (≈ 11 m) and its
  * brightness gently modulates the surface. No painted streaks, no hard edges.
+ * Wear (owner's request 26/12): the swept court starts freshly dragged — contrast, relief, occlusion and roughness
+ * flattened, slightly brighter, faint mat lanes along the court — and gains the photo look back as the match goes on
+ * (setWear 0..1, driven by the points played). The surround and the outer ground have no lanes and no flattening.
  */
 function clayPatches(mat: THREE.MeshStandardMaterial, mix: number, rake: number): { setWear(w: number): void } {
   const uniforms = { uClayMean: { value: CLAY_MEAN }, uClayMix: { value: 0 }, uClayFresh: { value: 1 } };
+  const baseNS = mat.normalScale ? mat.normalScale.clone() : new THREE.Vector2(1, 1);
+  const baseAO = mat.aoMapIntensity;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uClayMean;\nuniform float uClayMix;\nuniform float uClayFresh;')
+      .replace('#include <common>', '#include <common>\nuniform float uClayMean;\nuniform float uClayMix;\nuniform float uClayFresh;\nfloat clayFresh;')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         {
+          clayFresh = ${rake.toFixed(2)} * uClayFresh;
+          // Freshly dragged court: pull the photo's local tone toward the mean, so cracks, dark clods and pale stones
+          // almost disappear and the swept court reads flat and even (the hue variation stays). Fades out with wear.
+          float lumTex = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          diffuseColor.rgb *= pow(clamp(uClayMean / max(lumTex, 0.02), 0.3, 3.2), ${CLAY_FLAT.contrast.toFixed(2)} * clayFresh);
           vec3 big = texture2D(map, vMapUv * 0.23 + vec2(0.41, 0.63)).rgb;
           float lum = dot(big, vec3(0.2126, 0.7152, 0.0722));
           diffuseColor.rgb *= 1.0 + uClayMix * clamp(lum / uClayMean - 1.0, -0.55, 0.55);
@@ -137,12 +151,16 @@ function clayPatches(mat: THREE.MeshStandardMaterial, mix: number, rake: number)
           float lanesBroad = sin(vMapUv.y * 36.3 + phase);
           float lanesMid = sin(vMapUv.y * 108.9 + 1.7 * phase);
           float lanesFine = sin(vMapUv.y * 272.3 + 1.3 * sin(vMapUv.x * 9.3));
-          float fresh = ${rake.toFixed(2)} * uClayFresh;
-          diffuseColor.rgb *= 1.0 + fresh * (0.020
+          diffuseColor.rgb *= 1.0 + clayFresh * (0.020
             + 0.042 * lanesBroad * (1.0 - smoothstep(10.0, 40.0, dist))
             + 0.030 * lanesMid * (1.0 - smoothstep(8.0, 26.0, dist))
             + 0.024 * lanesFine * (1.0 - smoothstep(5.0, 14.0, dist)));
         }`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.9, ${CLAY_FLAT.rough.toFixed(2)} * clayFresh);`,
       );
   };
   mat.customProgramCacheKey = () => `clay-patches-${rake.toFixed(2)}`;
@@ -150,8 +168,14 @@ function clayPatches(mat: THREE.MeshStandardMaterial, mix: number, rake: number)
   return {
     setWear(w: number) {
       const t = Math.min(1, Math.max(0, w));
+      const fresh = 1 - t;
       uniforms.uClayMix.value = mix * t;
-      uniforms.uClayFresh.value = 1 - t;
+      uniforms.uClayFresh.value = fresh;
+      if (rake > 0) {
+        const ns = 1 - CLAY_FLAT.normal * fresh; // flat relief at the start, full photo relief once the court is worn
+        if (mat.normalScale) mat.normalScale.set(baseNS.x * ns, baseNS.y * ns);
+        mat.aoMapIntensity = baseAO * (1 - CLAY_FLAT.ao * fresh);
+      }
     },
   };
 }
