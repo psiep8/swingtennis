@@ -22,7 +22,7 @@ Regole (da `AGENTS.md` e `docs/REALISMO-PIANO.md`): solo CC0, CC BY, CC BY-SA, M
 
 - Persone 3D scannerizzate (`public/models/people/*.glb`), giocatori Grab3D, sedia arbitro, racchette, pallina.
 - Pubblico degli spalti: cartoncini fotografici dall'atlante `public/models/crowd/atlas.webp` (26/12: 13 scansioni, 50 celle, rigenerabile con `tools/crowd-atlas.mjs`) più le persone 3D scannerizzate nelle prime file.
-- Terra: sabbia rossa **Red Sand** (Poly Haven CC0, `ground-clay.glb`), pianta `club`, muretto, casetta, pini EZ-Tree.
+- Terra: sabbia rossa **Red Sand** (Poly Haven CC0, `ground-clay.glb`), pianta `club` con catino rettangolare verde (`clubBowl.ts`, 26/12), pini EZ-Tree (`pines.ts`), giardino mediterraneo nostro procedurale (`mediterranean.ts`, 26/12: cipressi, palme a ventaglio, oleandri; nessun file scaricato). La casetta coi coppi (`tilehouse.ts`) resta nel codice ma dal 26/12 non è più in scena.
 - Erba: prato Poly Haven "Leafy Grass" (`ground-lawn.glb`) e ciuffi da "Grass Medium 01" (`grass-tufts.glb`).
 - Cemento e indoor: asfalto KTX2 Poly Haven "Asphalt Floor", cemento ambientCG `Concrete034`, mattoni Poly Haven "Red Brick 03", lamiera Poly Haven "Corrugated Iron"; cielo `day.hdr` (Kloofendal 48d Partly Cloudy, cumuli), `dusk.hdr` (The Sky Is On Fire, tramonto caldo con velo arancio-rosso in cielo), `night.hdr` (Qwantani Moonrise), `afternoon.hdr` (Qwantani Late Afternoon, pomeriggio caldo) — tutti Poly Haven CC0 (26/12: sostituiti `day.hdr` e `dusk.hdr`).
 
@@ -44,7 +44,7 @@ Regole (da `AGENTS.md` e `docs/REALISMO-PIANO.md`): solo CC0, CC BY, CC BY-SA, M
 | Cielo costiero / pomeriggio | In uso: **Qwantani Late Afternoon**; alternative Poly Haven **"Spiaggia di Mondello"** (https://polyhaven.com/a/spiaggia_di_mondello), **"Venice Sunset"** (https://polyhaven.com/a/venice_sunset), **"Blue Lagoon"** (https://polyhaven.com/a/blue_lagoon) | CC0 | 16K–24K; 4K EXR 17–20 MB | Non esiste un HDRI "costiera mediterranea + pomeriggio caldo": si può tarare il colore |
 | Spalti, seggiole, verde scuro | Struttura in codice (come ora) + **Sketchfab "Low poly stadium/sports arena seats"** (https://sketchfab.com/3d-models/low-poly-stadiumsports-arena-seats-6bbe4c85d2a4489dbe5918831be5d886) + **ambientCG PaintedMetal005/006**, **Poly Haven Painted Plaster Wall** | CC BY 4.0 / CC0 | Seggiolini 3,9k tris; metallo 4K 78 MB | Pubblico: le persone 3D già in progetto, più fitte |
 
-**Priorità terra**: 1) sostituire le conifere con pini marittimi + cipressi + palme (foto 01–02); 2) terra arancio-rossa da "Cracked Red Ground" con prova a confronto con la foto 03; 3) righe consumate e polvere al rimbalzo; 4) spalti verdi pieni e fitti attorno al campo.
+**Priorità terra** (aggiornate al 26/12): 1) **fatto** — pini veri EZ-Tree, cipressi, palme e oleandri in codice (foto 01–02), niente modelli scaricati; 2) terra arancio-rossa da "Cracked Red Ground" con prova a confronto con la foto 03; 3) righe consumate e polvere al rimbalzo; 4) **fatto** — spalti verdi pieni e fitti attorno al campo (foto 01).
 
 ---
 
@@ -108,8 +108,8 @@ Regole (da `AGENTS.md` e `docs/REALISMO-PIANO.md`): solo CC0, CC BY, CC BY-SA, M
 
 1. **Pini del Circolo dei Pini** — **fatto (26/12)**: l'ombra è accesa solo ai 6 pini più vicini al campo (`src/render/pines.ts`), misure rifatte nella Tappa 4 di `docs/REALISMO-TAPPE.md`.
 2. **Cielo e luce dei tre venue all'aperto** — **fatto (26/12)**: erba con cumuli (Kloofendal 48d Partly Cloudy), hard con tramonto arancio-rosso in cielo e colore del campo invariato, terra con pomeriggio caldo; misure e schermate nel diario `docs/REALISMO-TAPPE.md`.
-3. **Pubblico negli spalti** — **fatto (26/12)**: atlante rifatto da 13 scansioni del progetto (50 celle), cartoncini distribuiti a sacchetto bilanciato, seggiolini riempiti al 97% invece del 92%, più cartoncini in tutte le qualità; misure e schermate prima/dopo in `docs/REALISMO-TAPPE.md`. Per la terra resta la fusione spalti verdi + vegetazione delle foto 01–02 (prossimo passo).
-4. **Terra**: pini marittimi, cipressi, palme e oleandri (foto 01–02); spalti verdi pieni come la foto 01 con vegetazione dietro e attorno come la foto 02; terra arancio-rossa (foto 03–04, 07–08); righe consumate e polvere al rimbalzo (foto 05–06).
+3. **Pubblico negli spalti** — **fatto (26/12)**: atlante rifatto da 13 scansioni del progetto (50 celle), cartoncini distribuiti a sacchetto bilanciato, seggiolini riempiti al 97% invece del 92%, più cartoncini in tutte le qualità; misure e schermate prima/dopo in `docs/REALISMO-TAPPE.md`.
+4. **Terra** — **fatto (26/12)** per la fusione delle foto 01–02: catino verde pieno di pubblico (2.288 seggiolini, 1.538 cartoncini, 634 tifosi 3D) con 18 pini, 20 cipressi, 10 palme e 36 oleandri dietro e attorno; misure e schermate prima/dopo nella sezione «Terra: spalti verdi e giardino mediterraneo» di `docs/REALISMO-TAPPE.md`. **Restano**: terra arancio-rossa (foto 03–04, 07–08), righe consumate e polvere al rimbalzo (foto 05–06).
 5. **Erba**: prato corto con strisce, edere, sedie verdi (il cielo con cumuli è già fatto).
 6. **Indoor e hard**: tralicci, luci, HDRI e skyline; senza toccare il colore dei campi.
 

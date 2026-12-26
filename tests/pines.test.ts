@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { VENUES } from '../src/render/venues/index.ts';
-import { INNERS } from '../src/render/bowlPlan.ts';
+import { clubSize } from '../src/render/clubBowl.ts';
 
 test('Circolo dei Pini pines: two CC0 trees made with EZ-Tree, meshopt-compressed, leaf cards alpha-tested', () => {
   for (const f of ['pine-tree-a', 'pine-tree-b']) {
@@ -31,57 +31,49 @@ test('Circolo dei Pini pines: two CC0 trees made with EZ-Tree, meshopt-compresse
   }
 });
 
-test('Circolo dei Pini pines: all stand outside the low wall, spread round the court, mixed kinds', () => {
-  // Read the spot list through the module text (the module imports three, fine in node) by a light parse:
-  // every spot line is `{ kind: 'a'|'b', x: .., z: .., h: .., yaw: .. }` or the same with `, shadow: true`.
+/** Spot list read through the module text: every spot line is `{ kind: 'a'|'b', x: .., z: .., h: .., yaw: .. }` (+ `, shadow: true`). */
+function spots() {
   const src = readFileSync('src/render/pines.ts', 'utf8');
-  const spots = [...src.matchAll(/\{ kind: '(a|b)', x: (-?[\d.]+), z: (-?[\d.]+), h: ([\d.]+), yaw: ([-\d.]+)(?:, shadow: true)? \}/g)].map((m) => ({
+  return [...src.matchAll(/\{ kind: '(a|b)', x: (-?[\d.]+), z: (-?[\d.]+), h: ([\d.]+), yaw: ([-\d.]+)(?:, shadow: true)? \}/g)].map((m) => ({
     kind: m[1]!,
     x: Number(m[2]),
     z: Number(m[3]),
     h: Number(m[4]),
     shadow: m[0].includes('shadow: true'),
   }));
-  assert.ok(spots.length >= 12 && spots.length <= 24, `${spots.length} pines round the club`);
-  const wall = INNERS.club;
+}
+
+test('Circolo dei Pini pines: all stand outside the green club bowl, behind its walls, mixed kinds', () => {
+  const list = spots();
+  assert.ok(list.length >= 12 && list.length <= 24, `${list.length} pines round the club`);
+  const size = clubSize(VENUES.clay);
   assert.equal(VENUES.clay.plan, 'club');
-  for (const s of spots) {
-    assert.ok(Math.abs(s.x) > wall.x + 0.5 || Math.abs(s.z) > wall.z + 0.5, `pine at ${s.x}, ${s.z} stands outside the wall`);
+  for (const s of list) {
+    const outside = s.x > size.backX + 0.7 || s.x < -(size.nearX + 0.7) || Math.abs(s.z) > size.backZ + 0.7;
+    assert.ok(outside, `pine at ${s.x}, ${s.z} stands outside the walls of the club bowl`);
     assert.ok(s.h >= 12 && s.h <= 18, `pine height ${s.h} m`);
-    const side = Math.abs(s.x) > wall.x + 0.5 ? 1 : Math.abs(s.z) > wall.z + 0.5 ? 2 : 0;
-    assert.ok(side > 0, 'outside the wall');
   }
-  assert.ok(spots.some((s) => s.kind === 'a') && spots.some((s) => s.kind === 'b'), 'both tree presets are used');
-  // Pines on the far end (+x) whose crowns can shade the far corners of the clay.
-  const far = spots.filter((s) => s.x > wall.x + 2 && s.x < wall.x + 6 && Math.abs(s.z) > 6);
-  assert.ok(far.length >= 2, 'two hero pines behind the far wall corners');
-  // Pines along both long sides, so every camera view has trees on both sides.
-  assert.ok(spots.filter((s) => s.z > wall.z + 2).length >= 4, 'left side belt');
-  assert.ok(spots.filter((s) => s.z < -wall.z - 2).length >= 4, 'right side belt');
+  assert.ok(list.some((s) => s.kind === 'a') && list.some((s) => s.kind === 'b'), 'both tree presets are used');
+  // Tall belt behind the far stand (with a gap in the middle for the sky and the cypresses) and rows along both long sides.
+  assert.ok(list.filter((s) => s.x > size.backX + 2).length >= 5, 'far belt behind the far stand');
+  assert.ok(list.filter((s) => s.z > size.backZ + 2).length >= 4, 'left side belt');
+  assert.ok(list.filter((s) => s.z < -size.backZ - 2).length >= 4, 'right side belt');
 });
 
-test('Circolo dei Pini pines: only the near pines cast shadows, far pines are scenery', () => {
+test('Circolo dei Pini pines: only the +z side belt casts shadows, far pines are scenery', () => {
   const src = readFileSync('src/render/pines.ts', 'utf8');
-  const spots = [...src.matchAll(/\{ kind: '(a|b)', x: (-?[\d.]+), z: (-?[\d.]+), h: ([\d.]+), yaw: ([-\d.]+)(?:, shadow: true)? \}/g)].map((m) => ({
-    kind: m[1]!,
-    x: Number(m[2]),
-    z: Number(m[3]),
-    shadow: m[0].includes('shadow: true'),
-  }));
-  const wall = INNERS.club;
-  const casting = spots.filter((s) => s.shadow);
+  const list = spots();
+  const size = clubSize(VENUES.clay);
+  const casting = list.filter((s) => s.shadow);
   assert.ok(casting.length >= 4 && casting.length <= 8, `${casting.length} shadow-casting pines (only the near ones)`);
-  assert.ok(casting.length < spots.length - casting.length, 'most pines do not cast a shadow');
-  // The two hero pines on the far corners cast their crown shadows on the clay.
-  for (const s of spots.filter((s) => s.x > wall.x + 2 && s.x < wall.x + 6 && Math.abs(s.z) > 6)) {
-    assert.ok(s.shadow, `hero pine at ${s.x}, ${s.z} casts a shadow`);
-  }
-  // At least four casters on the left long side (+z), the side the afternoon sun shines from.
-  assert.ok(spots.filter((s) => s.shadow && s.z > wall.z + 2).length >= 4, 'near belt on the +z side casts shadows');
-  // Right-side belt, far house pines and near-camera corner pines stay without shadow.
-  assert.ok(spots.filter((s) => s.z < -wall.z - 2).every((s) => !s.shadow), 'right-side belt does not cast');
-  assert.ok(spots.filter((s) => s.x > wall.x + 8).every((s) => !s.shadow), 'pines behind the house do not cast');
-  assert.ok(spots.filter((s) => s.x < -20).every((s) => !s.shadow), 'pines beside the near camera do not cast');
+  assert.ok(casting.length < list.length - casting.length, 'most pines do not cast a shadow');
+  // At least four casters on the left long side (+z), the side the afternoon sun shines from: their crowns shade the clay.
+  assert.ok(casting.filter((s) => s.z > size.backZ + 2).length >= 4, 'left side belt behind the wall casts shadows on the clay');
+  assert.ok(casting.every((s) => s.z > size.backZ + 2 && s.x > -size.backX && s.x < size.backX), 'casters stay in the +z side belt');
+  // Right-side belt, far belt behind the stand and near-corner pines stay without shadow.
+  assert.ok(list.filter((s) => s.z < -size.backZ - 2).every((s) => !s.shadow), 'right-side belt does not cast');
+  assert.ok(list.filter((s) => s.x > size.backX + 8).every((s) => !s.shadow), 'pines behind the far stand do not cast');
+  assert.ok(list.filter((s) => s.x < -(size.nearX + 1)).every((s) => !s.shadow), 'pines beside the near camera do not cast');
   // Casters and far pines are separate InstancedMeshes, so the shadow pass skips the far ones.
   assert.ok(src.includes("${cast ? 'cast' : 'far'}"), 'separate instanced meshes for casters and far pines');
   assert.ok(/im\.castShadow = cast;/.test(src), 'castShadow follows the spot group');

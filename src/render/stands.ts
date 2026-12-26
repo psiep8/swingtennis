@@ -13,6 +13,7 @@ import { addArcade } from './arcade.ts';
 import { addGarden, addUmbrellas } from './garden.ts';
 import { addClubhouse, addHedges } from './club.ts';
 import { addPines } from './pines.ts';
+import { addMediterranean } from './mediterranean.ts';
 import { addTileHouse } from './tilehouse.ts';
 import { addFlipBoard } from './flipboard.ts';
 import { addPalace } from './palace.ts';
@@ -113,8 +114,11 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   if (lm.includes('arcade')) addArcade(court, spec, bowl.outerOff, bowl.wallTop, pbr);
   if (lm.includes('trees')) addGarden(court, spec, arena);
   if (lm.includes('umbrellas')) addUmbrellas(court, spec, arena);
-  // Circolo dei Pini (terra): real pine trees round the low wall and a club house with a terracotta tile roof.
+  // Circolo dei Pini (terra): pine trees and the Mediterranean garden outside the green club bowl. The tile-roofed
+  // club house (tilehouse.ts) is no longer in this view: photo 01 wants only trees behind the far stand, so no
+  // venue asks for the 'tilehouse' landmark now; the hook stays for a future venue.
   if (lm.includes('pines')) await addPines(court, base);
+  if (lm.includes('mediterranean')) addMediterranean(court);
   if (lm.includes('tilehouse')) addTileHouse(court);
   // Club del giardino (erba): club house with the clock tower, corner hedges, manual flip-board scoreboard.
   if (lm.includes('clubhouse')) addClubhouse(court);

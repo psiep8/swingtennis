@@ -1,38 +1,39 @@
 // Real pine trees of the Circolo dei Pini: two CC0 trees made with EZ-Tree (MIT, https://github.com/dgreenheck/ez-tree,
 // presets "Pine Large" and "Pine Medium"), exported to GLB by tools/ez-export.mjs, textures turned into WebP by
 // tools/glb-webp.py and geometry compressed with gltfpack (public/models/nature/pine-tree-a.glb / pine-tree-b.glb,
-// 19k triangles each, see assets/CREDITS.md). They stand around the low wall and behind the club house; only the
-// pines whose crowns shade the clay or the ground round it cast shadows (alpha-tested leaf cards cast their own
-// shape), the others are scenery. The casters and the far pines use separate InstancedMeshes so the shadow pass
-// does not draw all 17 trees.
+// 19k triangles each, see assets/CREDITS.md). They stand outside the green club bowl (clubBowl.ts): a tall belt
+// behind the far stand, and rows along both long sides and the near corners. Only the four
+// pines of the +z long side, the side the afternoon sun shines from, cast shadows on the clay; the others are
+// scenery. Casters and far pines use separate InstancedMeshes so the shadow pass does not draw all 18 trees.
 import * as THREE from 'three';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
 
 type Spot = { kind: 'a' | 'b'; x: number; z: number; h: number; yaw: number; shadow?: boolean };
 
-/** Pines round the court (metres from the centre): hero pines behind the far wall, a belt along both sides. */
+/** Pines outside the club bowl (metres from the centre): behind the far stand, both sides, near corners. */
 export const PINE_SPOTS: Spot[] = [
-  // Far end: two big pines on the corners whose crowns shade the far corners of the clay, plus a few behind the house.
-  { kind: 'a', x: 25.9, z: 9.8, h: 14.8, yaw: 0.4, shadow: true },
-  { kind: 'b', x: 26.2, z: -9.9, h: 15.4, yaw: 2.1, shadow: true },
-  { kind: 'b', x: 36.4, z: 8.6, h: 16.6, yaw: 1.2 },
-  { kind: 'a', x: 37.2, z: -6.8, h: 17.2, yaw: 3.9 },
-  { kind: 'a', x: 35.0, z: 1.4, h: 15.8, yaw: 5.0 },
-  // Left long side (+z): the four near the court cast shadows across it.
-  { kind: 'b', x: 14.5, z: 17.6, h: 13.8, yaw: 0.9, shadow: true },
-  { kind: 'a', x: 6.2, z: 18.8, h: 14.9, yaw: 2.8, shadow: true },
-  { kind: 'b', x: -2.4, z: 17.2, h: 13.4, yaw: 4.1, shadow: true },
-  { kind: 'a', x: -10.6, z: 18.6, h: 15.3, yaw: 1.7, shadow: true },
-  { kind: 'b', x: -18.2, z: 17.8, h: 14.2, yaw: 5.6 },
+  // Far end: tall belt behind the far stand, with a gap in the middle for the cypresses, palms and sky.
+  { kind: 'a', x: 32.9, z: 10.4, h: 15.8, yaw: 0.4 },
+  { kind: 'b', x: 33.3, z: -11.0, h: 16.4, yaw: 2.1 },
+  { kind: 'b', x: 38.6, z: 12.6, h: 17.2, yaw: 1.2 },
+  { kind: 'a', x: 39.2, z: -12.4, h: 17.6, yaw: 3.9 },
+  { kind: 'a', x: 40.8, z: 7.4, h: 17.0, yaw: 5.0 },
+  { kind: 'b', x: 41.0, z: -7.6, h: 16.8, yaw: 0.9 },
+  // Left long side (+z): just behind the back wall; the four of them cast shadows across the clay.
+  { kind: 'b', x: 15.2, z: 22.4, h: 14.8, yaw: 0.9, shadow: true },
+  { kind: 'a', x: 6.4, z: 23.2, h: 15.4, yaw: 2.8, shadow: true },
+  { kind: 'b', x: -2.6, z: 22.6, h: 14.6, yaw: 4.1, shadow: true },
+  { kind: 'a', x: -11.0, z: 23.4, h: 15.8, yaw: 1.7, shadow: true },
+  { kind: 'b', x: -20.0, z: 24.2, h: 15.0, yaw: 5.6 },
   // Right long side (-z).
-  { kind: 'a', x: 13.6, z: -18.4, h: 15.0, yaw: 3.3 },
-  { kind: 'b', x: 5.4, z: -17.4, h: 13.6, yaw: 0.2 },
-  { kind: 'a', x: -3.2, z: -18.9, h: 15.5, yaw: 1.1 },
-  { kind: 'b', x: -11.4, z: -17.6, h: 14.0, yaw: 2.6 },
-  { kind: 'a', x: -18.6, z: -18.4, h: 15.8, yaw: 4.8 },
-  // Near corners, beside the main camera.
-  { kind: 'b', x: -26.2, z: 13.4, h: 14.6, yaw: 2.0 },
-  { kind: 'a', x: -27.0, z: -13.8, h: 15.2, yaw: 0.7 },
+  { kind: 'a', x: 14.0, z: -23.4, h: 15.4, yaw: 3.3 },
+  { kind: 'b', x: 5.2, z: -22.8, h: 14.8, yaw: 0.2 },
+  { kind: 'a', x: -3.4, z: -23.6, h: 15.6, yaw: 1.1 },
+  { kind: 'b', x: -12.2, z: -22.8, h: 14.6, yaw: 2.6 },
+  { kind: 'a', x: -21.2, z: -23.6, h: 16.0, yaw: 4.8 },
+  // Near corners, beside the main camera and outside the lower near stand.
+  { kind: 'b', x: -27.4, z: 14.4, h: 13.4, yaw: 2.0 },
+  { kind: 'a', x: -28.2, z: -14.8, h: 14.2, yaw: 0.7 },
 ];
 
 type Part = { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial };

@@ -66,7 +66,7 @@ test('Tappa 1 light: tone mapping curve per venue and key light on the photo sun
   assert.ok(SKIES.clay.key.elevation > SKIES.clay.sun!.elevation + 5, 'clay: low photo sun lifted so the wall and the pines do not shade the whole court');
   assert.ok(SKIES.clay.sun!.elevation >= 15 && SKIES.clay.sun!.elevation <= 25, 'clay: late afternoon photo sun (measured 19.25 deg)');
   assert.ok(SKIES.clay.key.elevation >= 30 && SKIES.clay.key.elevation <= 45, 'clay: key sun 30-45 deg above the horizon (DOCUMENTO-REALTA § 1)');
-  assert.ok(SKIES.clay.shadow && SKIES.clay.shadow.halfH > 28 && SKIES.clay.shadow.halfW > 18, 'clay: shadow camera wide enough for the pines outside the wall');
+  assert.ok(SKIES.clay.shadow && SKIES.clay.shadow.halfH > 28 && SKIES.clay.shadow.halfW >= 24, 'clay: shadow camera wide enough for the pines behind the long side stand');
   for (const s of ['hard', 'grass', 'indoor'] as const) assert.equal(SKIES[s].shadow, undefined, `${s}: default shadow frustum`);
   // Evening arena and closed hall: no sun in the photo, key from the floodlights / the overhead hall light.
   assert.equal(SKIES.hard.sun, null);

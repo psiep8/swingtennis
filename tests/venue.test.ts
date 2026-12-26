@@ -204,23 +204,34 @@ test('steel tube sweep: closed ring of quads round the axis, zero length adds no
   assert.equal(empty.length, 0);
 });
 
-test('Circolo dei Pini (terra): low wall and no stands, real pines, club house with a tile roof', () => {
+test('Circolo dei Pini (terra): green club bowl with stands on all four sides, pines and Mediterranean garden', () => {
   const c = VENUES.clay;
   assert.equal(c.name, 'Circolo dei Pini');
   assert.equal(c.plan, 'club');
-  for (const k of SIDES) {
-    assert.equal(c[k].rows, 0, `${k}: no stands on the club plan`);
+  for (const k of ['far', 'left', 'right'] as const) {
+    assert.equal(c[k].rows, 9, `${k}: nine rows`);
     assert.equal(c[k].tiers, 1);
+    assert.equal(c[k].rise, 0.42, `${k}: gentle steps`);
     assert.equal(c[k].roof, 'none', `${k}: no roof`);
   }
-  assert.ok(c.wall.height >= 0.8 && c.wall.height <= 1.3, 'low club wall (about one metre)');
-  for (const l of ['pines', 'tilehouse']) assert.ok(c.landmarks.includes(l), `landmark ${l}`);
-  for (const l of ['arcade', 'trees', 'umbrellas', 'clubhouse', 'hedges', 'floodlights', 'scoreboard', 'screen']) {
+  assert.ok(c.near.rows >= 3 && c.near.rows < c.far.rows, 'lower stand behind the cameras');
+  assert.equal(c.near.tiers, 1);
+  assert.ok(c.wall.height >= 0.8 && c.wall.height <= 1.3, 'low club front wall (about one metre)');
+  // Green like the reference photo: front wall, painted steps and every seat colour are club green.
+  const green = (col: number | string): boolean => {
+    const k = new THREE.Color(col);
+    return k.g > k.r * 1.3 && k.g > k.b * 1.15;
+  };
+  assert.ok(green(c.wall.material), 'green front wall');
+  assert.ok(green(c.style.concrete), 'green painted steps');
+  assert.ok(c.style.seats.length >= 1 && c.style.seats.every(([col]) => green(col)), 'every seat colour is club green');
+  for (const l of ['pines', 'mediterranean']) assert.ok(c.landmarks.includes(l), `landmark ${l}`);
+  for (const l of ['arcade', 'trees', 'umbrellas', 'clubhouse', 'hedges', 'tilehouse', 'floodlights', 'scoreboard', 'screen']) {
     assert.ok(!c.landmarks.includes(l), `no ${l} at the clay club`);
   }
   assert.ok(!c.style.led && !c.style.glassRail, 'printed boards and plain railings');
-  assert.deepEqual(c.style.flags, [], 'no stadium flag poles on a low wall');
-  assert.ok(c.overview && c.overview.r > 40 && c.overview.y > 20, 'replay orbit outside the wall and the pines');
+  assert.deepEqual(c.style.flags, [], 'no stadium flag poles on the club bowl');
+  assert.ok(c.overview && c.overview.r > 40 && c.overview.y > 20, 'replay orbit outside the garden and the bowl');
   // Club loop: 4 straight edges, closed, perimeter 4 * (x + z); same run-off as before so cameras and players stay put.
   assert.deepEqual(INNERS.club, INNERS.octagon);
   const ring: E[] = loop('club', 0);

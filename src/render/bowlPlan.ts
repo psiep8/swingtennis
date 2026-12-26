@@ -2,7 +2,7 @@
 // Plans: 'oval' (Grande catino), 'octagon' (old Arena antica plan, kept for tests), 'rectangle' (Club del
 // giardino: four straight stands whose ends stop short of the corners, leaving the corners open),
 // 'horseshoe' (Palazzetto: far end and both long sides wrap the court, the near end stays open behind the
-// cameras) and 'club' (Circolo dei Pini: a plain rectangle with a low wall and no stands).
+// cameras) and 'club' (Circolo dei Pini: a plain rectangle with the green club bowl of clubBowl.ts).
 import type { Plan, SideName } from './venues/types.ts';
 
 // Front wall round the court (first row of stands), per plan = venue (A6). The run-off around the playing

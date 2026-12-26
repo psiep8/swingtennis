@@ -246,7 +246,7 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     }
   } else if (surface === 'clay') {
     // Circolo dei Pini: no pointed mountains, no fake village. Low green-warm hills far away and belts of trees
-    // behind the pines and the club house, then the HDRI sky (late afternoon over dry hills and a lake).
+    // well behind the garden and the green bowl, then the HDRI sky (late afternoon over dry hills and a lake).
     const [hills, tree] = await Promise.all([load('hills.glb'), load('tree.glb')]);
     if (!hasSky) {
       scene.fog = new THREE.Fog(0xe6c9a2, 60, 220);
@@ -259,9 +259,10 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
       const r = 122 + rnd() * 22;
       addAt(group, hazeCopy(hills, 12 + rnd() * 6, 0xa9ad7c, 0.97), Math.cos(a) * r, -2, Math.sin(a) * r, a + Math.PI, 0.95 + rnd() * 0.3, 1, 0.95 + rnd() * 0.3);
     }
-    // Tree belts behind the pines (inner, denser and taller) and a lower outer ring for depth.
-    treeBelt(group, tree, rnd, 44, 0xb4bf90, 50, 46, 7.5, 10.5);
-    treeBelt(group, tree, rnd, 22, 0xc2c69e, 68, 62, 6.0, 8.0);
+    // One far tree belt only, at 105 m: the club's own pines, cypresses, palms and oleanders are the tree line round
+    // the bowl now, and the generic tree model (a smooth blob) looked like pale mushroom shapes when it stood close
+    // behind the walls. Far away, lower and in deep green + haze it reads as a distant wood on the horizon.
+    treeBelt(group, tree, rnd, 46, 0x587651, 107, 99, 8.0, 11.0);
     if (!hasSky) softClouds(group, rnd, 9, 0xfff0dc, 0.85, 78, 118, 200, 270, 95, 160);
   } else if (surface === 'grass') {
     // Sunny day in the countryside: green hills, blue far peaks, two village clusters, trees, white clouds, blue sky.

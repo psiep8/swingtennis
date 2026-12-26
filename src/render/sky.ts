@@ -102,7 +102,7 @@ export const SKIES: Record<SurfaceName, SkySpec> = {
     fog: 0xecd0a6, fogNear: 60, fogFar: 220,
     sun: { azimuth: 36.1, elevation: 19.25 },
     veil: { azimuth: 55, spread: 62, horizon: 0xffc47a, mid: 0xffdfae, top: 0xcdb9a6, aHorizon: 0.3, aMid: 0.1, aTop: 0.03 },
-    shadow: { halfW: 20, halfH: 31 },
+    shadow: { halfW: 25, halfH: 31 },
     key: { source: 'sun', azimuth: 55.0, elevation: 33.0, color: 0xffd7a0, intensity: 3.45, distance: 60 },
   },
   // Club del giardino: sunny midday with white cumulus clouds over grassy rocky hills (landscape HDRI, 2K,

@@ -305,6 +305,10 @@ Scaricate da Wikimedia Commons per le immagini di confronto in `docs/screenshots
 | `docs/screenshots/realismo/riferimenti/tv-bassa.jpg` | Tennis court (net) | Jim | https://commons.wikimedia.org/wiki/File:Tennis_court_(net).jpg | **CC BY-SA 2.0** |
 | `docs/screenshots/realismo/riferimenti/tv-spalla.jpg` | Ernests Gulbis Serve 01 | IvanAndreevich | https://commons.wikimedia.org/wiki/File:Ernests_Gulbis_Serve_01.jpg | **CC BY 3.0** (anche GFDL 1.2) |
 
+## Vegetazione del Circolo dei Pini (26/12/2026, nostra)
+
+Cipressi, palme a ventaglio e oleandri del giardino mediterraneo (`src/render/mediterranean.ts`) sono **fatti da noi**, in codice: chiome e fiori dipinti su tela (`canvas`) in texture con trasparente, tronchi e foglie in geometria procedurale. Nessun file di terzi, nessuna foto o modello scaricato: non serve citare autori o licenze. I pini sono i due alberi **EZ-Tree** CC0 già elencati in questo file (`public/models/nature/pine-tree-a.glb`, `pine-tree-b.glb`). La casetta coi coppi (`src/render/tilehouse.ts`, texture dei coppi dipinta da noi) resta nel codice ma dal 26/12 non è più in scena.
+
 ## Audio
 
 Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` e `tools/audio-venues.mjs` (nessun file di terzi, quindi CC0): un unico audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 37 suoni — corde (colpo perfetto, buono, debole, slice), rimbalzo per superficie (cemento, terra, erba, indoor), nastro e rete, passi per superficie, tre applausi, quattro giri di ambienza per stadio (cemento: boato ampio; terra: brusio caldo e cicale; erba: uccelli; indoor: brusio cupo) e la musica d'organo tra i punti del Palazzetto. Il riverbero del Palazzetto è una coda sintetica generata in codice (ConvolverNode). Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.
