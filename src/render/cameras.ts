@@ -181,13 +181,17 @@ export class TvCamera {
 }
 
 // ---- Slow-motion replay shots ----
-export type ReplayShot = 'venue' | 'contatto' | 'court' | 'spalla' | 'gradoni';
-// 'contatto' (27/12): phantom camera close to the ball (about 1.5 m, 34° lens): shows the seam rolling with the spin
-// and the felt fibres flying off the strings at the racket contact.
-export const REPLAY_SHOTS: ReplayShot[] = ['contatto', 'venue', 'court', 'spalla', 'gradoni'];
+export type ReplayShot = 'venue' | 'contatto' | 'contatto2' | 'semivicino' | 'court' | 'spalla' | 'gradoni';
+// 'contatto' / 'contatto2' (27/12): phantom cameras close to the ball (about 1.0 m, 34-36° lenses) from two sides: seam
+// rolling with the spin, felt fur at the racket contact, net pocket on points lost on the net (both stay on the +x side of
+// the net so the mesh never hides the ball). 'semivicino' (27/12): about 2.4 m away, 30° lens, slightly above: ball,
+// racket and a slice of court.
+export const REPLAY_SHOTS: ReplayShot[] = ['contatto', 'contatto2', 'semivicino', 'venue', 'court', 'spalla', 'gradoni'];
 export const REPLAY_LABEL: Record<ReplayShot, string> = {
   venue: 'Venue dall’alto',
   contatto: 'Primo piano palla',
+  contatto2: 'Primo piano palla 2',
+  semivicino: 'Mezzo primo piano',
   court: 'Campo dal lato rete',
   spalla: 'Bassa dietro il giocatore',
   gradoni: 'Dagli spalti',
@@ -197,7 +201,7 @@ export type ReplayOverview = { r: number; y: number; a?: [number, number] }; // 
 
 /** Cinematic camera for a replay frame. `u` goes from 0 (start) to 1 (end) of the replay. */
 export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayShot, at: CameraTarget, u: number, overview?: ReplayOverview): void {
-  const fov = shot === 'contatto' ? 34 : 44;
+  const fov = shot === 'contatto' ? 34 : shot === 'contatto2' ? 36 : shot === 'semivicino' ? 30 : 44;
   if (camera.fov !== fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -207,8 +211,24 @@ export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayS
       // Close on the ball, slightly behind and beside it on the +z half: the player, the strings and the felt stay in frame.
       const bx = Math.max(-10.6, Math.min(10.6, at.ball.x));
       const by = Math.max(0.25, at.ball.y);
-      camera.position.set(bx + 0.85 + u * 0.15, by + 0.32, at.ball.z + 1.05);
+      camera.position.set(bx + 0.62 + u * 0.12, by + 0.24, at.ball.z + 0.74);
       camera.lookAt(at.ball.x, at.ball.y + 0.02, at.ball.z);
+      break;
+    }
+    case 'contatto2': {
+      // Close on the ball from the -z side, a little lower, on the same side of the net: net pocket in profile, ball
+      // resting on the mesh.
+      const bx = Math.max(-10.6, Math.min(10.6, at.ball.x));
+      const by = Math.max(0.25, at.ball.y);
+      camera.position.set(bx + 0.22, by + 0.16, at.ball.z - 0.9 - u * 0.1);
+      camera.lookAt(at.ball.x, at.ball.y + 0.02, at.ball.z);
+      break;
+    }
+    case 'semivicino': {
+      // Semi-close, about 2.4 m from the ball, slightly above, drifting along: ball, racket and a slice of court in frame.
+      const bx = Math.max(-10.4, Math.min(10.4, at.ball.x));
+      camera.position.set(bx + 1.7 - u * 0.4, Math.max(1.05, at.ball.y + 0.65), at.ball.z + 1.55);
+      camera.lookAt(at.ball.x, at.ball.y + 0.05, at.ball.z);
       break;
     }
     case 'venue': {

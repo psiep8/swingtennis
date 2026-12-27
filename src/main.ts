@@ -106,17 +106,18 @@ stage.scene.add(aimMark);
 const audio = createGameAudio(base, surface);
 // Imported rackets and ball (see assets/CREDITS.md); pick others with ?racchetta=<id>&avversaria=<id>&palla=<id>&sedia=sketchfab.
 // Defaults chosen from the preview: player sf-yanez (real GLB, its frame takes the colour chosen in the creator),
-// opponent sf-rhcreations, ball sf-artel (real felt ball, 27/12).
+// opponent sf-rhcreations, ball sf-arman (felt ball with real fur tufts, 27/12 sera).
 const racketFor = (id: string | null, color: number, fallback: string): { racket: number; racketUrl: string } => {
   // A1: always a real racket GLB (no racket drawn by code); an unknown id falls back to the real default.
   const model = RACKETS.find((r) => r.id === id) ?? RACKETS.find((r) => r.id === fallback) ?? RACKETS[0]!;
   return { racket: color, racketUrl: `${base}models/rackets/${model.file}` };
 };
-// 27/12: default ball = sf-artel (ARTEL_3D_STUDIO, real felt with sewn seam); sf-cecile removed (its file no longer loaded).
+// 27/12 sera: default ball = sf-arman (Arman.Abgaryan, CC BY 4.0) rebuilt from the source: base sphere with 1024 texture +
+// the fur tufts merged and simplified to 42k triangles. ?palla=sf-artel picks the ARTEL felt ball; sf-cecile removed.
 const ballModel = {
   mint67: 'ball-mint67.glb', grab3d: 'ball-grab3d.glb', '3dassets': 'ball-3dassets.glb',
   'sf-tentrox': 'ball-sf-tentrox.glb', 'sf-simple': 'ball-sf-simple.glb', 'sf-arman': 'ball-sf-arman.glb', 'sf-artel': 'ball-sf-artel.glb',
-}[query.get('palla') ?? ''] ?? 'ball-sf-artel.glb';
+}[query.get('palla') ?? ''] ?? 'ball-sf-arman.glb';
 // Umpire chair: each venue has its own (courtsideKit.ts); ?sedia=sketchfab|mint forces a model.
 const chair = chairFor(surface, query.get('sedia'));
 // Each surface has its own venue (stands around the court, floodlights, scoreboard), from Sketchfab CC BY 4.0 models.
@@ -194,8 +195,10 @@ let pauseKey = ''; // last phone-pause screen shown (missing slots + mode): rebu
 
 // ---- Camera views (far / medium / close / POV) and slow-motion replays ----
 const REPLAY_SPEED = 0.35; // slow motion: recorded time advances at 35%
+const REPLAY_SPEED_NET = 0.26; // a point lost on the net body plays slower: longer look at the pocket in the mesh
 const REC_N = 1200; // history ring: 5 s at 240 Hz
-const REC_WINDOW = 440; // replay window: about 1.8 s of play
+const REC_WINDOW = 380; // replay window: about 1.6 s of play before the point call
+const REC_TAIL = 130; // steps recorded after the point call: the replay shows the net pocket and the bounce after the contact
 /** One recorded sim step (everything the views need to show it again). */
 type Rec = {
   bx: number; by: number; bz: number; bvx: number; bvy: number; bvz: number;
@@ -249,6 +252,7 @@ const viewButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#vi
 const regiaBtn = document.querySelector<HTMLButtonElement>('#regia-btn');
 const replayBtn = document.querySelector<HTMLButtonElement>('#replay-btn')!;
 const replayBanner = document.querySelector<HTMLElement>('#replay-banner')!;
+const replaySpeedEl = document.querySelector<HTMLElement>('#replay-speed')!;
 const replayShotEl = document.querySelector<HTMLElement>('#replay-shot')!;
 function updateViewButtons(): void {
   const manual = regia === 'manuale';
@@ -267,28 +271,38 @@ function setRegia(r: 'tv' | 'manuale'): void {
 }
 viewButtons.forEach((b) => b.addEventListener('click', () => setCamMode(b.dataset.view as CameraMode)));
 regiaBtn?.addEventListener('click', () => setRegia(regia === 'tv' ? 'manuale' : 'tv'));
-type ReplayState = { from: number; to: number; cursor: number; shot: ReplayShot };
+type ReplayState = { from: number; to: number; cursor: number; shot: ReplayShot; speed: number };
 let replay: ReplayState | null = null;
 let replayShotIdx = 0;
+let netReplayIdx = 0; // alternates the two close angles on points lost on the net body
+let replayPending = false; // a point just ended: record the tail, then start its replay
+let replayForNet = false; // the pending replay is for a ball that died on the net body
+let replayTail = 0; // steps still to record before the pending replay starts
 let lastLiveNet = 0; // last net contact already played live (match.netPing.id)
 let lastReplayNet = 0; // last net contact already played in the slow-motion replay
 let lastReplayHit = 0; // last racket hit (r.hitN) already shown with its felt burst in the replay
-function startReplay(shot?: ReplayShot): void {
+function startReplay(shot?: ReplayShot, speed = REPLAY_SPEED): void {
   if (histN < 30) return;
   const to = histN;
-  const from = Math.max(0, to - Math.min(REC_WINDOW, histN));
+  const from = Math.max(0, to - Math.min(REC_WINDOW + REC_TAIL, histN));
   if (to - from < 30) return;
   const s = shot ?? REPLAY_SHOTS[replayShotIdx % REPLAY_SHOTS.length]!;
   replayShotIdx++;
-  replay = { from, to, cursor: from, shot: s };
+  replay = { from, to, cursor: from, shot: s, speed };
+  replayPending = false;
+  replayTail = 0;
   lastReplayNet = from > 0 ? hist[(from - 1) % REC_N]!.npId : 0; // only contacts inside the replay window play
   lastReplayHit = hist[from % REC_N]!.hitN; // same for the racket hits: only those inside the window burst
   replayShotEl.textContent = REPLAY_LABEL[s];
+  replaySpeedEl.textContent = '×' + speed.toFixed(2).replace('.', ',');
   replayBanner.classList.add('show');
   replayBtn.classList.add('on');
 }
 function stopReplay(): void {
   replay = null;
+  replayPending = false;
+  replayTail = 0;
+  replayForNet = false;
   lastLiveNet = match.netPing.id; // whatever happened during the replay is not played again live
   replayBanner.classList.remove('show');
   replayBtn.classList.remove('on');
@@ -653,6 +667,13 @@ stage.renderer.setAnimationLoop(() => {
     // A swing request ends the replay at once and gives control back to the live match.
     if (replay && (pendingSwing || pendingSwing2 || phoneSwung)) stopReplay();
 
+    if (replay) {
+      // Slow-motion replay: the match is frozen at the end of the point (nobody serves or plays while we watch);
+      // recorded time advances at the replay's slow-motion speed.
+      acc = 0;
+      replay.cursor += (frameDt * replay.speed) / DT;
+      if (replay.cursor >= replay.to - 1) stopReplay();
+    } else {
     // With a phone on slot 0 the character moves by itself (Wii style); on the keyboard alone every move is manual.
     const phoneAuto = link.status().slots.includes(0);
     const accStart = acc + frameDt;
@@ -714,19 +735,14 @@ stage.renderer.setAnimationLoop(() => {
       // Wall time at the end of this step, for the rewind history.
       rewind.record(frameWall - (accStart - steps * DT) * 1000, input, match);
       recordStep();
+      if (replayTail > 0) replayTail--; // the tail after the point call feeds the replay
     }
     acc = accStart - steps * DT;
     if (steps === MAX_STEPS) acc = 0;
-
-    // Slow-motion replay clock: recorded time advances at REPLAY_SPEED.
-    if (replay) {
-      replay.cursor += (frameDt * REPLAY_SPEED) / DT;
-      if (replay.cursor >= replay.to - 1) stopReplay();
     }
   }
 
   const events: MatchEvent[] = drainMatchEvents(match);
-  let autoReplay = false;
   let cheer: { level: 0 | 1 | 2; strength: number } | null = null; // one cheer per batch: game/set/match replaces the point cheer
   for (const e of events) {
     if (e.type === 'hit') {
@@ -744,7 +760,9 @@ stage.renderer.setAnimationLoop(() => {
       pointsPlayed++;
       applySurfaceWear();
       moods = { player: e.winner === 0 ? 'celebrate' : 'down', ai: e.winner === 1 ? 'celebrate' : 'down', t: match.t };
-      autoReplay = true;
+      replayPending = true;
+      replayTail = REC_TAIL;
+      replayForNet = e.reason === 'net';
       cheer = rallyHits >= 6 ? { level: 2, strength: 1.3 } : rallyHits >= 3 ? { level: 1, strength: 1.05 } : { level: 0, strength: 0.8 };
       rallyHits = 0;
     } else if (e.type === 'game' || e.type === 'set' || e.type === 'match') {
@@ -769,9 +787,18 @@ stage.renderer.setAnimationLoop(() => {
     audio.cheer(cheer.level);
     stadiumView?.cheer(cheer.strength);
   }
-  if (overAt > 0 && nowMs() >= overAt && !menuView.open) openOverMenu();
-  // Every point is shown again in slow motion; the replay ends on its own or as soon as the player swings again.
-  if (autoReplay && !replay) startReplay();
+  // The end-of-match screen waits for the pending replay to play (and stops a replay still running).
+  if (overAt > 0 && nowMs() >= overAt && !menuView.open && !replay && !replayPending) openOverMenu();
+  // Every point is shown again in slow motion, after the short tail recorded past the call; the replay ends on its own
+  // or as soon as the player swings again. A point lost on the net body gets a close camera and plays slower.
+  if (replayPending && !replay && replayTail <= 0) {
+    if (replayForNet) {
+      const closeShots: ReplayShot[] = ['contatto', 'contatto2'];
+      startReplay(closeShots[netReplayIdx++ % closeShots.length], REPLAY_SPEED_NET);
+    } else {
+      startReplay();
+    }
+  }
   // Moods only show while the ball is dead; a new point brings everyone back to ready.
   if (match.phase === 'serve' || match.phase === 'serveFlight' || match.phase === 'rally') moods = { ...moods, player: 'none', ai: 'none' };
   const inPlay = match.phase === 'serveFlight' || match.phase === 'rally';
@@ -801,7 +828,7 @@ stage.renderer.setAnimationLoop(() => {
     const rPlay = r0.inPlay === 1;
     // Visible spin: the recorded w, stepped with the slow-motion dt so the seam turns slowly in the replay.
     const rSpin = { x: L(r0.bwx, r1.bwx), y: L(r0.bwy, r1.bwy), z: L(r0.bwz, r1.bwz) };
-    ballView.update(rbxO, rby, rbz, rSpin, frameDt * REPLAY_SPEED);
+    ballView.update(rbxO, rby, rbz, rSpin, frameDt * replay.speed);
     fx.update({ x: rbxO, y: rby, z: rbz, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
     // A racket just met the ball (r.hitN jumped): a puff of felt fibres leaves the ball along its new direction.
     if (r0.hitN !== lastReplayHit) {
@@ -952,7 +979,8 @@ stage.renderer.setAnimationLoop(() => {
   }
 
   // Net, tape and posts settle; they move in slow motion during a replay and stay frozen while the TV menu is open.
-  if (!menuView.open) netView.update(replay ? frameDt * REPLAY_SPEED : frameDt, stage.camera);
-  felt.update(replay ? frameDt * REPLAY_SPEED : frameDt, stage.renderer.domElement.height);
+  const slowDt = replay ? frameDt * replay.speed : frameDt;
+  if (!menuView.open) netView.update(slowDt, stage.camera);
+  felt.update(slowDt, stage.renderer.domElement.height);
   post.render();
 });

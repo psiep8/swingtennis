@@ -1,0 +1,30 @@
+Ritmo del punto e replay dopo una palla nel corpo della rete (27/12/2026)
+Prova: hard outdoor, TV alta fissa, qualita media, 1280x720, Edge headless, build di sviluppo
+(?superficie=hard&tv=alta&qualita=media&avvio=1&set=1), rete tennis-net.glb, pallina predefinita
+ball-sf-arman.glb. Bot: servizio buono (serveT 0.85), risposta in forte anticipo (agoMs 40 sul picco
+del movimento, come un colpo in ritardo del giocatore) -> la palla entra nel corpo della rete.
+
+Registrazione (ms dal caricamento pagina, tempo di simulazione mt in secondi):
+
+  t=12551  mt=0.18  serve        (punti 0-0, nessun replay)
+  t=14309  mt=1.64  rally
+  t=16630  mt=3.60  dead         punti 0-1, np=1:net  (palla nel corpo della rete, z=-3.35, y=0.70, 20.0 m/s)
+  t=17271  mt=4.15  dead         parte il replay: inquadratura "contatto", velocita 0.26, passi 488..997 (510)
+  t=25961  mt=4.15  dead         fine replay: mt e rimasto 4.15 per tutti gli 8.7 s; punti restano 0-1
+  t=27189  mt=5.33  serve        il punto dopo riparte 1.2 s dopo la fine del replay (sempre 0-1)
+  t=31434  mt=9.00  dead         punti 0-2, np=2:net  (palla nel corpo della rete, z=-1.46, y=0.78, 19.5 m/s)
+  t=32070  mt=9.52  dead         parte il replay: inquadratura "contatto2", velocita 0.26, passi 1775..2284 (510)
+  t=40424..        fine replay (8.7 s), poi il gioco riprende
+
+Numeri chiave:
+- Coda dopo il fischio del punto: 0.56 s (130 passi da 1/240 s) -> il replay parte dopo che la palla
+  ha finito di spingere la maglia e di ricadere.
+- Finestra registrata: 510 passi = 2.13 s di gioco; il contatto con la rete cade 130 passi (0.54 s di
+  gioco, 2.1 s reali a 0.26) prima della fine del replay.
+- Durante il replay la simulazione e ferma (mt costante, punti e servizio non cambiano): l'avversario
+  non puo piu battere ne fare ace nel frattempo.
+- Replay di un punto perso sulla rete: inquadratura "contatto" o "contatto2" (a turno) a 1.0 m dalla
+  palla, velocita 0.26 (circa 8.2-8.7 s reali invece di 6.1 s).
+- Tocco di rete registrato due volte da netView.hit: dal vivo (kind net, replay=false) e nel replay
+  (replay=true) -> la piega della maglia si rivede nel replay.
+- Errori in console: 0.

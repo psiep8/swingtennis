@@ -1,0 +1,13 @@
+Anteprime dei tre campi Sketchfab valutati il 27/12 per la rete (solo documentazione, nessun file nel gioco).
+Renderizzati dal GLB scaricato con l'API Sketchfab, inquadrature di prova su rete e campo.
+
+- localyany, "Tennis court", CC BY 4.0 — https://sketchfab.com/3d-models/tennis-court-f1c54efcb46f4fb39609f24a8113d2bf
+  localyany-campo.jpg, localyany-rete.jpg, localyany-rete-primo-piano.jpg, localyany-rete-02.jpg
+  Rete = cartoncini con texture alfa (Net_01_4096, Net_02_2048): di profilo sparisce, nessuno spessore da deformare.
+- giovax1, "Red clay tennis court", CC BY 4.0 — https://sketchfab.com/3d-models/red-clay-tennis-court-c629d27c111d477f95a56cc41b93c477
+  giovax-terra-campo.jpg, giovax-terra-rete-dettaglio.jpg
+  Rete stilizzata 24,4 x 2,2 m, pannelli neri pieni + nastro bianco, maglia non riprodotta.
+- giovax1, "Tennis-court-cement", CC BY 4.0 — https://sketchfab.com/3d-models/tennis-court-cement-9f9191f458324df2a357e608a0019547
+  (stessa rete del campo in terra, 77.712 triangoli)
+
+Scelta: si tiene la maglia Grab3D (public/models/net/tennis-net.glb), l'unica rete vera 3D da deformare.
