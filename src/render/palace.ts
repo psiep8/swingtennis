@@ -12,8 +12,10 @@ export type PalaceInfo = { outerOff: number; wallTop: number; outer: { x: number
 
 const X_NEAR = -48.6; // near gable wall, 3.6 m behind the Lontana camera (x = -45): every camera is inside
 const Y_RIDGE = 18.4; // roof ridge over the court centre line
-export const CUBE = { x: 1.0, y: 6.6, z: 0, h: 2.2 }; // hanging cube screen: half side 2.2 m, bottom at 4.4 m
-export const RING = { x: 1.0, y: 6.05, z: 0, rx: 7.2, rz: 5.0, h: 0.7 }; // LED halo ring around the cube
+// Hanging cube screen: smaller and higher than before (owner's review 28/12: the old 4.4 m cube with its 14 m
+// halo ring was invasive over the court). Half side 1.55 m, bottom at 6.85 m.
+export const CUBE = { x: 1.0, y: 8.4, z: 0, h: 1.55 };
+export const RING = { x: 1.0, y: 8.05, z: 0, rx: 4.6, rz: 3.3, h: 0.42 }; // LED halo ring around the cube
 export const TUN = { mouth: -19.6, back: -27.6, hw: 2.2, h: 2.3 }; // low players' tunnel behind the open end (keeps the court clear)
 const TREAD = 0.85;
 const WALL_UP = 1.05;

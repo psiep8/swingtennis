@@ -105,8 +105,9 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   const bowl = buildBowl(court, spec, pbr);
   // Scoreboard above the far end stand (behind the far baseline), facing the court.
   if (lm.includes('scoreboard')) placeScoreboard(court, scoreboard, bowl.outer.x + 1.0, bowl.topY + 1.5, 0, -Math.PI / 2, true);
-  // Big screen on top of the far end stand of the oval bowl.
-  if (lm.includes('screen') && bowl.screen) addBigScreen(court, bowl.screen.x, bowl.screen.y, bowl.screen.z, bowl.screen.yaw);
+  // Big screen on top of the far end stand of the oval bowl; it shows the live game score (board).
+  let board: ClubBoard | undefined;
+  if (lm.includes('screen') && bowl.screen) board = addBigScreen(court, bowl.screen.x, bowl.screen.y, bowl.screen.z, bowl.screen.yaw);
   // Floodlight towers just outside the bowl (spots come from the bowl builder).
   if (lm.includes('floodlights')) placeTowers(court, tower, bowl.towers);
   // Arena antica (terra): brick arcade behind the tall sides, cypresses and pines, deck umbrellas.
@@ -126,8 +127,8 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   if (lm.includes('manualboard')) addFlipBoard(court, bowl.outer.x + 1.3, bowl.wallTop + 0.55, -5.6, -Math.PI / 2);
   // Palazzetto notturno (indoor): hall with closed roof and trusses, cube screen, LED ring, lit tunnel.
   if (lm.includes('palace')) addPalace(court, spec, { outerOff: bowl.outerOff, wallTop: bowl.wallTop, outer: bowl.outer });
-  if (lm.includes('cubescreen')) addCubeScreen(court);
+  if (lm.includes('cubescreen')) board = addCubeScreen(court);
   if (lm.includes('ledring')) addLedRing(court);
   if (lm.includes('tunnel')) addTunnel(court);
-  return { slots: bowl.slots, crowdDim: spec.style.crowdDim, flashes: spec.style.flashes, bench: spec.style.bench };
+  return { slots: bowl.slots, crowdDim: spec.style.crowdDim, flashes: spec.style.flashes, bench: spec.style.bench, board };
 }

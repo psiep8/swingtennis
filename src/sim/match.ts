@@ -1,7 +1,7 @@
 // Full tennis match: serve, faults, lets, rally, points, games, sets, tie-break and an AI opponent.
 // Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
 import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
-import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE, SHOT, STAMINA, spaceOf } from '../config.ts';
+import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE, SHOT, STAMINA, boundsFor, spaceOf } from '../config.ts';
 import { gaussian, newRng, next } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
@@ -207,7 +207,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
 
   if (s.phase === 'dead' || s.phase === 'over') {
     // Ball rolls and bounces while the call is shown; then the next point (or a new match) starts.
-    stepWithNet(s.ball, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt);
+    stepWithNet(s.ball, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt, boundsFor(s.surface));
     s.deadT -= dt;
     if (s.deadT <= 0) {
       if (s.phase === 'over') restartMatch(s);
@@ -385,7 +385,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.stamina[1] = drainRun(s.stamina[1], d1, d1 / dt, s.surface);
   }
 
-  const res = stepWithNet(b, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt);
+  const res = stepWithNet(b, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt, boundsFor(s.surface));
   if (res.net !== 'none') {
     // Report the contact to the renderer (the net dents and springs back, the tape dips and whips, the post leans).
     const pv = s.prev;

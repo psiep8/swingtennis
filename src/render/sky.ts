@@ -117,10 +117,12 @@ export const SKIES: Record<SurfaceName, SkySpec> = {
   // Palazzetto notturno: moonlit starry night seen through the glazed near wall (pure sky, 1K).
   indoor: {
     file: 'night.hdr', source: 'qwantani_moonrise_puresky', rotation: 0,
-    background: 0.6, environment: 0.3, exposure: 1.0, toneMapping: 'aces',
+    background: 0.6, environment: 0.55, exposure: 1.02, toneMapping: 'aces',
     fog: 0x0a0f1c, fogNear: 55, fogFar: 220,
     sun: null,
-    key: { source: 'hall', azimuth: 33.7, elevation: 86.0, color: 0xfff3df, intensity: 3.0, distance: 30 },
+    // 28/12: softer, more spread hall light (more ambient from the night HDRI, lower key): the single overhead
+    // light used to cut a harsh unreal highlight over the players.
+    key: { source: 'hall', azimuth: 33.7, elevation: 80.0, color: 0xfff1e2, intensity: 1.8, distance: 30 },
   },
 };
 

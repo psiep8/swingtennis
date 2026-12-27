@@ -24,7 +24,7 @@ export function pointCell(points: [number, number], tiebreak: boolean, i: 0 | 1)
 /** Two rows of the physical board: name, set, game, points. */
 export function boardRows(score: BoardScore, names: readonly [string, string]): [BoardRow, BoardRow] {
   const row = (i: 0 | 1): BoardRow => ({
-    name: names[i].toUpperCase().slice(0, 9),
+    name: names[i].toUpperCase().slice(0, 10),
     set: String(score.sets[i]),
     game: String(score.games[i]),
     point: pointCell(score.points, score.tiebreak, i),

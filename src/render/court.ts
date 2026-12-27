@@ -111,90 +111,17 @@ function drawCourt(surface: SurfaceName): HTMLCanvasElement {
       g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
     }
   } else if (surface === 'indoor') {
-    // Indoor acrylic/cement at night: dark slate court, deep navy surround, faint floor-panel seams.
+    // Indoor acrylic sports floor at night: dark slate playing area, deep navy surround. No painted seams, sheen
+    // or scratches: the photo asphalt base (aggregate, normal and roughness maps, floorDetail.ts) carries the
+    // surface and a light clear coat gives the soft hall reflections.
     g.fillStyle = pal.court;
     g.fillRect(px(-half), py(-dw), COURT.length * m, COURT.doublesWidth * m);
-    g.fillStyle = 'rgba(0,0,0,0.07)';
-    for (let x = -half; x <= half + 0.01; x += 2.86) g.fillRect(px(x), 0, 2, H);
-    for (let z = -dw; z <= dw + 0.01; z += 2.74) g.fillRect(0, py(z), TEXTURE_W, 2);
-    // Soft sheen in the middle of the court.
-    const grad = g.createRadialGradient(px(0), py(0), 0, px(0), py(0), 9 * m);
-    grad.addColorStop(0, 'rgba(255,255,255,0.07)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, TEXTURE_W, H);
   } else {
-    // Outdoor acrylic cement: flat acrylic colours, soft mottling, fine sand grain, rubber scuff marks near
-    // both baselines and the slide zones, faint foot wear, lint specks.
+    // Outdoor acrylic cement: flat blue-grey playing area in the dusty terracotta surround. Nothing is painted
+    // on the surface (owner's review 28/12: painted scuffs, mottle and sand grain read as fake streaks): the
+    // photo asphalt base carries the whole floor and the live state map adds only what happens in play.
     g.fillStyle = pal.court;
     g.fillRect(px(-half), py(-dw), COURT.length * m, COURT.doublesWidth * m);
-    // Broad, soft tonal patches (roller marks and wear) over court and surround.
-    for (let i = 0; i < 34; i++) {
-      const onCourt = i % 2 === 0;
-      const x = onCourt ? px((rnd() * 2 - 1) * half) : rnd() * TEXTURE_W;
-      const y = onCourt ? py((rnd() * 2 - 1) * dw) : rnd() * H;
-      const r = (1.4 + rnd() * 2.6) * m;
-      const light = rnd() < 0.5;
-      const grad = g.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, light ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.055)');
-      grad.addColorStop(1, light ? 'rgba(255,255,255,0)' : 'rgba(0,0,0,0)');
-      g.fillStyle = grad;
-      g.fillRect(x - r, y - r, 2 * r, 2 * r);
-    }
-    // Fine sand grain of the acrylic surface all over.
-    for (let i = 0; i < 16000; i++) {
-      const x = rnd() * TEXTURE_W;
-      const y = rnd() * H;
-      const s = 1 + rnd() * 2;
-      g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
-      g.fillRect(x, y, s, s);
-    }
-    // Rubber scuffs: 26/12 sera — thin, short brake streaks near both baselines, mostly along the slide direction
-    // (across the court) with a slight bend. The old curly arcs and loops read as doodles from the TV cameras.
-    g.lineCap = 'round';
-    for (const bx of [-half, half]) {
-      for (let i = 0; i < 70; i++) {
-        const side = rnd() < 0.5 ? -1 : 1; // in front of / behind the baseline
-        const z = (rnd() * 2 - 1) * (dw - 0.2);
-        const x = bx + side * (0.15 + rnd() * 2.4);
-        if (Math.abs(x) > half + 2.0) continue;
-        const len = (0.18 + rnd() * 0.55) * m;
-        const bend = (rnd() - 0.5) * 0.22 * len; // slight bend, never a curl
-        const tilt = (rnd() - 0.5) * 0.35; // mostly across the court, like the shoe drag
-        const sdx = Math.sin(tilt) * len;
-        const sdz = Math.cos(tilt) * len * (rnd() < 0.5 ? 1 : -1);
-        g.strokeStyle = `rgba(24,28,32,${(0.035 + rnd() * 0.055).toFixed(3)})`;
-        g.lineWidth = (0.018 + rnd() * 0.034) * m;
-        g.beginPath();
-        g.moveTo(px(x - sdx), py(z - sdz));
-        g.quadraticCurveTo(px(x + bend * 0.4), py(z + bend), px(x + sdx), py(z + sdz));
-        g.stroke();
-      }
-      // Faint lighter wear in front of the baseline (feet brushing the acrylic) and short dark streaks.
-      const r = 2.4 * m;
-      const cx = px(bx + 0.5);
-      const cy = py(0);
-      const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
-      grad.addColorStop(0, 'rgba(235,240,238,0.10)');
-      grad.addColorStop(1, 'rgba(235,240,238,0)');
-      g.fillStyle = grad;
-      g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
-      for (let k = 0; k < 12; k++) {
-        const z = -2.4 + rnd() * 4.8;
-        const x = bx + (rnd() < 0.5 ? 1 : -1) * (0.3 + rnd() * 1.8);
-        g.strokeStyle = `rgba(20,24,28,${(0.035 + rnd() * 0.05).toFixed(3)})`;
-        g.lineWidth = (0.03 + rnd() * 0.04) * m;
-        g.beginPath();
-        g.moveTo(px(x), py(z));
-        g.lineTo(px(x + (rnd() - 0.5) * 0.35), py(z + (rnd() - 0.5) * 0.35));
-        g.stroke();
-      }
-    }
-    // Lint: a few tiny pale fibres and specks.
-    for (let i = 0; i < 260; i++) {
-      g.fillStyle = `rgba(255,255,255,${(0.06 + rnd() * 0.1).toFixed(3)})`;
-      g.fillRect(rnd() * TEXTURE_W, rnd() * H, 1 + rnd() * 2, 1);
-    }
   }
 
   // Lines (centred on their nominal position).
@@ -285,16 +212,15 @@ export function createCourt(surface: SurfaceName = 'hard'): CourtView {
   const tex = new THREE.CanvasTexture(drawCourt(surface));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  // Indoor: glossy acrylic sports floor (physical clear coat over the dark slate paint) that picks up the hall lights
-  // and the cube screen in its reflections. Outdoor hard (26/12 sera): painted acrylic under the evening floodlights —
-  // a soft clear-coat sheen that reflects the dusk sky and the light banks at grazing angles, strong enough to read
-  // both from the stands and close up; the blue paint and its colour are untouched. Clay and grass use their photo
-  // grounds instead (this floor is hidden there).
+  // Indoor: acrylic sports floor (dark slate paint under a soft clear coat) that picks up the hall lights gently.
+  // Outdoor hard: painted acrylic under the evening floodlights with a light clear-coat sheen; the old strong
+  // mirror coat (0.58 / env 3.0) read as a fake plastic film (owner's review 28/12), so the reflections are
+  // softer. The blue paint and its colour are untouched. Clay and grass use their photo grounds instead.
   const floorMat: THREE.MeshStandardMaterial =
     surface === 'indoor'
-      ? new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.7, metalness: 0, clearcoat: 0.16, clearcoatRoughness: 0.36, envMapIntensity: 1.0 })
+      ? new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.82, metalness: 0, clearcoat: 0.08, clearcoatRoughness: 0.45, envMapIntensity: 0.6 })
       : surface === 'hard'
-        ? new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.9, metalness: 0, clearcoat: 0.58, clearcoatRoughness: 0.36, envMapIntensity: 3.0 })
+        ? new THREE.MeshPhysicalMaterial({ map: tex, roughness: 1.0, metalness: 0, clearcoat: 0.26, clearcoatRoughness: 0.5, envMapIntensity: 1.2 })
         : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
   // Tappa 2: the acrylic micro-detail and the state map are attached by dressFloorDetail (floorDetail.ts) from the
   // KTX2 asphalt photo base, in two UV scales: no tiled procedural noise that can read as a pattern.

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bg, CUBE, RING, TUN } from './palace.ts';
+import { boardRows, type BoardRow, type ClubBoard } from './clubBoard.ts';
 
 // ---- Canvas textures ----
 function screenPanel(g: CanvasRenderingContext2D, x: number, y: number, top: string, bot: string, border: string): void {
@@ -19,12 +20,9 @@ function screenPanel(g: CanvasRenderingContext2D, x: number, y: number, top: str
   g.textBaseline = 'middle';
 }
 
-/** 2 x 2 atlas of the cube screen: title + score, night session, promo, indoor open emblem. */
-function screenAtlas(): THREE.CanvasTexture {
-  const cv = document.createElement('canvas');
-  cv.width = 1024;
-  cv.height = 1024;
-  const g = cv.getContext('2d')!;
+/** 2 x 2 atlas of the cube screen: title, night session, live game score (cell 2), indoor open emblem. */
+function paintAtlas(g: CanvasRenderingContext2D, rows: [BoardRow, BoardRow]): void {
+  g.clearRect(0, 0, 1024, 1024);
   const cell = (col: number, row: number, top: string, bot: string, border: string, draw: () => void): void => {
     g.save();
     g.translate(col * 512, row * 512);
@@ -45,12 +43,22 @@ function screenAtlas(): THREE.CanvasTexture {
     g.fillStyle = '#f2c130'; g.font = 'bold 48px Arial, Helvetica, sans-serif'; g.fillText('20:30', 256, 308);
     g.fillStyle = '#9fb4da'; g.font = 'bold 32px Arial, Helvetica, sans-serif'; g.fillText('CENTRE COURT', 256, 404);
   });
-  cell(0, 1, '#0c2a31', '#061318', '#3fe0c5', () => {
-    g.fillStyle = '#3fe0c5'; g.font = 'bold 50px Arial, Helvetica, sans-serif'; g.fillText('FAIR PLAY', 256, 116);
-    g.fillStyle = '#ffffff'; g.font = 'bold 88px Arial, Helvetica, sans-serif'; g.fillText('TENNIS', 256, 226);
-    g.fillText('PHONE', 256, 316, 440);
-    g.fillStyle = '#f2c130'; g.fillRect(126, 372, 260, 8);
-    g.fillStyle = '#cfe9e4'; g.font = 'bold 28px Arial, Helvetica, sans-serif'; g.fillText('PALAZZETTO NOTTURNO', 256, 432, 440);
+  cell(0, 1, '#0c2136', '#071120', '#f2c130', () => {
+    // Live score of the game, same rows as the TV HUD (set, game, points).
+    g.fillStyle = '#f2c130'; g.font = 'bold 30px Arial, Helvetica, sans-serif'; g.fillText('PALAZZETTO NOTTURNO', 256, 50, 440);
+    g.fillStyle = '#8fc4ff'; g.font = 'bold 21px Arial, Helvetica, sans-serif';
+    g.fillText('SET', 340, 96); g.fillText('GAME', 394, 96); g.fillText('PUNTI', 446, 96);
+    g.fillStyle = '#f2c130'; g.fillRect(44, 114, 424, 4);
+    const rowY = [180, 318];
+    rows.forEach((r, i) => {
+      const y = rowY[i]!;
+      g.fillStyle = '#ffffff'; g.font = 'bold 44px Arial, Helvetica, sans-serif'; g.textAlign = 'left'; g.fillText(r.name, 46, y, 214);
+      g.font = 'bold 54px Arial, Helvetica, sans-serif'; g.textAlign = 'center';
+      g.fillText(r.set, 340, y); g.fillText(r.game, 394, y); g.fillText(r.point, 446, y);
+      g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(44, y + 50); g.lineTo(468, y + 50); g.stroke();
+    });
+    g.textAlign = 'center'; g.fillStyle = '#f2c130'; g.font = 'bold 24px Arial, Helvetica, sans-serif';
+    g.fillText('TENNIS PHONE  ·  NIGHT SESSION', 256, 462, 440);
   });
   cell(1, 1, '#2a1a0c', '#140c05', '#f2c130', () => {
     g.strokeStyle = '#f2c130'; g.lineWidth = 18; g.beginPath(); g.arc(256, 236, 104, 0, Math.PI * 2); g.stroke();
@@ -58,10 +66,6 @@ function screenAtlas(): THREE.CanvasTexture {
     g.fillStyle = '#ffffff'; g.font = 'bold 50px Arial, Helvetica, sans-serif'; g.fillText('INDOOR', 256, 398);
     g.fillStyle = '#f2c130'; g.font = 'bold 32px Arial, Helvetica, sans-serif'; g.fillText('OPEN · 2026', 256, 448);
   });
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
 }
 
 /** LED band of the halo ring: four glowing word blocks with dot matrix and dark cabinet lips. */
@@ -136,8 +140,8 @@ function signTexture(): THREE.CanvasTexture {
   return t;
 }
 
-/** Hanging cube screen over the court: four side screens and a bottom screen, one atlas. */
-export function addCubeScreen(court: THREE.Group): void {
+/** Hanging cube screen over the court: four side screens and a bottom screen, one atlas; returns its board. */
+export function addCubeScreen(court: THREE.Group): ClubBoard {
   const h = CUBE.h - 0.02;
   const { x, y, z } = CUBE;
   type F = { c: number; bl: [number, number, number]; r: [number, number, number]; u: [number, number, number] };
@@ -171,9 +175,29 @@ export function addCubeScreen(court: THREE.Group): void {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: screenAtlas(), side: THREE.DoubleSide }));
+  // Dimmed (tinted grey): the screens glow without blazing over the dark hall.
+  const cv = document.createElement('canvas');
+  cv.width = 1024;
+  cv.height = 1024;
+  const ctx = cv.getContext('2d')!;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const zero: [BoardRow, BoardRow] = boardRows({ points: [0, 0], games: [0, 0], sets: [0, 0], tiebreak: false }, ['TU', 'AVVERSARIO']);
+  paintAtlas(ctx, zero);
+  let last = '';
+  const update = (rows: [BoardRow, BoardRow]): void => {
+    const key = JSON.stringify(rows);
+    if (key === last) return;
+    last = key;
+    paintAtlas(ctx, rows);
+    tex.needsUpdate = true;
+  };
+  update(zero);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, color: 0xb9bdc4 }));
   m.name = 'palace-screens';
   court.add(m);
+  return { update };
 }
 
 /** LED halo ring around the cube screen: elliptic band with glowing words, readable from outside and from the court. */
@@ -182,7 +206,7 @@ export function addLedRing(court: THREE.Group): void {
     const geo = new THREE.CylinderGeometry(1, 1, 1, 72, 1, true);
     geo.scale(RING.rx * s, RING.h, RING.rz * s);
     geo.translate(RING.x, RING.y, RING.z);
-    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side }));
+    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side, color: 0x8d939c }));
   };
   const innerTex = ringTexture();
   innerTex.repeat.x = -1; // mirrored U so the words read left to right when seen from inside the ring

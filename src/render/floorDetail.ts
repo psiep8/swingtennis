@@ -12,16 +12,17 @@ import { StateMap } from './stateMap.ts';
 
 const TILE = 3.0; // metres of court covered by one tile of the asphalt photo
 // How each kind of mark shows on the floor. radius (m) and strength (0..1) go into the state map; paint (albedo
-// darkening) and rough (roughness shift) are the weights of the floor shader. Tuned so one short rally reads in the
-// Lontana view: a footfall darkens the paint a little, a slide leaves a clear rubber streak, a bounce a soft dot.
+// darkening) and rough (roughness shift) are the weights of the floor shader. Owner's review 28/12: the bounce
+// marks were far too visible (dark dots everywhere), so they are now a faint small dot; footfalls and slide
+// scuffs stay soft.
 const LOOK = {
-  foot: { radius: 0.3, strength: 0.55, paint: 0.3, rough: 0.08 },
-  scuff: { radius: 0.18, strength: 1.0, paint: 0.45, rough: -0.06 },
-  bounce: { radius: 0.21, strength: 1.0, paint: 0.42, rough: 0 },
+  foot: { radius: 0.28, strength: 0.5, paint: 0.2, rough: 0.06 },
+  scuff: { radius: 0.16, strength: 0.9, paint: 0.3, rough: -0.04 },
+  bounce: { radius: 0.12, strength: 0.7, paint: 0.07, rough: 0 },
 } as const;
 // The glossy indoor floor reflects much of the hall lights, so the same paint change reads weaker there: every
 // shader weight is doubled indoors (cement 1). PAINT_FLOOR keeps overlapping saturated marks from going pure black.
-const STATE_GAIN = { hard: 1, indoor: 2 } as const;
+const STATE_GAIN = { hard: 1, indoor: 1.3 } as const;
 const PAINT_FLOOR = 0.08;
 
 export type FloorDetail = {
@@ -108,7 +109,7 @@ export async function dressFloorDetail(court: THREE.Group, base: string, rendere
     mat.normalScale.set(n, n);
     mat.roughnessMap = rough;
     mat.roughness = surface === 'indoor' ? 0.82 : 1;
-    hook(mat, diff, state, w, d, surface === 'indoor' ? 0.5 : 0.62, STATE_GAIN[surface]);
+    hook(mat, diff, state, w, d, surface === 'indoor' ? 0.8 : 0.85, STATE_GAIN[surface]);
   } catch {
     // No KTX2 support or texture missing: the painted court canvas stays alone (no shader hook, no state map).
     loader.dispose();

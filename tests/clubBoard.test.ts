@@ -17,10 +17,12 @@ test('Club Open physical board: same rows as the TV score (0 0 0, then 0 0 15)',
   const games = boardRows({ points: [2, 3], games: [3, 2], sets: [1, 0], tiebreak: false }, names);
   assert.deepEqual(games[0], { name: 'ROSSI', set: '1', game: '3', point: '30' });
   assert.deepEqual(games[1], { name: 'BIANCHI', set: '0', game: '2', point: '40' });
-  // Long names are cut to 9 characters on the board.
+  // Long names are cut to 10 characters on the board (so AVVERSARIO fits whole).
   const long = boardRows({ points: [0, 0], games: [0, 0], sets: [0, 0], tiebreak: false }, ['Alessandro', 'Bartolomeo']);
-  assert.equal(long[0].name.length, 9);
-  assert.equal(long[1].name.length, 9);
+  assert.equal(long[0].name.length, 10);
+  assert.equal(long[1].name.length, 10);
+  const vs = boardRows({ points: [0, 0], games: [0, 0], sets: [0, 0], tiebreak: false }, ['Tu', 'Avversario']);
+  assert.equal(vs[1].name, 'AVVERSARIO');
 });
 
 test('Club Open physical board: 40, advantage and tie-break cells', () => {

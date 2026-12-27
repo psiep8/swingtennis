@@ -264,14 +264,79 @@ function netCrossing(ball: Ball, net: NetSpec, p0x: number, p0y: number, p0z: nu
   return 'none';
 }
 
-/** Advance one fixed step with the net in the middle (swept test from the previous position). */
+// --- Court bounds: tarpaulins and walls (Tappa 5) ---
+/** Rectangular bounds of one venue: wall half extents (wx, wz), tarpaulin half extents (tx, tz) and bounce constants. */
+export type CourtBounds = {
+  wx: number; // front wall of the stands, half extent along x (m from the court centre)
+  wz: number; // front wall, half extent along z
+  tx: number; // tarpaulin line along x (COURT.tarpGap inside the wall)
+  tz: number; // tarpaulin line along z
+  tarpHeight: number; // top of the cloth and its rail (m)
+  tarpRestitution: number; // normal speed kept by the cloth
+  tarpKeep: number; // tangential speed kept by the cloth
+  wallRestitution: number; // normal speed kept by the concrete wall
+  wallKeep: number; // tangential speed kept by the wall
+};
+export type BoundsHit = 'none' | 'tarp' | 'wall';
+
+/**
+ * The ball against the tarpaulins (soft cloth) and the front walls of the stands. Below the tarpaulin rail the
+ * cloth soaks the hit: the ball keeps a small part of its speed, drops and stays on the court. A higher ball
+ * crosses the tarp line in the air and is stopped by the wall behind it. The ball never leaves the court world.
+ */
+function boundsCrossing(ball: Ball, b: CourtBounds): BoundsHit {
+  // The four sides as an outward normal (nx, nz) with the tarp and wall lines along it; q = signed distance.
+  const sides: [number, number, number, number][] = [
+    [1, 0, b.tx, b.wx],
+    [-1, 0, b.tx, b.wx],
+    [0, 1, b.tz, b.wz],
+    [0, -1, b.tz, b.wz],
+  ];
+  let hit: BoundsHit = 'none';
+  // Both axes are checked in the same step, so a ball flying into a corner bounces off both walls at once and is
+  // never left outside a plane.
+  for (const [nx, nz, tarp, wall] of sides) {
+    const vn = ball.v.x * nx + ball.v.z * nz;
+    if (vn <= 0) continue; // moving inward or along the side: no hit here
+    const q = ball.p.x * nx + ball.p.z * nz;
+    const qTarp = tarp - BALL_RADIUS;
+    const qWall = wall - BALL_RADIUS;
+    const hitWall = q > qWall;
+    const hitTarp = !hitWall && q > qTarp && ball.p.y <= b.tarpHeight + BALL_RADIUS;
+    if (!hitTarp && !hitWall) continue;
+    const e = hitTarp ? b.tarpRestitution : b.wallRestitution;
+    const keep = hitTarp ? b.tarpKeep : b.wallKeep;
+    const tx = -nz; // tangent along the plane
+    const tz = nx;
+    const vt = ball.v.x * tx + ball.v.z * tz;
+    const vnNew = -e * vn;
+    const vtNew = vt * keep;
+    ball.v.x = nx * vnNew + tx * vtNew;
+    ball.v.z = nz * vnNew + tz * vtNew;
+    ball.v.y *= hitTarp ? 0.45 : 0.8;
+    const spin = hitTarp ? 0.4 : 0.7;
+    ball.w.x *= spin;
+    ball.w.y *= spin;
+    ball.w.z *= spin;
+    const over = q - (hitTarp ? qTarp : qWall); // put the ball just inside the hit plane: no double hit
+    ball.p.x -= nx * over;
+    ball.p.z -= nz * over;
+    if (hit === 'none') hit = hitTarp ? 'tarp' : 'wall';
+  }
+  return hit;
+}
+
+export type StepResult = { bounced: boolean; net: NetHit; bounds: BoundsHit };
+
+/** Advance one fixed step with the net in the middle (swept test from the previous position) and optional court bounds. */
 export function stepWithNet(
   ball: Ball,
   surface: Surface,
   net: NetSpec,
   rnd: () => number = () => 0.5,
   dt = DT,
-): { bounced: boolean; net: NetHit } {
+  bounds: CourtBounds | null = null,
+): StepResult {
   const p0x = ball.p.x;
   const p0y = ball.p.y;
   const p0z = ball.p.z;
@@ -283,5 +348,6 @@ export function stepWithNet(
   if (Math.min(p0x, ball.p.x) <= zone && Math.max(p0x, ball.p.x) >= -zone) {
     netHit = netCrossing(ball, net, p0x, p0y, p0z, rnd);
   }
-  return { bounced, net: netHit };
+  const boundsHit = bounds ? boundsCrossing(ball, bounds) : 'none';
+  return { bounced, net: netHit, bounds: boundsHit };
 }

@@ -1,7 +1,7 @@
 // Gameplay, physics and feel constants. Tune here; logic files read from this file only.
 // Units: metres, seconds, rad/s. Axes follow src/sim/ball.ts: x along the court, y up, z across.
 import type { SwingType } from './net/protocol.ts';
-import type { SurfaceName } from './sim/ball.ts';
+import type { CourtBounds, SurfaceName } from './sim/ball.ts';
 
 export const COURT = {
   length: 23.77, // baseline to baseline
@@ -21,9 +21,28 @@ export const COURT = {
   tarpGap: 1.2, // the tarpaulins (teloni) stand this far inside the front wall; cameras and planters sit behind them
 } as const;
 
+// Ball bounds (Tappa 5): the ball never leaves the court world. The tarpaulins (teloni, 1.15 m of cloth on a thin
+// rail) stand COURT.tarpGap inside the front wall line of the stands (on the straights): below the rail the ball
+// bounces off the soft cloth and drops dead; above it and behind it the concrete front wall stops it with a damped
+// rebound. Constants shared by every venue; the two lines come from boundsFor(surface).
+export const BOUNDS = {
+  tarpHeight: 1.18, // m: cloth (1.15) plus the top rail
+  tarpRestitution: 0.16, // normal speed kept when the ball hits the cloth
+  tarpKeep: 0.3, // tangential speed kept on the cloth
+  wallRestitution: 0.32, // normal speed kept on the front wall
+  wallKeep: 0.62, // tangential speed kept on the wall
+} as const;
+
 /** Size of the court world rectangle (playing area + surround) of one venue. */
 export function courtWorld(surface: SurfaceName): { w: number; d: number } {
   return { w: COURT.length + 2 * COURT.runBack[surface], d: COURT.doublesWidth + 2 * COURT.runSide[surface] };
+}
+
+/** Ball bounds of one venue: wall half extents (wx, wz), tarpaulin half extents (tx, tz) and the bounce constants. */
+export function boundsFor(surface: SurfaceName): CourtBounds {
+  const wx = COURT.length / 2 + COURT.runBack[surface];
+  const wz = COURT.doublesWidth / 2 + COURT.runSide[surface];
+  return { wx, wz, tx: wx - COURT.tarpGap, tz: wz - COURT.tarpGap, ...BOUNDS };
 }
 
 export const PLAYER = {
