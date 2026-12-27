@@ -1,9 +1,10 @@
 // Tappa 2 — photographic base and live state map on the cement floors (hard, indoor).
-// Photo base: Poly Haven "Asphalt Floor" (CC0, see assets/CREDITS.md), 1K KTX2 (ETC1S colour and roughness,
-// UASTC normal: normal maps must not use ETC1S). It tiles every 3 m under the painted court canvas, which keeps
-// the acrylic colours, lines and painted scuffs while the photo adds the real aggregate micro-detail, so no
-// tiled procedural noise can read as a pattern. The state map (stateMap.ts) adds live footfalls, slides and
-// ball bounces. Clay and grass get the no-op: their photographed GLB grounds already carry full PBR maps.
+// Photo base: Poly Haven "Asphalt Floor" (CC0, see assets/CREDITS.md), 1K KTX2 (ETC1S roughness, UASTC normal:
+// normal maps must not use ETC1S). It tiles every 3 m under the painted court canvas, which keeps the acrylic
+// colours and lines; the photo adds only the aggregate relief and roughness variation (its albedo is not used:
+// 29/12 the dark wavy patches of the photo read as dark streaks on the cement, owner's photos). The state map
+// (stateMap.ts) adds live footfalls, slides and ball bounces. Clay and grass get the no-op: their photographed GLB
+// grounds already carry full PBR maps.
 import * as THREE from 'three';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { courtWorld } from '../config.ts';
@@ -35,14 +36,9 @@ export type FloorDetail = {
 
 const noop: FloorDetail = { stamp() {}, scuff() {}, update() {} };
 
-/** GLSL shared by hard and indoor floors: photo multiply on the albedo, state map on albedo and roughness. */
-function hook(mat: THREE.MeshStandardMaterial, diff: THREE.Texture, state: StateMap, w: number, d: number, photoMix: number, gain: number): void {
-  const uniforms = {
-    tAsphalt: { value: diff },
-    tState: { value: state.tex },
-    uFloor: { value: new THREE.Vector2(w / TILE, d / TILE) }, // floor UV (0..1) -> photo tiles
-    uPhotoMix: { value: photoMix },
-  };
+/** GLSL shared by hard and indoor floors: the state map darkens the albedo and shifts the roughness. */
+function hook(mat: THREE.MeshStandardMaterial, state: StateMap, gain: number): void {
+  const uniforms = { tState: { value: state.tex } };
   // The shader gets the weights already scaled by the stage gain (GLSL needs float literals).
   const lit = (n: number) => n.toFixed(3);
   const scaled = (n: number) => lit(n * gain);
@@ -52,16 +48,14 @@ function hook(mat: THREE.MeshStandardMaterial, diff: THREE.Texture, state: State
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D tAsphalt;\nuniform sampler2D tState;\nuniform vec2 uFloor;\nuniform float uPhotoMix;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tState;')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        // Photo asphalt luminance around mid-grey modulates our paint (no colour cast).
+        // The asphalt photo adds only its relief (normal map) and roughness variation: its dark wavy patches are NOT
+        // multiplied into the paint (owner's photo 29/12: dark streaks on the cement courts). State map over the whole
+        // court world (vMapUv follows the plane: v grows toward -z).
         {
-          vec3 ph = texture2D(tAsphalt, vMapUv * uFloor).rgb;
-          float lum = dot(ph, vec3(0.299, 0.587, 0.114));
-          diffuseColor.rgb *= mix(1.0, 0.55 + lum * 0.95, uPhotoMix);
-          // State map over the whole court world (vMapUv follows the plane: v grows toward -z).
           vec3 st = texture2D(tState, vec2(vMapUv.x, 1.0 - vMapUv.y)).rgb;
           diffuseColor.rgb *= max(${lit(PAINT_FLOOR)}, 1.0 - dot(st, ${paint}));
         }`,
@@ -109,7 +103,7 @@ export async function dressFloorDetail(court: THREE.Group, base: string, rendere
     mat.normalScale.set(n, n);
     mat.roughnessMap = rough;
     mat.roughness = surface === 'indoor' ? 0.82 : 1;
-    hook(mat, diff, state, w, d, surface === 'indoor' ? 0.8 : 0.85, STATE_GAIN[surface]);
+    hook(mat, state, STATE_GAIN[surface]);
   } catch {
     // No KTX2 support or texture missing: the painted court canvas stays alone (no shader hook, no state map).
     loader.dispose();

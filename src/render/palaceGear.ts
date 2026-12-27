@@ -218,31 +218,6 @@ export function addLedRing(court: THREE.Group): void {
   court.add(outer, inner);
 }
 
-/** Warm light spilling out of the tunnel mouth onto the apron (additive gradient, bright at the mouth). */
-function spillTexture(): THREE.CanvasTexture {
-  const cv = document.createElement('canvas');
-  cv.width = 128;
-  cv.height = 128;
-  const g = cv.getContext('2d')!;
-  const along = g.createLinearGradient(0, 0, 128, 0);
-  along.addColorStop(0, 'rgba(255,236,200,1)');
-  along.addColorStop(0.4, 'rgba(255,224,170,0.5)');
-  along.addColorStop(1, 'rgba(255,214,150,0)');
-  g.fillStyle = along;
-  g.fillRect(0, 0, 128, 128);
-  const across = g.createLinearGradient(0, 0, 0, 128);
-  across.addColorStop(0, 'rgba(0,0,0,0)');
-  across.addColorStop(0.28, 'rgba(0,0,0,1)');
-  across.addColorStop(0.72, 'rgba(0,0,0,1)');
-  across.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = across;
-  g.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 /** Bright corridor end inside the tunnel: white core fading to warm edges. */
 function exitTexture(): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
@@ -310,19 +285,12 @@ export function addTunnel(court: THREE.Group): void {
   sign.position.set(xm + 0.39, H + 0.22, 0);
   sign.name = 'palace-tunnel-sign';
   court.add(sign);
-  // Bright corridor end and warm light spilling onto the apron.
+  // Bright corridor end inside the tunnel. No light spill quad on the apron: the additive warm gradient read as an
+  // unreal pool of light on the hall floor round the player (owner's photo 29/12), so the hall floor stays even.
   const exitGeo = new THREE.PlaneGeometry(2 * hw - 0.2, H - 0.35);
   exitGeo.rotateY(Math.PI / 2);
   const exit = new THREE.Mesh(exitGeo, new THREE.MeshBasicMaterial({ map: exitTexture(), side: THREE.DoubleSide }));
   exit.position.set(xb + 0.07, (H - 0.35) / 2 + 0.05, 0);
   exit.name = 'palace-tunnel-exit';
   court.add(exit);
-  const SW = 9;
-  const spillGeo = new THREE.PlaneGeometry(SW, 2 * hw + 4.4);
-  spillGeo.rotateX(-Math.PI / 2);
-  const spill = new THREE.Mesh(spillGeo, new THREE.MeshBasicMaterial({ map: spillTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  spill.position.set(xm + SW / 2 + 0.02, 0.06, 0);
-  spill.renderOrder = 2;
-  spill.name = 'palace-tunnel-spill';
-  court.add(spill);
 }

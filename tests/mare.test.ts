@@ -50,8 +50,11 @@ test('Circolo dei Pini backdrop: sea all round, mainland hills, town and trees o
   assert.ok(!src.includes('treeBelt(group, tree, rnd, 46'), 'old far tree belt in the sea removed');
   assert.ok(clay.includes("load('village.glb')") && clay.includes('hazeCopy(village'), 'small coastal town on the mainland');
   assert.ok(/140 \+ \(i \/ 8\) \* 80/.test(clay) && /138 \+ \(i \/ 15\) \* 84/.test(clay), 'hills and trees stay on the west land apron');
+  // 29/12 (owner's photo): the 88 x 88 m clay square outside the club is gone — beyond the run-off only the green
+  // terrace of sea.ts, out to the cliff and the sea.
   const nat = readFileSync('src/render/nature.ts', 'utf8');
-  assert.ok(nat.includes('addPlane(court, added, 88, 88, TILE * 1.5, -0.02, outer)'), 'clay dirt ground only round the club, sea beyond');
+  assert.ok(!nat.includes('addPlane(court, added, 88, 88'), 'no clay dirt square outside the club bowl');
+  assert.ok(! nat.includes('const outer = clay.clone()'), 'no outer clay material');
 });
 
 test('Circolo dei Pini olives: real CC0 Poly Haven scan in the garden, outside the walls and inside the terrace', () => {

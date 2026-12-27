@@ -125,7 +125,7 @@ const CLAY_LAYERS = { c: 0.4695, s: 0.8829, scale: 1.33, ox: 0.37, oy: 0.71, mix
  * brightness gently modulates the surface. No painted streaks, no hard edges.
  * Wear (owner's request 26/12): the swept court starts freshly dragged — contrast, relief, occlusion and roughness
  * flattened, slightly brighter, faint mat lanes along the court — and gains the photo look back as the match goes on
- * (setWear 0..1, driven by the points played). The surround and the outer ground have no lanes and no flattening.
+ * (setWear 0..1, driven by the points played). The surround has no lanes and no flattening.
  */
 function clayPatches(mat: THREE.MeshStandardMaterial, mix: number, rake: number): { setWear(w: number): void } {
   const uniforms = { uClayMean: { value: CLAY_MEAN }, uClayMix: { value: 0 }, uClayFresh: { value: 1 } };
@@ -205,21 +205,17 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
 
   // The mixed clay photo is already orange-red (mean 199, 87, 44 sRGB: Red Sand + Red Mud Stones + Red Clay Soil), so
   // the material colour now only sets the relative brightness: swept playing area brightest and cleanest, the
-  // surround a little darker, the outer ground in the shade. Tuned on screen against photos 03-04 and 07-08.
+  // surround a little darker. Tuned on screen against photos 03-04 and 07-08.
   const swept = clay.clone();
   swept.color.setRGB(1.05, 1.0, 0.96);
   const surround = clay.clone();
   surround.color.setRGB(0.8, 0.76, 0.73);
-  const outer = clay.clone();
-  outer.color.setRGB(0.46, 0.43, 0.41);
-  disposed.push(swept, surround, outer);
-  const wear = [clayPatches(swept, 0.85, 1), clayPatches(surround, 0.85, 0), clayPatches(outer, 0.85, 0)]; // mat lanes on the swept court only
+  disposed.push(swept, surround);
+  const wear = [clayPatches(swept, 0.85, 1), clayPatches(surround, 0.85, 0)]; // mat lanes on the swept court only
   const TILE = 2.6; // metres covered by one 2K tile of the mixed clay photo (sources are 3 m, 1.5 m and 0.8 m wide)
-  // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the terrain melts into the
-  // horizon haze and no rectangle edge is visible (the far scenery sits on it).
-  // Tappa 5: the clay dirt ground stays round the club only (88 m square, inside the 64 m green terrace of sea.ts);
-  // beyond the terrace there is the sea now, no endless clay plain.
-  addPlane(court, added, 88, 88, TILE * 1.5, -0.02, outer);
+  // 29/12 (owner's photo): no clay dirt plain outside the club any more — the old 88 x 88 m square stuck out past the
+  // stands as a red patch on the green. Beyond the run-off there is only the uniform green terrace of sea.ts (with the
+  // pines, olives and garden on it) out to the cliff and the sea.
   addPlane(court, added, WORLD_W, WORLD_D, TILE, 0, surround);
   addPlane(court, added, COURT.length, COURT.doublesWidth, TILE, 0.006, swept, 0.31);
   addMarkings(court, added, 'clay');

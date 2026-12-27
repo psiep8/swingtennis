@@ -90,8 +90,8 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   assert.ok(nature.includes('t.repeat.set(1, 1)'), 'the clay photo repeats once per tile, not 16 times');
   assert.ok(nature.includes('const TILE = 2.6;'), 'clay tile 2.6 m');
   assert.ok(
-    nature.includes('clayPatches(swept, 0.85, 1), clayPatches(surround, 0.85, 0), clayPatches(outer, 0.85, 0)') && nature.includes('`clay-patches-${rake.toFixed(2)}`'),
-    'wide soft dry/damp patches (no tile repeat, no flat colour), with the drag-mat lanes on the swept court only',
+    nature.includes('clayPatches(swept, 0.85, 1), clayPatches(surround, 0.85, 0)') && nature.includes('`clay-patches-${rake.toFixed(2)}`'),
+    'wide soft dry/damp patches (no tile repeat, no flat colour), with the drag-mat lanes on the swept court only (29/12: no outer clay plane)',
   );
   // 26/12: the court starts freshly dragged and gains the worn look as the match goes on (CLAY_WEAR, points played).
   assert.ok(nature.includes('uniform float uClayFresh;') && nature.includes('uniforms.uClayMix.value = mix * t;') && nature.includes('uniforms.uClayFresh.value = fresh;'), 'clay wear: patches grow with wear, fresh lanes fade out');
@@ -125,15 +125,14 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   };
   const swept = tint('swept');
   const surround = tint('surround');
-  const outer = tint('outer');
   // The orange-red is baked into the mixed photo (mean 199, 87, 44 sRGB); the material colour is now only a warm
   // brightness multiplier: red >= green >= blue, near 1 on the swept court.
-  for (const [name, t] of [['swept', swept], ['surround', surround], ['outer', outer]] as [string, number[]][]) {
+  for (const [name, t] of [['swept', swept], ['surround', surround]] as [string, number[]][]) {
     assert.ok(t.length === 3 && t.every((v) => Number.isFinite(v) && v > 0), `${name} tint is three positive numbers`);
     assert.ok(t[0]! >= t[1]! && t[1]! >= t[2]!, `${name} is a warm tint (red >= green >= blue)`);
     assert.ok(t[0]! > 0.3 && t[0]! <= 1.2, `${name} is a near-neutral brightness multiplier, not the old 2.9 push`);
   }
-  assert.ok(swept[0]! > surround[0]! && surround[0]! > outer[0]!, 'playing area brightest, surround mid, outer ground dark');
+  assert.ok(swept[0]! > surround[0]!, 'playing area brightest, surround a little darker');
   // Few tiny clay-coloured clods (200, mostly in the surround), not 560 dark pebbles scattered on the court.
   assert.ok(nature.includes('const N = 200;'), '200 crumbs instead of 560');
   assert.ok(

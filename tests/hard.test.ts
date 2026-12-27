@@ -28,8 +28,12 @@ test('cemento outdoor e indoor (28/12): superficie liscia senza rigature dipinte
   // Aggregate grain from the asphalt photo: stronger relief on the outdoor hard court only, so close views read acrylic.
   assert.ok(floor.includes("const n = surface === 'indoor' ? 0.08 : 0.32;"), 'hard: more aggregate relief from the asphalt photo');
   assert.ok(floor.includes("mat.roughness = surface === 'indoor' ? 0.82 : 1;"), 'hard roughness still driven by the asphalt photo (under the clear coat)');
-  // Photo asphalt mix stronger on both floors; live marks softer, the ball bounce only a faint small dot.
-  assert.ok(floor.includes("hook(mat, diff, state, w, d, surface === 'indoor' ? 0.8 : 0.85, STATE_GAIN[surface]);"), 'photo asphalt mix stronger on both cement floors');
+  // 29/12 (owner's photos): the dark wavy patches of the asphalt photo must not be multiplied into the paint (they
+  // read as dark streaks on the cement); the photo keeps only its relief and roughness maps. Live marks softer, the
+  // ball bounce only a faint small dot.
+  assert.ok(floor.includes('hook(mat, state, STATE_GAIN[surface]);'), 'state map hook without the photo albedo mix');
+  assert.ok(!floor.includes('0.55 + lum * 0.95') && !floor.includes('float lum = dot(ph'), 'no photo luminance modulation on the paint');
+  assert.ok(floor.includes('mat.normalMap = nor;') && floor.includes('mat.roughnessMap = rough;'), 'asphalt photo still gives aggregate relief and roughness');
   assert.ok(floor.includes("bounce: { radius: 0.12, strength: 0.7, paint: 0.07, rough: 0 }"), 'bounce mark faint and small');
   assert.ok(floor.includes('const STATE_GAIN = { hard: 1, indoor: 1.3 } as const;'), 'indoor state gain reduced (bounce marks were doubled there)');
 });
