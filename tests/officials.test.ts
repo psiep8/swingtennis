@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { CHAIR_FILES, chairFor } from '../src/render/courtsideKit.ts';
 import { chairRoofY, chairZ, CHAIR_HEIGHT, CHAIR_SEAT, JUDGE_FILES, JUDGE_HEIGHT, judgesFor, UMPIRE, umpirePose, type ChairKind } from '../src/render/officials.ts';
 import { judgeSpotsFor } from '../src/render/courtsideLayouts.ts';
+import { layoutFor } from '../src/render/courtside.ts';
 import { tarpLine } from '../src/render/tarps.ts';
 import { insideBowl, innerOf } from '../src/render/bowlPlan.ts';
 import { venueFor } from '../src/render/venues/index.ts';
@@ -99,4 +100,27 @@ test('line judges: three real scanned officials per venue, one at each judge spo
   assert.ok(JUDGE_HEIGHT >= 1.7 && JUDGE_HEIGHT <= 1.85, `judge height ${JUDGE_HEIGHT} m looks human`);
   assert.ok(!readFileSync('src/render/courtsideKit.ts', 'utf8').includes('judgeGeo'), 'the old low-poly judge geometry is gone');
   assert.ok(readFileSync('src/render/courtside.ts', 'utf8').includes('judgesFor(surface)'), 'courtside.ts places the real judges');
+});
+
+test('ball kids: two real scanned kids at the net posts on both sides, scaled to 1.46 m and facing the court centre', () => {
+  for (const s of SURFACES) {
+    const lay = layoutFor(s);
+    const tz = tarpLine(s).z;
+    for (const [key, sign] of [['ballkid-a', 1], ['ballkid-b', -1]] as const) {
+      const list = lay[key];
+      assert.equal(list.length, 1, `${s}: one ${key}`);
+      const p = list[0]!;
+      assert.equal(p.x, -1.0, `${s}: ${key} beside the net post`);
+      assert.ok(Math.abs(p.z - sign * (tz - 0.5)) < 1e-6, `${s}: ${key} against the tarpaulin on the ${sign > 0 ? '+z' : '-z'} side`);
+      const path = `public/models/courtside/${key}.glb`;
+      assert.ok(existsSync(path), `${path} exists`);
+      const g = glbInfo(path);
+      assert.ok(g.tris >= 5000, `${key}.glb has only ${g.tris} triangles: restore the real photo scan, not the mosaic decimated copy`);
+      assert.ok(g.images >= 1, `${key}: keeps its photo texture`);
+      assert.ok(g.meshopt, `${key}: meshopt-compressed`);
+    }
+  }
+  const src = readFileSync('src/render/courtside.ts', 'utf8');
+  assert.ok(src.includes("'ballkid-a': 1.46") && src.includes("'ballkid-b': 1.46"), 'ball kids scaled to 1.46 m');
+  assert.ok(src.includes('Math.atan2(-a.x, -a.z)'), 'ball kids face the court centre');
 });
