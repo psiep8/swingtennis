@@ -1,14 +1,16 @@
 // Rigenera l'atlante del pubblico (public/models/crowd/atlas.webp) dalle scansioni in public/models/people/.
+// Griglia 10 x 9 celle da 192 x 240 (vedi tools/crowd-atlas.html per l'elenco delle celle): scansioni sedute,
+// busti delle scansioni in piedi, pose con le braccia (mani in testa, braccia in su, applauso) e standing ovation.
 // Serve un server statico locale (questo file), Edge headless pilotato via DevTools Protocol (niente dipendenze)
 // e ffmpeg con libwebp per comprimere in WebP con trasparenza.
 // Uso: node tools/crowd-atlas.mjs [--persone=<cartella>]
 // --persone: cartella con scansioni a pieno dettaglio (un <id>.glb per scansione). Per ogni id si usa il file
-// della cartella se c'è, altrimenti quello in public/models/people/. Serve per le scansioni restore50: i GLB
-// attuali (dieta 7aec71b, ~1.000 triangoli) hanno le UV rovinate dalla semplificazione, quindi l'atlante si
-// rigenera dai GLB a 12.000 triangoli di prima della dieta:
-//   mkdir -p "$TEMP/pubblico-persone"; for id in seated windowpane phone leather cane burgundy denim casual stride groom; do
-//     git show "7aec71b^:public/models/people/$id.glb" > "$TEMP/pubblico-persone/$id.glb"; done
-//   node tools/crowd-atlas.mjs --persone="$TEMP/pubblico-persone"
+// della cartella se c'è, altrimenti quello in public/models/people/. Serve per le scansioni restore50 e per le
+// due con scheletro: i GLB della dieta (7aec71b, ~1.000 triangoli) hanno le UV rovinate dalla semplificazione,
+// quindi l'atlante si rigenera dai GLB a pieno dettaglio di prima della dieta:
+//   mkdir -p .freebuff/persone; for id in seated windowpane phone leather cane burgundy denim casual stride groom dennis nathan sophia fabienne; do
+//     git show "7aec71b^:public/models/people/$id.glb" > ".freebuff/persone/$id.glb"; done
+//   node tools/crowd-atlas.mjs --persone=.freebuff/persone
 import { createServer } from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, statSync, rmSync, existsSync } from 'node:fs';

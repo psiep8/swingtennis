@@ -13,10 +13,21 @@
   </head>
   <body>
     <script type="module">
-      // Rende le scansioni sedute e in piedi delle persone (public/models/people) in un atlante di cartoncini per il pubblico.
-      // Griglia e misure sono le stesse di src/render/crowd.ts: ATLAS = 10 x 5 celle da 192 x 240, CARD 0,8 x 1,36 m
+      // Rende le scansioni delle persone (public/models/people) in un atlante di cartoncini per il pubblico.
+      // Griglia e misure sono le stesse di src/render/crowd.ts: ATLAS = 10 x 9 celle da 192 x 240, CARD 0,8 x 1,36 m
       // (0,44 m sotto il gradino, 0,92 m sopra). Le scansioni in piedi sono tagliate all'anca e appoggiate sul
       // gradino, così sembrano sedute dietro la fila davanti. Il PNG viene salvato da tools/crowd-atlas.mjs.
+      //
+      // Celle (indice = riga * 10 + colonna):
+      //   0..19   quattro scansioni sedute x 5 angoli
+      //   20..52  dieci scansioni in piedi (busto) x 3 o 4 angoli: cane, burgundy, denim, casual, stride, groom,
+      //           dennis, nathan, sophia, fabienne
+      //   53..54  nathan con le mani in testa (2 angoli)      55..56  sophia con le mani in testa
+      //   57..58  nathan con le braccia in su (esultanza)     59..60  sophia con le braccia in su
+      //   61..62  nathan che applaude                          63..69  vuote
+      //   70..89  dieci scansioni in piedi, corpo intero dal ginocchio in su x 2 angoli (standing ovation)
+      // Le pose (mani in testa, braccia in su, applauso) ruotano le ossa delle braccia di nathan e sophia: sono
+      // scansioni con scheletro (Renderpeople), così il pubblico vero ha anche le reazioni con le braccia.
       import * as THREE from 'three';
       import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -24,7 +35,7 @@
       const CELL_W = 192;
       const CELL_H = 240;
       const COLS = 10;
-      const ROWS = 5;
+      const ROWS = 9;
       const SS = 2; // sovracampionamento: si disegna a 384 x 480 e si riduce alla cella
       const DROP = 0.44; // m sotto il gradino (fondo del cartoncino, nascosto dal gradino)
       const ABOVE = 0.92; // m sopra il gradino (cima della testa di una persona seduta)
@@ -33,30 +44,40 @@
       const BUST_CUT = -0.06; // taglio delle scansioni in piedi: 6 cm sotto la linea del gradino
       const VIEW_H = DROP + ABOVE;
       const VIEW_W = (CELL_W / CELL_H) * VIEW_H;
+      const STAND_BOTTOM = 0.42; // m sopra il gradino: fondo della cella "in piedi" (il cartoncino sale di 0,86 m)
+      const STAND_TOP = 1.78; // m sopra il gradino: cima della cella "in piedi" (1,36 m di altezza come le altre)
+      const STAND_HEIGHT = 1.75; // altezza di una persona in piedi nella cella "in piedi"
 
-      // 4 scansioni sedute x 5 angoli + 6 scansioni in piedi x 3 angoli + 3 x 4 angoli = 50 celle.
-      // fabienne resta fuori: la scansione ritrae una mamma con il bimbo in braccio, non una persona sola.
       const SEAT_ANGLES = [-28, -14, 0, 14, 28];
       const BUST_ANGLES = [-20, 0, 20];
-      const BUST_WIDE = [-24, -8, 8, 24];
-      const SCANS = [
-        { id: 'seated', mode: 'seat', angles: SEAT_ANGLES },
-        { id: 'windowpane', mode: 'seat', angles: SEAT_ANGLES },
-        { id: 'phone', mode: 'seat', angles: SEAT_ANGLES },
-        { id: 'leather', mode: 'seat', angles: SEAT_ANGLES },
-        { id: 'cane', mode: 'bust', angles: BUST_ANGLES },
-        { id: 'burgundy', mode: 'bust', angles: BUST_ANGLES },
-        { id: 'denim', mode: 'bust', angles: BUST_ANGLES },
-        { id: 'casual', mode: 'bust', angles: BUST_ANGLES },
-        { id: 'stride', mode: 'bust', angles: BUST_ANGLES },
-        { id: 'groom', mode: 'bust', angles: BUST_ANGLES },
-        { id: 'dennis', mode: 'bust', angles: BUST_WIDE },
-        { id: 'nathan', mode: 'bust', angles: BUST_WIDE, anim: 0.5 },
-        { id: 'sophia', mode: 'bust', angles: BUST_WIDE, anim: 0.3 },
+      const WIDE_ANGLES = [-24, -8, 8, 24];
+      const POSE_ANGLES = [-16, 16];
+      const STAND_ANGLES = [-14, 14];
+      // L'ordine di questi elenchi è l'ordine delle celle dell'atlante (vedi src/render/crowd.ts, ATLAS).
+      const SEATED = ['seated', 'windowpane', 'phone', 'leather'];
+      const STANDING = [
+        { id: 'cane', angles: BUST_ANGLES },
+        { id: 'burgundy', angles: BUST_ANGLES },
+        { id: 'denim', angles: BUST_ANGLES },
+        { id: 'casual', angles: BUST_ANGLES },
+        { id: 'stride', angles: BUST_ANGLES },
+        { id: 'groom', angles: BUST_ANGLES },
+        { id: 'dennis', angles: WIDE_ANGLES },
+        { id: 'nathan', angles: WIDE_ANGLES },
+        { id: 'sophia', angles: WIDE_ANGLES },
+        { id: 'fabienne', angles: BUST_ANGLES },
+      ];
+      const POSES = [
+        { id: 'nathan', pose: 'head', angles: POSE_ANGLES },
+        { id: 'sophia', pose: 'head', angles: POSE_ANGLES },
+        { id: 'nathan', pose: 'cheer', angles: POSE_ANGLES },
+        { id: 'sophia', pose: 'cheer', angles: POSE_ANGLES },
+        { id: 'nathan', pose: 'clap', angles: POSE_ANGLES },
       ];
       const log = (s) => {
         window.__log = (window.__log || []).concat(s);
       };
+      let cell = 0;
 
       function skinnedBox(root) {
         root.updateMatrixWorld(true);
@@ -73,6 +94,55 @@
         });
         return box;
       }
+
+      // ---- Pose delle braccia: ruotano le ossa attorno a un asse del mondo ----
+      function rotW(bone, x, y, z, deg) {
+        if (!bone) return;
+        bone.parent.updateWorldMatrix(true, false);
+        const pq = new THREE.Quaternion();
+        bone.parent.getWorldQuaternion(pq);
+        const qw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z).normalize(), (deg * Math.PI) / 180);
+        bone.quaternion.premultiply(pq.clone().invert().multiply(qw).multiply(pq));
+        bone.updateMatrixWorld(true);
+      }
+      const findBone = (model, part) => {
+        let b = null;
+        model.traverse((n) => {
+          if (!b && n.isBone && n.name.includes(part)) b = n;
+        });
+        return b;
+      };
+      const POSE_FNS = {
+        // Mani sulla testa: gomiti in fuori, mani sulla sommità della testa.
+        head: (m) => {
+          rotW(findBone(m, 'upperarm_l'), 0, 1, 0, -25);
+          rotW(findBone(m, 'upperarm_l'), 0, 0, 1, 140);
+          rotW(findBone(m, 'lowerarm_l'), 0, 0, 1, 110);
+          rotW(findBone(m, 'upperarm_r'), 0, 1, 0, 25);
+          rotW(findBone(m, 'upperarm_r'), 0, 0, 1, -140);
+          rotW(findBone(m, 'lowerarm_r'), 0, 0, 1, -110);
+        },
+        // Esultanza / boato: braccia in alto a V.
+        cheer: (m) => {
+          rotW(findBone(m, 'upperarm_l'), 0, 1, 0, -15);
+          rotW(findBone(m, 'upperarm_l'), 0, 0, 1, 152);
+          rotW(findBone(m, 'lowerarm_l'), 0, 0, 1, 12);
+          rotW(findBone(m, 'upperarm_r'), 0, 1, 0, 15);
+          rotW(findBone(m, 'upperarm_r'), 0, 0, 1, -152);
+          rotW(findBone(m, 'lowerarm_r'), 0, 0, 1, -12);
+        },
+        // Applauso: mani che si toccano davanti al petto.
+        clap: (m) => {
+          rotW(findBone(m, 'upperarm_l'), 0, 0, 1, 18);
+          rotW(findBone(m, 'upperarm_l'), 1, 0, 0, -30);
+          rotW(findBone(m, 'lowerarm_l'), 1, 0, 0, -80);
+          rotW(findBone(m, 'lowerarm_l'), 0, 1, 0, -100);
+          rotW(findBone(m, 'upperarm_r'), 0, 0, 1, -18);
+          rotW(findBone(m, 'upperarm_r'), 1, 0, 0, -30);
+          rotW(findBone(m, 'lowerarm_r'), 1, 0, 0, -80);
+          rotW(findBone(m, 'lowerarm_r'), 0, 1, 0, 100);
+        },
+      };
 
       async function main() {
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -96,8 +166,8 @@
         const camera = new THREE.OrthographicCamera(-VIEW_W / 2, VIEW_W / 2, ABOVE, -DROP, 0.01, 30);
         camera.position.set(0, 0, 10);
         camera.lookAt(0, 0, 0);
-
-        const cutPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -BUST_CUT); // tiene y >= BUST_CUT
+        const clipBust = new THREE.Plane(new THREE.Vector3(0, 1, 0), -BUST_CUT); // tiene y >= BUST_CUT
+        const clipStand = new THREE.Plane(new THREE.Vector3(0, 1, 0), -STAND_BOTTOM); // tiene y >= STAND_BOTTOM
 
         const atlas = document.createElement('canvas');
         atlas.width = COLS * CELL_W;
@@ -107,43 +177,26 @@
         actx.imageSmoothingQuality = 'high';
 
         const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-        let cell = 0;
-        const usedScans = [];
-        for (const scan of SCANS) {
-          const gltf = await loader.loadAsync(`/scans/${scan.id}.glb`);
+        const usedScans = new Set();
+
+        // Carica una scansione e la disegna in una cella. mode: 'seat' | 'bust' | 'stand'; pose: nome o null;
+        // animTime: istante dell'animazione per le scansioni con scheletro (nathan, sophia).
+        async function drawCell(id, deg, mode, pose, animTime) {
+          const gltf = await loader.loadAsync(`/scans/${id}.glb`);
           const model = gltf.scene;
-          let animated = false;
-          if (scan.anim !== undefined && gltf.animations.length > 0) {
-            const mixer = new THREE.AnimationMixer(model);
-            mixer.clipAction(gltf.animations[0]).play();
-            mixer.setTime(scan.anim);
-            animated = true;
-          }
           const spin = new THREE.Group();
           scene.add(spin);
           spin.add(model);
-          const box = animated ? skinnedBox(model) : (model.updateMatrixWorld(true), new THREE.Box3().setFromObject(model));
-          const size = box.getSize(new THREE.Vector3());
-          const center = box.getCenter(new THREE.Vector3());
-          const h = Math.max(0.01, size.y);
-          let k;
-          let yPos;
-          if (scan.mode === 'seat') {
-            k = (TOP - SEAT_BOTTOM) / h;
-            yPos = SEAT_BOTTOM - box.min.y * k;
-          } else {
-            const cutFrac = scan.cut ?? 0.44;
-            const cut = box.min.y + cutFrac * h;
-            k = (TOP - BUST_CUT) / Math.max(0.01, box.max.y - cut);
-            yPos = BUST_CUT - cut * k;
+          let animated = false;
+          if (animTime !== null && gltf.animations.length > 0) {
+            const mixer = new THREE.AnimationMixer(model);
+            mixer.clipAction(gltf.animations[0]).play();
+            mixer.setTime(animTime);
+            animated = true;
           }
-          model.position.set(-center.x * k, yPos, -center.z * k);
-          model.scale.setScalar(k);
-          if (!animated) model.updateMatrixWorld(true);
-          renderer.clippingPlanes = scan.mode === 'bust' ? [cutPlane] : [];
-          usedScans.push(scan.id);
           // I GLB passati in gltfpack hanno le UV ridotte a 1/16 e un KHR_texture_transform (repeat ~15,8): qui la
           // trasformazione viene cotta in UV float, così la texture si campiona come nel file originale.
+          model.updateMatrixWorld(true);
           model.traverse((n) => {
             if (!n.isMesh) return;
             const t = n.material.map;
@@ -161,23 +214,95 @@
             t.repeat.set(1, 1);
             t.offset.set(0, 0);
           });
-          for (const deg of scan.angles) {
-            spin.rotation.y = (deg * Math.PI) / 180;
-            spin.updateMatrixWorld(true);
-            renderer.render(scene, camera);
-            const cx = (cell % COLS) * CELL_W;
-            const cy = Math.floor(cell / COLS) * CELL_H;
-            actx.drawImage(renderer.domElement, 0, 0, CELL_W * SS, CELL_H * SS, cx, cy, CELL_W, CELL_H);
-            cell++;
+          const box = animated ? skinnedBox(model) : (model.updateMatrixWorld(true), new THREE.Box3().setFromObject(model));
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const h = Math.max(0.01, size.y);
+          let k;
+          let yPos;
+          if (mode === 'seat') {
+            k = (TOP - SEAT_BOTTOM) / h;
+            yPos = SEAT_BOTTOM - box.min.y * k;
+          } else if (mode === 'bust') {
+            const cut = box.min.y + 0.44 * h;
+            k = (TOP - BUST_CUT) / Math.max(0.01, box.max.y - cut);
+            yPos = BUST_CUT - cut * k;
+          } else {
+            k = STAND_HEIGHT / h;
+            yPos = -box.min.y * k;
           }
+          model.position.set(-center.x * k, yPos, -center.z * k);
+          model.scale.setScalar(k);
+          if (!animated) model.updateMatrixWorld(true);
+          renderer.clippingPlanes = mode === 'bust' ? [clipBust] : mode === 'stand' ? [clipStand] : [];
+          if (pose) {
+            POSE_FNS[pose](model);
+            // Le braccia alzate non devono uscire dal cartoncino: se la posa supera la cima, si abbassa di poco.
+            const posed = skinnedBox(model);
+            if (posed.max.y > ABOVE - 0.01) model.position.y += ABOVE - 0.01 - posed.max.y;
+            model.updateMatrixWorld(true);
+          }
+          if (mode === 'stand') {
+            camera.top = STAND_TOP;
+            camera.bottom = STAND_BOTTOM;
+          } else {
+            camera.top = ABOVE;
+            camera.bottom = -DROP;
+          }
+          camera.updateProjectionMatrix();
+          spin.rotation.y = (deg * Math.PI) / 180;
+          spin.updateMatrixWorld(true);
+          renderer.render(scene, camera);
+          const cx = (cell % COLS) * CELL_W;
+          const cy = Math.floor(cell / COLS) * CELL_H;
+          actx.drawImage(renderer.domElement, 0, 0, CELL_W * SS, CELL_H * SS, cx, cy, CELL_W, CELL_H);
+          cell++;
           scene.remove(spin);
-          log(`${scan.id} ${scan.mode}${animated ? ' anim' : ''} k=${k.toFixed(3)} h=${h.toFixed(2)}`);
+          model.traverse((n) => {
+            if (n.isMesh) {
+              n.geometry.dispose();
+              for (const m of Array.isArray(n.material) ? n.material : [n.material]) {
+                if (m.map) m.map.dispose();
+                m.dispose();
+              }
+            }
+          });
+          usedScans.add(id);
         }
-        log(`celle ${cell}, scansioni ${usedScans.length}`);
-        window.__atlas = { png: atlas.toDataURL('image/png'), cells: cell, scans: usedScans };
+
+        // 1) scansioni sedute: 4 x 5 angoli = 20 celle (0..19)
+        for (const id of SEATED) {
+          for (const deg of SEAT_ANGLES) await drawCell(id, deg, 'seat', null, null);
+          log(`${id} seat -> ${cell} celle`);
+        }
+        // 2) scansioni in piedi, busto: 6 x 3 + 3 x 4 + 3 = 33 celle (20..52)
+        for (const s of STANDING) {
+          const animTime = s.id === 'nathan' ? 0.5 : s.id === 'sophia' ? 0.3 : null;
+          for (const deg of s.angles) await drawCell(s.id, deg, 'bust', null, animTime);
+          log(`${s.id} bust -> ${cell} celle`);
+        }
+        log(`celle dopo i busti: ${cell} (attese 53)`);
+        // 3) pose con le braccia: 5 gruppi x 2 angoli = 10 celle (53..62)
+        for (const p of POSES) {
+          const animTime = p.id === 'sophia' ? 0.3 : 0.5;
+          for (const deg of p.angles) await drawCell(p.id, deg, 'bust', p.pose, animTime);
+          log(`${p.id} ${p.pose} -> ${cell} celle`);
+        }
+        log(`celle dopo le pose: ${cell} (attese 63)`);
+        // 4) celle vuote 63..69: restano trasparenti
+        while (cell < 70) cell++;
+        // 5) standing ovation: 10 scansioni x 2 angoli = 20 celle (70..89)
+        for (const s of STANDING) {
+          const animTime = s.id === 'nathan' ? 0.1 : s.id === 'sophia' ? 0.1 : null;
+          for (const deg of STAND_ANGLES) await drawCell(s.id, deg, 'stand', null, animTime);
+          log(`${s.id} stand -> ${cell} celle`);
+        }
+        log(`celle ${cell}, scansioni ${usedScans.size}`);
+        window.__atlas = { png: atlas.toDataURL('image/png'), cells: cell };
         document.body.insertBefore(atlas, renderer.domElement);
         renderer.domElement.style.display = 'none';
       }
+
       main().catch((e) => {
         window.__atlasError = String(e && e.stack ? e.stack : e);
       });
