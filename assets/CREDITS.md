@@ -65,6 +65,21 @@ Campi Sketchfab valutati per la rete il 27/12 su indicazione del proprietario (t
 | Red clay tennis court | giovax1 | https://sketchfab.com/3d-models/red-clay-tennis-court-c629d27c111d477f95a56cc41b93c477 | Campo stilizzato da 77.706 triangoli; rete fuori misura (24,4 × 2,2 m), pannelli neri pieni con nastro bianco, maglia non riprodotta. |
 | Tennis-court-cement | giovax1 | https://sketchfab.com/3d-models/tennis-court-cement-9f9191f458324df2a357e608a0019547 | Stessa rete stilizzata del campo in terra (77.712 triangoli). |
 
+Reti da tennis 3D cercate in tutto il web il 27/12 (Sketchfab, vinish.dev, mint.gg, getcarve.app, 3dassets.dev, GitHub 3DFreeland, CGTrader, Free3D, TurboSquid, Blend Swap, 3D Warehouse, Poly Haven, OpenGameArt, Printables/Cults3D). Scaricate e guardate solo per confronto: **nessun file nel gioco**; anteprime con la stessa luce in `docs/screenshots/realismo/reti-confronte/` (galleria `index.html`):
+
+| Modello | Autore / fonte | URL | Licenza | Com'è fatta / esito |
+| --- | --- | --- | --- | --- |
+| Outdoor Tennis Court Half-Module with Net, Umpire Chair & Fence (parte rete) | 최건주 (3DFreeland) — GitHub rjswnto789-sketch/3dfreeland-assets | https://github.com/rjswnto789-sketch/3dfreeland-assets/releases/tag/arch-22-tennis-court-net-umpire-chair | CC BY 4.0 | Vera maglia 3D (129 corde verticali + 9 orizzontali, ~2.400 triangoli dentro un modulo da 21.620, GLB 6,6 MB): quadretti 9 cm, corde ~2 cm, più grossolana di Grab3D. Non usata. |
+| Tennis Court Net | vinish.dev | https://vinish.dev/free-3d-models/tennis-and-racket-sports | CC BY 4.0 | 1.364 triangoli, 12,92 m: la rete è un telo piatto con disegno ritagliato (alpha MASK, PNG 453 byte), sfarfalla. Non usata. |
+| Tennis Net And Posts (Tennis Club and Courts) | 3dassets.dev | https://3dassets.dev/assets/tennis-club-and-courts-tennis-net-and-posts-9d48dd1c | CC0 1.0 | 2.784 triangoli, 13,1 m: geometria 3D vera ma a barre, quadretti ~35 cm, nessuna texture; il sito dichiara uso di AI (Claude Opus 5). Non usata. |
+| Tennis Net (Athletics) | Carve — getcarve.app | https://www.getcarve.app/assets/athletics-tennis-net | CC0 1.0 | 988 triangoli, 12,88 m: low-poly, nastri, quadretti ~20 cm, colore per vertice. Non usata. |
+| Tennis Net | Mint — mint.gg | https://mint.gg/free-3d-models/tennis-net | CC0 1.0 | 19.452 triangoli, 3 texture 1024: bella rete con pali verdi e nastro, ma 1,91 × 0,58 m (misura mini-tennis/badminton), non da campo intero. Non usata. |
+| Tennis net | aledisalva — Sketchfab | https://sketchfab.com/3d-models/tennis-net-db238b82aba345cba2c819d2eb25bdfd | CC BY 4.0 | 280.658 triangoli, fatta con AI (Meshy), download disattivato: non scaricabile. |
+| Tennis Net (a pagamento) | CGTrader, Free3D, TurboSquid | https://www.cgtrader.com/3d-models/sports/equipment/tennis-net · https://free3d.com/3d-model/tennis-net-6377.html · https://www.turbosquid.com/3d-models/tennis-net-1474532 | licenze commerciali a pagamento (10–39 $) | Non scaricati: il progetto usa solo asset aperti. |
+| Tennis net | 3D Warehouse (SketchUp) | https://3dwarehouse.sketchup.com/model/fbe320d5-5c6e-424e-abb2-2c0eeab4c840/Tennis-net | licenza SketchUp (non CC) | Non usata: licenza fuori dalle regole del progetto. |
+
+Su Poly Haven, OpenGameArt e Blend Swap non c'è nessuna rete da tennis; su Printables e Cults3D solo accessori da stampa 3D (ganci, reti per tavolo) o modellini per bambole. Su Sketchfab l'unica rete con nome dedicato è quella di aledisalva; le altre sono campi interi.
+
 ## Sedia arbitro
 
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche fatte |

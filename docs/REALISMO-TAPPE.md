@@ -762,3 +762,17 @@ Metodo: stesse condizioni delle Tappe 1–3 — Edge headless (`--headless=new`,
   - In rotazione viste anche `semivicino`, `venue`, `court`, `spalla`, `gradoni` (prove precedenti, stessa build); `npx tsc --noEmit` pulito; `npm test` 244/244; `npm run build` pulito; dieta 68 GLB, 15,35 MB (`ball-sf-arman.glb` 684 KB).
 - **Limiti**: provato solo a 1280×720, qualità media, superficie hard, con Edge headless; telefono e TV non provati; il punto sulla rete è stato prodotto dal bot (risposta in forte anticipo), non da un giocatore umano; la fine partita col menu in attesa del replay è verificata solo per lettura del codice, non in partita.
 - **File toccati**: `public/models/balls/ball-sf-arman.glb`, `src/main.ts`, `src/render/cameras.ts`, `assets/CREDITS.md`, `docs/{ASSETS,REALISMO-ASSET,REALISMO-TAPPE}.md`, `docs/screenshots/realismo/pallina-arman-replay/**`, `docs/screenshots/realismo/rete-reale/candidati-sketchfab/**`.
+
+## Ricerca reti da tennis in tutto il web: 5 candidate vere, nessuna migliore dell'attuale (27/12, notte)
+
+- **Cosa è stato fatto**: ricerca su Sketchfab (API), vinish.dev, mint.gg, getcarve.app, 3dassets.dev, GitHub 3DFreeland, CGTrader, Free3D, TurboSquid, Blend Swap, 3D Warehouse, Poly Haven, OpenGameArt, Printables, Cults3D. Cinque reti scaricate come GLB e rese con la stessa luce/telecamera; galleria di confronto (con `index.html` autonomo) in `docs/screenshots/realismo/reti-confronte/`, elenco con autori e licenze in `assets/CREDITS.md`. **Nessun file del gioco modificato.**
+- **Risultato**:
+  - **Grab3D «Tennis Court» (in gioco ora)**: resta la migliore — vera maglia 3D, quadretti 4,5 cm, corde 3–4 mm.
+  - **3DFreeland** (GitHub, CC BY 4.0, ~2.400 triangoli di rete dentro un modulo da 21.620): unica alternativa vera 3D, ma quadretti 9 cm e corde ~2 cm (2× e 5× più grosse), da ritagliare da un GLB da 6,6 MB.
+  - **3dassets.dev** (CC0): 3D ma a barre, quadretti 35 cm, stile cartone.
+  - **Carve** (CC0): low-poly, 988 triangoli, nastri.
+  - **Mint** (CC0): bella (pali, nastro, retina con texture) ma 1,91 × 0,58 m, misura mini-tennis.
+  - **vinish.dev** (CC BY 4.0): telo piatto con quadretti disegnati (alpha), sfarfalla.
+  - **aledisalva** (Sketchfab): AI, non scaricabile. CGTrader/Free3D/TurboSquid a pagamento; 3D Warehouse licenza non CC; Poly Haven/OpenGameArt/BlendSwap nulla.
+- **Verifica**: galleria aperta nel pannello Preview (22 immagini caricate, 0 rotte); niente da compilare o testare nel gioco (solo documentazione).
+- **Limiti**: le anteprime sono render neutri con il visore di sviluppo (non la scena del gioco); la deformazione delle candidate non è stata provata.
