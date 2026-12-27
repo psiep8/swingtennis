@@ -1,0 +1,12 @@
+# Testi sempre con fine riga LF anche su Windows: niente differenze finte (CRLF/LF) negli IDE e in git diff.
+* text=auto eol=lf
+*.glb binary
+*.webp binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.hdr binary
+*.ogg binary
+*.m4a binary
+*.wav binary
+*.ico binary
