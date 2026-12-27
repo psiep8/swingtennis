@@ -217,7 +217,9 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
   const TILE = 2.6; // metres covered by one 2K tile of the mixed clay photo (sources are 3 m, 1.5 m and 0.8 m wide)
   // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the terrain melts into the
   // horizon haze and no rectangle edge is visible (the far scenery sits on it).
-  addPlane(court, added, 520, 520, TILE * 1.5, -0.02, outer);
+  // Tappa 5: the clay dirt ground stays round the club only (88 m square, inside the 64 m green terrace of sea.ts);
+  // beyond the terrace there is the sea now, no endless clay plain.
+  addPlane(court, added, 88, 88, TILE * 1.5, -0.02, outer);
   addPlane(court, added, WORLD_W, WORLD_D, TILE, 0, surround);
   addPlane(court, added, COURT.length, COURT.doublesWidth, TILE, 0.006, swept, 0.31);
   addMarkings(court, added, 'clay');

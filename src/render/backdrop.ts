@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
 import type { SurfaceName } from '../sim/ball.ts';
+import { addSea } from './sea.ts';
 
 type G = { scene: THREE.Group } | null;
 
@@ -245,24 +246,33 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
       addAt(group, hazeCopy(city, h, 0x7c90bc, 1, true), Math.cos(a) * r, 0, Math.sin(a) * r, a + Math.PI / 2 + (rnd() - 0.5) * 0.3, s, 1, s);
     }
   } else if (surface === 'clay') {
-    // Circolo dei Pini: no pointed mountains, no fake village. Low green-warm hills far away and belts of trees
-    // well behind the garden and the green bowl, then the HDRI sky (late afternoon over dry hills and a lake).
-    const [hills, tree] = await Promise.all([load('hills.glb'), load('tree.glb')]);
+    // Circolo dei Pini (Tappa 5, owner's photos 01-02): the club sits on a green terrace above the sea. The sea
+    // (sea.ts) wraps the terrace for 360 degrees, with white sailing boats and far hazy headlands; behind the near
+    // stand the land goes on to the mainland with low hazy hills, a small coastal town and trees on the land apron.
+    // No pointed mountains, no fake village right behind the bowl; then the HDRI sky (late afternoon).
+    const [hills, tree, village] = await Promise.all([load('hills.glb'), load('tree.glb'), load('village.glb')]);
     if (!hasSky) {
       scene.fog = new THREE.Fog(0xe6c9a2, 60, 220);
       scene.background = new THREE.Color(0xe6c9a2);
       group.add(skyDome(0x6f8fbe, 0xc9b08e, 0xf1d3a8));
       group.add(disc(0xfff0cc, 15, [322, 132, 168]));
     }
-    for (let i = 0; i < 13; i++) {
-      const a = (i / 13) * Math.PI * 2 + 0.15;
-      const r = 122 + rnd() * 22;
-      addAt(group, hazeCopy(hills, 12 + rnd() * 6, 0xa9ad7c, 0.97), Math.cos(a) * r, -2, Math.sin(a) * r, a + Math.PI, 0.95 + rnd() * 0.3, 1, 0.95 + rnd() * 0.3);
+    addSea(group);
+    const rad = Math.PI / 180;
+    // Mainland west (behind the near stand): low hazy hills, a small coastal town and a belt of trees, all on the
+    // land apron (azimuth 138..222 degrees; left and right of it the coast is open sea).
+    for (let i = 0; i < 9; i++) {
+      const a = (140 + (i / 8) * 80) * rad;
+      const r = 190 + rnd() * 90;
+      addAt(group, hazeCopy(hills, 15 + rnd() * 8, 0xa9ad7c, 0.97), Math.cos(a) * r, -2, Math.sin(a) * r, a + Math.PI, 1.2 + rnd() * 0.4, 1, 1.2 + rnd() * 0.4);
     }
-    // One far tree belt only, at 105 m: the club's own pines, cypresses, palms and oleanders are the tree line round
-    // the bowl now, and the generic tree model (a smooth blob) looked like pale mushroom shapes when it stood close
-    // behind the walls. Far away, lower and in deep green + haze it reads as a distant wood on the horizon.
-    treeBelt(group, tree, rnd, 46, 0x587651, 107, 99, 8.0, 11.0);
+    for (let i = 0; i < 16; i++) {
+      const a = (138 + (i / 15) * 84) * rad;
+      const r = 95 + rnd() * 45;
+      addAt(group, hazeCopy(tree, 9 + rnd() * 4, 0x5c7854), Math.cos(a) * r, -0.2, Math.sin(a) * r, rnd() * 6);
+    }
+    addAt(group, hazeCopy(village, 9, 0xf3e3c8), -92, 0, 46, 0.6);
+    addAt(group, hazeCopy(village, 8, 0xefdfc4), -104, 0, -40, 2.2);
     if (!hasSky) softClouds(group, rnd, 9, 0xfff0dc, 0.85, 78, 118, 200, 270, 95, 160);
   } else if (surface === 'grass') {
     // Sunny day in the countryside: green hills, blue far peaks, two village clusters, trees, white clouds, blue sky.

@@ -13,6 +13,7 @@ import { addArcade } from './arcade.ts';
 import { addGarden, addUmbrellas } from './garden.ts';
 import { addClubhouse, addHedges } from './club.ts';
 import { addPines } from './pines.ts';
+import { addOlives } from './olives.ts';
 import { addMediterranean } from './mediterranean.ts';
 import { addTileHouse } from './tilehouse.ts';
 import { addFlipBoard } from './flipboard.ts';
@@ -119,6 +120,7 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   // club house (tilehouse.ts) is no longer in this view: photo 01 wants only trees behind the far stand, so no
   // venue asks for the 'tilehouse' landmark now; the hook stays for a future venue.
   if (lm.includes('pines')) await addPines(court, base);
+  if (lm.includes('pines')) await addOlives(court, base); // real CC0 olive trees in the garden (Tappa 5)
   if (lm.includes('mediterranean')) addMediterranean(court);
   if (lm.includes('tilehouse')) addTileHouse(court);
   // Club del giardino (erba): club house with the clock tower, corner hedges, manual flip-board scoreboard.

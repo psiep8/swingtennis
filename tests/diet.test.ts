@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import * as THREE from 'three';
 import { bakedGeometry } from '../src/render/gltf.ts';
@@ -11,31 +11,27 @@ function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 }
 
-test('assets diet S4: every GLB in public/models is used, meshopt-compressed and inside the weight budget', () => {
+// 28/12 (owner: "allargare la dieta.. non voglio limiti di assets"): the count cap, the total weight budget and the
+// per-file size cap are gone. Only the two real rules stay: every GLB in public/models is loaded by the game and
+// compressed with EXT_meshopt_compression (fast loading and a small download stay technical requirements).
+test('assets diet: every GLB in public/models is used and meshopt-compressed, no asset limits', () => {
   const glbs = walk('public/models').filter((f) => f.endsWith('.glb'));
-  assert.ok(glbs.length >= 40 && glbs.length <= 68, `GLB files: ${glbs.length} (108 before the diet; F10 adds 3 real player models; R1 adds athlete-m and athlete-o)`);
+  assert.ok(glbs.length > 0, 'GLB models in public/models');
   const src =
     walk('src').filter((f) => f.endsWith('.ts') || f.endsWith('.html') || f.endsWith('.css')).map((f) => readFileSync(f, 'utf8')).join('\n') +
     readFileSync('index.html', 'utf8');
   const low = src.toLowerCase();
   const unused: string[] = [];
   const plain: string[] = [];
-  const heavy: string[] = [];
-  let bytes = 0;
   for (const f of glbs) {
-    const size = statSync(f).size;
-    bytes += size;
     const stem = basename(f, '.glb');
     if (!low.includes(stem.toLowerCase())) unused.push(stem);
     const b = readFileSync(f);
     const json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')) as { extensionsUsed?: string[] };
     if (!(json.extensionsUsed ?? []).includes('EXT_meshopt_compression')) plain.push(stem);
-    if (size > 2.5 * 1024 * 1024) heavy.push(`${stem} ${Math.round(size / 1024)} KB`);
   }
   assert.deepEqual(unused, [], 'GLB files no code loads: delete them');
   assert.deepEqual(plain, [], 'GLB files without EXT_meshopt_compression');
-  assert.deepEqual(heavy, [], 'single GLB over 2.5 MB');
-  assert.ok(bytes < 16 * 1024 * 1024, `GLBs weigh ${(bytes / 1048576).toFixed(2)} MB (budget 16 MB, was 88 MB; raised 25/12 for the realistic athlete)`);
 });
 
 test('bakedGeometry: quantized interleaved attributes become float before a CPU matrix bake', () => {
@@ -68,7 +64,7 @@ test('bakedGeometry: quantized interleaved attributes become float before a CPU 
   assert.ok(Math.abs(n.getZ(0) - 1) < 1e-6, 'normalized normal to 0..1');
 });
 
-test('crowd diet (Tappa 4): the 128 scanned spectators stay inside a triangle budget and every kind has its GLB', () => {
+test('crowd diet (Tappa 4): the 128 scanned spectators are real scans (no triangle cap since 28/12) and every kind has its GLB', () => {
   const files: Record<string, string> = {};
   for (const [k, v] of Object.entries(STATIC)) files[k] = v.file;
   for (const [k, v] of Object.entries(SKINNED)) files[k] = v.file;
@@ -94,6 +90,6 @@ test('crowd diet (Tappa 4): the 128 scanned spectators stay inside a triangle bu
     total += tris[kind]!;
   }
   // Before Tappa 4: 51 scans (~163k triangles) + 249 low-poly code fans (~57k). Now 128 real scans only.
-  assert.ok(total <= 300000, `ultra scanned people weigh ${total} triangles (budget 300k)`);
-  assert.ok(total >= 150000, `sanity: ${total} triangles`);
+  // 28/12: no upper triangle cap any more (owner: no asset limits); the scans must stay real photo scans, not decimated copies.
+  assert.ok(total >= 150000, `sanity: the 128 scans weigh ${total} triangles`);
 });
