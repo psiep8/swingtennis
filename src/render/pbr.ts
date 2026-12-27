@@ -6,30 +6,39 @@
 import * as THREE from 'three';
 import type { SurfaceName } from '../sim/ball.ts';
 
-export type PbrKind = 'concrete' | 'brick' | 'metal';
+export type PbrKind = 'concrete' | 'brick' | 'metal' | 'plaster' | 'slate' | 'stone' | 'planks';
 export type PbrSet = { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture };
 export type PbrLibrary = Partial<Record<PbrKind, PbrSet>>;
 
 /** Metres covered by one photo tile: brick ~5 bricks across, corrugated iron ~20 ridges. */
-export const PBR_TILES: Record<PbrKind, number> = { concrete: 2.4, brick: 1.1, metal: 1.6 };
+export const PBR_TILES: Record<PbrKind, number> = { concrete: 2.4, brick: 1.1, metal: 1.6, plaster: 2.6, slate: 2.0, stone: 1.8, planks: 1.2 };
 export const PBR_MAPS = ['color', 'normal', 'rough'] as const;
+/** Shell kinds of the stands: loaded for every venue by loadPbr. */
 export const PBR_KINDS: PbrKind[] = ['concrete', 'brick', 'metal'];
+/** Club del giardino (Tappa 9): stucco walls, slate roof, stone plinth, painted woodwork. Loaded only where the club house stands. */
+export const CLUB_KINDS: PbrKind[] = ['plaster', 'slate', 'stone', 'planks'];
 /** File of one map in public/textures/ (1K WebP). */
 export const pbrFile = (kind: PbrKind, map: (typeof PBR_MAPS)[number]): string => `${kind}-${map}.webp`;
 
 const cache = new Map<string, Promise<PbrLibrary>>();
 
-/** Load (once per base path) the three texture sets. Missing files are simply left out of the library. */
-export function loadPbr(base: string): Promise<PbrLibrary> {
-  let p = cache.get(base);
+/** Load (once per base path and kind list) the photo texture sets. Missing files are simply left out of the library. */
+export function loadPbrKinds(base: string, kinds: readonly PbrKind[]): Promise<PbrLibrary> {
+  const key = `${base}|${kinds.join(',')}`;
+  let p = cache.get(key);
   if (!p) {
-    p = loadSets(base);
-    cache.set(base, p);
+    p = loadSets(base, kinds);
+    cache.set(key, p);
   }
   return p;
 }
 
-async function loadSets(base: string): Promise<PbrLibrary> {
+/** Load (once per base path) the three shell texture sets. */
+export function loadPbr(base: string): Promise<PbrLibrary> {
+  return loadPbrKinds(base, PBR_KINDS);
+}
+
+async function loadSets(base: string, kinds: readonly PbrKind[]): Promise<PbrLibrary> {
   const loader = new THREE.TextureLoader();
   const one = async (kind: PbrKind): Promise<[PbrKind, PbrSet | null]> => {
     try {
@@ -45,7 +54,7 @@ async function loadSets(base: string): Promise<PbrLibrary> {
     }
   };
   const out: PbrLibrary = {};
-  for (const [kind, set] of await Promise.all(PBR_KINDS.map(one))) if (set) out[kind] = set;
+  for (const [kind, set] of await Promise.all(kinds.map(one))) if (set) out[kind] = set;
   return out;
 }
 

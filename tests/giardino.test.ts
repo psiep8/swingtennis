@@ -35,3 +35,41 @@ test('Club del giardino backdrop (Tappa 8, 29/12): real Poly Haven trees, hazy h
   assert.ok(nat.includes('ground-lawn.glb') && nat.includes('meadowPatches(outer'), 'photographed lawn with big meadow patches');
   assert.ok(!nat.includes('0.2, 0.46, 0.26'), 'old pale outer lawn tint replaced');
 });
+
+test('Club del giardino club house (Tappa 9): real photo materials (stucco, slate, stone, painted timber), clock kept', () => {
+  const club = readFileSync('src/render/club.ts', 'utf8');
+  assert.ok(club.includes('loadPbrKinds(base, CLUB_KINDS)'), 'club.ts loads the club photo sets');
+  for (const k of ['plaster', 'slate', 'stone', 'planks']) assert.ok(club.includes(`pbrMaterial(lib, '${k}'`), `photo material ${k}`);
+  // Two painted-timber looks share the white planks photo: dark green trim and white boards.
+  assert.equal((club.match(/pbrMaterial\(lib, 'planks'/g) ?? []).length, 2, 'green trim and white boards from the planks photo');
+  assert.ok(club.includes('boxUV('), 'UVs projected in metres over the photos');
+  assert.ok(club.includes("house.name = 'club-house'") && club.includes('mesh.name = `club-house-${bucket}`'), 'one mesh per material');
+  assert.ok(!/vertexColors: true/.test(club), 'no flat vertex-coloured building any more');
+  assert.ok(club.includes("clock.name = 'club-clock'"), 'clock dial kept');
+  assert.ok(club.includes("bx(DX + 0.1, 0.9, DZ + 0.1, CX, 0.45, CZ, 'stone')"), 'sandstone block plinth');
+  assert.ok(club.includes("bx(0.1, 2.5, 1.5, x0 - 0.03, 2.15, 4.2, 'trim')"), 'green timber door');
+  assert.ok(club.includes("'glass'"), 'glass panes');
+  const stands = readFileSync('src/render/stands.ts', 'utf8');
+  assert.ok(stands.includes('await addClubhouse(court, base)') && stands.includes('await addHedges(court, base)'), 'stands.ts awaits both with the base path');
+  assert.ok(stands.includes("from './hedges.ts'"), 'hedges live in hedges.ts');
+});
+
+test('Club del giardino hedges (Tappa 9): photo leaf core and real 3D sprig cards, no flat green boxes', () => {
+  const h = readFileSync('src/render/hedges.ts', 'utf8');
+  assert.ok(h.includes('hedgeleaf-color.webp') && h.includes('hedgeleaf-normal.webp'), 'foliage photo tile on the core');
+  assert.ok(h.includes('hedgespray-color.webp'), 'spray atlas for the 3D cards');
+  assert.ok(h.includes('new THREE.InstancedMesh(sprigGeometry(vi), mat, list.length)'), 'instanced sprig cards');
+  assert.ok(/alphaTest: 0\.42/.test(h) && h.includes('side: THREE.DoubleSide'), 'alpha-cutout cards, both sides');
+  assert.ok(h.includes('for (const row of [0.3, 0.56, 0.82])'), 'three rows of sprigs on the sides');
+  assert.ok(h.includes('covered(blocks, b, x, z)'), 'no sprigs wasted inside overlapping blocks');
+  assert.ok(!/vertexColors: true, roughness: 0\.95/.test(h), 'old single vertex-colour hedge material gone');
+  const club = readFileSync('src/render/club.ts', 'utf8');
+  assert.ok(!club.includes('addHedges'), 'old flat hedge builder removed from club.ts');
+  for (const f of ['public/textures/hedgeleaf-color.webp', 'public/textures/hedgeleaf-normal.webp', 'public/textures/hedgespray-color.webp']) {
+    assert.ok(existsSync(f), `${f} exists`);
+    const b = readFileSync(f);
+    assert.ok(b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP', `${f} is WebP`);
+  }
+  const sp = readFileSync('public/textures/hedgespray-color.webp');
+  assert.ok(sp.includes(Buffer.from('ALPH')) || sp.includes(Buffer.from('VP8X')), 'spray atlas carries alpha');
+});

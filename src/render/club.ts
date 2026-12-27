@@ -1,56 +1,30 @@
-// Club house with its clock tower and the clipped hedges of the open corners for "Club del giardino" (erba).
-// Invented architecture, generated here: one vertex-coloured mesh for the building (cream walls, slate roof,
-// green trim, windows, tower), one textured mesh for the two clock faces, one mesh for the corner hedges.
+// Club house with its clock tower for "Club del giardino" (erba), and the clock dial.
+// Tappa 9 (29/12 notte, parte 2): the flat vertex-coloured building is gone. Every part now carries real Poly Haven
+// CC0 photo materials (pbr.ts, CLUB_KINDS): cream painted rough stucco walls (White Stucco 02), grey slate roof
+// (Grey Roof Tiles 02), sandstone block plinth and chimney caps (White Sandstone Bricks 03), dark green painted
+// timber and white boards (White Planks Clean). UVs are projected in metres (boxUV), so the photos run continuous over walls,
+// gables, roof slopes and tower. Windows keep a dark reflective glass. Invented architecture, generated here.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { INNERS, RECT_GAP } from './bowlPlan.ts';
+import { boxUV, loadPbrKinds, pbrMaterial, CLUB_KINDS, PBR_TILES, type PbrLibrary } from './pbr.ts';
 
-const WALL = 0xfaf3e2; // bright cream render
-const TRIM = 0x25483a; // dark club green (timber, ridge caps, door)
-const ROOF = 0x5c6a78; // slate
+const WALL = 0xfaf3e2; // bright cream render (tint on the rough stucco photo)
+const TRIM = 0x2c5745; // dark club green (tint on the white planks photo)
+const ROOF = 0xdde5ee; // slate photo kept close to its own blue-grey, only a little cooler
 const FASCIA = 0xfbf8f0; // white painted boards
-const GLASS = 0x2c3c49;
-const PLINTH = 0xa8977f;
+const GLASS = 0x263744;
+const PLINTH = 0xd6c4a8; // sandstone blocks (tint on the stone photo)
 
-function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
-/** Non-indexed copy of a geometry with one colour per vertex (optional soft mottling for painted walls). */
-function paint(geo: THREE.BufferGeometry, color: number, vary = 0): THREE.BufferGeometry {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  const pos = g.attributes.position;
-  const col = new Float32Array(pos.count * 3);
-  const c = new THREE.Color(color);
-  for (let i = 0; i < pos.count; i++) {
-    const k = vary ? 1 + vary * Math.sin(pos.getX(i) * 3.1 + pos.getY(i) * 2.3 + pos.getZ(i) * 2.7) : 1;
-    col[i * 3] = c.r * k;
-    col[i * 3 + 1] = c.g * k;
-    col[i * 3 + 2] = c.b * k;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2));
-  return g;
-}
-
-function bx(w: number, h: number, d: number, x: number, y: number, z: number, color: number, vary = 0): THREE.BufferGeometry {
-  return paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color, vary);
-}
-
-/** Flat triangle in the XY plane at depth z (gable ends). */
-function tri(ax: number, ay: number, bx2: number, by: number, cx: number, cy: number, z: number, color: number): THREE.BufferGeometry {
-  const s = new THREE.Shape();
-  s.moveTo(ax, ay);
-  s.lineTo(bx2, by);
-  s.lineTo(cx, cy);
-  s.closePath();
-  return paint(new THREE.ShapeGeometry(s).translate(0, 0, z), color, 0.03);
-}
+/** Photo material buckets of the building: one merged mesh and one material each. */
+type Bucket = 'wall' | 'stone' | 'slate' | 'trim' | 'white' | 'glass';
+const TILES: Record<Bucket, number> = {
+  wall: PBR_TILES.plaster,
+  stone: PBR_TILES.stone,
+  slate: PBR_TILES.slate,
+  trim: PBR_TILES.planks,
+  white: PBR_TILES.planks,
+  glass: 1,
+};
 
 /** Clock dial: cream face, dark green rim, gold inner line, minute ticks and hands at ten past ten. */
 function clockTexture(): THREE.CanvasTexture {
@@ -109,8 +83,32 @@ function clockTexture(): THREE.CanvasTexture {
 }
 
 /** Club house with the clock tower behind the far stand, left of the centre line. */
-export function addClubhouse(court: THREE.Group): void {
-  const parts: THREE.BufferGeometry[] = [];
+export async function addClubhouse(court: THREE.Group, base: string): Promise<void> {
+  const lib: PbrLibrary = await loadPbrKinds(base, CLUB_KINDS); // empty offline: flat fallback colours
+  const buckets: Record<Bucket, THREE.BufferGeometry[]> = { wall: [], stone: [], slate: [], trim: [], white: [], glass: [] };
+  /** Non-indexed copy with photo UVs in tiles: box projection in metres (pbr.ts boxUV). */
+  const photo = (geo: THREE.BufferGeometry, tile: number): THREE.BufferGeometry => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    g.setAttribute('uv', new THREE.BufferAttribute(boxUV(pos.array as ArrayLike<number>, tile), 2));
+    return g;
+  };
+  const put = (bucket: Bucket, geo: THREE.BufferGeometry): void => {
+    buckets[bucket].push(photo(geo, TILES[bucket]));
+  };
+  const bx = (w: number, h: number, d: number, x: number, y: number, z: number, bucket: Bucket): void => {
+    put(bucket, new THREE.BoxGeometry(w, h, d).translate(x, y, z));
+  };
+  /** Flat triangle in the XY plane at depth z (gable ends). */
+  const tri = (ax: number, ay: number, bx2: number, by: number, cx: number, cy: number, z: number, bucket: Bucket): void => {
+    const s = new THREE.Shape();
+    s.moveTo(ax, ay);
+    s.lineTo(bx2, by);
+    s.lineTo(cx, cy);
+    s.closePath();
+    put(bucket, new THREE.ShapeGeometry(s).translate(0, 0, z));
+  };
+
   // ---- Main pavilion ----
   const CX = 31.7;
   const CZ = 3.6;
@@ -122,8 +120,8 @@ export function addClubhouse(court: THREE.Group): void {
   const x1 = CX + DX / 2;
   const z0 = CZ - DZ / 2 - 0.55;
   const z1 = CZ + DZ / 2 + 0.55;
-  parts.push(bx(DX, EAVE, DZ, CX, EAVE / 2, CZ, WALL, 0.03));
-  parts.push(bx(DX + 0.1, 0.9, DZ + 0.1, CX, 0.45, CZ, PLINTH)); // stone plinth
+  bx(DX, EAVE, DZ, CX, EAVE / 2, CZ, 'wall'); // stucco walls
+  bx(DX + 0.1, 0.9, DZ + 0.1, CX, 0.45, CZ, 'stone'); // sandstone block plinth
   // Slate roof: two slopes, eave overhang 0.5 m, gable overhang 0.55 m.
   const EA = 6.15;
   const OV = 0.5;
@@ -133,58 +131,73 @@ export function addClubhouse(court: THREE.Group): void {
     const g = new THREE.BoxGeometry(L, 0.18, z1 - z0);
     g.rotateZ(-s * ang);
     g.translate(CX + (s * OV) / 2, (EA + RIDGE) / 2, (z0 + z1) / 2);
-    parts.push(paint(g, ROOF, 0.05));
+    put('slate', g);
   }
-  parts.push(bx(0.42, 0.14, z1 - z0 + 0.06, CX, RIDGE + 0.11, (z0 + z1) / 2, TRIM)); // ridge cap
-  parts.push(bx(0.08, 0.24, z1 - z0, CX - DX / 2 - 0.47, EA - 0.03, (z0 + z1) / 2, FASCIA)); // fascia boards
-  parts.push(bx(0.08, 0.24, z1 - z0, CX + DX / 2 + 0.47, EA - 0.03, (z0 + z1) / 2, FASCIA));
-  parts.push(tri(x0, EAVE, x1, EAVE, CX, RIDGE - 0.04, CZ - DZ / 2, WALL)); // gable ends
-  parts.push(tri(x0, EAVE, x1, EAVE, CX, RIDGE - 0.04, CZ + DZ / 2, WALL));
-  // Chimneys on the ridge.
+  bx(0.42, 0.14, z1 - z0 + 0.06, CX, RIDGE + 0.11, (z0 + z1) / 2, 'trim'); // green ridge cap
+  bx(0.08, 0.24, z1 - z0, CX - DX / 2 - 0.47, EA - 0.03, (z0 + z1) / 2, 'white'); // white fascia boards
+  bx(0.08, 0.24, z1 - z0, CX + DX / 2 + 0.47, EA - 0.03, (z0 + z1) / 2, 'white');
+  tri(x0, EAVE, x1, EAVE, CX, RIDGE - 0.04, CZ - DZ / 2, 'wall'); // stucco gable ends
+  tri(x0, EAVE, x1, EAVE, CX, RIDGE - 0.04, CZ + DZ / 2, 'wall');
+  // Chimneys on the ridge: stucco shaft, sandstone cap.
   for (const z of [-0.4, 6.2]) {
-    parts.push(bx(0.75, 2.0, 0.95, CX, 9.6, z, WALL));
-    parts.push(bx(0.95, 0.18, 1.15, CX, 10.65, z, PLINTH));
+    bx(0.75, 2.0, 0.95, CX, 9.6, z, 'wall');
+    bx(0.95, 0.18, 1.15, CX, 10.65, z, 'stone');
   }
   // Upper-floor sash windows on the court facade and on the right-hand gable end; door on the plinth.
   for (const z of [-1.9, 0.4, 2.7, 5.0, 7.3]) {
-    parts.push(bx(0.07, 1.8, 1.02, x0 - 0.015, 4.9, z, FASCIA));
-    parts.push(bx(0.07, 1.5, 0.7, x0 - 0.045, 4.9, z, GLASS));
-    parts.push(bx(0.07, 0.06, 0.72, x0 - 0.075, 4.9, z, FASCIA)); // sash bar
+    bx(0.07, 1.8, 1.02, x0 - 0.015, 4.9, z, 'white');
+    bx(0.07, 1.5, 0.7, x0 - 0.045, 4.9, z, 'glass');
+    bx(0.07, 0.06, 0.72, x0 - 0.075, 4.9, z, 'white'); // sash bar
   }
   for (const x of [CX - 1.6, CX + 1.6]) {
-    parts.push(bx(1.02, 1.8, 0.07, x, 4.9, CZ - DZ / 2 - 0.015, FASCIA));
-    parts.push(bx(0.7, 1.5, 0.07, x, 4.9, CZ - DZ / 2 - 0.045, GLASS));
+    bx(1.02, 1.8, 0.07, x, 4.9, CZ - DZ / 2 - 0.015, 'white');
+    bx(0.7, 1.5, 0.07, x, 4.9, CZ - DZ / 2 - 0.045, 'glass');
   }
-  parts.push(bx(0.1, 2.5, 1.5, x0 - 0.03, 2.15, 4.2, TRIM)); // club door
+  bx(0.1, 2.5, 1.5, x0 - 0.03, 2.15, 4.2, 'trim'); // green timber club door
   // ---- Clock tower at the left end of the pavilion ----
   const TX = 30.4;
   const TZ = 10.9;
   const TW = 3.0;
   const TH = 14.8;
-  parts.push(bx(TW + 0.3, 1.4, TW + 0.3, TX, 0.7, TZ, PLINTH));
-  parts.push(bx(TW, TH, TW, TX, TH / 2, TZ, WALL, 0.03));
-  parts.push(bx(TW + 0.14, 0.22, TW + 0.14, TX, 8.6, TZ, TRIM)); // green string courses
-  parts.push(bx(TW + 0.16, 0.26, TW + 0.16, TX, 11.35, TZ, TRIM));
-  parts.push(bx(TW + 0.34, 0.26, TW + 0.34, TX, TH - 0.1, TZ, FASCIA)); // white cornice
+  bx(TW + 0.3, 1.4, TW + 0.3, TX, 0.7, TZ, 'stone');
+  bx(TW, TH, TW, TX, TH / 2, TZ, 'wall');
+  bx(TW + 0.14, 0.22, TW + 0.14, TX, 8.6, TZ, 'trim'); // green string courses
+  bx(TW + 0.16, 0.26, TW + 0.16, TX, 11.35, TZ, 'trim');
+  bx(TW + 0.34, 0.26, TW + 0.34, TX, TH - 0.1, TZ, 'white'); // white cornice
   const cap = new THREE.ConeGeometry((TW + 0.5) * Math.SQRT1_2, 3.2, 4, 1);
   cap.rotateY(Math.PI / 4);
   cap.translate(TX, TH + 1.6, TZ);
-  parts.push(paint(cap, ROOF, 0.04));
-  parts.push(bx(0.08, 1.1, 0.08, TX, TH + 3.7, TZ, TRIM)); // finial
+  put('slate', cap);
+  bx(0.08, 1.1, 0.08, TX, TH + 3.7, TZ, 'trim'); // finial
   // Arrow-slit windows on the two court sides of the tower.
-  parts.push(bx(0.06, 0.95, 0.3, TX - TW / 2 - 0.02, 9.95, TZ, GLASS));
-  parts.push(bx(0.3, 0.95, 0.06, TX, 9.95, TZ - TW / 2 - 0.02, GLASS));
-  const merged = mergeGeometries(parts);
-  for (const p of parts) p.dispose();
-  if (merged) {
-    const mesh = new THREE.Mesh(
-      merged,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide }),
-    );
-    mesh.name = 'club-house';
+  bx(0.06, 0.95, 0.3, TX - TW / 2 - 0.02, 9.95, TZ, 'glass');
+  bx(0.3, 0.95, 0.06, TX, 9.95, TZ - TW / 2 - 0.02, 'glass');
+
+  // One mesh per photo material. Without textures pbrMaterial falls back to the same flat colours as before.
+  const mats: Record<Bucket, THREE.Material> = {
+    wall: pbrMaterial(lib, 'plaster', { color: WALL, roughness: 0.92, gain: 1.16, side: THREE.DoubleSide, normal: 1.25 }),
+    stone: pbrMaterial(lib, 'stone', { color: PLINTH, roughness: 0.9, gain: 1.05, normal: 1.1 }),
+    slate: pbrMaterial(lib, 'slate', { color: ROOF, roughness: 0.84, gain: 1.22, normal: 1.2 }),
+    trim: pbrMaterial(lib, 'planks', { color: TRIM, roughness: 0.82, gain: 1.35 }),
+    white: pbrMaterial(lib, 'planks', { color: FASCIA, roughness: 0.86, gain: 1.0 }),
+    glass: new THREE.MeshStandardMaterial({ color: GLASS, roughness: 0.16, metalness: 0.1, envMapIntensity: 1.3 }),
+  };
+  const house = new THREE.Group();
+  house.name = 'club-house';
+  for (const bucket of Object.keys(buckets) as Bucket[]) {
+    const list = buckets[bucket];
+    if (list.length === 0) continue;
+    const merged = mergeGeometries(list);
+    for (const p of list) p.dispose();
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, mats[bucket]);
+    mesh.name = `club-house-${bucket}`;
+    mesh.castShadow = bucket === 'slate' || bucket === 'wall';
     mesh.receiveShadow = true;
-    court.add(mesh);
+    house.add(mesh);
   }
+  court.add(house);
+
   // Clock faces on the two sides that look at the court (-x and -z).
   const face = new THREE.PlaneGeometry(2.1, 2.1);
   const clockGeo = mergeGeometries([
@@ -198,58 +211,4 @@ export function addClubhouse(court: THREE.Group): void {
   );
   clock.name = 'club-clock';
   court.add(clock);
-}
-
-/** Clipped hedges filling the four open corners: two runs beside the stand ends and the corner block. */
-export function addHedges(court: THREE.Group): void {
-  const rnd = seeded(9173);
-  const hx = INNERS.rectangle.x; // Club del giardino front wall line (A6)
-  const hz = INNERS.rectangle.z;
-  const g = RECT_GAP;
-  // Per corner, in the quadrant (sx, sz): [|x| centre, |z| centre, size along x, size along z, height].
-  // The three blocks overlap a little so each corner is one continuous clipped hedge, with no seams.
-  const local: [number, number, number, number, number][] = [
-    [hx - g / 2 + 0.4, hz + 3.65, 4.5, 6.0, 2.45], // beside the long-side stand end
-    [hx + 3.25, hz - g / 2 + 0.4, 5.5, 4.5, 2.45], // beside the end stand
-    [hx + 2.65, hz + 2.825, 4.7, 4.95, 2.8], // the open corner itself
-  ];
-  const parts: THREE.BufferGeometry[] = [];
-  const cLo = new THREE.Color(0x24452c);
-  const cHi = new THREE.Color(0x4c7740);
-  const c = new THREE.Color();
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      for (const [lx, lz, w, d, h] of local) {
-        const src = new RoundedBoxGeometry(w, h, d, 4, 0.46);
-        const geo = src.index ? src.toNonIndexed() : src;
-        const pos = geo.attributes.position;
-        const col = new Float32Array(pos.count * 3);
-        for (let i = 0; i < pos.count; i++) {
-          const px = pos.getX(i);
-          const py = pos.getY(i);
-          const pz = pos.getZ(i);
-          // Leafy relief: smooth 3D noise pushing the surface in and out a few centimetres.
-          const n = Math.sin(px * 2.3 + py * 1.9 + rnd()) * Math.cos(pz * 2.7 - py * 1.3) + 0.5 * Math.sin(px * 5.2 + pz * 4.6 + py * 3.1);
-          const k = 1 + 0.045 * n;
-          pos.setXYZ(i, px * k, py + 0.03 * n, pz * k);
-          const t = Math.max(0, Math.min(1, (py + h / 2) / h));
-          c.copy(cLo).lerp(cHi, t * t * (3 - 2 * t)).multiplyScalar(1 + 0.09 * Math.sin(px * 7.1 + py * 4.3 + pz * 6.3));
-          col[i * 3] = c.r;
-          col[i * 3 + 1] = c.g;
-          col[i * 3 + 2] = c.b;
-        }
-        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        geo.translate(sx * lx, h / 2 - 0.05, sz * lz);
-        geo.computeVertexNormals();
-        parts.push(geo);
-      }
-    }
-  }
-  const merged = mergeGeometries(parts);
-  for (const p of parts) p.dispose();
-  if (!merged) return;
-  const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
-  mesh.name = 'club-hedges';
-  mesh.receiveShadow = true;
-  court.add(mesh);
 }

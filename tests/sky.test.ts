@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { dirFromAzEl, SKIES, skyFor, toneMappingFor, veiledSky, veilAt, type ToneName } from '../src/render/sky.ts';
-import { boxUV, pbrFile, pbrMaterial, PBR_KINDS, PBR_MAPS, PBR_TILES, type PbrLibrary } from '../src/render/pbr.ts';
+import { boxUV, CLUB_KINDS, pbrFile, pbrMaterial, PBR_KINDS, PBR_MAPS, PBR_TILES, type PbrLibrary } from '../src/render/pbr.ts';
 
 const SURFACES = ['hard', 'clay', 'grass', 'indoor'] as const;
 
@@ -181,4 +181,24 @@ test('pbrMaterial: flat venue colour without textures, tinted photo maps with no
   assert.ok(mat.color.r > 0.3 && mat.color.r < 0.345, 'tint multiplied by gain (0.216 * 1.5)');
   assert.equal(mat.normalScale.x, 0.8);
   assert.equal(pbrMaterial(lib, 'concrete', { color: 0xffffff, roughness: 1 }).map, null, 'missing kind falls back to flat');
+});
+
+test('Club del giardino materials (Tappa 9): stucco, slate, stone and planks maps exist as 1K WebP and stay light', () => {
+  assert.equal(PBR_KINDS.length, 3, 'the three shell kinds stay loaded for every venue');
+  assert.deepEqual([...CLUB_KINDS].sort(), ['planks', 'plaster', 'slate', 'stone']);
+  let total = 0;
+  for (const kind of CLUB_KINDS) {
+    const tile = PBR_TILES[kind];
+    assert.ok(tile >= 0.9 && tile <= 3, `${kind}: tile size in metres`);
+    for (const map of PBR_MAPS) {
+      const path = `public/textures/${pbrFile(kind, map)}`;
+      assert.ok(existsSync(path), `${path} exists`);
+      const file = readFileSync(path);
+      total += file.length;
+      assert.ok(file.length > 5000 && file.length <= 400 * 1024, `${path}: ${Math.round(file.length / 1024)} KB`);
+      const head = file.subarray(0, 12).toString('latin1');
+      assert.ok(head.startsWith('RIFF') && head.includes('WEBP'), `${path}: WebP file`);
+    }
+  }
+  assert.ok(total <= 1.5 * 1024 * 1024, `club textures weigh ${(total / 1024).toFixed(0)} KB (budget 1.5 MB)`);
 });
