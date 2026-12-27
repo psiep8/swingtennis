@@ -13,16 +13,17 @@ export type FeltFx = {
   readonly active: number;
 };
 
-const MAX_F = 96; // pool: about 3 bursts alive together
-const BURST_N = 34; // fibres per hit
-const LIFE_MIN = 0.55; // seconds (real time; in the replay they run at 35 % speed)
-const LIFE_MAX = 1.05;
-const GRAVITY = 2.4; // effective fall of a light fibre (m/s^2)
+// 27/12 notte: softer, finer fluff (the old version looked like popcorn blobs in the replays): more, smaller wisps.
+const MAX_F = 150; // pool: about 3 bursts alive together
+const BURST_N = 52; // fibres per hit
+const LIFE_MIN = 0.5; // seconds (real time; in the replay they run at 35 % speed)
+const LIFE_MAX = 1.0;
+const GRAVITY = 2.2; // effective fall of a light fibre (m/s^2)
 const DRAG = 3.2; // air drag (1/s)
-const SIZE_MIN = 0.016; // sprite size at birth (m): with the close replay camera a tuft is 15-30 px
-const SIZE_MAX = 0.038;
+const SIZE_MIN = 0.011; // sprite size at birth (m): with the close replay camera a wisp is 12-28 px
+const SIZE_MAX = 0.026;
 
-/** Soft tuft of felt: a few thin crooked hairs around a faint fuzzy core, white with alpha (colour comes per fibre). */
+/** Soft tuft of felt: thin curved hairs (no blobs), white with alpha (colour comes per fibre). */
 function tuftTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 64;
@@ -30,33 +31,32 @@ function tuftTexture(): THREE.CanvasTexture {
   const g = c.getContext('2d')!;
   let s = 7331;
   const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  // Soft fluffy core: overlapping faint blobs, not a star shape.
-  for (let i = 0; i < 14; i++) {
+  // Very faint fluff at the root: just enough to tie the hairs together.
+  for (let i = 0; i < 5; i++) {
     const a = r() * Math.PI * 2;
-    const d = r() * 13;
+    const d = r() * 6;
     const x = 32 + Math.cos(a) * d;
     const y = 32 + Math.sin(a) * d;
-    const rad = 5 + r() * 9;
+    const rad = 3 + r() * 4;
     const blob = g.createRadialGradient(x, y, 0, x, y, rad);
-    blob.addColorStop(0, `rgba(255,255,255,${(0.16 + r() * 0.2).toFixed(2)})`);
-    blob.addColorStop(0.6, `rgba(255,255,255,${(0.06 + r() * 0.1).toFixed(2)})`);
+    blob.addColorStop(0, `rgba(255,255,255,${(0.1 + r() * 0.1).toFixed(2)})`);
     blob.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = blob;
     g.fillRect(0, 0, 64, 64);
   }
-  // A few short, thin, soft hairs poking out of the fluff.
-  for (let i = 0; i < 9; i++) {
+  // Thin curved hairs of different lengths, poking out of the fluff.
+  for (let i = 0; i < 16; i++) {
     const a = r() * Math.PI * 2;
-    const len = 10 + r() * 11;
-    const x0 = 32 + Math.cos(a) * 5;
-    const y0 = 32 + Math.sin(a) * 5;
-    const bend = (r() - 0.5) * 0.9;
-    g.strokeStyle = `rgba(255,255,255,${(0.3 + r() * 0.3).toFixed(2)})`;
-    g.lineWidth = 1 + r() * 0.9;
+    const len = 12 + r() * 14;
+    const x0 = 32 + Math.cos(a + 0.6) * (3 + r() * 5);
+    const y0 = 32 + Math.sin(a + 0.6) * (3 + r() * 5);
+    const bend = (r() - 0.5) * 1.3;
+    g.strokeStyle = `rgba(255,255,255,${(0.28 + r() * 0.4).toFixed(2)})`;
+    g.lineWidth = 0.7 + r() * 0.8;
     g.lineCap = 'round';
     g.beginPath();
     g.moveTo(x0, y0);
-    g.quadraticCurveTo(32 + Math.cos(a + bend) * len * 0.6, 32 + Math.sin(a + bend) * len * 0.6, 32 + Math.cos(a) * len, 32 + Math.sin(a) * len);
+    g.quadraticCurveTo(32 + Math.cos(a + bend) * len * 0.55, 32 + Math.sin(a + bend) * len * 0.55, 32 + Math.cos(a) * len, 32 + Math.sin(a) * len);
     g.stroke();
   }
   const t = new THREE.CanvasTexture(c);
@@ -130,13 +130,13 @@ export function createFeltFx(scene: THREE.Scene): FeltFx {
       vel[i * 3 + 2] = dz * sp * 0.75 + (sz - dz * (sx * dx + sy * dy + sz * dz)) * sp * 0.55;
       age[i] = 0;
       life[i] = LIFE_MIN + rnd() * (LIFE_MAX - LIFE_MIN);
-      a0[i] = 0.75 + rnd() * 0.25;
+      a0[i] = 0.55 + rnd() * 0.3;
       siz[i] = SIZE_MIN + rnd() * (SIZE_MAX - SIZE_MIN);
       // Felt colours: fluorescent yellow-green, paler white-ish hairs and a few darker olive fibres.
       const t = rnd();
-      if (t < 0.55) { col[i * 3] = 0.86; col[i * 3 + 1] = 0.93; col[i * 3 + 2] = 0.26; }
-      else if (t < 0.85) { col[i * 3] = 0.95; col[i * 3 + 1] = 0.97; col[i * 3 + 2] = 0.78; }
-      else { col[i * 3] = 0.62; col[i * 3 + 1] = 0.7; col[i * 3 + 2] = 0.2; }
+      if (t < 0.6) { col[i * 3] = 0.86; col[i * 3 + 1] = 0.95; col[i * 3 + 2] = 0.22; }
+      else if (t < 0.9) { col[i * 3] = 0.96; col[i * 3 + 1] = 0.98; col[i * 3 + 2] = 0.78; }
+      else { col[i * 3] = 0.7; col[i * 3 + 1] = 0.8; col[i * 3 + 2] = 0.25; }
       alp[i] = a0[i];
     }
     geo.attributes.position.needsUpdate = true;

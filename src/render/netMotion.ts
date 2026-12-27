@@ -19,21 +19,23 @@ export type NetImpulse = {
 };
 
 const TAU = Math.PI * 2;
-const SIGMA_Z: Record<NetHitKind, number> = { net: 0.55, cord: 0.5, post: 0.45 }; // lateral width of the dent (m)
-const SIGMA_Y = 0.5; // vertical width of the net pocket (m)
+// 27/12 notte (rete custom): softer net. Wider pocket, slower swing-back that lingers, tape that whips more.
+const SIGMA_Z: Record<NetHitKind, number> = { net: 0.62, cord: 0.5, post: 0.45 }; // lateral width of the dent (m)
+const SIGMA_Y = 0.55; // vertical width of the net pocket (m)
 const TOP_FOLLOW = 0.28; // a cord hit moves only the upper part of the net, down to this distance from the tape (m)
+const CORD_WHIP = 0.62; // side push of the tape relative to its dip (more side whip, unpredictable)
 
 /** Turn a contact into a wobble: bigger hits push farther; the tape and the post have a faster, shorter shiver. */
 export function makeImpulse(hit: NetHitInfo): NetImpulse {
   const speed = Math.max(0, hit.speed);
   const base = { z: hit.z, y: hit.y, side: hit.side, age: 0 };
   if (hit.kind === 'cord') {
-    return { ...base, kind: 'cord', amp: Math.min(0.085, Math.max(0.03, 0.025 + 0.003 * speed)), life: 0.7, omega: TAU * 3.4, tau: 0.16 };
+    return { ...base, kind: 'cord', amp: Math.min(0.12, Math.max(0.035, 0.03 + 0.004 * speed)), life: 0.85, omega: TAU * 3, tau: 0.2 };
   }
   if (hit.kind === 'post') {
     return { ...base, kind: 'post', amp: Math.min(0.05, Math.max(0.02, 0.018 + 0.0015 * speed)), life: 0.6, omega: TAU * 3, tau: 0.14 };
   }
-  return { ...base, kind: 'net', amp: Math.min(0.28, Math.max(0.08, 0.06 + 0.009 * speed)), life: 0.9, omega: TAU * 2.6, tau: 0.2 };
+  return { ...base, kind: 'net', amp: Math.min(0.28, Math.max(0.09, 0.06 + 0.0085 * speed)), life: 0.95, omega: TAU * 2.2, tau: 0.24 };
 }
 
 /** Damped oscillation: 0 at age 0, positive in the first half wave, again 0 after its life. */
@@ -68,7 +70,7 @@ export function netOffset(imps: readonly NetImpulse[], z: number, y: number, top
       const dTop = (topY - y) / TOP_FOLLOW;
       const k = imp.amp * w * gz * Math.exp(-dTop * dTop);
       dy -= k; // the tape is dragged down by the ball...
-      dx -= imp.side * 0.55 * k; // ...and pushed to the other side, then it whips back
+      dx -= imp.side * CORD_WHIP * k; // ...and pushed to the other side, then it whips back
     } else {
       // Pocket: strongest at the point of contact, weaker toward the bottom cord and the tape.
       const dY = (y - imp.y) / SIGMA_Y;

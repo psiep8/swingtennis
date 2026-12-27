@@ -1,0 +1,21 @@
+Rete costruita in codice + pallina gialla senza ombre (27/12 notte fonda)
+========================================================================
+Scatti presi dal gioco in sviluppo (vite build --mode development, Edge headless 1280x720, qualita' alta).
+
+Rete (src/render/netMesh.ts + netTex.ts + net.ts):
+ 01-maglia-annodata.jpg      maglia quadrata di cordini neri tondi con nodo a ogni incrocio, celle leggermente irregolari
+ 02-nastro-cuciture-fascia.jpg  nastro bianco con trama e due file di cuciture; fascia centrale nera con manicotto
+ 03-palo-legno.jpg           palo rotondo in legno (venatura, cima arrotondata)
+ 04-rete-da-vicino.jpg       rete intera da ~5 m: maglia, nastro, fascia, pali in legno sul piedino d'acciaio
+ 05-rete-telecamera-TV.jpg   la vera telecamera TV del gioco: velo di tela a maglia da lontano
+ 06-rete-replay-campo-lato-rete.jpg  replay «Campo dal lato rete»: rete e palo in legno visti dal campo
+ 07-tasca-a-riposo.jpg / 08-tasca-affondata.jpg  colpo nel corpo della rete (sonda): a riposo e con la tasca affondata
+ 09-nastro-frusta.jpg        colpo sul nastro (sonda): il nastro si piega e frusta, la maglia in cima lo segue
+
+Pallina (src/render/ball.ts, ball-sf-arman.glb con texture ricolorata, src/render/felt.ts):
+ 10-pallina-primo-piano.jpg  primo piano: giallo pieno, nessun gioco di luci/ombre, cucitura bianca marcata, pelo soffice
+ 11-pallina-quattro-campi.jpg  la stessa pallina su cemento (outdoor), terra, erba, indoor
+ 12-pelucchi-replay.jpg      replay lento: nuvola di pelucchi morbidi e semitrasparenti dopo il colpo
+
+Misure: colore al centro della pallina (R,G,B): outdoor 197,206,67 - terra 194,203,62 - erba 192,202,60 - indoor 197,206,67
+Sonda tasca corpo rete (velocita' 22 m/s): affondo massimo -0,16 m, rimbalzo +0,06 m, ferma in ~0,7 s.

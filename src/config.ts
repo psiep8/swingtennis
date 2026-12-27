@@ -159,11 +159,25 @@ export const NET_SPEC = {
   bandHeight: 0.055, // white top tape above the cord height
   cordKeepMin: 0.15, // a net cord keeps 15-35% of the speed
   cordKeepMax: 0.35,
-  cordPopMin: 0.4, // upward pop after clipping the tape (m/s)
-  cordPopMax: 1.2,
-  cordSideMax: 0.45, // seeded sideways deflection (m/s)
-  bodyRebound: 0.12, // fraction of speed sent back by the net body
-  bodyDamp: 0.2, // vertical and sideways speed kept after the net body
+  cordPopMin: 0.25, // upward pop after clipping the tape (m/s): wide seeded range = unpredictable tape
+  cordPopMax: 1.65,
+  cordSideMax: 0.62, // seeded sideways deflection (m/s)
+  bodyRebound: 0.055, // fraction of speed sent back by the net body (soft net: swallows the ball, little rebound)
+  bodyDamp: 0.14, // vertical and sideways speed kept after the net body
+} as const;
+
+// Look of the hand-built net (src/render/netMesh.ts, milestone 27/12 notte): knotted square mesh like the reference photos.
+export const NET_LOOK = {
+  cell: 0.057, // square mesh opening (m): the 5.5 cm tape is about one cell high, as in the photo
+  cordR: 0.0029, // cord radius (m): round black twisted cord, ~6 mm thick
+  knotR: 0.0052, // knot at every crossing: bead radius in the net plane (m)
+  knotX: 0.0042, // knot half depth across the net (m)
+  hSeg: 46, // segments along a horizontal cord (shape of the pocket when the net bends)
+  tapeHX: 0.012, // half thickness of the white top tape (m)
+  tapeTile: 0.42, // metres of tape covered by one texture repeat (weave + two stitch rows)
+  postR: 0.054, // round wooden post radius (m)
+  postTop: 1.2, // top of the wooden post (m): a little above the tape at the posts (1.125 m)
+  footW: 0.28, // steel foot plate width (m)
 } as const;
 
 export const SERVE = {
