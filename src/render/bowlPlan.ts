@@ -5,17 +5,17 @@
 // cameras) and 'club' (Circolo dei Pini: a plain rectangle with the green club bowl of clubBowl.ts).
 import type { Plan, SideName } from './venues/types.ts';
 
-// Front wall round the court (first row of stands), per plan = venue (A6). The run-off around the playing
-// rectangle is the wall line minus the court: clay 9.75 x 6.4 m behind / beside, grass 8.23 x 6.5, cement 9.0 x 5.8,
-// indoor 8.23 x 4.6 (config.ts COURT.runBack / runSide, in the same per-venue order). The clay club keeps the
-// same run-off as the old Arena antica, so the court world, the tarps and the players' space do not change.
+// Front wall round the court (first row of stands), per plan = venue. The run-off around the playing rectangle is
+// the wall line minus the court: clay 9.75 x 6.4 m behind / beside, grass 9.0 x 6.5, cement 9.5 x 6.6, indoor
+// 9.2 x 6.2 (config.ts COURT.runBack / runSide, in the same per-venue order; Tappa 5 widened grass, cement and
+// indoor, the clay club keeps the same run-off as the old Arena antica).
 export type Inner = { x: number; z: number };
 export type BowlPlan = Exclude<Plan, 'rounded'>;
 export const INNERS: Record<BowlPlan, Inner> = {
-  oval: { x: 20.9, z: 11.3 }, // Grande catino (hard)
+  oval: { x: 21.4, z: 12.1 }, // Grande catino (hard): 9.5 x 6.6 m run-off
   octagon: { x: 21.6, z: 11.9 }, // old Arena antica plan (clay before Tappa 4)
-  rectangle: { x: 20.1, z: 12.0 }, // Club del giardino (grass)
-  horseshoe: { x: 20.1, z: 10.05 }, // Palazzetto (indoor)
+  rectangle: { x: 20.9, z: 12.0 }, // Club del giardino (grass): 9.0 x 6.5 m run-off
+  horseshoe: { x: 21.1, z: 11.7 }, // Palazzetto (indoor): 9.2 x 6.2 m run-off
   club: { x: 21.6, z: 11.9 }, // Circolo dei Pini (clay): same run-off as the old Arena antica
 };
 export const innerOf = (plan: Plan): Inner => INNERS[plan as BowlPlan];

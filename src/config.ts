@@ -13,11 +13,13 @@ export const COURT = {
   netPostOffset: 0.914, // posts stand this far outside the doubles court
   lineWidth: 0.06,
   centreMark: 0.1,
-  // A6: run-off around the playing rectangle, per venue (metres from the baseline / from the doubles sideline to
-  // the front wall of the stands): Arena antica 9.75 x 6.4 (clay-court size), Club del giardino 8.23 x 6.5,
-  // Grande catino 9.0 x 5.8, Palazzetto 8.23 x 4.6. They match the per-venue front wall line (bowlPlan.ts INNERS).
-  runBack: { hard: 9.0, clay: 9.75, grass: 8.23, indoor: 8.23 },
-  runSide: { hard: 5.8, clay: 6.4, grass: 6.5, indoor: 4.6 },
+  // Run-off around the playing rectangle, per venue (metres from the baseline / from the doubles sideline to the
+  // front wall of the stands). A6 had Grande catino 9.0 x 5.8, Club del giardino 8.23 x 6.5, Palazzetto 8.23 x 4.6
+  // and Circolo dei Pini 9.75 x 6.4. Tappa 5 (28/12): the owner asked for more room behind and beside the court in
+  // every venue (players were glued to the stands), so Grande catino 9.5 x 6.6, Club del giardino 9.0 x 6.5,
+  // Palazzetto 9.2 x 6.2; the clay club keeps 9.75 x 6.4. They match the per-venue front wall line (bowlPlan.ts INNERS).
+  runBack: { hard: 9.5, clay: 9.75, grass: 9.0, indoor: 9.2 },
+  runSide: { hard: 6.6, clay: 6.4, grass: 6.5, indoor: 6.2 },
   tarpGap: 1.2, // the tarpaulins (teloni) stand this far inside the front wall; cameras and planters sit behind them
 } as const;
 
@@ -49,14 +51,14 @@ export const PLAYER = {
   x: -12.35, // player 0 stands just behind the baseline
   speed: 7.0, // m/s across and along the court
   xMax: -1.0, // how far the player can move forward: one metre from the net (volleys and net play) (m)
-  // A6: how far the player can move back behind the baseline (xMin < 0) and sideways (zLimit) per venue.
-  // zLimit 7.5 puts the doubles line (5.485 m) inside the run-off: angled balls are chased beyond it.
-  // Clay has the deepest run-off (xMin -19); every venue keeps the player at least 0.8 m from the tarpaulin.
+  // How far the player can move back behind the baseline (xMin < 0) and sideways (zLimit) per venue.
+  // Tappa 5 (28/12): wider run-offs and wider movement limits in every venue — 6.6 to 7.6 m behind the baseline and
+  // 8.2 m sideways (2.7 m beyond the doubles line). Every venue keeps the player at least 0.8 m from the tarpaulin.
   space: {
-    hard: { xMin: -18.0, zLimit: 7.5 },
-    clay: { xMin: -19.0, zLimit: 7.5 },
-    grass: { xMin: -18.0, zLimit: 7.5 },
-    indoor: { xMin: -18.0, zLimit: 7.5 },
+    hard: { xMin: -19.0, zLimit: 8.2 },
+    clay: { xMin: -19.5, zLimit: 8.2 },
+    grass: { xMin: -18.5, zLimit: 8.2 },
+    indoor: { xMin: -19.0, zLimit: 8.2 },
   },
   chargeSlow: 0.45, // F4: movement speed multiplier while a shot key is held (the player slows down)
   contactX: 0.55, // racket reaches this far in front of the player

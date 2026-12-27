@@ -46,12 +46,13 @@ test('Grande catino (cemento): oval, three high rings, cantilever roof on one lo
 });
 
 test('wall line per venue (A6): the front wall sits runBack / runSide beyond the playing rectangle', () => {
-  // The run-off table of the plan (A6): Arena antica 9.75 x 6.4, Club del giardino 8.23 x 6.5, Grande catino 9.0 x 5.8,
-  // Palazzetto 8.23 x 4.6. The front wall line of each bowl equals the court world of court.ts and nature.ts.
+  // The run-off table (A6, widened on 28/12 in Tappa 5): clay 9.75 x 6.4, Club del giardino 9.0 x 6.5,
+  // Grande catino 9.5 x 6.6, Palazzetto 9.2 x 6.2. The front wall line of each bowl equals the court world
+  // of court.ts and nature.ts.
   assert.deepEqual(INNERS.octagon, { x: 21.6, z: 11.9 });
-  assert.deepEqual(INNERS.rectangle, { x: 20.1, z: 12.0 });
-  assert.deepEqual(INNERS.oval, { x: 20.9, z: 11.3 });
-  assert.deepEqual(INNERS.horseshoe, { x: 20.1, z: 10.05 });
+  assert.deepEqual(INNERS.rectangle, { x: 20.9, z: 12.0 });
+  assert.deepEqual(INNERS.oval, { x: 21.4, z: 12.1 });
+  assert.deepEqual(INNERS.horseshoe, { x: 21.1, z: 11.7 });
   for (const s of SURFACES) {
     const inner = innerOf(venueFor(s).plan);
     assert.ok(Math.abs(inner.x - (COURT.length / 2 + COURT.runBack[s])) < 0.06, `${s}: wall x matches runBack ${COURT.runBack[s]}`);

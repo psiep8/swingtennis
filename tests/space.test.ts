@@ -90,7 +90,7 @@ test('A6: an angled ball with sidespin pulls the autopilot beyond the doubles li
   assert.ok(Math.abs(metZ) > 5.1, `met the ball outside the old wall (z ${metZ.toFixed(2)} m)`);
 });
 
-test('A6: every venue lets the player stand 6+ m behind the baseline and 7.5 m sideways, clear of the tarpaulin', () => {
+test('A6 + Tappa 5: every venue lets the player stand 6.6+ m behind the baseline and 8.2 m sideways, clear of the tarpaulin', () => {
   for (const surface of ['hard', 'clay', 'grass', 'indoor'] as const) {
     const space = spaceOf(surface);
     const s = newMatchState(1, 'normal', 1, surface);
@@ -103,11 +103,13 @@ test('A6: every venue lets the player stand 6+ m behind the baseline and 7.5 m s
     s.prev = { p: { ...s.ball.p }, v: { ...s.ball.v }, w: { ...s.ball.w } };
     for (let i = 0; i < 900; i++) stepMatch(s, { ...MANUAL, moveX: -1 }, DT);
     assert.equal(s.playerX, space.xMin, `${surface}: back limit reached`);
-    assert.ok(-s.playerX - halfL >= 6.0, `${surface}: ${(-s.playerX - halfL).toFixed(2)} m behind the baseline (was 2.6 m)`);
+    assert.ok(-s.playerX - halfL >= 6.6, `${surface}: ${(-s.playerX - halfL).toFixed(2)} m behind the baseline (was 2.6 m, A6 6.1 m)`);
+    assert.ok(-s.playerX - halfL >= 7.0 || surface === 'grass', `${surface}: at least 7 m behind the baseline`);
     for (let i = 0; i < 300; i++) stepMatch(s, { ...MANUAL, moveX: 1 }, DT);
     for (let i = 0; i < 400; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT);
     assert.equal(s.playerZ, space.zLimit, `${surface}: side limit reached`);
-    assert.ok(space.zLimit > halfZ, `${surface}: the doubles line (${halfZ.toFixed(2)} m) is inside the run-off`);
+    assert.ok(space.zLimit >= 8.2, `${surface}: sideways limit ${space.zLimit} m (was 7.5 in A6)`);
+    assert.ok(space.zLimit - halfZ >= 2.5, `${surface}: at least 2.5 m beyond the doubles line (${halfZ.toFixed(2)} m)`);
     // At least 0.8 m from the tarpaulin (COURT.tarpGap inside the front wall) and from the front wall itself.
     assert.ok(halfL + COURT.runBack[surface] - COURT.tarpGap - Math.abs(space.xMin) >= 0.8, `${surface}: back limit too close to the tarp`);
     assert.ok(halfZ + COURT.runSide[surface] - COURT.tarpGap - space.zLimit >= 0.8, `${surface}: side limit too close to the tarp`);

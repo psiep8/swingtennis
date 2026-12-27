@@ -184,7 +184,7 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   const med = readFileSync('src/render/mediterranean.ts', 'utf8');
   assert.ok(!/ground/i.test(bowl) && !/ground/i.test(med), 'no ground plane added by the stands or the garden');
   const world = readFileSync('src/config.ts', 'utf8');
-  assert.ok(world.includes('runBack: { hard: 9.0, clay: 9.75, grass: 8.23, indoor: 8.23 }'), 'clay run-off unchanged');
+  assert.ok(world.includes('runBack: { hard: 9.5, clay: 9.75, grass: 9.0, indoor: 9.2 }'), 'clay run-off unchanged (9.75); other venues widened in Tappa 5');
   // Wear over the match: constant in config.ts, counted on the point event in main.ts, reset on a new match.
   assert.ok(world.includes('export const CLAY_WEAR = { pointsFull: 24 } as const;'), 'clay wear constant: full worn look after 24 points');
   const mainTs = readFileSync('src/main.ts', 'utf8');

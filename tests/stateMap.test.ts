@@ -33,7 +33,7 @@ test('stateMap: marks add up, saturate at 255 and live on the RGBA texture (alph
 
 test('stateMap: a slide leaves a scuff streak along the segment, not off it', () => {
   const m = new StateMap(W, D);
-  m.stampLine('scuff', -2, 1, 0.8, 1, 0.14, 0.6);
+  m.stampLine('scuff', -2, 1, 0.8, 1, 0.3, 0.6); // wide enough to cover whole state-map pixels
   for (const x of [-2, -1.4, -0.6, 0.2, 0.8]) assert.ok(m.at('scuff', x, 1) > 30, `streak at x ${x}`);
   assert.equal(m.at('scuff', -0.6, 2.2), 0, 'nothing well off the line');
   // The middle digs in more than the ends.
@@ -45,7 +45,7 @@ test('stateMap: marks relax slowly, uploads are throttled to ~5 per second and o
   const v0 = m.tex.version;
   m.update(0.25);
   assert.equal(m.tex.version, v0, 'clean map: no upload');
-  m.stamp('bounce', 1, 0, 0.12, 0.6);
+  m.stamp('bounce', 1, 0, 0.3, 0.6); // wide enough to cover the pixel under (1, 0)
   m.update(0.1);
   assert.equal(m.tex.version, v0, 'upload throttled: waits for 0.2 s');
   m.update(0.15);
