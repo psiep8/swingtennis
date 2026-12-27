@@ -30,7 +30,6 @@ export const INDOOR: VenueSpec = {
     crowdDim: 0.42, // crowd in dark clothes, deep in shadow
     flashes: true, // camera flashes twinkle in the stands
     // Dark-dressed front rows: navy, charcoal, burgundy and olive shirts.
-    fans: [0x1c2b48, 0x2d323b, 0x5e2833, 0x3f4a36],
     // Courtside at night: dim graphite chair, charcoal bags with gold straps, three real line judges,
     // no umbrellas under the roof, darker bench, second camera.
     court: {

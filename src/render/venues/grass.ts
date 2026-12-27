@@ -22,7 +22,6 @@ export const GRASS: VenueSpec = {
     banners: [['GARDEN CLUB', '#1f4a32'], ['FAIR PLAY', '#f2f1e8'], ['ERBA', '#2c6a48'], ['TENNIS', '#b58a24']],
     flags: [],
     // Composed crowd in light clothes: cream, light blue, sage and beige shirts in the front rows.
-    fans: [0xe9e2d0, 0x8fb0c9, 0x9fae8c, 0xcbb99a],
     // Courtside: the club's green chair and wooden bench, dark green bags with white straps,
     // three real line judges, white umbrellas.
     court: {

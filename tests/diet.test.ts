@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import * as THREE from 'three';
 import { bakedGeometry } from '../src/render/gltf.ts';
-import { createFans } from '../src/render/fans.ts';
-import type { Slot } from '../src/render/bowl.ts';
+import { QUALITY } from '../src/config.ts';
+import { CROWD_PLAN, SKINNED, STATIC } from '../src/render/stadium.ts';
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
@@ -68,23 +68,32 @@ test('bakedGeometry: quantized interleaved attributes become float before a CPU 
   assert.ok(Math.abs(n.getZ(0) - 1) < 1e-6, 'normalized normal to 0..1');
 });
 
-test('light fans (diet S4): five instanced meshes, at most 240 triangles per fan (was 543)', () => {
-  const slots: Slot[] = [0, 1, 2, 3].map((i) => ({ x: i - 1.5, y: 1, z: -10.5, face: Math.PI, piece: 'lower s', row: 0 }));
-  const fans = createFans(slots, () => 0.37);
-  assert.ok(fans, 'fans built');
-  let tris = 0;
-  let meshes = 0;
-  fans.group.traverse((o) => {
-    const m = o as THREE.InstancedMesh;
-    if (!m.isInstancedMesh) return;
-    meshes++;
-    const g = m.geometry;
-    assert.equal(g.index, null, 'non-indexed vertex-coloured parts');
-    tris += (g.attributes.position.count / 3) * m.count;
-    assert.equal(m.count, slots.length);
-  });
-  assert.equal(meshes, 5, 'torso, head, arms, seated legs, standing legs');
-  const per = tris / slots.length;
-  assert.ok(per >= 150 && per <= 240, `triangles per fan: ${per}`);
-  assert.equal(createFans([], () => 0.5), null, 'no seats, no fans');
+test('crowd diet (Tappa 4): the 128 scanned spectators stay inside a triangle budget and every kind has its GLB', () => {
+  const files: Record<string, string> = {};
+  for (const [k, v] of Object.entries(STATIC)) files[k] = v.file;
+  for (const [k, v] of Object.entries(SKINNED)) files[k] = v.file;
+  const tris: Record<string, number> = {};
+  for (const [kind, file] of Object.entries(files)) {
+    const p = join('public', file);
+    assert.ok(existsSync(p), `missing ${p}`);
+    const b = readFileSync(p);
+    const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')) as {
+      accessors: { count: number }[];
+      meshes: { primitives: { indices?: number; attributes: { POSITION: number } }[] }[];
+    };
+    let t = 0;
+    for (const m of j.meshes) for (const pr of m.primitives) t += Math.floor((pr.indices !== undefined ? j.accessors[pr.indices]!.count : j.accessors[pr.attributes.POSITION]!.count) / 3);
+    tris[kind] = t;
+  }
+  assert.equal(CROWD_PLAN.length, 128, 'real scanned people in the crowd mix');
+  assert.equal(QUALITY.bassa.realCrowd, 0);
+  assert.equal(QUALITY.ultra.realCrowd, CROWD_PLAN.length, 'ultra shows the whole mix');
+  let total = 0;
+  for (const kind of CROWD_PLAN.slice(0, QUALITY.ultra.realCrowd)) {
+    assert.ok(kind in tris, `no file for ${kind}`);
+    total += tris[kind]!;
+  }
+  // Before Tappa 4: 51 scans (~163k triangles) + 249 low-poly code fans (~57k). Now 128 real scans only.
+  assert.ok(total <= 300000, `ultra scanned people weigh ${total} triangles (budget 300k)`);
+  assert.ok(total >= 150000, `sanity: ${total} triangles`);
 });

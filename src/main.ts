@@ -154,7 +154,7 @@ const [ballView, playerView, aiView, , venueView, natureView] = await Promise.al
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerFile}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/${opponentFile}`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chair.file, chair.tint, surface),
-  stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, fans: undefined, bench: undefined, board: undefined }),
+  stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, board: undefined }),
   naturePromise,
   backdropPromise,
   courtsidePromise,
@@ -162,7 +162,7 @@ const [ballView, playerView, aiView, , venueView, natureView] = await Promise.al
 ]);
 const floorDetail = await floorDetailPromise;
 const stadiumView: StadiumView | null = stadiumOn
-  ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes, colors: venueView.fans, bench: venueView.bench })
+  ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes })
   : null;
 // Quality can change at runtime (auto pick, button, key Q): update renderer, bloom, crowd, grass tufts and clay marks.
 const quality = createQualityControl(forcedQuality, (tier) => {

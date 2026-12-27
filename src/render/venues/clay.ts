@@ -23,7 +23,6 @@ export const CLAY: VenueSpec = {
     banners: [['CIRCOLO DEI PINI', '#1f4a32'], ['TERRA ROSSA', '#a8553a'], ['FAIR PLAY', '#f1e5d2'], ['TENNIS CLUB', '#2f5a45']],
     flags: [],
     // Members in summer clothes on the stands: cream, linen blue, terracotta and sage.
-    fans: [0xe9e2d0, 0x8fb0c9, 0xb5532f, 0x9fae8c],
     court: {
       chair: 'mint',
       chairTint: 0xffe9d2, // warm afternoon light on the green chair

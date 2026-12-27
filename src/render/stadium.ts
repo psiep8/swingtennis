@@ -5,23 +5,23 @@
 // two men together, and so on.
 // Diet S4: the two animated scans stay cloned skinned figures; the 13 photo-scanned kinds are one InstancedMesh
 // per kind (13 draw calls instead of 47 mesh clones). Tappa 3: the chair umpire moved to court.ts (seated scan
-// on the umpire chair); the old low-poly standing figure was removed.
+// on the umpire chair); the old low-poly standing figure was removed. Tappa 4: no more low-poly people drawn by
+// code in the front rows: the near rows are real scans (128 people in the mix, front rows first) among photo cards.
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { QualityTier } from './quality.ts';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
 import { ATLAS, createCrowd, cheerDelay, cheerJump, type Spectators } from './crowd.ts';
-import { createFans, pickFanSlots } from './fans.ts';
 import type { Slot } from './stands.ts';
 
 export type StadiumView = {
   update(dt: number, ball?: { x: number; y: number; z: number }): void;
-  setQuality(tier: QualityTier): void; // low: flat cards crowd; medium: real scans and light fans; high: all
+  setQuality(tier: QualityTier): void; // low: flat cards crowd; medium and up: real scanned people in the front rows
   cheer(strength: number): void; // the audience stands, claps and jumps when a point ends
 };
 
-type SkinnedKind = 'sophia' | 'nathan';
-type StaticKind =
+export type SkinnedKind = 'sophia' | 'nathan';
+export type StaticKind =
   | 'fabienne'
   | 'dennis'
   | 'cane'
@@ -35,10 +35,16 @@ type StaticKind =
   | 'groom'
   | 'leather'
   | 'hands';
-type Kind = SkinnedKind | StaticKind;
+export type Kind = SkinnedKind | StaticKind;
+
+/** Rigged scans with a skeleton and one animation clip: file and target height (m). */
+export const SKINNED: Record<SkinnedKind, { file: string; h: number }> = {
+  sophia: { file: 'models/people/sophia.glb', h: 1.66 },
+  nathan: { file: 'models/people/nathan.glb', h: 1.78 },
+};
 
 /** Static scans: file, target bounding-box height (m) and how far the feet drop below the slot (m). */
-const STATIC: Record<StaticKind, { file: string; h: number; drop: number }> = {
+export const STATIC: Record<StaticKind, { file: string; h: number; drop: number }> = {
   fabienne: { file: 'models/people/fabienne.glb', h: 1.68, drop: 0 }, // mother carrying a child (scan includes the child)
   dennis: { file: 'models/people/dennis.glb', h: 1.8, drop: 0 },
   cane: { file: 'models/people/cane.glb', h: 1.72, drop: 0 }, // elderly man with a white walking cane
@@ -54,39 +60,41 @@ const STATIC: Record<StaticKind, { file: string; h: number; drop: number }> = {
   hands: { file: 'models/people/hands.glb', h: 1.82, drop: 0 }, // two men standing together
 };
 
-/** Spectator mix per venue (72 people): mostly adults, old people, seated gentlemen, mothers with a child and couples. */
-const PLAN: Kind[] = [
-  ...Array<Kind>(4).fill('sophia'),
-  ...Array<Kind>(3).fill('nathan'),
-  ...Array<Kind>(2).fill('fabienne'),
-  ...Array<Kind>(2).fill('dennis'),
-  ...Array<Kind>(3).fill('cane'),
-  ...Array<Kind>(3).fill('seated'),
-  ...Array<Kind>(2).fill('burgundy'),
-  ...Array<Kind>(2).fill('denim'),
-  ...Array<Kind>(1).fill('windowpane'),
-  ...Array<Kind>(2).fill('casual'),
-  ...Array<Kind>(2).fill('phone'),
-  ...Array<Kind>(1).fill('stride'),
-  ...Array<Kind>(2).fill('groom'),
-  ...Array<Kind>(1).fill('leather'),
-  ...Array<Kind>(2).fill('hands'),
-  // Extra 20 spectators so the stand pieces from the other arenas (soccer, Sndoor, Houston, UFC) are not empty.
-  ...Array<Kind>(1).fill('nathan'),
-  ...Array<Kind>(2).fill('cane'),
-  ...Array<Kind>(2).fill('seated'),
-  ...Array<Kind>(2).fill('denim'),
-  ...Array<Kind>(2).fill('casual'),
-  ...Array<Kind>(2).fill('phone'),
-  ...Array<Kind>(1).fill('windowpane'),
-  ...Array<Kind>(2).fill('burgundy'),
-  ...Array<Kind>(1).fill('groom'),
-  ...Array<Kind>(1).fill('leather'),
-  ...Array<Kind>(1).fill('stride'),
-  ...Array<Kind>(1).fill('hands'),
-  ...Array<Kind>(1).fill('fabienne'),
-  ...Array<Kind>(1).fill('dennis'),
+/**
+ * Spectator mix per venue (128 people, Tappa 4): mostly adults in the light scans, plus seated gentlemen, mothers with
+ * a child, the two rigged scans and the detailed scans restored in Tappa 3 (seated, burgundy, groom, dennis).
+ */
+export const CROWD_PLAN: readonly Kind[] = [
+  ...Array<Kind>(6).fill('sophia'),
+  ...Array<Kind>(6).fill('nathan'),
+  ...Array<Kind>(5).fill('fabienne'),
+  ...Array<Kind>(4).fill('seated'),
+  ...Array<Kind>(3).fill('burgundy'),
+  ...Array<Kind>(3).fill('groom'),
+  ...Array<Kind>(3).fill('dennis'),
+  ...Array<Kind>(19).fill('cane'),
+  ...Array<Kind>(17).fill('denim'),
+  ...Array<Kind>(17).fill('casual'),
+  ...Array<Kind>(14).fill('phone'),
+  ...Array<Kind>(12).fill('hands'),
+  ...Array<Kind>(8).fill('stride'),
+  ...Array<Kind>(6).fill('windowpane'),
+  ...Array<Kind>(5).fill('leather'),
 ];
+
+/**
+ * Pick the seats of the scanned people (at most `max`): the lowest steps first all round the lower tier (with a little
+ * jitter so rows are not filled in a rigid order), and on the same height the straights before the stand behind the
+ * cameras ('b') and the corners ('c'). The seats are not marked here: the caller sets `taken`, and the photo cards
+ * skip them only while that person is shown.
+ */
+export function pickScanSlots(slots: Slot[], rnd: () => number, max: number): Slot[] {
+  const keyed = slots
+    .filter((s) => !s.taken)
+    .map((slot) => ({ slot, key: slot.y + rnd() * 0.55, corner: slot.piece.includes('c') ? 2 : slot.piece.endsWith('b') ? 1 : 0 }))
+    .sort((a, b) => a.key - b.key || a.corner - b.corner);
+  return keyed.slice(0, Math.min(max, keyed.length)).map((k) => k.slot);
+}
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -154,7 +162,7 @@ export async function dressAudience(
   base: string,
   slots: Slot[],
   tier: QualityTier = 'media',
-  look: { dim?: number; flashes?: boolean; colors?: number[]; bench?: boolean } = {},
+  look: { dim?: number; flashes?: boolean } = {},
 ): Promise<StadiumView> {
   const dim = look.dim ?? 1;
   const loader = gltfLoader();
@@ -162,8 +170,8 @@ export async function dressAudience(
   const staticIds = Object.keys(STATIC) as StaticKind[];
   const texLoader = new THREE.TextureLoader();
   const [sophiaGltf, nathanGltf, atlas, ...staticGltfs] = await Promise.all([
-    load('models/people/sophia.glb'),
-    load('models/people/nathan.glb'),
+    load(SKINNED.sophia.file),
+    load(SKINNED.nathan.file),
     texLoader.loadAsync(`${base}${ATLAS.file}`).catch(() => null), // photo crowd atlas (seated scans)
     ...staticIds.map((id) => load(STATIC[id].file)),
   ]);
@@ -175,33 +183,29 @@ export async function dressAudience(
   const real = new THREE.Group(); // all real spectators: hidden on the low tier in favour of the cards
   real.name = 'audience-real';
   court.add(real);
-  const clones: { obj: THREE.Object3D; index: number; baseY: number }[] = []; // animated scans, one clone each
+  const clones: { obj: THREE.Object3D; index: number; baseY: number; seat: string }[] = []; // animated scans, one clone each
+  const seatKey = (x: number, z: number): string => `${Math.round(x * 100)},${Math.round(z * 100)}`;
+  const shownSeats = new Set<string>(); // seats of the scanned people the current tier shows
   const kinds: Kind3D[] = []; // static scans, one InstancedMesh per kind
   let nextIndex = 0; // audience order: sophia, nathan, then the static kinds in STATIC order
   const rnd = seeded(4411 + slots.length * 17);
   const v3 = new THREE.Vector3();
 
-  // Shuffle the spectator mix and give out one kind per slot (people left over when slots run out are not placed).
-  for (let i = PLAN.length - 1; i > 0; i--) {
+  // Shuffle a copy of the spectator mix and give out one kind per seat (people left over when seats run out are not placed).
+  const plan = CROWD_PLAN.slice();
+  for (let i = plan.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
-    [PLAN[i], PLAN[j]] = [PLAN[j]!, PLAN[i]!];
+    [plan[i], plan[j]] = [plan[j]!, plan[i]!];
   }
-  // Light 3D fans take the first rows of the lower tier first (medium and high quality); the scanned people
-  // and the photo cards fill the remaining seats.
-  const fanSlots = pickFanSlots(slots, rnd);
-  // Real scans stand in the front rows where the cameras see them: lowest steps first with a little jitter,
-  // so the 3D people sit among the first rows instead of hiding high in the stand. Their seats get no card.
-  const keyed = slots
-    .filter((s) => !s.taken)
-    // rank 0: straights beside the court, 1: the stand behind the far camera, 2: corners.
-    .map((slot) => ({ slot, key: slot.y + rnd() * 0.55, corner: slot.piece.includes('c') ? 2 : slot.piece.endsWith('b') ? 1 : 0 }))
-    .sort((a, b) => a.corner - b.corner || a.key - b.key);
-  const chosen = keyed.slice(0, Math.min(PLAN.length, keyed.length)).map((k) => k.slot);
+  // Real scans stand in the front rows where the cameras see them (pickScanSlots): more variety than before and no
+  // people drawn by code. Their seats get no photo card while that person is shown (cards fill them on the low tier
+  // and for the scans a quality tier hides).
+  const chosen = pickScanSlots(slots, rnd, CROWD_PLAN.length);
   for (const s of chosen) s.taken = true;
   const byKind: Record<Kind, Slot[]> = {} as Record<Kind, Slot[]>;
   for (const kind of ['sophia', 'nathan', ...staticIds] as Kind[]) byKind[kind] = [];
   chosen.forEach((slot, i) => {
-    const kind = PLAN[i];
+    const kind = plan[i];
     if (kind) byKind[kind].push(slot);
   });
 
@@ -227,7 +231,7 @@ export async function dressAudience(
       tintClone(person, rnd, dim);
       setShadows(person, false, false);
       real.add(person);
-      clones.push({ obj: person, index: nextIndex++, baseY });
+      clones.push({ obj: person, index: nextIndex++, baseY, seat: seatKey(slot.x, slot.z) });
       if (clip) {
         if (animated) {
           const mixer = new THREE.AnimationMixer(person);
@@ -246,8 +250,8 @@ export async function dressAudience(
       }
     }
   };
-  skinned(sophiaGltf, 1.66, byKind.sophia, true);
-  skinned(nathanGltf, 1.78, byKind.nathan, false);
+  skinned(sophiaGltf, SKINNED.sophia.h, byKind.sophia, true);
+  skinned(nathanGltf, SKINNED.nathan.h, byKind.nathan, false);
 
   // ---- Static photo scans: one InstancedMesh per kind, geometry baked with its scale and centred on the feet ----
   const staticKind = (gltf: { scene: THREE.Group } | null, height: number, drop: number, id: StaticKind, list: Slot[]): void => {
@@ -309,12 +313,20 @@ export async function dressAudience(
   const spectators: Spectators = {
     count: nextIndex,
     setVisible(max) {
-      for (const c of clones) c.obj.visible = c.index < max;
+      shownSeats.clear();
+      for (const c of clones) {
+        c.obj.visible = c.index < max;
+        if (c.index < max) shownSeats.add(c.seat);
+      }
       for (const k of kinds) {
         const shown = Math.max(0, Math.min(k.n, max - k.start));
         k.mesh.count = shown;
         k.mesh.visible = shown > 0;
+        for (let i = 0; i < shown; i++) shownSeats.add(seatKey(k.x[i]!, k.z[i]!));
       }
+    },
+    showsAt(x, z) {
+      return shownSeats.has(seatKey(x, z));
     },
     setCheer(t, amp) {
       for (const c of clones) c.obj.position.y = c.baseY + (t < 0 ? 0 : cheerJump(t - cheerDelay(c.index, 13)) * amp);
@@ -336,10 +348,6 @@ export async function dressAudience(
     },
   };
 
-  // ---- Light 3D fans in the first rows (head follows the ball, ovation at the end of the point) ----
-  const fans = createFans(fanSlots, rnd, { colors: look.colors, bench: look.bench, dim });
-  if (fans) real.add(fans.group);
-
   // ---- Low tier card crowd + cheer reaction ----
   const crowd = createCrowd(real, spectators, slots, rnd, tier, atlas, look);
   court.add(crowd.mesh);
@@ -349,12 +357,10 @@ export async function dressAudience(
     setQuality: crowd.setQuality,
     cheer(strength) {
       crowd.cheer(strength);
-      fans?.cheer(strength);
     },
-    update(dt: number, ball) {
+    update(dt: number, _ball) {
       if (real.visible) for (const m of mixers) m.mixer.update(dt * m.rate);
       crowd.update(dt);
-      fans?.update(dt, ball ?? null);
     },
   };
 }

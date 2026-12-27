@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { QUALITY } from '../src/config.ts';
 import { ATLAS, CARD, STAND_START, cardAlts, cheerDelay, cheerJump, pickCells } from '../src/render/crowd.ts';
+import { CROWD_PLAN, pickScanSlots } from '../src/render/stadium.ts';
+import type { Slot } from '../src/render/bowl.ts';
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -85,4 +88,45 @@ test('crowd cheer: jump ends on its own and start delays stay inside the spread'
     const d = cheerDelay(i, 13);
     assert.ok(d >= 0 && d < 0.18, `delay ${d}`);
   }
+});
+
+test('crowd plan: 128 real scanned people of every kind, and the near rows go to the scans before anything else', () => {
+  assert.equal(CROWD_PLAN.length, 128);
+  const kinds = new Set(CROWD_PLAN);
+  assert.equal(kinds.size, 15, 'every scan kind (two rigged, thirteen static) is in the mix');
+  for (const k of ['sophia', 'nathan', 'fabienne', 'seated', 'burgundy', 'groom', 'dennis', 'cane', 'denim', 'casual', 'phone', 'hands', 'stride', 'windowpane', 'leather']) {
+    assert.ok(kinds.has(k as never), `kind ${k}`);
+  }
+  // Tiers: more scans on better quality, up to the whole mix.
+  assert.deepEqual([QUALITY.bassa.realCrowd, QUALITY.media.realCrowd, QUALITY.alta.realCrowd, QUALITY.ultra.realCrowd], [0, 48, 96, 128]);
+
+  const slots: Slot[] = [];
+  let x = 0;
+  for (let r = 0; r < 6; r++) for (let k = 0; k < 100; k++) slots.push({ x: x++, y: 1 + r * 0.42, z: -12, face: Math.PI, piece: 'lowers', row: r });
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 100; k++) slots.push({ x: x++, y: 8 + r * 0.42, z: -30, face: Math.PI, piece: 'uppers', row: r });
+  for (let k = 0; k < 40; k++) slots.push({ x: x++, y: 1, z: 12, face: 0, piece: 'lowersb', row: 0 });
+  for (let k = 0; k < 40; k++) slots.push({ x: x++, y: 1, z: 0, face: -1, piece: 'lowerc', row: 0 });
+  const picked = pickScanSlots(slots, seeded(23), 128);
+  assert.equal(picked.length, 128);
+  // The closest people to the court: the front rows of the lower tier all round (a small jitter can move a few seats
+  // of the second row up). No upper-tier seat and nothing behind the tall tiers.
+  assert.ok(picked.every((s) => s.piece !== 'uppers' && s.y < 3), 'scans sit in the lower-tier front rows');
+  assert.ok(picked.filter((s) => s.row === 0).length >= 100, `front row scans: ${picked.filter((s) => s.row === 0).length}`);
+  assert.ok(picked.every((s) => s.taken === undefined), 'picking does not mark the seats: the caller does');
+  // Behind-camera stand and corners come after every straight seat; the upper tier last.
+  const all = pickScanSlots(slots, seeded(23), 2000);
+  assert.equal(all.length, slots.length);
+  assert.ok(all.slice(-400).every((s) => s.piece === 'uppers'), 'upper tier last');
+  // Without jitter the same height is filled straights first, then the stand behind the cameras, then the corners.
+  const same = pickScanSlots(slots, () => 0.5, 128);
+  assert.equal(same.filter((s) => s.piece === 'lowers' && s.row === 0).length, 100);
+  assert.equal(same.filter((s) => s.piece === 'lowersb').length, 28);
+  assert.equal(same.filter((s) => s.piece === 'uppers' || s.piece === 'lowerc').length, 0);
+  // Taken seats are never picked a second time; max is respected.
+  for (const s of picked) s.taken = true;
+  const again = pickScanSlots(slots, seeded(23), 128);
+  assert.equal(again.length, 128);
+  assert.ok(again.every((s) => !picked.includes(s)));
+  const ten = pickScanSlots(slots, seeded(1), 10);
+  assert.equal(ten.length, 10);
 });

@@ -75,6 +75,8 @@ export type Spectators = {
   setVisible(max: number): void;
   /** t < 0: everyone back on their seat; else lift each person by the cheer jump at time t (seconds). */
   setCheer(t: number, amp: number): void;
+  /** True while the scanned person on the seat at (x, z) is shown: that seat then needs no photo card. */
+  showsAt?(x: number, z: number): boolean;
 };
 
 /** Height of a jump `t` seconds after the person started cheering (0 before and after). */
@@ -195,8 +197,9 @@ export function createCrowd(
   look: CrowdLook = {},
 ): Crowd {
   const dim = look.dim ?? 1; // < 1: dark-dressed crowd in the shadow of the stands
-  // Seats taken by scanned 3D people get no card; every other seat gets a card spectator.
-  const free = slots.filter((s) => !s.taken);
+  // Every seat gets a card spectator. Seats of scanned 3D people keep their card hidden while that person is shown
+  // (real.showsAt): on the low tier, where the scans are hidden, the cards fill those seats too, with no holes.
+  const free = slots.slice();
   // Fixed-seed shuffle: when a quality tier shows fewer cards than free seats, the empty ones stay spread all
   // round the bowl instead of leaving a solid block at the end of the slot list.
   let mix = 0x9e3779b9;
@@ -239,7 +242,7 @@ export function createCrowd(
     mat = new THREE.MeshBasicMaterial({ map: cardTexture(), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
   }
   const cards = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
-  const base: { x: number; y: number; z: number; face: number; k: number }[] = [];
+  const base: { x: number; y: number; z: number; face: number; k: number; scan: boolean }[] = [];
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
   const P = new THREE.Vector3();
@@ -251,7 +254,7 @@ export function createCrowd(
     const s = free[Math.floor(i * step) % free.length]!;
     const child = usePhoto && rnd() < 0.055; // a few children between the adults
     const k = child ? 0.68 + rnd() * 0.06 : 0.9 + rnd() * 0.14;
-    base.push({ x: s.x, y: s.y, z: s.z, face: s.face + (rnd() - 0.5) * 0.16, k });
+    base.push({ x: s.x, y: s.y, z: s.z, face: s.face + (rnd() - 0.5) * 0.16, k, scan: s.taken === true });
     if (usePhoto) {
       const b = (0.8 + rnd() * 0.2) * dim;
       cards.setColorAt(i, C.setRGB(b * (0.97 + rnd() * 0.06), b * (0.97 + rnd() * 0.06), b * (0.94 + rnd() * 0.08)));
@@ -267,12 +270,14 @@ export function createCrowd(
   cards.name = 'audience-cards';
 
   const writeCards = (cheerT: number, amp: number): void => {
+    const visual = real.visible; // scanned people are shown: their seats stay empty behind them
     for (let i = 0; i < n; i++) {
       const b = base[i]!;
       const jump = cheerT < 0 ? 0 : cheerJump(cheerT - cheerDelay(i, 17)) * amp;
       P.set(b.x, b.y + jump, b.z);
       Q.setFromAxisAngle(Y, b.face);
-      S.set(b.k, b.k, b.k);
+      const k = b.scan && visual && people.showsAt?.(b.x, b.z) ? 0 : b.k;
+      S.set(k, k, k);
       M.compose(P, Q, S);
       cards.setMatrixAt(i, M);
     }
@@ -363,6 +368,7 @@ export function createCrowd(
     cards.visible = cards.count > 0;
     real.visible = QUALITY[t].realCrowd > 0;
     people.setVisible(QUALITY[t].realCrowd);
+    writeCards(cheerT, amp); // hide the cards of the seats whose scanned person is shown (or bring them back)
   };
   applyTier(tier);
 

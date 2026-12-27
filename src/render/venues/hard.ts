@@ -23,7 +23,6 @@ export const HARD: VenueSpec = {
     banners: [['TENNIS PHONE', '#1f417e'], ['FAIR PLAY', '#2a7f9e'], ['GRANDE CATINO', '#d99a1e'], ['MATCH', '#24506b']],
     flags: [0x2f6fc4, 0xf2c130, 0xdfe5ec, 0x1f417e],
     // Evening crowd: navy, cream, red and steel blue shirts in the front rows.
-    fans: [0x27406b, 0xe6e0d2, 0xa63c34, 0x5b7fa6],
     // Courtside: blue chair with sun roof, navy bags with gold straps, three real line judges, second camera.
     court: {
       chair: 'sf',

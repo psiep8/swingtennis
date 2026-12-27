@@ -251,7 +251,7 @@ test('Circolo dei Pini (terra): green club bowl with stands on all four sides, p
   assert.ok(!insideBowl('club', 0, -INNERS.club.z - 0.5), 'behind the side wall is outside');
 });
 
-test('every venue is unique: its own name, plan, landmarks, wall, roof, court kit and fans', () => {
+test('every venue is unique: its own name, plan, landmarks, wall, roof, court kit, line judges and replay orbit', () => {
   const venues = SURFACES.map((s) => venueFor(s));
   const distinct = (pick: (v: (typeof venues)[number]) => unknown, label: string): void => {
     const keys = venues.map((v) => JSON.stringify(pick(v)));
@@ -263,7 +263,7 @@ test('every venue is unique: its own name, plan, landmarks, wall, roof, court ki
   distinct((v) => v.wall, 'wall');
   distinct((v) => SIDES.map((k) => [v[k].rows, v[k].tiers, v[k].roof]), 'stands shape');
   distinct((v) => v.style.court.kit, 'court kit');
-  distinct((v) => v.style.fans, 'crowd colours');
+  distinct((v) => v.style.court.judges, 'line judges');
   distinct((v) => v.overview, 'replay orbit');
   // No two venues share a landmark token except the generic ones printed boards use nothing of: landmark sets above
   // already differ; also make sure the clay club does not borrow the garden club's house or hedges.
@@ -273,10 +273,11 @@ test('every venue is unique: its own name, plan, landmarks, wall, roof, court ki
 
 test('ultra-real dressing: photo crowd atlas and the oval bowl flags in its style only', () => {
   assert.equal(ATLAS.cols, 10);
-  assert.equal(ATLAS.rows, 5);
+  assert.equal(ATLAS.rows, 9);
   assert.equal(ATLAS.cols * ATLAS.rows, ATLAS.cells);
-  assert.equal(ATLAS.cells, 50, '4 seated scans x 5 angles + 9 standing scans x 3-4 angles');
-  // The WebP on disk is a 10 x 5 grid of 192 x 240 px cells (RIFF/WEBP/VP8X, canvas size at bytes 24..29).
+  assert.equal(ATLAS.cells, 90, 'Tappa 4: 20 seated + 33 busts + 10 posed arm cells + 20 standing cells (+7 empty)');
+  assert.equal(ATLAS.base, 53, 'base cards: only seated scans and busts');
+  // The WebP on disk is a 10 x 9 grid of 192 x 240 px cells (RIFF/WEBP/VP8X, canvas size at bytes 24..29).
   const webp = readFileSync(`public/${ATLAS.file}`);
   assert.equal(webp.toString('latin1', 0, 4), 'RIFF');
   assert.equal(webp.toString('latin1', 8, 16), 'WEBPVP8X', 'extended WebP with alpha channel');
@@ -298,17 +299,17 @@ test('crowd cards: one balanced bag of atlas cells, never the same cell on two c
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const n = 370; // more than seven full bags of 50 cells
-  const cells = pickCells(n, ATLAS.cells, lcg(5));
+  const n = 370; // more than six full bags of 53 base cells
+  const cells = pickCells(n, ATLAS.base, lcg(5));
   assert.equal(cells.length, n);
-  const used = new Array<number>(ATLAS.cells).fill(0);
+  const used = new Array<number>(ATLAS.base).fill(0);
   for (let i = 0; i < n; i++) {
     const c = cells[i]!;
-    assert.ok(Number.isInteger(c) && c >= 0 && c < ATLAS.cells, `cell ${c} out of the atlas`);
+    assert.ok(Number.isInteger(c) && c >= 0 && c < ATLAS.base, `base cell ${c} out of the atlas`);
     if (i > 0) assert.notEqual(c, cells[i - 1], `card ${i} repeats the cell of the card before it`);
     used[c]!++;
   }
   assert.ok(Math.max(...used) - Math.min(...used) <= 1, `cells used unevenly: ${used.join(',')}`);
-  assert.deepEqual(Array.from(pickCells(n, ATLAS.cells, lcg(5))), Array.from(cells), 'same seed, same crowd');
-  assert.ok(Array.from(pickCells(n, ATLAS.cells, lcg(6))).some((c, i) => c !== cells[i]), 'another seed deals other cells');
+  assert.deepEqual(Array.from(pickCells(n, ATLAS.base, lcg(5))), Array.from(cells), 'same seed, same crowd');
+  assert.ok(Array.from(pickCells(n, ATLAS.base, lcg(6))).some((c, i) => c !== cells[i]), 'another seed deals other cells');
 });

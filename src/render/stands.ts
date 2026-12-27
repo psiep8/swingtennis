@@ -22,7 +22,7 @@ import { loadPbr } from './pbr.ts';
 import type { ClubBoard } from './clubBoard.ts';
 
 export type { Slot } from './bowl.ts';
-export type VenueView = { slots: Slot[]; crowdDim?: number; flashes?: boolean; fans?: number[]; bench?: boolean; board?: ClubBoard };
+export type VenueView = { slots: Slot[]; crowdDim?: number; flashes?: boolean; bench?: boolean; board?: ClubBoard };
 
 const SCOREBOARD_FILE = 'models/stadium/scoreboard-3dassets.glb';
 const TOWER_FILE = 'models/stadium/stand-vinish-stadium-floodlight-tower.glb';
@@ -129,5 +129,5 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   if (lm.includes('cubescreen')) addCubeScreen(court);
   if (lm.includes('ledring')) addLedRing(court);
   if (lm.includes('tunnel')) addTunnel(court);
-  return { slots: bowl.slots, crowdDim: spec.style.crowdDim, flashes: spec.style.flashes, fans: spec.style.fans, bench: spec.style.bench };
+  return { slots: bowl.slots, crowdDim: spec.style.crowdDim, flashes: spec.style.flashes, bench: spec.style.bench };
 }
