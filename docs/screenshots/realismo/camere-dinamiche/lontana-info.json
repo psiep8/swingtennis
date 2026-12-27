@@ -1,0 +1,50 @@
+{
+ "startInfo": {
+  "cam": [
+   -45,
+   17,
+   0.448
+  ],
+  "px": -12.35,
+  "pz": 1.6,
+  "nx": 0.086,
+  "ny": -0.594,
+  "feetY": -0.747,
+  "headY": -0.439,
+  "phase": "serve",
+  "rep": false,
+  "mode": "lontana"
+ },
+ "nearInfo": {
+  "cam": [
+   -44.655,
+   17,
+   1.052
+  ],
+  "px": -10.13,
+  "pz": 3.82,
+  "nx": 0.197,
+  "ny": -0.512,
+  "feetY": -0.659,
+  "headY": -0.362,
+  "phase": "serveFlight",
+  "rep": false,
+  "mode": "lontana"
+ },
+ "deepInfo": {
+  "cam": [
+   -45.557,
+   17,
+   -0.448
+  ],
+  "px": -15.85,
+  "pz": -1.6,
+  "nx": -0.095,
+  "ny": -0.644,
+  "feetY": -0.805,
+  "headY": -0.479,
+  "phase": "rally",
+  "rep": false,
+  "mode": "lontana"
+ }
+}

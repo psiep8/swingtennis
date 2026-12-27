@@ -1,10 +1,12 @@
 // Camera views for the PC game (far, medium, close, player's eyes) and the cinematic shots of the slow-motion replay.
 // 'lontana' = high far telephoto (Monte Carlo-like), 'media' = the old far camera, 'vicina' = court level behind
 // the player (Madrid-like), 'pov' = the player's eyes. Positions and lenses live in RENDER.views (config.ts).
+// 28/12: 'lontana' and 'media' are dynamic: they follow the player (gently, with a soft spring: ViewCamera).
 import * as THREE from 'three';
-import { COURT, RENDER } from '../config.ts';
+import { COURT, PLAYER, RENDER } from '../config.ts';
 import { AI_X } from '../sim/ai.ts';
 import type { SurfaceName } from '../sim/ball.ts';
+import { springStep } from './spring.ts';
 
 export type CameraMode = 'lontana' | 'media' | 'vicina' | 'pov';
 export const CAMERA_MODES: CameraMode[] = ['lontana', 'media', 'vicina', 'pov'];
@@ -26,16 +28,29 @@ export function applyCamera(camera: THREE.PerspectiveCamera, mode: CameraMode, a
     camera.updateProjectionMatrix();
   }
   switch (mode) {
-    case 'lontana':
+    case 'lontana': {
       // Far telephoto, high behind the baseline: the whole venue is in view and the players are small.
-      camera.position.set(V.lontana.pos.x, V.lontana.pos.y, V.lontana.pos.z);
-      camera.lookAt(V.lontana.look.x, V.lontana.look.y, V.lontana.look.z);
+      // It follows the player a little (RENDER.views.lontana.follow): slides sideways and in depth, aims with him.
+      const v = V.lontana;
+      const f = v.follow;
+      const dx = at.playerX - PLAYER.x;
+      const px = Math.min(f.xMax, Math.max(f.xMin, v.pos.x + f.posX * dx));
+      camera.position.set(px, v.pos.y, v.pos.z + f.posZ * at.playerZ);
+      camera.lookAt(v.look.x + f.lookX * dx, v.look.y + f.lookY * Math.min(0, dx), v.look.z + f.lookZ * at.playerZ);
       break;
-    case 'media':
+    }
+    case 'media': {
       // The classic match camera from config: midway between the high far view and the courtside.
-      camera.position.set(RENDER.cameraPos.x, RENDER.cameraPos.y, RENDER.cameraPos.z);
-      camera.lookAt(RENDER.cameraLook.x, RENDER.cameraLook.y, RENDER.cameraLook.z);
+      // Dynamic (28/12): it follows the player more closely than Lontana, still inside the venue limits.
+      const c = RENDER.cameraPos;
+      const l = RENDER.cameraLook;
+      const f = V.media.follow;
+      const dx = at.playerX - PLAYER.x;
+      const px = Math.min(f.xMax, Math.max(f.xMin, c.x + f.posX * dx));
+      camera.position.set(px, c.y, c.z + f.posZ * at.playerZ);
+      camera.lookAt(l.x + f.lookX * dx, l.y + f.lookY * Math.min(0, dx), l.z + f.lookZ * at.playerZ);
       break;
+    }
     case 'vicina': {
       // Court level right behind the player, at his shoulder height; it follows him forward/back and sideways.
       // A6: when the player backs up to the tarpaulin there is no room for the whole 3.3 m behind him: the camera
@@ -80,8 +95,9 @@ const ease = (cur: number, target: number, tau: number, dt: number): number =>
  *    ball and zooms with the lens (field of view), never moves its position;
  *  - 'bassa' (low side camera): 1.00 m high beside the net, waiting with the server before the serve;
  *  - 'spalla' (low shoulder): behind the near player, head to feet, so he reads large during the rally.
- * Moves are damped with a time constant (same at any frame rate); `cut()` is a hard cut (the next update jumps
- * straight to the new shot, no swoop); `kick()` adds a light impact shake on top.
+ * Moves are damped with a time constant (same at any frame rate); bassa uses a critically damped spring so its pan
+ * eases in and out (28/12); `cut()` is a hard cut (the next update jumps straight to the new shot, no swoop);
+ * `kick()` adds a light impact shake on top.
  */
 export class TvCamera {
   shot: TvShot = 'alta';
@@ -89,6 +105,9 @@ export class TvCamera {
   private pos: Vec = { x: 0, y: 0, z: 0 };
   private look: Vec = { x: 0, y: 1, z: 0 };
   private fov = 30;
+  private vp: Vec = { x: 0, y: 0, z: 0 }; // spring speeds of bassa (m/s)
+  private vl: Vec = { x: 0, y: 0, z: 0 };
+  private vf = 0;
   private trauma = 0;
   private time = 0;
 
@@ -104,6 +123,12 @@ export class TvCamera {
     this.snap = true;
     this.trauma = 0;
     this.time = 0;
+  }
+
+  private resetVelocity(): void {
+    this.vp.x = this.vp.y = this.vp.z = 0;
+    this.vl.x = this.vl.y = this.vl.z = 0;
+    this.vf = 0;
   }
 
   /** Impact shake, strength 0..1 (the strongest wins while it lasts); it decays by itself in a fraction of a second. */
@@ -152,7 +177,18 @@ export class TvCamera {
       this.pos = d.pos;
       this.look = d.look;
       this.fov = d.fov;
+      this.resetVelocity();
       this.snap = false;
+    } else if (this.shot === 'bassa') {
+      // Soft pan (28/12): the low camera eases in when it leaves and eases out when it arrives (no abrupt start or stop).
+      const g = T.spring;
+      [this.pos.x, this.vp.x] = springStep(this.pos.x, this.vp.x, d.pos.x, g / damp.pos, dt);
+      [this.pos.y, this.vp.y] = springStep(this.pos.y, this.vp.y, d.pos.y, g / damp.pos, dt);
+      [this.pos.z, this.vp.z] = springStep(this.pos.z, this.vp.z, d.pos.z, g / damp.pos, dt);
+      [this.look.x, this.vl.x] = springStep(this.look.x, this.vl.x, d.look.x, g / damp.look, dt);
+      [this.look.y, this.vl.y] = springStep(this.look.y, this.vl.y, d.look.y, g / damp.look, dt);
+      [this.look.z, this.vl.z] = springStep(this.look.z, this.vl.z, d.look.z, g / damp.look, dt);
+      [this.fov, this.vf] = springStep(this.fov, this.vf, d.fov, g / damp.fov, dt);
     } else {
       this.pos.x = ease(this.pos.x, d.pos.x, damp.pos, dt);
       this.pos.y = ease(this.pos.y, d.pos.y, damp.pos, dt);

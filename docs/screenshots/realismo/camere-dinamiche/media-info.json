@@ -1,0 +1,50 @@
+{
+ "startInfo": {
+  "cam": [
+   -24,
+   7.5,
+   0.56
+  ],
+  "px": -12.35,
+  "pz": 1.6,
+  "nx": 0.105,
+  "ny": -0.484,
+  "feetY": -0.664,
+  "headY": -0.295,
+  "phase": "serve",
+  "rep": false,
+  "mode": "media"
+ },
+ "nearInfo": {
+  "cam": [
+   -23.02,
+   7.5,
+   1.246
+  ],
+  "px": -10.34,
+  "pz": 3.61,
+  "nx": 0.221,
+  "ny": -0.405,
+  "feetY": -0.576,
+  "headY": -0.227,
+  "phase": "serveFlight",
+  "rep": false,
+  "mode": "media"
+ },
+ "deepInfo": {
+  "cam": [
+   -25.558,
+   7.5,
+   0.56
+  ],
+  "px": -15.5,
+  "pz": 1.6,
+  "nx": 0.12,
+  "ny": -0.436,
+  "feetY": -0.626,
+  "headY": -0.233,
+  "phase": "rally",
+  "rep": false,
+  "mode": "media"
+ }
+}

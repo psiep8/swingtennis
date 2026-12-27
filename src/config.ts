@@ -344,7 +344,19 @@ export const RENDER = {
   views: {
     // 'lontana': far telephoto, high behind the baseline (Monte Carlo-like): whole venue in view, small players.
     // y = 17 / look y = 1.0 clear the top of the near stand (back wall + crowd) along the bottom edge of the frame.
-    lontana: { pos: { x: -45, y: 17, z: 0 }, look: { x: -4, y: 1.0, z: 0 }, fov: 16.5 },
+    // Follow (28/12): both far views slide and aim with the player (fractions of his move from PLAYER.x / z = 0):
+    // posX / posZ move the camera, lookX / lookZ move the aim point; lookY lowers the aim only when he backs up
+    // behind his starting spot. xMin / xMax keep the camera inside the venue (in front of the near wall / behind
+    // the tarpaulins). The player stays in frame everywhere he can go (tests/cameras.test.ts).
+    lontana: {
+      pos: { x: -45, y: 17, z: 0 }, look: { x: -4, y: 1.0, z: 0 }, fov: 16.5,
+      follow: { posX: 0.16, posZ: 0.28, lookX: 0.75, lookZ: 0.55, lookY: 0.18, xMin: -46.5, xMax: -12.5 },
+    },
+    media: { follow: { posX: 0.5, posZ: 0.35, lookX: 0.9, lookZ: 0.6, lookY: 0.42, xMin: -26, xMax: -20.5 } },
+    // Soft follow of 'lontana' / 'media' (render/cameras.ts ViewCamera): critically damped spring with time constant tau
+    // (gain 2 = same pace as the old exponential ease, but zero speed at start and on arrival); a player jump bigger
+    // than jump metres between two frames (new point, end of replay) is a hard cut, not a swoop.
+    follow: { tau: 0.35, gain: 2, jump: 3 },
     // 'vicina': court level right behind the player (Madrid-like); follows his depth and sideways position.
     vicina: { behind: 3.3, height: 2.05, sideZ: 0.35, followZ: 0.9, lookAhead: 7.5, lookY: 1.0, lookSideZ: 0.9, fov: 46 },
   },
@@ -359,6 +371,7 @@ export const RENDER = {
     spalla: { behind: 6.2, height: 1.9, sideZ: 0.3, fov: 46, lookAhead: 8.5, lookY: 0.95, lookSideZ: 0.9, damp: { pos: 0.08, look: 0.22, fov: 0.3 } },
     shake: { deg: 0.08, decay: 2.5 }, // light impact shake: at most deg degrees, gone in 0.4 s
     minHold: 0.8, // s: the pre-serve cut waits at least this long after the previous cut
+    spring: 2, // bassa pan: critically damped spring, omega = spring / damp (soft start and stop, no overshoot); 0 = plain ease
   },
 } as const;
 

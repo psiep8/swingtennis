@@ -9,7 +9,7 @@ import { AI_X } from '../src/sim/ai.ts';
 const ball = { x: 0, y: 1, z: 0 };
 const newCam = () => new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 900);
 
-test('views: four different views, and Lontana is the farthest and highest of the fixed cameras', () => {
+test('views: four different views, and Lontana is the farthest, highest and longest-lens of them', () => {
   assert.deepEqual(CAMERA_MODES, ['lontana', 'media', 'vicina', 'pov']);
   assert.deepEqual(Object.keys(CAMERA_LABEL), CAMERA_MODES);
   const far = newCam();
@@ -22,14 +22,42 @@ test('views: four different views, and Lontana is the farthest and highest of th
   assert.equal(far.position.x, RENDER.views.lontana.pos.x);
 });
 
-test('views: Lontana and Media do not move with the player; Vicina and POV follow him', () => {
+test('views: Media and Lontana follow the player gently (sideways and in depth); Vicina and POV follow him fully', () => {
   const at = (x: number, z: number) => ({ playerX: x, playerZ: z, ball });
+  const dir = (cam: THREE.PerspectiveCamera): THREE.Vector3 => {
+    const d = new THREE.Vector3();
+    cam.getWorldDirection(d);
+    return d;
+  };
+  // At the starting spot both far views are exactly their config pose (follow offset 0).
+  const far0 = newCam();
+  applyCamera(far0, 'lontana', at(PLAYER.x, 0));
+  assert.deepEqual(far0.position.toArray(), [RENDER.views.lontana.pos.x, RENDER.views.lontana.pos.y, RENDER.views.lontana.pos.z]);
+  const mid0 = newCam();
+  applyCamera(mid0, 'media', at(PLAYER.x, 0));
+  assert.deepEqual(mid0.position.toArray(), [RENDER.cameraPos.x, RENDER.cameraPos.y, RENDER.cameraPos.z]);
+  assert.equal(far0.fov, RENDER.views.lontana.fov);
+  assert.equal(mid0.fov, RENDER.cameraFov);
   for (const mode of ['lontana', 'media'] as const) {
-    const a = newCam();
-    const b = newCam();
-    applyCamera(a, mode, at(PLAYER.x, -3));
-    applyCamera(b, mode, at(-8, 3));
-    assert.ok(a.position.equals(b.position), `${mode} stays fixed`);
+    const base = mode === 'lontana' ? far0 : mid0;
+    const right = newCam();
+    const left = newCam();
+    applyCamera(right, mode, at(PLAYER.x, 5));
+    applyCamera(left, mode, at(PLAYER.x, -5));
+    assert.ok(right.position.z > base.position.z + 0.5, `${mode} slides right with the player`);
+    assert.ok(left.position.z < base.position.z - 0.5, `${mode} slides left with the player`);
+    assert.ok(right.position.z - base.position.z < 5, `${mode} moves sideways less than the player`);
+    assert.ok(dir(right).z > 0.02 && dir(left).z < -0.02, `${mode} pans toward the player (${dir(right).z.toFixed(3)}, ${dir(left).z.toFixed(3)})`);
+    // In depth: toward the net it moves forward and aims forward; behind the baseline it backs up and aims closer.
+    const near = newCam();
+    const deep = newCam();
+    applyCamera(near, mode, at(-3, 0));
+    applyCamera(deep, mode, at(PLAYER.x - 5, 0));
+    assert.ok(near.position.x > base.position.x + 0.5, `${mode} moves forward with the player`);
+    assert.ok(deep.position.x < base.position.x - 0.3, `${mode} backs up with the player`);
+    assert.ok(dir(near).x > dir(base).x + 0.005 && dir(deep).x < dir(base).x - 0.005, `${mode} aims up and down the court with the player`);
+    assert.ok(Math.hypot(near.position.x - base.position.x, near.position.z - base.position.z) < 5.5, `${mode} moves less than the player in depth`);
+    assert.ok(dir(deep).y < dir(base).y - 0.01, `${mode} looks lower when the player backs up behind the baseline`);
   }
   const nearA = newCam();
   const nearB = newCam();
@@ -64,6 +92,38 @@ test('A6: Vicina stays in front of the tarpaulin when the player backs up, and r
     const open = new THREE.PerspectiveCamera();
     applyCamera(open, 'vicina', { playerX: -3, playerZ: 0, ball }, s);
     assert.ok(Math.abs(open.position.x - (-3 - RENDER.views.vicina.behind)) < 1e-6, `${s}: normal distance when there is room`);
+  }
+});
+
+test('views: Media and Lontana keep the player in frame everywhere he can go, inside the venue limits', () => {
+  const SU: SurfaceName[] = ['hard', 'clay', 'grass', 'indoor'];
+  for (const s of SU) {
+    const sp = PLAYER.space[s];
+    for (const mode of ['lontana', 'media'] as const) {
+      const f = mode === 'lontana' ? RENDER.views.lontana.follow : RENDER.views.media.follow;
+      const cam = newCam();
+      for (const x of [sp.xMin, sp.xMin + 4, PLAYER.x, -8, -4, PLAYER.xMax] as number[]) {
+        for (const z of [-sp.zLimit, -sp.zLimit / 2, 0, sp.zLimit / 2, sp.zLimit] as number[]) {
+          applyCamera(cam, mode, { playerX: x, playerZ: z, ball }, s);
+          const px = cam.position.x;
+          assert.ok(px >= f.xMin - 1e-9 && px <= f.xMax + 1e-9, `${mode} ${s}: camera x ${px.toFixed(2)} inside [${f.xMin}, ${f.xMax}]`);
+          assert.ok(Math.abs(cam.position.z) < 4, `${mode} ${s}: camera stays near the centre line`);
+          assert.ok(px < x - 4, `${mode} ${s}: camera stays behind the player`);
+          for (const y of [0, 1.8]) {
+            const p = new THREE.Vector3(x, y, z).project(cam);
+            assert.ok(Math.abs(p.x) <= 0.92 && p.y >= -0.92 && p.y <= 0.92, `${mode} ${s} at (${x}, ${z}) y=${y}: player on screen (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`);
+          }
+        }
+      }
+    }
+    // Media stays behind the tarpaulin line of every venue; Lontana stays inside the indoor hall (near wall at x -48.6).
+    const tarpX = COURT.length / 2 + COURT.runBack[s] - COURT.tarpGap;
+    const mid = newCam();
+    applyCamera(mid, 'media', { playerX: PLAYER.space[s].xMin, playerZ: 0, ball }, s);
+    assert.ok(mid.position.x < -tarpX, `${s}: Media at the deepest chase stays behind the tarpaulin (${mid.position.x.toFixed(2)} < ${(-tarpX).toFixed(2)})`);
+    const far = newCam();
+    applyCamera(far, 'lontana', { playerX: PLAYER.space[s].xMin, playerZ: 0, ball }, s);
+    assert.ok(far.position.x > -48.6 + 1.5, `${s}: Lontana stays inside the hall (${far.position.x.toFixed(2)})`);
   }
 });
 
@@ -188,4 +248,56 @@ test('TV shots (Tappa 3): moves are damped the same at any frame rate, cuts are 
   for (let i = 0; i < 120; i++) kicked.update(kickedCam, 1 / 60, tvTarget(PLAYER.x, 0), 'hard');
   kickedCam.getWorldDirection(dir2);
   assert.ok(dir1.angleTo(dir2) < 1e-6, 'shake dies out');
+});
+
+test('TV shots: bassa eases in and out of its pan (soft start, soft stop, no overshoot, same at any frame rate)', () => {
+  const dirOf = (cam: THREE.PerspectiveCamera): THREE.Vector3 => {
+    const d = new THREE.Vector3();
+    cam.getWorldDirection(d);
+    return d;
+  };
+  const poseOf = (target: TvTarget): THREE.Vector3 => {
+    const tv = new TvCamera();
+    tv.cut('bassa');
+    const cam = newCam();
+    tv.update(cam, 0, target, 'hard');
+    return dirOf(cam);
+  };
+  const A = tvTarget(PLAYER.x, 0);
+  const B = { ...A, serverZ: 3.2 }; // the server walks across to the other side: the camera must pan
+  const dirA = poseOf(A);
+  const dirB = poseOf(B);
+  const total = THREE.MathUtils.radToDeg(dirA.angleTo(dirB));
+  const start = (): { tv: TvCamera; cam: THREE.PerspectiveCamera } => {
+    const tv = new TvCamera();
+    tv.cut('bassa');
+    const cam = newCam();
+    tv.update(cam, 0, A, 'hard');
+    return { tv, cam };
+  };
+  const { tv, cam } = start();
+  const steps: number[] = [];
+  const zs: number[] = [];
+  for (let i = 0; i < 150; i++) {
+    const before = dirOf(cam);
+    tv.update(cam, 1 / 60, B, 'hard');
+    const now = dirOf(cam);
+    steps.push(THREE.MathUtils.radToDeg(before.angleTo(now)));
+    zs.push(now.z);
+  }
+  const maxStep = Math.max(...steps);
+  const peak = steps.indexOf(maxStep);
+  assert.ok(steps[0]! < total * 0.012, `soft start: first pan step ${steps[0]!.toFixed(3)}° of ${total.toFixed(2)}° (old ease: ${(total * 0.054).toFixed(3)}°)`);
+  assert.ok(peak >= 5, `the pan speeds up after leaving (peak at frame ${peak})`);
+  assert.ok(maxStep < total * 0.05, `gentler than the old exponential ease (peak step ${maxStep.toFixed(3)}°)`);
+  assert.ok(Math.max(...steps.slice(-10)) < maxStep * 0.02, 'soft stop: the pan creeps into place');
+  assert.ok(zs.every((z, i) => i === 0 || z >= zs[i - 1]! - 1e-12), 'pans one way only (no overshoot)');
+  assert.ok(dirOf(cam).z <= dirB.z + 1e-9 && THREE.MathUtils.radToDeg(dirOf(cam).angleTo(dirB)) < 0.05, 'arrives on the server');
+  // Same pan after the same time at 30 and 300 steps per second (exact spring), and really on its way after 1/30 s.
+  const a = start();
+  const b = start();
+  a.tv.update(a.cam, 1 / 30, B, 'hard');
+  for (let i = 0; i < 10; i++) b.tv.update(b.cam, 1 / 300, B, 'hard');
+  assert.ok(dirOf(a.cam).angleTo(dirOf(b.cam)) < 1e-6, 'frame-rate independent');
+  assert.ok(THREE.MathUtils.radToDeg(dirOf(a.cam).angleTo(dirA)) > 0.05 && THREE.MathUtils.radToDeg(dirOf(a.cam).angleTo(dirB)) > 1, 'moving after the first frame, not snapped');
 });

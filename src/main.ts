@@ -31,7 +31,6 @@ import { chairFor } from './render/courtsideKit.ts';
 import { createEffects } from './render/effects.ts';
 import { createFeltFx } from './render/felt.ts';
 import {
-  applyCamera,
   applyReplayCamera,
   CAMERA_MODES,
   REPLAY_SHOTS,
@@ -42,6 +41,7 @@ import {
   type ReplayShot,
   type TvShot,
 } from './render/cameras.ts';
+import { ViewCamera } from './render/viewCamera.ts';
 import { Director } from './render/director.ts';
 import type { Mood } from './render/anim.ts';
 import { createGameAudio } from './audio/game-audio.ts';
@@ -245,6 +245,7 @@ let camMode: CameraMode = 'lontana';
 // is optional: key 0/T, the "Regia TV" button, ?regia=tv or ?tv=alta|bassa|spalla (pinned shot for measures).
 let regia: 'tv' | 'manuale' = 'manuale';
 const tvCam = new TvCamera();
+const viewCam = new ViewCamera(); // live views 1-4: Lontana and Media follow the player with a soft spring (28/12)
 const director = new Director();
 const tvParam = (query.get('tv') ?? '').toLowerCase(); // ?tv=alta|bassa|spalla pins a TV shot (measures and screenshots)
 const tvPin: TvShot | null = (TV_SHOTS as string[]).includes(tvParam) ? (tvParam as TvShot) : null;
@@ -261,12 +262,14 @@ function updateViewButtons(): void {
 }
 function setCamMode(m: CameraMode): void {
   camMode = m;
+  viewCam.setMode(m);
   regia = 'manuale';
   updateViewButtons();
 }
 function setRegia(r: 'tv' | 'manuale'): void {
   regia = r;
   if (r === 'tv') tvCam.cut(tvPin ?? director.current); // back to TV: start from the right shot at once
+  else viewCam.reset(); // back to the live views: start from the exact pose, no swoop
   updateViewButtons();
 }
 viewButtons.forEach((b) => b.addEventListener('click', () => setCamMode(b.dataset.view as CameraMode)));
@@ -476,6 +479,7 @@ function resetMatch(c: MenuChoices): void {
   stopReplay();
   director.reset();
   tvCam.reset();
+  viewCam.reset();
   moods = { player: 'none', ai: 'none', t: 0 };
   rallyHits = 0;
   slideFx[0] = slideFx[1] = false;
@@ -601,7 +605,7 @@ if (import.meta.env.DEV) {
       get regia() { return regia; },
       get replay() { return replay; },
       hist: () => histN,
-      tv: tvCam, director,
+      tv: tvCam, director, view: viewCam,
     },
   });
   // Live mirror for debugging: twoPlayer changes when the TV menu switches mode in place.
@@ -937,7 +941,7 @@ stage.renderer.setAnimationLoop(() => {
       const serverZ = match.score.server === 0 ? match.playerZ : match.ai.z;
       tvCam.update(stage.camera, menuView.open ? 0 : frameDt, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p, serverX, serverZ }, surface);
     } else {
-      applyCamera(stage.camera, camMode, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p }, surface);
+      viewCam.update(stage.camera, menuView.open ? 0 : frameDt, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p }, surface);
     }
     contactShadows.update(match.playerX, match.playerZ, match.ai.x, match.ai.z);
     const showAim = !menuView.open && match.holding && (match.phase === 'serveFlight' || match.phase === 'rally') && difficulty !== 'hard';
