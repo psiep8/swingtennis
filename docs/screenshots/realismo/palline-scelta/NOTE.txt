@@ -1,0 +1,11 @@
+Palline selezionabili con i nuovi materiali (28/12 notte)
+Edge headless 1280x720, qualita alta, ?avvio=1&qualita=alta&palla=<id>, outdoor.
+
+Foto: <id>.jpg = primo piano della pallina da 0,17 m (fov 28) subito dopo l'avvio.
+balls-montage.jpg = ritaglio di tutte e 7: prima fila sf-arman, sf-artel, sf-tentrox, sf-simple; seconda fila grab3d, mint67, 3dassets.
+
+Colore misurato al centro (RGB):
+sf-arman 200,207,69 | sf-artel 200,202,67 | sf-tentrox 199,206,94 | sf-simple 205,209,149 (zona centrale sulla cucitura bianca)
+grab3d 201,207,117 | mint67 199,206,65 | 3dassets 201,208,68
+
+Prima della correzione: sf-tentrox bianca (204,211,195); sf-simple e 3dassets gialle piatte senza cucitura.

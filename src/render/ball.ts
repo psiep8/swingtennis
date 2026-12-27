@@ -112,6 +112,70 @@ function furMaterial(ballR: number, furLen: number): THREE.ShaderMaterial {
   });
 }
 
+// Linear targets (before the venue tone mapping) for the unlit ball materials: on screen (ACES) they land on the same
+// deep optic yellow as the default ball (~#c5ce42); white seams stay clearly lighter than the felt.
+const OPTIC_R = 0.5, OPTIC_G = 0.6, OPTIC_B = 0.006;
+const SEAM_LIN = 0.45; // blue of the white seams
+const WHITE_FALLBACK = [0.62, 0.62, 0.58] as const; // seam-only textures, white flat materials
+const FLAT_YELLOW = [0.51, 0.635, 0.001] as const; // texture-less balls (sf-simple, 3dassets): felt parts
+
+/** Colour for the unlit felt material of any selectable ball: read the baseColour texture and compute the multiplier
+ * that brings its average felt to the optic-yellow target and keeps its white seams near white. */
+function feltTint(old: THREE.MeshStandardMaterial): THREE.Color {
+  const fallback = new THREE.Color().setRGB(0.58, 0.66, 0.46);
+  try {
+    const img = old.map?.image as CanvasImageSource | undefined;
+    if (!img) return fallback;
+    const S = 48;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (!g) return fallback;
+    g.drawImage(img, 0, 0, S, S);
+    const d = g.getImageData(0, 0, S, S).data;
+    const lin = (v: number): number => (v / 255) ** 2.2;
+    const stats = (skipAlpha: boolean) => {
+      let fr = 0, fg = 0, fb = 0, fn = 0, wb = 0, wn = 0, ar = 0, ag = 0, ab = 0, an = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (skipAlpha && d[i + 3]! < 200) continue; // alpha-zero pixels are not part of the UV islands
+        const r8 = d[i]!, g8 = d[i + 1]!, b8 = d[i + 2]!;
+        const mx = Math.max(r8, g8, b8), mn = Math.min(r8, g8, b8);
+        const sat = (mx - mn) / Math.max(1, mx);
+        const r = lin(r8), gg = lin(g8), b = lin(b8);
+        ar += r; ag += gg; ab += b; an++;
+        if (mx > 50 && sat > 0.35) { fr += r; fg += gg; fb += b; fn++; }
+        if (mx > 140 && sat < 0.25) { wb += b; wn++; }
+      }
+      return { fr, fg, fb, fn, wb, wn, ar, ag, ab, an };
+    };
+    // Some textures (alpha-masked seam strips) carry their alpha channel in the mask: if almost nothing is opaque,
+    // read every pixel instead.
+    let st = stats(true);
+    if (st.an < S * S * 0.2) st = stats(false);
+    const { fr, fg, fb, fn, wb, wn, ar, ag, ab, an } = st;
+    if (an < 20) return fallback;
+    const k = (v: number): number => Math.min(6, Math.max(0.05, v));
+    if (fn >= an * 0.08) {
+      // Felt texture: average felt -> optic yellow; blue from the white seams when there are enough of them.
+      const kB = wn >= an * 0.01 ? SEAM_LIN / (wb / wn) : OPTIC_B / (fb / fn);
+      return new THREE.Color().setRGB(k(OPTIC_R / (fr / fn)), k(OPTIC_G / (fg / fn)), k(Math.min(kB, 1.2)));
+    }
+    // No felt pixels in the texture: the surface colour comes from the material factor times the (white/grey) map.
+    // Yellow factor (e.g. sf-tentrox shell): treat it as felt and bring it to optic yellow; otherwise make it white.
+    const mr = ar / an, mg = ag / an, mb = ab / an;
+    const er = mr * old.color.r, eg = mg * old.color.g, eb = mb * old.color.b;
+    const emx = Math.max(er, eg, eb), emn = Math.min(er, eg, eb);
+    if (emx > 0.1 && (emx - emn) / emx > 0.3 && eb < emx * 0.5) {
+      return new THREE.Color().setRGB(k(OPTIC_R / mr), k(OPTIC_G / mg), k(OPTIC_B / mb));
+    }
+    // Seam-only or white texture: render it as a clean bright white.
+    return new THREE.Color().setRGB(k(WHITE_FALLBACK[0] / mr), k(WHITE_FALLBACK[1] / mg), k(WHITE_FALLBACK[2] / mb));
+  } catch {
+    return fallback; // texture not readable as pixels: keep the default tint
+  }
+}
+
 /** Loads the GLB ball, centres it on its own box, scales it to the visual radius and swaps in the unlit materials. */
 async function modelBall(url: string, radius: number): Promise<THREE.Group> {
   const gltf = await gltfLoader().loadAsync(url);
@@ -121,28 +185,46 @@ async function modelBall(url: string, radius: number): Promise<THREE.Group> {
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   o.position.copy(center).multiplyScalar(-1);
-  const felt: THREE.Mesh[] = [];
-  const fur: THREE.Mesh[] = [];
+  const meshes: THREE.Mesh[] = [];
   o.traverse((n) => {
     const m = n as THREE.Mesh;
     if (!m.isMesh) return;
     m.castShadow = true;
-    const old = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
-    (old.map ? felt : fur).push(m);
     m.geometry.computeBoundingSphere();
+    meshes.push(m);
   });
-  // Radii in geometry units: the ball surface is the textured felt mesh, the fur sticks out a little beyond it.
-  const rb = felt[0]?.geometry.boundingSphere?.radius ?? 0;
-  const rf = fur[0]?.geometry.boundingSphere?.radius ?? 0;
-  const furLen = rb > 0 && rf > rb ? rf / rb - 1 : 0.05;
-  for (const m of felt) {
-    const old = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
-    // Unlit felt; the colour multiplier brings the regraded texture to the same deep optic yellow as the fur
-    // after the venue tone mapping (see furMaterial).
-    m.material = new THREE.MeshBasicMaterial({ map: old.map, color: new THREE.Color().setRGB(0.58, 0.66, 0.5), side: THREE.DoubleSide, fog: false });
+  const matOf = (m: THREE.Mesh): THREE.MeshStandardMaterial => (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
+  const hasMap = meshes.some((m) => !!matOf(m).map);
+  // Fur (only the default Arman model): untextured meshes inside a model that has the textured felt.
+  const felt = meshes.filter((m) => !!matOf(m).map);
+  const fur = hasMap ? meshes.filter((m) => !matOf(m).map) : [];
+  let furMat: THREE.ShaderMaterial | null = null;
+  if (fur.length) {
+    const rb = felt[0]?.geometry.boundingSphere?.radius ?? 0;
+    const rf = fur[0]?.geometry.boundingSphere?.radius ?? 0;
+    furMat = furMaterial(rb, rb > 0 && rf > rb ? rf / rb - 1 : 0.05);
   }
-  const furMat = furMaterial(rb, furLen);
-  for (const m of fur) m.material = furMat;
+  const tints = new Map<THREE.Texture, THREE.Color>();
+  for (const m of meshes) {
+    const old = matOf(m);
+    if (old.map) {
+      let tint = tints.get(old.map);
+      if (!tint) {
+        tint = feltTint(old);
+        tints.set(old.map, tint);
+      }
+      m.material = new THREE.MeshBasicMaterial({ map: old.map, color: tint, side: THREE.DoubleSide, fog: false });
+    } else if (furMat) {
+      m.material = furMat;
+    } else {
+      // Texture-less balls: flat colours from the model (yellow felt + white seam) brought to the same optic yellow.
+      const c = old.color;
+      const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b);
+      const yellow = mx > 0.2 && (mx - mn) / mx > 0.3 && c.b < mx * 0.5;
+      const rgb = yellow ? FLAT_YELLOW : WHITE_FALLBACK;
+      m.material = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2]) });
+    }
+  }
   const holder = new THREE.Group();
   holder.scale.setScalar((radius * 2) / Math.max(size.x, size.y, size.z));
   holder.add(o);

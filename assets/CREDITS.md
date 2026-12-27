@@ -107,6 +107,8 @@ La licenza "CC Attribution" di Sketchfab corrisponde a **CC BY 4.0**: si possono
 | `public/models/balls/ball-sf-tentrox.glb` | Tennis Ball | Tentrox — https://sketchfab.com/3d-models/edc344dcc65440ea97b5eae84f1957a4 | CC BY 4.0 | 1.520 triangoli, texture WebP. `?palla=sf-tentrox` |
 | `public/models/balls/ball-sf-simple.glb` | Simple Tennis Ball | photogrammetryblender3D — https://sketchfab.com/3d-models/1d1deedefdfe47e9835f0703957e576e | CC BY 4.0 | 1.600 triangoli. `?palla=sf-simple` |
 
+**Materiali in gioco (28/12 notte)**: per tutte le palline selezionabili `src/render/ball.ts` sostituisce i materiali originali con materiali non illuminati e ricalibra il colore sulla texture (o sui colori piatti del modello) per portare il feltro al giallo ottico di riferimento; i file GLB non sono stati modificati. Dettagli in `docs/REALISMO-TAPPE.md`.
+
 ### Racchette
 | File nel progetto | Modello | Autore / fonte | Licenza | Triangoli / ID |
 | --- | --- | --- | --- | --- |
