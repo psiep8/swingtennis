@@ -51,6 +51,12 @@ Tutte le racchette giocabili sono state normalizzate fuori dal gioco (impugnatur
 
 Altre racchette CC BY 4.0 di qualità disponibili su Sketchfab (richiedono un account Sketchfab per il download, non incluse): "Tennis Racket" di olifta.animator (74,9k triangoli), "Tennis Racket" di rhcreations (4,6k), "Tennis racket" di noxygrimm (18,5k), "Tennis Racket & Ball" di gozdemrl (8,7k). Vedi `docs/STADI-E-REPLAY.md`.
 
+## Rete
+
+| File nel progetto | Modello | Autore / fonte | Licenza | Modifiche fatte |
+| --- | --- | --- | --- | --- |
+| `public/models/net/tennis-net.glb` | Tennis Court | Grab3D — https://grab3d.com/models/sports/tennis-court | CC0 1.0 | **In gioco dal 27/12** come maglia della rete (predefinita; `?rete=codice` rimette la griglia disegnata in codice). Dal campo completo (GLB con texture 2K) è stata ritagliata solo la maglia di corde nere (`tennis-court_mesh_threads`, 12.576 triangoli), estratta con uno script Python e compressa con gltfpack: assi rimappati (x spessore, y alto, z laterale), larghezza da 12,66 a 12,80 m tra i pali, altezze rimappate (corda bassa a 3 cm da terra, cima dentro il nastro: 0,914 m al centro, 1,07 m ai pali), materiale unico grigio-antracite, nessuna texture, 48 KB. Nastro bianco, fascia centrale e pali restano disegnati in `src/render/net.ts`; da lontano (telecamera TV) un velo di tela a maglia (texture generata in codice) sostituisce le corde sottili, che da lontano sfarfallerebbero. Il nastro, la fascia e i pali del campo Grab3D non sono usati. |
+
 ## Sedia arbitro
 
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche fatte |

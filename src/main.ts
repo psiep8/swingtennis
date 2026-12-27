@@ -952,7 +952,7 @@ stage.renderer.setAnimationLoop(() => {
   }
 
   // Net, tape and posts settle; they move in slow motion during a replay and stay frozen while the TV menu is open.
-  if (!menuView.open) netView.update(replay ? frameDt * REPLAY_SPEED : frameDt);
+  if (!menuView.open) netView.update(replay ? frameDt * REPLAY_SPEED : frameDt, stage.camera);
   felt.update(replay ? frameDt * REPLAY_SPEED : frameDt, stage.renderer.domElement.height);
   post.render();
 });
