@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { BOATS, ISLANDS, SEA, addSea, sailboat } from '../src/render/sea.ts';
-import { OLIVE_SPOTS } from '../src/render/olives.ts';
+import { GARDEN_TREES, OLIVE_SPOTS } from '../src/render/olives.ts';
 import { VENUES } from '../src/render/venues/index.ts';
 import { CLUB_BOWL, clubSize } from '../src/render/clubBowl.ts';
 
@@ -84,5 +84,28 @@ test('Circolo dei Pini olives: real CC0 Poly Haven scan in the garden, outside t
     assert.ok(Math.hypot(s.x, s.z) < SEA.coast - 4, 'inside the green terrace, not in the sea');
     assert.ok(s.h >= 4.5 && s.h <= 8.5, `olive height ${s.h} m`);
     if (s.x < 0) assert.ok(Math.abs(s.z) > 7, 'no olive in the Lontana / TV sight corridor');
+  }  // 29/12: the old painted cypresses and fan palms are gone: real Poly Haven GLBs (island trees 01 and 03) fill the garden.
+  for (const [file, min] of [['public/models/nature/tree-01.glb', 8000], ['public/models/nature/tree-03.glb', 12000]] as const) {
+    assert.ok(existsSync(file), `${file} exists`);
+    const bb = readFileSync(file);
+    const jj = JSON.parse(bb.subarray(20, 20 + bb.readUInt32LE(12)).toString('utf8')) as {
+      extensionsUsed?: string[];
+      accessors: { count: number }[];
+      meshes: { primitives: { indices?: number; attributes: { POSITION: number } }[] }[];
+    };
+    for (const e of ['EXT_meshopt_compression', 'EXT_texture_webp']) assert.ok((jj.extensionsUsed ?? []).includes(e), `${file}: ${e}`);
+    let tt = 0;
+    for (const m of jj.meshes) for (const p of m.primitives) tt += jj.accessors[p.indices ?? p.attributes.POSITION]!.count / 3;
+    assert.ok(tt >= min, `${file}: ${Math.round(tt)} triangles, a real scan`);
+    assert.ok(src.includes(file.split('/').pop()!), `olives.ts loads ${file}`);
+  }
+  assert.ok(GARDEN_TREES.length >= 24 && GARDEN_TREES.length <= 40, `${GARDEN_TREES.length} garden trees`);
+  for (const s of GARDEN_TREES) {
+    assert.ok(s.kind === 'b' || s.kind === 'c', 'kind b (tree-01) or c (tree-03)');
+    const outside = s.x > size.backX + wall + 0.1 || s.x < -(size.nearX + wall + 0.1) || Math.abs(s.z) > size.backZ + wall + 0.1;
+    assert.ok(outside, `garden tree at ${s.x}, ${s.z} stands outside the bowl walls`);
+    assert.ok(Math.hypot(s.x, s.z) < SEA.coast - 4, 'inside the green terrace, not in the sea');
+    assert.ok(s.h >= 7 && s.h <= 12, `garden tree height ${s.h} m`);
+    if (s.x < 0) assert.ok(Math.abs(s.z) > 7, 'no garden tree in the Lontana / TV sight corridor');
   }
 });

@@ -48,7 +48,17 @@ new_images = list(doc.get("images", []))
 total_before = 0
 total_after = 0
 for vi, v in enumerate(views):
-    data = binbuf[v.get("byteOffset", 0) : v.get("byteOffset", 0) + v["byteLength"]]
+    # BufferView compressi con EXT_meshopt_compression: il loro byteLength e' quello dei dati decompressi (fallback);
+    # nel buffer ci sono ext.byteLength byte compressi a partire da ext.byteOffset (29/12: prima venivano copiati
+    # byte sbagliati e offset non aggiornati, e i GLB risultanti non si caricavano: alberi e ulivi spariti).
+    ext = (v.get("extensions") or {}).get("EXT_meshopt_compression")
+    if ext:
+        v_off = ext.get("byteOffset", 0)
+        v_len = ext.get("byteLength", v["byteLength"])
+        data = binbuf[v_off : v_off + v_len]
+    else:
+        v_off = v.get("byteOffset", 0)
+        data = binbuf[v_off : v_off + v["byteLength"]]
     if vi in img_views:
         i = img_views[vi]
         total_before += len(data)
@@ -70,7 +80,12 @@ for vi, v in enumerate(views):
         new_images[i] = {"bufferView": vi, "mimeType": "image/webp"}
     else:
         nv = dict(v)
-        nv["byteOffset"] = add_part(data, 4)
+        newoff = add_part(data, 4)
+        nv["byteOffset"] = newoff
+        if ext:
+            ext2 = dict(ext)
+            ext2["byteOffset"] = newoff
+            nv["extensions"] = {**nv.get("extensions", {}), "EXT_meshopt_compression": ext2}
         new_views[vi] = nv
 
 # allinea il buffer a 4 byte

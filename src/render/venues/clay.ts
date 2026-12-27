@@ -1,8 +1,8 @@
 // Terra — "Circolo dei Pini": a red-clay club with a green rectangular bowl round the court. Low green
 // painted front wall with the printed club boards, stands on all four sides (nine rows behind the far end
 // and on both long sides, five behind the cameras) full of spectators in deep club-green seats. Outside the
-// bowl: real CC0 pine trees (pines.ts) and a belt of Mediterranean garden (cypresses, fan palms, flowering
-// oleanders: mediterranean.ts) all round and behind the far stand, like the owner's photos 01 and 02. The old
+// bowl: real CC0 Poly Haven trees (pines.ts; olives.ts: island trees 01/02/03) and flowering oleander bushes
+// (mediterranean.ts) all round and behind the far stand, like the owner's photos 01 and 02. The old
 // club house leaves this view: behind the far stand there are only trees now. Warm late afternoon sun, light
 // breeze, dust. The clay surface and the run-off do not change.
 import type { VenueSpec } from './types.ts';
@@ -31,6 +31,6 @@ export const CLAY: VenueSpec = {
       umbrella: 0xf0d8b8,
     },
   },
-  // Replay orbit outside the garden, above the pines, the cypresses and the palm crowns.
+  // Replay orbit outside the garden, above the pines and the tree crowns.
   overview: { r: 58, y: 30, a: [-2.7, -2.05] },
 };

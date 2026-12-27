@@ -3,7 +3,7 @@
 // the near end (behind the cameras) is lower. Steps are solid painted blocks (riser + tread in one), the seats
 // are the same light molded shells as the other bowls in deep club green, and every seat is a spectator slot
 // (the photo crowd of crowd.ts and the scanned people of stadium.ts fill them). The outer walls close the bowl:
-// outside them stand the pines (pines.ts) and the Mediterranean garden (mediterranean.ts). The floor, the run-off
+// outside them stand the pines (pines.ts), the garden trees (olives.ts) and the oleanders (mediterranean.ts). The floor, the run-off
 // and the front wall line (INNERS.club) are unchanged, so the clay
 // surface and the players' space stay exactly where they were.
 import * as THREE from 'three';

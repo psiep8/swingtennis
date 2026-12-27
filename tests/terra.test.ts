@@ -48,11 +48,11 @@ test('terra, green club bowl: spectator seats on the steps of all four sides, no
   assert.deepEqual(INNERS.club, { x: 21.6, z: 11.9 });
 });
 
-test('terra, Mediterranean garden: cypresses, fan palms and flowering oleanders ring the bowl outside its walls', () => {
+test('terra, Mediterranean garden: flowering oleanders ring the bowl outside its walls; the garden trees are real GLB scans', () => {
   const c = VENUES.clay;
   const size = clubSize(c);
-  const kinds = { cypress: 0, palm: 0, oleander: 0 };
-  const tall = { cypress: [99, 0], palm: [99, 0], oleander: [99, 0] };
+  const kinds = { oleander: 0 };
+  const tall = { oleander: [99, 0] };
   const sides = { far: 0, near: 0, left: 0, right: 0 };
   for (const p of PLANTS) {
     kinds[p.kind]++;
@@ -67,13 +67,14 @@ test('terra, Mediterranean garden: cypresses, fan palms and flowering oleanders 
     else if (p.z > 0) sides.left++;
     else sides.right++;
   }
-  assert.ok(kinds.cypress >= 16 && kinds.cypress <= 28, `${kinds.cypress} cypresses`);
-  assert.ok(kinds.palm >= 6 && kinds.palm <= 14, `${kinds.palm} fan palms`);
   assert.ok(kinds.oleander >= 24 && kinds.oleander <= 48, `${kinds.oleander} oleanders`);
-  assert.ok(tall.cypress[0] >= 10 && tall.cypress[1] <= 17, 'cypress heights 10-17 m');
-  assert.ok(tall.palm[0] >= 7 && tall.palm[1] <= 12, 'palm heights 7-12 m');
   assert.ok(tall.oleander[0] >= 2 && tall.oleander[1] <= 7, 'oleander heights 2-7 m');
   for (const k of ['far', 'near', 'left', 'right'] as const) assert.ok(sides[k] >= 3, `${k}: vegetation on every side (${sides[k]} plants)`);
+  // 29/12: no painted tree cards any more: the cypresses and the fan palms left the garden, the trees are real
+  // Poly Haven GLB scans now (olives.ts: island trees 01/02/03; pines.ts: pine 01). Only the oleander bushes stay.
+  const med = readFileSync('src/render/mediterranean.ts', 'utf8');
+  const medCode = med.replace(/\/\/.*$/gm, '');
+  assert.ok(!/cypress|palm/i.test(medCode), 'no cypress or palm cards left in mediterranean.ts');
   // Behind the far stand there are only trees and sky now: the old club house left the clay venue.
   assert.deepEqual(VENUES.clay.landmarks, ['pines', 'mediterranean'], 'pines and garden only: no club house in front of the trees');
   // Tall oleanders stand just behind the three tall walls so their pink heads show above the parapets.

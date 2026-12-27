@@ -4,8 +4,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { VENUES } from '../src/render/venues/index.ts';
 import { clubSize } from '../src/render/clubBowl.ts';
 
-test('Circolo dei Pini pines: two CC0 trees made with EZ-Tree, meshopt-compressed, leaf cards alpha-tested', () => {
-  for (const f of ['pine-tree-a', 'pine-tree-b']) {
+test('Circolo dei Pini conifers (29/12): three photo-scanned Poly Haven Fir Tree 01 variants, WebP + meshopt, real twig foliage', () => {
+  const src = readFileSync('src/render/pines.ts', 'utf8');
+  for (const f of ['fir-tree-a', 'fir-tree-b', 'fir-tree-c']) {
     const path = `public/models/nature/${f}.glb`;
     assert.ok(existsSync(path), `${path} exists`);
     const b = readFileSync(path);
@@ -14,26 +15,30 @@ test('Circolo dei Pini pines: two CC0 trees made with EZ-Tree, meshopt-compresse
       meshes: { primitives: { indices?: number; attributes: { POSITION: number } }[] }[];
       accessors: { count: number }[];
       materials: { name: string; alphaMode?: string; doubleSided?: boolean }[];
+      images?: { mimeType?: string }[];
     };
-    assert.ok((j.extensionsUsed ?? []).includes('EXT_meshopt_compression'), `${f}: compressed geometry`);
+    const ext = j.extensionsUsed ?? [];
+    for (const e of ['EXT_meshopt_compression', 'EXT_texture_webp']) assert.ok(ext.includes(e), `${f}: ${e}`);
     let tris = 0;
     for (const m of j.meshes) for (const p of m.primitives) tris += j.accessors[p.indices ?? p.attributes.POSITION]!.count / 3;
-    assert.ok(tris >= 8000, `${f}: ${Math.round(tris)} triangles (a realistic tree, not a low-poly copy)`);
-    const leaves = j.materials.find((m) => m.name.toLowerCase().includes('leaves'));
-    const bark = j.materials.find((m) => m.name.toLowerCase().includes('branches'));
-    assert.ok(leaves && bark, `${f}: bark and leaf materials`);
-    assert.equal(leaves!.alphaMode, 'MASK', `${f}: leaf cards cut out by alphaTest`);
-    assert.ok(leaves!.doubleSided, `${f}: leaf cards visible from both sides`);
-    // pines.ts must load both files so the asset diet test finds them used.
-    const src = readFileSync('src/render/pines.ts', 'utf8');
+    assert.ok(tris >= 8000, `${f}: ${Math.round(tris)} triangles (a real scanned tree, not a low-poly copy)`);
+    // Poly Haven Fir Tree 01: 'twig' is the needle foliage, 'bark' / 'trunk' / 'dead_branches' the wood.
+    const twig = j.materials.find((m) => m.name.includes('twig'));
+    const bark = j.materials.find((m) => m.name.includes('bark') || m.name.includes('trunk'));
+    assert.ok(twig && bark, `${f}: foliage and wood materials`);
+    assert.ok((j.images ?? []).length >= 3, `${f}: photo textures`);
+    // pines.ts must load every file so the asset diet test finds them used.
     assert.ok(src.includes(`${f}.glb`), `${f}.glb loaded by pines.ts`);
   }
+  assert.ok(/twig|leaves/i.test(src) && src.includes("isLeaf = /twig|leaves/i.test"), 'pines.ts treats the twig material as foliage');
+  // No EZ-Tree assets left.
+  assert.ok(!src.includes('EZ-Tree (MIT'), 'old EZ-Tree conifers removed');
 });
 
 /** Spot list read through the module text: every spot line is `{ kind: 'a'|'b', x: .., z: .., h: .., yaw: .. }` (+ `, shadow: true`). */
 function spots() {
   const src = readFileSync('src/render/pines.ts', 'utf8');
-  return [...src.matchAll(/\{ kind: '(a|b)', x: (-?[\d.]+), z: (-?[\d.]+), h: ([\d.]+), yaw: ([-\d.]+)(?:, shadow: true)? \}/g)].map((m) => ({
+  return [...src.matchAll(/\{ kind: '(a|b|c)', x: (-?[\d.]+), z: (-?[\d.]+), h: ([\d.]+), yaw: ([-\d.]+)(?:, shadow: true)? \}/g)].map((m) => ({
     kind: m[1]!,
     x: Number(m[2]),
     z: Number(m[3]),
@@ -52,8 +57,8 @@ test('Circolo dei Pini pines: all stand outside the green club bowl, behind its 
     assert.ok(outside, `pine at ${s.x}, ${s.z} stands outside the walls of the club bowl`);
     assert.ok(s.h >= 12 && s.h <= 26, `pine height ${s.h} m`);
   }
-  assert.ok(list.some((s) => s.kind === 'a') && list.some((s) => s.kind === 'b'), 'both tree presets are used');
-  // Tall belt behind the far stand (with a gap in the middle for the sky and the cypresses) and rows along both long sides.
+  assert.ok(list.some((s) => s.kind === 'a') && list.some((s) => s.kind === 'b') && list.some((s) => s.kind === 'c'), 'all three scanned tree variants are used');
+  // Tall belt behind the far stand (with a gap in the middle for the sky and the sea) and rows along both long sides.
   assert.ok(list.filter((s) => s.x > size.backX + 2).length >= 5, 'far belt behind the far stand');
   assert.ok(list.filter((s) => s.z > size.backZ + 2).length >= 4, 'left side belt');
   assert.ok(list.filter((s) => s.z < -size.backZ - 2).length >= 4, 'right side belt');
