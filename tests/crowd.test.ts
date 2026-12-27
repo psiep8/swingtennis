@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { QUALITY } from '../src/config.ts';
-import { ATLAS, CARD, STAND_START, cardAlts, pickCells } from '../src/render/crowd.ts';
-import { CROWD_PLAN, pickScanSlots } from '../src/render/stadium.ts';
+import { ATLAS, BUST_LIFT, CARD, STAND_START, cardAlts, pickCells } from '../src/render/crowd.ts';
+import { CROWD_PLAN, SEATED_KINDS, STATIC, pickScanSlots } from '../src/render/stadium.ts';
 import type { Slot } from '../src/render/bowl.ts';
 
 function seeded(seed: number): () => number {
@@ -25,6 +25,19 @@ test('crowd atlas: 10 x 9 cells from 14 scans, 53 base cards and the extra react
   assert.ok(CARD.w > 0.62 && CARD.w < 0.78 && CARD.h > 1.22 && CARD.h < 1.4 && CARD.drop >= 0 && CARD.drop < 0.14);
   assert.ok(CARD.h - CARD.drop > 1.1 && CARD.h - CARD.drop < 1.3, 'seated head 1.19 m above the step, just above the 0.85 m backrest');
   assert.ok(CARD.w * 0.64 < 0.5 && CARD.w * 0.64 > 0.4, 'person 0.41-0.50 m wide on the card (real shoulders)');
+});
+
+test('crowd cards (29/12): bust cards are lifted so the hip cut sits on the seat pan, not behind the seats', () => {
+  // Atlas bust cells (20..69) hold the torso in the top 0.02..0.72 of the cell; the card is 1.30 m tall with its top
+  // 1.22 m above the step, so the cut edge is at 1.22 - 0.72 * 1.30 = 0.284 m above the step.
+  const cut = CARD.h - CARD.drop - 0.72 * CARD.h;
+  assert.ok(Math.abs(cut - 0.284) < 0.01, `bust cut at ${cut.toFixed(3)} m`);
+  const hip = cut + BUST_LIFT;
+  assert.ok(hip > 0.34 && hip <= 0.44, `hip cut at ${hip.toFixed(3)} m, just under the 0.44 m seat pan`);
+  const head = CARD.h - CARD.drop + BUST_LIFT;
+  const seatedHead = CARD.h - CARD.drop - 0.02 * CARD.h;
+  assert.ok(head > seatedHead && head - seatedHead < 0.15, `bust head ${head.toFixed(2)} m level with the seated ${seatedHead.toFixed(2)} m`);
+  assert.ok(BUST_LIFT > 0 && BUST_LIFT < 0.15);
 });
 
 test('crowd atlas: base cards never pick the posed or standing cells, and every base cell is used evenly', () => {
@@ -81,15 +94,22 @@ test('crowd atlas: only nathan and sophia have posed arm cells (hands on head, c
   assert.ok(ATLAS.base <= 53 && STAND_START >= 63);
 });
 
-test('crowd plan: 128 real scanned people of every kind, and the near rows go to the scans before anything else', () => {
-  assert.equal(CROWD_PLAN.length, 128);
+test('crowd plan (29/12): only the four seated scans go on the seats, drop 0 so they sit on the pan; near rows first', () => {
+  assert.equal(CROWD_PLAN.length, 29);
   const kinds = new Set(CROWD_PLAN);
-  assert.equal(kinds.size, 15, 'every scan kind (two rigged, thirteen static) is in the mix');
-  for (const k of ['sophia', 'nathan', 'fabienne', 'seated', 'burgundy', 'groom', 'dennis', 'cane', 'denim', 'casual', 'phone', 'hands', 'stride', 'windowpane', 'leather']) {
-    assert.ok(kinds.has(k as never), `kind ${k}`);
+  assert.deepEqual([...kinds].sort(), [...SEATED_KINDS].sort(), 'only seated scans among the seats (no standing giant)');
+  // Every seated scan is a real seated person: drop 0 (pelvis on the pan, as the card crowd and the officials),
+  // height of a seated adult (~1.3 m from feet to head), never the old h 1.36 with drop 0.44 that sank it onto the step.
+  for (const k of SEATED_KINDS) {
+    assert.equal(STATIC[k].drop, 0, `${k} sits on the pan`);
+    assert.ok(STATIC[k].h >= 1.24 && STATIC[k].h <= 1.4, `${k} seated height ${STATIC[k].h}`);
   }
-  // Tiers: more scans on better quality, up to the whole mix.
-  assert.deepEqual([QUALITY.bassa.realCrowd, QUALITY.media.realCrowd, QUALITY.alta.realCrowd, QUALITY.ultra.realCrowd], [0, 48, 96, 128]);
+  // Tiers: more scans on better quality, up to the whole mix (bassa has none).
+  assert.deepEqual(
+    [QUALITY.bassa.realCrowd, QUALITY.media.realCrowd, QUALITY.alta.realCrowd, QUALITY.ultra.realCrowd],
+    [0, 12, 20, 29],
+  );
+  assert.equal(QUALITY.ultra.realCrowd, CROWD_PLAN.length);
 
   const slots: Slot[] = [];
   let x = 0;

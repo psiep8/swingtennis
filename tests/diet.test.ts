@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import * as THREE from 'three';
 import { bakedGeometry } from '../src/render/gltf.ts';
 import { QUALITY } from '../src/config.ts';
-import { CROWD_PLAN, SKINNED, STATIC } from '../src/render/stadium.ts';
+import { CROWD_PLAN, STATIC } from '../src/render/stadium.ts';
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
@@ -64,10 +64,9 @@ test('bakedGeometry: quantized interleaved attributes become float before a CPU 
   assert.ok(Math.abs(n.getZ(0) - 1) < 1e-6, 'normalized normal to 0..1');
 });
 
-test('crowd diet (Tappa 4): the 128 scanned spectators are real scans (no triangle cap since 28/12) and every kind has its GLB', () => {
+test('crowd diet: the scanned spectators are real scans (no triangle cap since 28/12) and every kind has its GLB', () => {
   const files: Record<string, string> = {};
   for (const [k, v] of Object.entries(STATIC)) files[k] = v.file;
-  for (const [k, v] of Object.entries(SKINNED)) files[k] = v.file;
   const tris: Record<string, number> = {};
   for (const [kind, file] of Object.entries(files)) {
     const p = join('public', file);
@@ -81,7 +80,8 @@ test('crowd diet (Tappa 4): the 128 scanned spectators are real scans (no triang
     for (const m of j.meshes) for (const pr of m.primitives) t += Math.floor((pr.indices !== undefined ? j.accessors[pr.indices]!.count : j.accessors[pr.attributes.POSITION]!.count) / 3);
     tris[kind] = t;
   }
-  assert.equal(CROWD_PLAN.length, 128, 'real scanned people in the crowd mix');
+  // 29/12: only the four seated scans sit on the seats (29 people at ultra); standing scans stay as atlas cards.
+  assert.equal(CROWD_PLAN.length, 29, 'seated scanned people in the crowd mix');
   assert.equal(QUALITY.bassa.realCrowd, 0);
   assert.equal(QUALITY.ultra.realCrowd, CROWD_PLAN.length, 'ultra shows the whole mix');
   let total = 0;
@@ -89,7 +89,6 @@ test('crowd diet (Tappa 4): the 128 scanned spectators are real scans (no triang
     assert.ok(kind in tris, `no file for ${kind}`);
     total += tris[kind]!;
   }
-  // Before Tappa 4: 51 scans (~163k triangles) + 249 low-poly code fans (~57k). Now 128 real scans only.
   // 28/12: no upper triangle cap any more (owner: no asset limits); the scans must stay real photo scans, not decimated copies.
-  assert.ok(total >= 150000, `sanity: the 128 scans weigh ${total} triangles`);
+  assert.ok(total >= 50000, `sanity: the 29 seated scans weigh ${total} triangles`);
 });

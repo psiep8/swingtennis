@@ -23,11 +23,15 @@ export const ATLAS = { file: 'models/crowd/atlas.webp', cols: 10, rows: 9, cells
  * -0.08..+1.22, so only 8 cm sink into the step; the old card was 1.36 m with 0.44 m below the step and 0.8 m wide,
  * so people hung past the seats and overlapped their neighbours, owner's review 29/12):
  * - seated cells (person 0.64 of the cell wide, full height): 0.46 m wide, head 1.19 m above the step, hips on the pan;
- * - bust cells (0.52 wide, top 0.72 of the cell): 0.37 m wide, head at the same height, torso ending at 0.28 m above the
- *   step, tucked inside the seat bucket;
+ * - bust cells (0.52 wide, top 0.72 of the cell): 0.37 m wide; the torso is cut at the hip, lifted by `bustLift` so
+ *   the cut edge sits at 0.38 m above the step (just below the seat pan 0.44 m and hidden behind the backrest of the
+ *   row ahead, whose top is 0.43 m above this step) and the head at 1.29 m, level with the seated people. Before the
+ *   lift the hip sat at 0.28 m and the torso looked like a person standing behind the seats (owner's review 29/12);
  * - standing-ovation cells (knee up): the card rises by `rise`, so the head lands 0.86 m above the seated head.
  */
 export const CARD = { w: 0.72, h: 1.30, drop: 0.08, rise: 0.86 };
+/** Bust cards only (atlas cells 20..69, scanned at the hip) are raised this much so they sit on the seat pan. */
+export const BUST_LIFT = 0.1;
 
 /** Standing scans in atlas order: first bust cell and number of angles of each (13 angles of seated scans come first). */
 const STAND_KINDS: readonly { start: number; n: number }[] = [
@@ -234,6 +238,12 @@ export function createCrowd(
           float crowdCol = mod( crowdCell, ${cols} );
           float crowdRow = floor( crowdCell / ${cols} );
           vMapUv = vec2( ( crowdCol + uv.x ) / ${cols}, ( ${lastRow} - crowdRow + uv.y ) / ${rows} );`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          // Bust cells (standing scans cut at the hip) sit on the seat pan; full seated cells already do.
+          if ( crowdCell >= 20.0 && crowdCell < 70.0 ) transformed.y += ${BUST_LIFT.toFixed(3)};`,
         );
     };
     mat.customProgramCacheKey = () => 'crowd-photo-atlas';

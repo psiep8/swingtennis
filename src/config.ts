@@ -407,9 +407,9 @@ export const RENDER = {
 // bloom + OutputPass; ultra = N8AO(high, full res) + TAA + bloom + OutputPass.
 export const QUALITY = {
   bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 4200, realCrowd: 0, tufts: false, clayMarks: true, ao: 'off', taa: false, bloom: false },
-  media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 7000, realCrowd: 48, tufts: true, clayMarks: true, ao: 'low', taa: false, bloom: false },
-  alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 8200, realCrowd: 96, tufts: true, clayMarks: true, ao: 'medium', taa: true, bloom: true },
-  ultra: { resHeight: 2160, shadowMap: 4096, crowd: 'real', crowdCount: 9600, realCrowd: 128, tufts: true, clayMarks: true, ao: 'high', taa: true, bloom: true },
+  media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 7000, realCrowd: 12, tufts: true, clayMarks: true, ao: 'low', taa: false, bloom: false },
+  alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 8200, realCrowd: 20, tufts: true, clayMarks: true, ao: 'medium', taa: true, bloom: true },
+  ultra: { resHeight: 2160, shadowMap: 4096, crowd: 'real', crowdCount: 9600, realCrowd: 29, tufts: true, clayMarks: true, ao: 'high', taa: true, bloom: true },
 } as const;
 
 // Clay court wear (nature.ts clayPatches, main.ts pointsPlayed): at the first point of a set the swept court is
