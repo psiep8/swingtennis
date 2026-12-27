@@ -7,6 +7,7 @@ import { INNERS } from '../src/render/bowlPlan.ts';
 import { CLUB_BOWL, buildClubBowl, clubSize } from '../src/render/clubBowl.ts';
 import { PLANTS } from '../src/render/mediterranean.ts';
 import { clayTapeLines } from '../src/render/clayLines.ts';
+import { clayPattern } from '../src/render/nature.ts';
 
 test('terra, green club bowl: spectator seats on the steps of all four sides, none on the court or outside the walls', () => {
   const c = VENUES.clay;
@@ -91,7 +92,7 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   assert.ok(nature.includes('t.repeat.set(1, 1)'), 'the clay photo repeats once per tile, not 16 times');
   assert.ok(nature.includes('const TILE = 2.6;'), 'clay tile 2.6 m');
   assert.ok(
-    nature.includes('clayPatches(swept, 0.85, 1), clayPatches(surround, 0.85, 0)') && nature.includes('`clay-patches-${rake.toFixed(2)}`'),
+    nature.includes('clayPatches(swept, 0.85, 1, pat), clayPatches(surround, 0.85, 0, pat)') && nature.includes('`clay-patches-${rake.toFixed(2)}`'),
     'wide soft dry/damp patches (no tile repeat, no flat colour), with the drag-mat lanes on the swept court only (29/12: no outer clay plane)',
   );
   // 26/12: the court starts freshly dragged and gains the worn look as the match goes on (CLAY_WEAR, points played).
@@ -101,12 +102,19 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
     nature.includes('1.0 + clayFresh * (0.020') && nature.includes('lanesBroad') && nature.includes('lanesMid') && nature.includes('lanesFine') && nature.includes('0.075 * lanesBroad * (1.0 - smoothstep(16.0, 58.0, dist))') && nature.includes('0.042 * lanesMid * (1.0 - smoothstep(10.0, 32.0, dist))') && nature.includes('0.026 * lanesFine * (1.0 - smoothstep(6.0, 15.0, dist))'),
     'fresh swept court: mat lanes (0.45 / 0.15 / 0.06 m) strong enough to read from the TV Alta distance, fading with distance',
   );
-  // 26/12 sera: the same clods repeated every 2.6 m on a straight grid — the albedo now blends the photo twice
-  // (plain tile + a copy rotated 62° and enlarged 1.33x), so the two lattices never line up.
+  // 26/12 sera: the same clods repeated every 2.6 m on a straight grid. Tappa 10 (owner: the little clods sit on a
+  // perpendicular lattice and every set shows the same stains): the albedo blends the photo three times, with angles,
+  // sizes and offsets drawn again at every new set (uniforms uClayB / uClayC / uClayBig), and the wide dry/damp
+  // patches are read with a rotated sample of their own.
   assert.ok(
-    nature.includes('const CLAY_LAYERS = { c: 0.4695, s: 0.8829, scale: 1.33, ox: 0.37, oy: 0.71, mix: 0.5 };') && nature.includes('vec2 clayUvB = mat2(${CLAY_LAYERS.c.toFixed(4)}, ${CLAY_LAYERS.s.toFixed(4)}, ${(-CLAY_LAYERS.s).toFixed(4)}, ${CLAY_LAYERS.c.toFixed(4)}) * vMapUv * ${CLAY_LAYERS.scale.toFixed(2)}') && nature.includes('diffuseColor *= mix(clayA, clayB, ${CLAY_LAYERS.mix.toFixed(2)});'),
-    'clay texture less regular: two rotated, differently scaled copies of the photo blended in the albedo',
+    nature.includes('const CLAY_LAYERS = { mix: 0.5, mixC: 0.3 };') && nature.includes('vec2 clayUvB = mat2(uClayB.x, uClayB.y, -uClayB.y, uClayB.x) * vMapUv * uClayB.z + uClayOffB;') && nature.includes('vec2 clayUvC = mat2(uClayC.x, uClayC.y, -uClayC.y, uClayC.x) * vMapUv * uClayC.z + uClayOffC;') && nature.includes('diffuseColor *= mix(mix(clayA, clayB, ${CLAY_LAYERS.mix.toFixed(2)}), clayC, ${CLAY_LAYERS.mixC.toFixed(2)});'),
+    'clay texture less regular: three rotated, differently scaled copies of the photo blended in the albedo (Tappa 10)',
   );
+  assert.ok(
+    nature.includes('(mat2(uClayBig.x, uClayBig.y, -uClayBig.y, uClayBig.x) * vMapUv) * uClayBig.z + uClayBigOff') && nature.includes('export function clayPattern(seed: number): ClayPattern {') && nature.includes('uClayBig: v4(r() * 360 * DEG, 0.19 + r() * 0.11),'),
+    'wide dry/damp patches read with a rotated, rescaled sample drawn per set',
+  );
+  assert.ok(nature.includes('uClayPatch: v4(r() * 360 * DEG, 0.6 + r() * 0.45), // 2.5-4 m dry/damp patches, different at every set') && nature.includes('+ 0.6 * (patchLum / uClayMean - 1.0), -0.72, 0.72)'), 'worn court: a second, smaller rotated sample adds dry/damp dirt patches, all drawn again per set');
   // 26/12 review (owner: at the start the court must look much more even, no dark blotches): the freshly dragged swept
   // court flattens the photo's own contrast, relief, occlusion and roughness; everything returns as the wear grows.
   assert.ok(
@@ -203,4 +211,39 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   assert.ok(mainTs.includes("const setsToWin = query.get('set') === '1' ? 1 : 2;") && mainTs.includes('newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer)'), 'best of three sets by default, ?set=1 for a single set');
   // The oval mark uses the ball direction, live and in the replay (hard/indoor colour of the mark unchanged).
   assert.ok(mainTs.includes('Math.atan2(-bv.z, bv.x) : 0)') && mainTs.includes('Math.atan2(-rvz, rvx) : 0)'), 'bounce rotation from the ball velocity in play and in the replay');
+});
+
+
+test('terra Tappa 10: il primo punto parte davvero spianato e ogni set ha macchie di terra diverse', () => {
+  const nature = readFileSync('src/render/nature.ts', 'utf8');
+  const mainTs = readFileSync('src/main.ts', 'utf8');
+  // Root cause of the owner's report (first point stained, second point suddenly clean): with ?avvio=1 the setup menu
+  // never calls resetMatch, so applySurfaceWear() never ran before the first point and the clay kept the full-strength
+  // photo relief and occlusion until the first point event set wear 1/24.
+  const menu = mainTs.indexOf("if (query.get('avvio') !== '1') menuView.openSetup(startChoices);");
+  assert.ok(menu > 0, 'startup menu line found');
+  const firstWear = mainTs.indexOf('applySurfaceWear();', menu);
+  assert.ok(firstWear > menu && firstWear - menu < 600 && mainTs.slice(firstWear - 420, firstWear).includes('also the first match'), 'the first match (no menu) is initialised fresh before the game loop');
+  assert.ok(mainTs.indexOf('function applySurfaceWear') < menu, 'the helper is defined before the startup call');
+  // Pattern seed: a new random blend for every new match and every new set (clay re-dragged, grass keeps its wear).
+  assert.ok(nature.includes('setPattern(seed: number): void;') && nature.includes('setPattern(seed: number) {\n      applyClayPattern(pat, seed);\n    },') && nature.includes('setPattern(seed: number) {\n      applyGrassPattern(pat, seed);\n      setMeadow(meadow, seed + 11, MEADOW_SCALE);\n    },'), 'both grounds expose setPattern');
+  assert.ok(mainTs.includes('let patternSeed = 20251229;') && mainTs.includes('patternSeed = (Math.imul(patternSeed, 1664525) + 1013904223) >>> 0;'), 'seeded LCG for the per-set patterns (no Math.random)');
+  assert.ok((mainTs.match(/natureView\.setPattern\(nextPatternSeed\(\)\)/g) ?? []).length >= 3, 'setPattern called on new match, new clay set and new grass set');
+  assert.ok(mainTs.includes("if (e.type === 'set' && surface === 'clay' && match.score.winner === null) {\n        pointsPlayed = 0;\n        natureView.setPattern(nextPatternSeed()); // Tappa 10: new set, new random dirt marks on the re-dragged clay"), 'clay: new set re-drags the court and draws new dirt marks');
+  assert.ok(mainTs.includes("if (e.type === 'set' && surface === 'grass' && match.score.winner === null) natureView.setPattern(nextPatternSeed());"), 'grass: the lawn blend changes with every new set too');
+  // Unit check of the pattern builder: two seeds give different blends, the same seed is reproducible.
+  const a = clayPattern(11);
+  const b = clayPattern(12);
+  const a2 = clayPattern(11);
+  assert.deepEqual(a.uClayB.value.toArray(), a2.uClayB.value.toArray(), 'same seed, same blend');
+  const differs = a.uClayB.value.x !== b.uClayB.value.x && a.uClayC.value.x !== b.uClayC.value.x && a.uClayBig.value.x !== b.uClayBig.value.x;
+  assert.ok(differs, 'different seeds, different rotations of all three clay layers');
+  for (const p of [a, b]) {
+    assert.ok(p.uClayB.value.z >= 1.22 && p.uClayB.value.z <= 1.48, 'second layer scale');
+    assert.ok(p.uClayC.value.z >= 0.6 && p.uClayC.value.z <= 0.88, 'third layer scale');
+    assert.ok(p.uClayBig.value.z >= 0.19 && p.uClayBig.value.z <= 0.3, 'wide patch scale');
+    assert.ok(p.uClayPatch.value.z >= 0.6 && p.uClayPatch.value.z <= 1.05, 'dirt patch scale');
+    for (const v of [p.uClayB.value, p.uClayC.value, p.uClayBig.value]) assert.ok(Math.abs(Math.hypot(v.x, v.y) - 1) < 1e-9, 'rotation is a unit cos/sin pair');
+    for (const o of [p.uClayOffB.value, p.uClayOffC.value, p.uClayBigOff.value]) assert.ok(o.x >= 0 && o.x < 1 && o.y >= 0 && o.y < 1, 'offsets in 0..1');
+  }
 });

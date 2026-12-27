@@ -1,20 +1,28 @@
 // Windscreen tarpaulins (teloni) round the open-air courts (A6, Tappa 2): a 1.15 m fabric screen on thin steel
 // posts, COURT.tarpGap inside the front wall of the stands, following the bowl plan (oval, octagon, rectangle).
-// The fabric is a physical material with cloth sheen; folds and creases are real geometry (sag between the posts,
-// gathered cloth near the ground, soft vertical waves) plus a generated wrinkle normal map. The posts and the top
-// rail are brushed steel with anisotropy. No tarpaulins in the indoor hall.
+// Tappa 10 (owner: the old tarps read as blurry green stripes up close): the cloth is now a real photographed
+// canvas weave — ambientCG Fabric030, CC0 (colour 1024 px, normal and roughness 512 px, WebP) — tinted to each
+// venue's colour and lit with a physical cloth sheen. Folds, drapes, the sag between the posts, the pinches where
+// the zip ties hold the cloth and the gathered hem are real geometry on a dense mesh; no procedural stripe normal.
+// The posts and the top rail are brushed steel with anisotropy. No tarpaulins in the indoor hall.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COURT } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { loop, type E } from './bowlPlan.ts';
 import { venueFor } from './venues/index.ts';
+import { loadPbrKinds, PBR_TILES, TARP_KINDS } from './pbr.ts';
 
 const TARP_HEIGHT = 1.15; // m
 const POST_EVERY = 3.2; // m between two posts along the perimeter
-const COL_STEP = 0.34; // m between two cloth columns
-const ROWS = 8; // cloth rows from the ground to the top rail
-const SAG = 0.035; // m the top edge sags between two posts
+const COL_STEP = 0.14; // m between two cloth columns (dense: the folds are real geometry)
+const ROWS = 16; // cloth rows from the ground to the top rail
+const SAG = 0.042; // m the top edge sags between two posts
+const TILE = PBR_TILES.tarp; // metres covered by one tile of the fabric photo (weave grain)
+// Linear mean of the fabric photo colour (printed by the conversion script): the tint multiplies the photo by
+// venue colour / mean, so the cloth keeps the venue colour with the weave variation of the photo on top.
+const FABRIC_MEAN = 0.1117;
+const FABRIC_GAIN = 1.22;
 
 type TarpLook = { cloth: number; sheen: number; post: number };
 /** Cloth, sheen and post colours per outdoor venue (deep, slightly desaturated greens and navy). */
@@ -39,49 +47,24 @@ export function tarpLine(surface: SurfaceName): { x: number; z: number } {
   return { x: round(x), z: round(z) };
 }
 
-/** Tileable wrinkle normal map: vertical folds of cloth (linear data, no sRGB). */
-function wrinkleNormal(): THREE.DataTexture {
-  const S = 128;
-  const h = new Float32Array(S * S);
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const u = x / S;
-      const v = y / S;
-      h[y * S + x] =
-        0.55 * Math.sin(2 * Math.PI * (u * 3 + 0.08 * Math.sin(2 * Math.PI * v))) +
-        0.3 * Math.sin(2 * Math.PI * (u * 7 + 0.37 + 0.1 * Math.sin(2 * Math.PI * 2 * v))) +
-        0.15 * Math.sin(2 * Math.PI * (u * 13 + v * 3));
-    }
-  }
-  const at = (x: number, y: number): number => h[((y + S) % S) * S + ((x + S) % S)]!;
-  const data = new Uint8Array(S * S * 4);
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const dx = (at(x + 1, y) - at(x - 1, y)) * 5;
-      const dy = (at(x, y + 1) - at(x, y - 1)) * 5;
-      const len = Math.hypot(dx, dy, 1);
-      const o = (y * S + x) * 4;
-      data[o] = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
-      data[o + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255);
-      data[o + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
-      data[o + 3] = 255;
-    }
-  }
-  const t = new THREE.DataTexture(data, S, S);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  t.needsUpdate = true;
-  return t;
+/**
+ * Displacement of the cloth along the outward normal at (s metres along, v 0..1 up): hanging drapes (about 1.3–2.6 m
+ * waves), medium ripples and the gathered hem near the ground. `postDist` is the distance in metres from the nearest
+ * post: the zip ties hold the cloth nearly flat there and leave a fan of short creases; midway between two posts the
+ * cloth billows freely (`tie` 1).
+ */
+function clothOffset(s: number, v: number, seed: number, postDist: number): number {
+  const tie = Math.min(1, postDist * 1.25);
+  const drape = 0.042 * Math.sin(s * 2.4 + seed) + 0.026 * Math.sin(s * 0.9 + 1.3 + seed * 0.7);
+  const mid = 0.018 * Math.sin(s * 5.6 + seed * 1.9) + 0.011 * Math.sin(s * 9.1 + v * 2.4 + seed);
+  const gather = 0.016 * Math.sin(s * 15.0 + 1.7 * Math.sin(s * 1.3 + seed)) * (1 - v) * (1 - v);
+  const crease = 0.03 * Math.exp(-(postDist * postDist) / 0.05) * Math.sin(v * 24.0 + seed + s * 2.6) * (0.4 + 0.6 * v);
+  // folded hems: a raised strip along the top rail (v > 0.9375) and the grounded bottom hem (v < 0.0625)
+  const hem = (v > 0.9375 ? 0.016 : 0) + (v < 0.0625 ? 0.012 : 0);
+  return hem + crease + (0.35 + 0.65 * tie) * (drape * (1 - 0.45 * v) + mid * (1 - 0.3 * v) + gather);
 }
 
-/** Displacement of the cloth along the outward normal at (s metres along, v 0..1 up): folds, gathers, sag. */
-function clothOffset(s: number, v: number, phase: number): number {
-  const wave = 0.045 * Math.sin(s * 2.1 + phase) + 0.024 * Math.sin(s * 5.3 + phase * 1.7);
-  const gather = 0.018 * Math.sin(s * 12.7 + phase * 0.6);
-  return (wave + gather) * (1 - 0.55 * v);
-}
-
-function buildCloth(sides: E[], height: number): { geo: THREE.BufferGeometry; tex: THREE.DataTexture } {
+function buildCloth(sides: E[], height: number): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
@@ -96,11 +79,12 @@ function buildCloth(sides: E[], height: number): { geo: THREE.BufferGeometry; te
       const s = across + e.len * t;
       const frac = (e.len * t) / POST_EVERY;
       const sag = SAG * Math.sin(Math.PI * (frac - Math.floor(frac))) ** 2; // top edge dips between posts
+      const postDist = Math.abs(frac - Math.round(frac)) * POST_EVERY; // metres from the nearest post
       for (let r = 0; r <= ROWS; r++) {
         const v = r / ROWS;
-        const w = clothOffset(s, v, across * 0.07);
+        const w = clothOffset(s, v, across * 0.07, postDist);
         pos.push(x + e.nx * w, 0.01 + (height - sag) * v, z + e.nz * w);
-        uv.push(s / 1.5, (v * height) / 1.15);
+        uv.push(s / TILE, (v * height) / TILE);
       }
     }
     for (let c = 0; c < n; c++) {
@@ -117,11 +101,12 @@ function buildCloth(sides: E[], height: number): { geo: THREE.BufferGeometry; te
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  return { geo, tex: wrinkleNormal() };
+  return geo;
 }
 
-/** Posts every POST_EVERY metres round the loop and a thin top rail along every edge. */
-function buildFrame(sides: E[], height: number): THREE.BufferGeometry {
+type PostSpot = { x: number; z: number; nx: number; nz: number };
+/** Posts every POST_EVERY metres round the loop and a thin top rail along every edge; collects the post spots. */
+function buildFrame(sides: E[], height: number, posts: PostSpot[]): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   let sincePost = 99;
   for (const e of sides) {
@@ -136,8 +121,11 @@ function buildFrame(sides: E[], height: number): THREE.BufferGeometry {
       if (i === 0 && sincePost < POST_EVERY * 0.6) continue; // corner shared with the previous edge
       const t = i / n;
       const post = new THREE.CylinderGeometry(0.021, 0.024, height + 0.07, 6);
-      post.translate(e.ax + (e.bx - e.ax) * t + e.nx * 0.045, (height + 0.07) / 2, e.az + (e.bz - e.az) * t + e.nz * 0.045);
+      const px = e.ax + (e.bx - e.ax) * t + e.nx * 0.045;
+      const pz = e.az + (e.bz - e.az) * t + e.nz * 0.045;
+      post.translate(px, (height + 0.07) / 2, pz);
       parts.push(post);
+      posts.push({ x: px, z: pz, nx: e.nx, nz: e.nz });
       sincePost = 0;
     }
     sincePost += e.len;
@@ -147,23 +135,49 @@ function buildFrame(sides: E[], height: number): THREE.BufferGeometry {
   return merged;
 }
 
+/** Black zip ties holding the cloth to every post at two heights, each with its little tie head. */
+function buildTies(posts: PostSpot[], height: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const p of posts) {
+    for (const y of [height - 0.06, 0.3]) {
+      const ring = new THREE.CylinderGeometry(0.03, 0.03, 0.03, 7);
+      ring.translate(p.x, y, p.z);
+      parts.push(ring);
+      const head = new THREE.BoxGeometry(0.034, 0.012, 0.018);
+      head.rotateY(Math.atan2(p.nx, p.nz));
+      head.translate(p.x + p.nx * 0.045, y, p.z + p.nz * 0.045);
+      parts.push(head);
+    }
+  }
+  const merged = mergeGeometries(parts)!;
+  for (const q of parts) q.dispose();
+  return merged;
+}
+
 /** Add the tarpaulins of an outdoor venue to `court`. Indoors there are none. */
-export function addTarps(court: THREE.Group, surface: SurfaceName): void {
+export async function addTarps(court: THREE.Group, surface: SurfaceName, base: string): Promise<void> {
   const look = TARPS[surface];
   if (!look) return;
+  const set = (await loadPbrKinds(base, TARP_KINDS)).tarp;
   const sides = loop(venueFor(surface).plan, -COURT.tarpGap);
-  const { geo, tex } = buildCloth(sides, TARP_HEIGHT);
+  const geo = buildCloth(sides, TARP_HEIGHT);
+  // Physical cloth: the photo weave (tinted to the venue colour) with sheen for the grazing rim of woven fabric.
+  // Without the photos (offline) the cloth falls back to the flat venue colour, still with the real folded geometry.
+  const tint = new THREE.Color(look.cloth);
+  const k = FABRIC_GAIN / FABRIC_MEAN;
   const cloth = new THREE.MeshPhysicalMaterial({
-    color: look.cloth,
-    roughness: 0.86,
+    color: set ? new THREE.Color(tint.r * k, tint.g * k, tint.b * k) : look.cloth,
+    map: set?.map ?? null,
+    normalMap: set?.normalMap ?? null,
+    roughnessMap: set?.roughnessMap ?? null,
+    roughness: set ? 1 : 0.86,
     metalness: 0,
     sheen: 1, // cloth sheen: the grazing rim that makes the fabric read as woven, not plastic
-    sheenRoughness: 0.55,
+    sheenRoughness: 0.5,
     sheenColor: new THREE.Color(look.sheen),
-    normalMap: tex,
-    normalScale: new THREE.Vector2(0.55, 0.55),
     side: THREE.DoubleSide,
   });
+  if (set) cloth.normalScale.set(1.4, 1.4);
   const frameMat = new THREE.MeshPhysicalMaterial({ color: look.post, roughness: 0.34, metalness: 0.85, anisotropy: 0.5 });
   const group = new THREE.Group();
   group.name = 'tarps';
@@ -172,10 +186,16 @@ export function addTarps(court: THREE.Group, surface: SurfaceName): void {
   clothMesh.castShadow = false;
   clothMesh.receiveShadow = true;
   group.add(clothMesh);
-  const frame = new THREE.Mesh(buildFrame(sides, TARP_HEIGHT), frameMat);
+  const posts: PostSpot[] = [];
+  const frame = new THREE.Mesh(buildFrame(sides, TARP_HEIGHT, posts), frameMat);
   frame.name = 'tarp-frame';
   frame.castShadow = false;
   frame.receiveShadow = true;
   group.add(frame);
+  const ties = new THREE.Mesh(buildTies(posts, TARP_HEIGHT), new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.55, metalness: 0.1 }));
+  ties.name = 'tarp-ties';
+  ties.castShadow = false;
+  ties.receiveShadow = true;
+  group.add(ties);
   court.add(group);
 }

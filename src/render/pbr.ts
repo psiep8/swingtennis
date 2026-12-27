@@ -6,17 +6,19 @@
 import * as THREE from 'three';
 import type { SurfaceName } from '../sim/ball.ts';
 
-export type PbrKind = 'concrete' | 'brick' | 'metal' | 'plaster' | 'slate' | 'stone' | 'planks';
+export type PbrKind = 'concrete' | 'brick' | 'metal' | 'plaster' | 'slate' | 'stone' | 'planks' | 'tarp';
 export type PbrSet = { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture };
 export type PbrLibrary = Partial<Record<PbrKind, PbrSet>>;
 
 /** Metres covered by one photo tile: brick ~5 bricks across, corrugated iron ~20 ridges. */
-export const PBR_TILES: Record<PbrKind, number> = { concrete: 2.4, brick: 1.1, metal: 1.6, plaster: 2.6, slate: 2.0, stone: 1.8, planks: 1.2 };
+export const PBR_TILES: Record<PbrKind, number> = { concrete: 2.4, brick: 1.1, metal: 1.6, plaster: 2.6, slate: 2.0, stone: 1.8, planks: 1.2, tarp: 0.2 };
 export const PBR_MAPS = ['color', 'normal', 'rough'] as const;
 /** Shell kinds of the stands: loaded for every venue by loadPbr. */
 export const PBR_KINDS: PbrKind[] = ['concrete', 'brick', 'metal'];
 /** Club del giardino (Tappa 9): stucco walls, slate roof, stone plinth, painted woodwork. Loaded only where the club house stands. */
 export const CLUB_KINDS: PbrKind[] = ['plaster', 'slate', 'stone', 'planks'];
+/** Windscreen tarpaulins (Tappa 10): woven canvas photo (ambientCG Fabric030), loaded only by tarps.ts. */
+export const TARP_KINDS: PbrKind[] = ['tarp'];
 /** File of one map in public/textures/ (1K WebP). */
 export const pbrFile = (kind: PbrKind, map: (typeof PBR_MAPS)[number]): string => `${kind}-${map}.webp`;
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { dirFromAzEl, SKIES, skyFor, toneMappingFor, veiledSky, veilAt, type ToneName } from '../src/render/sky.ts';
-import { boxUV, CLUB_KINDS, pbrFile, pbrMaterial, PBR_KINDS, PBR_MAPS, PBR_TILES, type PbrLibrary } from '../src/render/pbr.ts';
+import { boxUV, CLUB_KINDS, pbrFile, pbrMaterial, PBR_KINDS, PBR_MAPS, PBR_TILES, TARP_KINDS, type PbrLibrary } from '../src/render/pbr.ts';
 
 const SURFACES = ['hard', 'clay', 'grass', 'indoor'] as const;
 
@@ -201,4 +201,22 @@ test('Club del giardino materials (Tappa 9): stucco, slate, stone and planks map
     }
   }
   assert.ok(total <= 1.5 * 1024 * 1024, `club textures weigh ${(total / 1024).toFixed(0)} KB (budget 1.5 MB)`);
+});
+
+
+test('teloni (Tappa 10): tela fotografata ambientCG Fabric030, tre mappe WebP leggere e caricate solo dai teloni', () => {
+  assert.deepEqual([...TARP_KINDS], ['tarp']);
+  assert.ok(PBR_TILES.tarp >= 0.15 && PBR_TILES.tarp <= 0.3, 'weave tile size in metres (fine canvas weave)');
+  let total = 0;
+  for (const map of PBR_MAPS) {
+    const path = `public/textures/${pbrFile('tarp', map)}`;
+    assert.ok(existsSync(path), `${path} exists`);
+    const file = readFileSync(path);
+    total += file.length;
+    assert.ok(file.length > 5000 && file.length <= 400 * 1024, `${path}: ${Math.round(file.length / 1024)} KB`);
+    const head = file.subarray(0, 12).toString('latin1');
+    assert.ok(head.startsWith('RIFF') && head.includes('WEBP'), `${path}: WebP file`);
+  }
+  assert.ok(total <= 700 * 1024, `tarp textures weigh ${(total / 1024).toFixed(0)} KB (budget 700 KB)`);
+  assert.ok(!PBR_KINDS.includes('tarp') && !CLUB_KINDS.includes('tarp'), 'not loaded by the shells or the club house: only by tarps.ts');
 });

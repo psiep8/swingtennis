@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
 import { spaceOf } from '../src/config.ts';
 import { AI_X } from '../src/sim/ai.ts';
 import { VENUES, venueFor } from '../src/render/venues/index.ts';
@@ -189,6 +190,22 @@ test('A6 tarpaulins: cloth with sheen and wrinkles on the open-air courts, none 
   for (const s of ['hard', 'clay', 'grass'] as const) {
     assert.ok(tarpLine(s).x < innerOf(venueFor(s).plan).x && tarpLine(s).z < innerOf(venueFor(s).plan).z, `${s}: tarpaulin inside the front wall`);
   }
+});
+
+test('A6 teloni (Tappa 10): tela fotografata con pieghe in geometria, niente strisce procedurali, mai indoor', () => {
+  const tarps = readFileSync('src/render/tarps.ts', 'utf8');
+  const courtside = readFileSync('src/render/courtside.ts', 'utf8');
+  assert.ok(tarps.includes('loadPbrKinds(base, TARP_KINDS)') && tarps.includes('PBR_TILES.tarp'), 'woven fabric photo set from pbr.ts (ambientCG Fabric030)');
+  assert.ok(tarps.includes('map: set?.map ?? null') && tarps.includes('normalMap: set?.normalMap ?? null') && tarps.includes('roughnessMap: set?.roughnessMap ?? null'), 'cloth uses the colour, normal and roughness of the fabric photo');
+  assert.ok(tarps.includes('const FABRIC_MEAN = 0.1117;') && tarps.includes('const k = FABRIC_GAIN / FABRIC_MEAN;'), 'tint = venue colour / photo mean, so each venue keeps its colour');
+  assert.ok(!tarps.includes('wrinkleNormal') && !tarps.includes('DataTexture'), 'old procedural stripe normal map removed');
+  assert.ok(tarps.includes('const COL_STEP = 0.14;') && tarps.includes('const ROWS = 16;'), 'dense cloth mesh: folds are real geometry');
+  assert.ok(tarps.includes('function clothOffset') && tarps.includes('const tie = Math.min(1, postDist * 1.25);') && tarps.includes('const crease = 0.03 * Math.exp(-(postDist * postDist) / 0.05)') && tarps.includes('(0.35 + 0.65 * tie)'), 'drapes, gathered hem and fans of creases where the zip ties hold the cloth at the posts');
+  assert.ok(tarps.includes('const hem = (v > 0.9375 ? 0.016 : 0) + (v < 0.0625 ? 0.012 : 0);'), 'folded top and bottom hems in the cloth geometry');
+  assert.ok(tarps.includes('function buildTies') && tarps.includes("ties.name = 'tarp-ties'"), 'black zip ties with their heads on every post');
+  assert.ok(tarps.includes('sheen: 1') && tarps.includes('sheenColor: new THREE.Color(look.sheen)'), 'cloth sheen kept');
+  assert.ok(tarps.includes('export async function addTarps') && courtside.includes('await addTarps(court, surface, base)'), 'awaited with the base path');
+  assert.equal(TARPS.indoor, undefined, 'still no tarpaulins in the indoor hall');
 });
 
 test('chairFor: each venue picks its own umpire chair and tint; ?sedia= forces a model', () => {

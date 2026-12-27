@@ -16,12 +16,15 @@ test('erba: manto florido all\'avvio, consumato ai fondocampi più lentamente de
   // 29/12 (Tappa 8): the outer lawn keeps the field's richer green (was pale 0.2, 0.46, 0.26) and gets big meadow patches
   // read from the lawn photo every 25 m, so the far plain reads as photographed grass, not a flat green sheet.
   assert.ok(nature.includes('field.color.setRGB(0.17, 0.6, 0.23);') && nature.includes('outer.color.setRGB(0.2, 0.5, 0.24);'), 'court green kept, outer lawn a little less dark');
-  assert.ok(nature.includes('meadowPatches(outer, TILE * 1.4 / 25);') && nature.includes('lawn-meadow'), 'outer meadow modulated by big patches of the lawn photo');
-  assert.ok(nature.includes('const GRASS_LAYERS = { c: 0.5299, s: 0.8480, scale: 1.27, ox: 0.19, oy: 0.43, mix: 0.45 };') && nature.includes('diffuseColor *= mix(lawnA, lawnB, ${GRASS_LAYERS.mix.toFixed(2)});'), 'the same photo blended twice so the 2 m tile repeat breaks up');
+  assert.ok(nature.includes('meadowPatches(outer, meadow);') && nature.includes('lawn-meadow') && nature.includes('const MEADOW_SCALE = TILE * 1.4 / 25;'), 'outer meadow modulated by big rotated patches of the lawn photo');
+  // Tappa 10: the lawn photo is blended three times, with angles, sizes, offsets, meadow patches and wear noise
+  // phase drawn again at every new set (setPattern).
+  assert.ok(nature.includes('const GRASS_LAYERS = { mix: 0.45, mixC: 0.3 };') && nature.includes('vec2 lawnUvB = mat2(uLawnB.x, uLawnB.y, -uLawnB.y, uLawnB.x) * vMapUv * uLawnB.z + uLawnOffB;') && nature.includes('vec2 lawnUvC = mat2(uLawnC.x, uLawnC.y, -uLawnC.y, uLawnC.x) * vMapUv * uLawnC.z + uLawnOffC;') && nature.includes('diffuseColor *= mix(mix(lawnA, lawnB, ${GRASS_LAYERS.mix.toFixed(2)}), lawnC, ${GRASS_LAYERS.mixC.toFixed(2)});'), 'the same photo blended three times so the 2 m tile repeat breaks up, with per-set random angles and offsets');
+  assert.ok(nature.includes('uniform vec4 uMeadowRot;\\nuniform float uMeadowScale;\\nuniform vec2 uMeadowOff;') && nature.includes('uMeadowRot.x, uMeadowRot.y, -uMeadowRot.y, uMeadowRot.x) * vMapUv) * uMeadowScale + uMeadowOff') && nature.includes('setMeadow(meadow, seed + 11, MEADOW_SCALE);') && nature.includes('export function grassPattern(seed: number): GrassPattern {'), 'meadow patches and grass blend re-drawn per set');
   // Wear shader on the swept lawn plane: lush rich green at wear 0; gentle wear at the baseline ends (paler yellow-green
   // blades, only a touch of earth in the strongest spots — owner's review 27/12: never heavy bare-soil patches).
   assert.ok(nature.includes('const GRASS_LOOK = { dryR: 1.3, dryG: 1.1, dryB: 0.6, dryAdd: [0.045, 0.045, 0.015], soil: [0.22, 0.18, 0.11], earth: 0.22, rich: [0.94, 1.06, 0.94] };'), 'gentle grass wear look constants');
-  assert.ok(nature.includes('const grassWear = { value: 0 }; // surface wear 0..1: drives the lawn colour and the tufts (setWear)') && nature.includes('grassPatches(field, TILE, grassWear);'), 'wear shader on the swept lawn plane');
+  assert.ok(nature.includes('const grassWear = { value: 0 }; // surface wear 0..1: drives the lawn colour and the tufts (setWear)') && nature.includes('grassPatches(field, TILE, grassWear, pat);'), 'wear shader on the swept lawn plane');
   assert.ok(
     nature.includes('float dx = p.x - sign(p.x) * ${HALF_L.toFixed(3)};') && nature.includes('float along = dx > 0.0 ? exp(-dx * dx / 4.2) : exp(-dx * dx / 3.2);') && nature.includes('float across = exp(-lz * lz / 6.5) + 0.15 * exp(-(lz - 2.8) * (lz - 2.8) / 1.6);') && nature.includes('float base = along * across;') && nature.includes('return clamp(uGrassWear * (base * 1.25 + mid + net) * gn, 0.0, 1.0);'),
     'wear mask concentrated around both baseline ends (with a little at the centre and the net), softer than before',
@@ -33,6 +36,8 @@ test('erba: manto florido all\'avvio, consumato ai fondocampi più lentamente de
   // Tufts: the blades shrink and thin out where the grass is worn (same mask, vertex shader).
   assert.ok(nature.includes("mat.customProgramCacheKey = () => 'grass-tufts-wear';") && nature.includes('transformed.y *= 1.0 - 0.85 * gw;') && nature.includes('transformed.x *= 1.0 - 0.35 * gw;'), 'grass tufts shrink at the worn baselines');
   assert.ok(nature.includes('vec3 gp = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;') && nature.includes('float gw = grassWearAt(vec2(gp.x, gp.z));'), 'tuft wear from the instance position on the court');
+  assert.ok(nature.includes('uniform float uGrassSeed;') && nature.includes('shader.uniforms.uGrassSeed = pat.uGrassSeed; // same wear-noise phase as the lawn plane') && nature.includes('+ 0.7 + uGrassSeed)') && nature.includes('+ 1.3 + uGrassSeed)'), 'wear noise phase shared by lawn plane and tufts, drawn per set');
+  assert.ok(nature.includes('uLawnPatch: v4(r() * 360 * DEG, 0.6 + r() * 0.45), // 2.5-4 m dry/damp patches of the worn lawn, drawn per set') && nature.includes('diffuseColor.rgb *= 1.0 + 0.35 * uGrassWear * clamp(lawnMidLum / max(lawnBaseLum, 0.01) - 1.0, -0.5, 0.5);'), 'worn lawn gets mild dry/damp patches from a fourth sample rotated per set');
   assert.ok(!nature.includes('const wornAt = (x: number, z: number): boolean => {'), 'no static bare zones in the tuft placement any more: the start is lush');
   assert.ok(nature.includes("mat.customProgramCacheKey = () => 'grass-patches';"), 'single wear shader cache key');
   // Markings overlay: clearer mowing stripes (photo 06), no painted worn patches (the wear is live now).

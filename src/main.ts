@@ -429,6 +429,12 @@ function applySurfaceWear(): void {
   natureView.setWear(w);
   fx.setWear(w);
 }
+// Tappa 10: a new seed for the random blend of the ground photos at every new match and every new set.
+let patternSeed = 20251229;
+function nextPatternSeed(): number {
+  patternSeed = (Math.imul(patternSeed, 1664525) + 1013904223) >>> 0;
+  return patternSeed;
+}
 const slideFxX = [0, 0];
 const slideFxZ = [0, 0];
 const footX = [0, 0]; // last footfall stamped on the floor state map (Tappa 2)
@@ -475,6 +481,7 @@ function resetMatch(c: MenuChoices): void {
   Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer));
   fxBounceId = match.bounceId;
   pointsPlayed = 0;
+  natureView.setPattern(nextPatternSeed()); // Tappa 10: new match, new random blend of the ground photos
   applySurfaceWear(); // freshly dragged clay / fresh lawn at the first point
   fx.clearMarks();
   match.backhand = query.get('rovescio') === '1' ? 1 : 2;
@@ -584,11 +591,16 @@ function syncPhonePause(): void {
 
 // Start menu (skipped with ?avvio=1): the court is ready behind it and the match waits for "Inizia a giocare".
 if (query.get('avvio') !== '1') menuView.openSetup(startChoices);
+// Tappa 10: also the first match (with ?avvio=1 the setup menu never calls resetMatch) must start from freshly
+// dragged clay / fresh lawn. Before this call the clay kept the full-strength photo relief and occlusion until the
+// first point was played: the first point looked stained and bumpy, then it flattened out at the second.
+applySurfaceWear();
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
     renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, keys,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView, felt,
+    nature: natureView, // dev probes: setPattern(seed) / setWear(w) on the ground materials
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing; opts: F7 power, calibrated
     // gesture direction (-1 left .. +1 right) and how long ago the peak was).
     swing: (slot: number, shot: SwingType = 'topspin', opts: { power?: number; dir?: number; agoMs?: number } = {}) =>
@@ -790,9 +802,13 @@ stage.renderer.setAnimationLoop(() => {
       // clean and even again, the wear starts over from 0 and the old bounce and skid marks are gone.
       if (e.type === 'set' && surface === 'clay' && match.score.winner === null) {
         pointsPlayed = 0;
+        natureView.setPattern(nextPatternSeed()); // Tappa 10: new set, new random dirt marks on the re-dragged clay
         applySurfaceWear();
         fx.clearMarks();
       }
+      // Tappa 10: the grass keeps its wear between sets, but the lawn blend and the meadow patches change too, so
+      // every set has its own grass grain.
+      if (e.type === 'set' && surface === 'grass' && match.score.winner === null) natureView.setPattern(nextPatternSeed());
     }
   }
   // Net contact just happened live: the net dents, the tape dips or the post leans (in replay the recorded contacts play).

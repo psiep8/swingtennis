@@ -266,6 +266,6 @@ export async function dressCourtside(court: THREE.Group, base: string, surface: 
   for (const b of bagSpots(lay.bench)) blobs.push({ x: b.x, z: b.z, sx: 0.38, sz: 0.3 });
   for (const b of lay.bench) if (noBench) blobs.push({ x: b.x, z: b.z, sx: 1.0, sz: 0.36 }); // stone benches of the kit
   addContactShadows(group, blobs); // one draw call: soft contact shadow under every prop
-  addTarps(court, surface); // windscreen tarpaulins round the open-air courts (none indoors)
+  await addTarps(court, surface, base); // windscreen tarpaulins (woven photo fabric, Tappa 10) round the open-air courts (none indoors)
   court.add(group);
 }
