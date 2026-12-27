@@ -2,9 +2,10 @@
 // (idle woman, walking man, business woman, standing man, mother with child) and eleven photo-scanned
 // people by restore50 (CC BY 4.0, Bonku "Body Scans" collection) with their real clothes and skin colours:
 // old man with a cane, seated gentleman, man in a denim jacket, man in a checkered suit, man on the phone,
-// two men together, and so on. Also the umpire figure.
+// two men together, and so on.
 // Diet S4: the two animated scans stay cloned skinned figures; the 13 photo-scanned kinds are one InstancedMesh
-// per kind (13 draw calls instead of 47 mesh clones) and their GLB files are decimated.
+// per kind (13 draw calls instead of 47 mesh clones). Tappa 3: the chair umpire moved to court.ts (seated scan
+// on the umpire chair); the old low-poly standing figure was removed.
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { QualityTier } from './quality.ts';
@@ -87,9 +88,6 @@ const PLAN: Kind[] = [
   ...Array<Kind>(1).fill('dennis'),
 ];
 
-const UMPIRE_HEIGHT = 1.75; // m
-const UMPIRE_FACE_FIX = 0.85;
-
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
@@ -163,10 +161,9 @@ export async function dressAudience(
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
   const staticIds = Object.keys(STATIC) as StaticKind[];
   const texLoader = new THREE.TextureLoader();
-  const [sophiaGltf, nathanGltf, umpireGltf, atlas, ...staticGltfs] = await Promise.all([
+  const [sophiaGltf, nathanGltf, atlas, ...staticGltfs] = await Promise.all([
     load('models/people/sophia.glb'),
     load('models/people/nathan.glb'),
-    load('models/stadium/umpire-figure-sf.glb'),
     texLoader.loadAsync(`${base}${ATLAS.file}`).catch(() => null), // photo crowd atlas (seated scans)
     ...staticIds.map((id) => load(STATIC[id].file)),
   ]);
@@ -339,28 +336,11 @@ export async function dressAudience(
     },
   };
 
-  // ---- Umpire figure standing beside the umpire chair (chair centre is at z = 7.9). ----
-  if (umpireGltf) {
-    const o = umpireGltf.scene;
-    o.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(o);
-    const size = box.getSize(v3);
-    const k = UMPIRE_HEIGHT / Math.max(0.01, size.y);
-    o.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
-    const holder = new THREE.Group();
-    holder.add(o);
-    holder.scale.setScalar(k);
-    holder.position.set(0.9, 0, 8.9);
-    holder.rotation.y = UMPIRE_FACE_FIX;
-    setShadows(holder, true, false);
-    court.add(holder);
-  }
-
   // ---- Light 3D fans in the first rows (head follows the ball, ovation at the end of the point) ----
   const fans = createFans(fanSlots, rnd, { colors: look.colors, bench: look.bench, dim });
   if (fans) real.add(fans.group);
 
-  // ---- Low tier card crowd + cheer reaction (the umpire stays a real figure in every tier) ----
+  // ---- Low tier card crowd + cheer reaction ----
   const crowd = createCrowd(real, spectators, slots, rnd, tier, atlas, look);
   court.add(crowd.mesh);
   if (crowd.flashes) court.add(crowd.flashes);

@@ -7,8 +7,9 @@ import { gltfLoader } from './gltf.ts';
 import { COURT, courtWorld } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { createNet, type NetView } from './net.ts';
-import { tarpLine } from './tarps.ts';
 import { clayTapeLines, wearClayTape } from './clayLines.ts';
+import { CHAIR_FILES } from './courtsideKit.ts';
+import { CHAIR_HEIGHT, CHAIR_YAW, UMPIRE, chairZ, umpirePose, type ChairKind } from './officials.ts';
 
 const TEXTURE_W = 4096; // pixels along the court; same pixels per metre across it (A6: run-off per venue)
 
@@ -329,10 +330,15 @@ const loader = gltfLoader();
 /**
  * Umpire chair from Sketchfab (CC BY 4.0, see assets/CREDITS.md). `chairTint` multiplies the chair texture so
  * every venue tints its chair (the choice of model and tint is in courtsideKit.ts, chairFor).
- * The net is built in code (src/render/net.ts).
+ * Tappa 3: the chair opens toward the court centre (CHAIR_YAW) and carries a real seated umpire scan
+ * (officials.ts, umpirePose). The net is built in code (src/render/net.ts).
  */
 export async function dressCourt(court: THREE.Group, base: string, chairFile = 'umpire-chair/chair-mint.glb', chairTint = 0xffffff, surface: SurfaceName = 'hard'): Promise<void> {
-  const chairGltf = await loader.loadAsync(`${base}models/${chairFile}`).catch(() => null);
+  const kind: ChairKind = chairFile === CHAIR_FILES.sf ? 'sf' : 'mint';
+  const [chairGltf, umpireGltf] = await Promise.all([
+    loader.loadAsync(`${base}models/${chairFile}`).catch(() => null),
+    loader.loadAsync(`${base}${UMPIRE.file}`).catch(() => null),
+  ]);
   if (chairGltf) {
     const o = chairGltf.scene;
     const tint = new THREE.Color(chairTint);
@@ -346,14 +352,37 @@ export async function dressCourt(court: THREE.Group, base: string, chairFile = '
     o.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(o);
     const size = box.getSize(new THREE.Vector3());
-    const k = 2.35 / size.y; // total chair height in metres
+    const k = CHAIR_HEIGHT / size.y; // total chair height in metres
     o.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-1);
     const holder = new THREE.Group();
     holder.add(o);
     holder.scale.setScalar(k);
-    // A6: beside the net but at the tarpaulin, 0.8 m inside the cloth, clear of the running lane.
-    holder.position.set(0, (size.y * k) / 2, tarpLine(surface).z - 0.8);
-    holder.rotation.y = Math.PI + 0.4;
+    // A6: beside the net but at the tarpaulin, 0.8 m inside the cloth, clear of the running lane; Tappa 3: the seat
+    // opening (chair +x) points toward the court centre line.
+    holder.position.set(0, (size.y * k) / 2, chairZ(surface));
+    holder.rotation.y = CHAIR_YAW;
     court.add(holder);
+    // Real seated umpire scan on the chair: feet level, hips on the seat, facing the court centre.
+    if (umpireGltf) {
+      const u = umpireGltf.scene;
+      u.updateMatrixWorld(true);
+      const ub = new THREE.Box3().setFromObject(u);
+      const uc = ub.getCenter(new THREE.Vector3());
+      u.position.set(-uc.x, -ub.min.y, -uc.z);
+      u.traverse((n) => {
+        const m = n as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.castShadow = false;
+        m.receiveShadow = true;
+      });
+      const pose = umpirePose(kind, surface);
+      const seat = new THREE.Group();
+      seat.name = 'umpire';
+      seat.add(u);
+      seat.scale.setScalar(pose.scale);
+      seat.position.set(pose.x, pose.y, pose.z);
+      seat.rotation.y = pose.yaw;
+      court.add(seat);
+    }
   }
 }
