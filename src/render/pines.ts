@@ -43,6 +43,9 @@ export const PINE_SPOTS: Spot[] = [
 
 type Part = { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial };
 
+/** How much the foliage geometry is widened around the trunk (1 = unchanged). */
+const LEAF_WIDEN = 1.16;
+
 /** Load one tree GLB, bake its node transforms and normalise it to a 1 m tall tree standing on the origin. */
 async function loadTree(base: string, file: string): Promise<{ parts: Part[]; height: number; dispose(): void } | null> {
   const gltf = await gltfLoader()
@@ -69,6 +72,9 @@ async function loadTree(base: string, file: string): Promise<{ parts: Part[]; he
     r.geo.translate(-centre.x, -box.min.y, -centre.z);
     r.geo.scale(1 / height, 1 / height, 1 / height);
     const isLeaf = /twig|leaves/i.test(r.mat.name); // Poly Haven fir: the foliage is the 'twig' material
+    // 29/12: la chioma decimata resta un po' rada da lontano: allargo solo le foglie del 16% in orizzontale
+    // (il tronco non si muove), così i rami si sovrappongono un poco e la chioma appare più piena senza altri triangoli.
+    if (isLeaf) r.geo.scale(LEAF_WIDEN, 1, LEAF_WIDEN);
     const mat = r.mat.clone();
     mat.metalness = 0;
     mat.roughness = isLeaf ? 0.82 : 0.92;

@@ -896,3 +896,19 @@ Metodo: stesse condizioni delle Tappe 1–3 — Edge headless (`--headless=new`,
 - **Verifiche**: `npx tsc --noEmit` pulito; `npm test` 265/265; `npm run build` pulito. Sonde Edge headless 1280×720: hard e indoor senza striature, indoor senza chiazza calda, terra con prato uniforme fino al mare, seggiolini pieni in hard/clay/indoor/grass, alberi Poly Haven visibili nel Circolo dei Pini (0 errori in console, 15 gruppi di abeti, 9 mesh di ulivi/alberi, 36 oleandri).
 - **Limiti**: solo Edge headless su questa macchina; telefono e TV veri non provati; fps non rimisurato dopo l'aggiunta degli alberi. Gli alberi sono decimati (le chiome sono geometria vera, non cartoncini): da lontano restano un po' radi.
 - **File toccati**: `src/render/{floorDetail,palaceGear,nature,crowd,bowl,clubBowl,stadium,pines,olives,mediterranean,clubBowl}.ts`, `src/render/venues/{clay,types}.ts`, `tools/glb-webp.py`, `public/models/nature/{olive-tree,tree-01,tree-03,fir-tree-a,fir-tree-b,fir-tree-c}.glb`, `tests/{hard,terra,mare,crowd,venue,pines}.test.ts`, `assets/CREDITS.md`, `docs/{REALISMO-TAPPE,ASSETS}.md`.
+
+## Tappa 7: chiome più piene nel Circolo dei Pini e fps misurati (29/12 sera)
+
+- **Budget di triangoli alzato** (`public/models/nature/*.glb`, `src/render/pines.ts`, `src/render/olives.ts`): abeti 156.768 / 86.401 / 88.779 triangoli (prima 102k / 57k / 48k), ulivi 57.203 (prima 35.499), alberi del giardino 84.347 e 111.931 (prima 53.215 e 67.640): circa 1,6 volte. `gltfpack -si 0.038 / 0.038 / 0.022 / 0.055`, texture WebP 1024 invariate. In più le foglie (solo loro, non tronco e rami) sono allargate del 16% in orizzontale (`LEAF_WIDEN = 1.16`): i rami si sovrappongono un poco e la chioma, da lontano, risulta più piena senza altri triangoli.
+- **Fps misurati (Circolo dei Pini, vista di gioco, 1280×720, build di sviluppo, Edge headless, questa macchina, 2,5 s di loop)**:
+
+| | triangoli scena | disegnati | chiamate | fps ultra | fps media |
+| --- | --- | --- | --- | --- | --- |
+| Prima (Tappa 6) | 4,52 M | 4,93 M | 194 | 30,7 | 51,9 |
+| Dopo (Tappa 7) | 6,90 M | 7,48 M | 193 | 27,9 | 39,9 |
+| Prova scartata (2,5 volte) | 10,58 M | 11,45 M | 193 | 22,1 | 29,5 |
+
+  La prova a 2,5 volte (fir 249k / 137k / 144k, ulivi 89k, giardino 134k / 172k) era solo un poco più piena della Tappa 7 e costava molto di più: scartata.
+- **Verifiche**: `npx tsc --noEmit` pulito; `npm test` 265/265; `npm run build` pulito; sonda `vshot` in ultra e media: 0 errori in console. Schermate prima/dopo in `.freebuff/shots/t7/` (base-replay.jpg, midw-replay.jpg, hiw-replay.jpg).
+- **Limiti**: solo Edge headless 1280×720 su questa macchina, telefono e TV veri non provati; fps misurati con il loop del gioco, non con strumenti GPU. Le chiome restano geometria vera decimata: da vicino si vedono gli aghi, da lontano sono più piene ma non folte come una foto.
+- **File toccati**: `src/render/{pines,olives}.ts`, `public/models/nature/{fir-tree-a,fir-tree-b,fir-tree-c,olive-tree,tree-01,tree-03}.glb`, `assets/CREDITS.md`, `docs/{REALISMO-TAPPE,ASSETS}.md`.

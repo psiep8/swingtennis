@@ -56,6 +56,9 @@ export const GARDEN_TREES: OliveSpot[] = [
 
 type Part = { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; leaves: boolean };
 
+/** How much the foliage geometry is widened around the trunk (1 = unchanged). */
+const LEAF_WIDEN = 1.16;
+
 /** Load a tree GLB (`models/nature/<file>`), bake its transforms and normalise it to a 1 m tall tree on the origin. */
 async function loadTree(base: string, file: string): Promise<Part[] | null> {
   const gltf = await gltfLoader().loadAsync(`${base}models/nature/${file}`).catch(() => null);
@@ -80,6 +83,9 @@ async function loadTree(base: string, file: string): Promise<Part[] | null> {
     r.geo.translate(-centre.x, -box.min.y, -centre.z);
     r.geo.scale(1 / height, 1 / height, 1 / height);
     const leaves = (r.mat.name ?? '').toLowerCase().includes('leaves');
+    // 29/12: come per gli abeti, foglie solo un poco più larghe in orizzontale (+16%): chioma più piena da lontano,
+    // stessi triangoli, tronco e rami fermi.
+    if (leaves) r.geo.scale(LEAF_WIDEN, 1, LEAF_WIDEN);
     const mat = r.mat.clone();
     mat.metalness = 0;
     mat.roughness = leaves ? 0.82 : 0.93;
