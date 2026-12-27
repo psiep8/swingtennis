@@ -2,7 +2,10 @@
 // umpire chair. The scan is seated.glb (restore50, CC BY 4.0, see assets/CREDITS.md); the chairs come from
 // public/models/umpire-chair and their native seat measurements (metres in the GLB file) live here.
 import type { SurfaceName } from '../sim/ball.ts';
+import { judgeSpotsFor } from './courtsideLayouts.ts';
 import { tarpLine } from './tarps.ts';
+import { venueFor } from './venues/index.ts';
+import type { JudgeKind } from './venues/types.ts';
 
 export const CHAIR_HEIGHT = 2.35; // m, total chair height in game (court.ts)
 export const CHAIR_BACK = 0.8; // m, chair centre this far inside the tarpaulin line (court.ts)
@@ -30,6 +33,25 @@ export const UMPIRE = {
   height: { mint: 1.46, sf: 1.32 } as Record<ChairKind, number>,
   shift: { mint: 0.03, sf: 0.07 } as Record<ChairKind, number>,
 };
+
+// ---- Line judges: real photo scans (Tappa 3, part 2) ----
+export type { JudgeKind };
+export const JUDGE_HEIGHT = 1.76; // m, line judges are a little shorter than the players
+export const JUDGE_FILES: Record<JudgeKind, string> = {
+  burgundy: 'models/people/burgundy.glb', // Hotel Staff in Burgundy
+  groom: 'models/people/groom.glb', // Groom in a Grey Suit
+  dennis: 'models/people/dennis.glb', // Dennis Posed 004, standing businessman
+};
+export type JudgeSpot = { kind: JudgeKind; file: string; x: number; z: number; yaw: number };
+
+/** The three line judges of a venue: real scans from Style.court.judges at the three judge spots (judgeSpotsFor). */
+export function judgesFor(surface: SurfaceName): JudgeSpot[] {
+  const kinds = venueFor(surface).style.court.judges;
+  return judgeSpotsFor(surface).map((s, i) => {
+    const kind = kinds[i] ?? 'burgundy';
+    return { kind, file: JUDGE_FILES[kind], x: s.x, z: s.z, yaw: s.yaw };
+  });
+}
 
 export type SeatPose = { x: number; y: number; z: number; yaw: number; scale: number; seatY: number; headY: number };
 

@@ -24,10 +24,11 @@ export const HARD: VenueSpec = {
     flags: [0x2f6fc4, 0xf2c130, 0xdfe5ec, 0x1f417e],
     // Evening crowd: navy, cream, red and steel blue shirts in the front rows.
     fans: [0x27406b, 0xe6e0d2, 0xa63c34, 0x5b7fa6],
-    // Courtside: blue chair with sun roof, navy bags with gold straps, navy judges with cream trousers, second camera.
+    // Courtside: blue chair with sun roof, navy bags with gold straps, three real line judges, second camera.
     court: {
       chair: 'sf',
-      kit: { bag: 0x27406b, bagDark: 0x1b2c4c, accent: 0xf2c130, towel: 0xf0eee6, towelStripe: 0x2f6fc4, polo: 0x1f417e, trousers: 0xcfc7b2, cap: 0x1f417e, skin: [0xe9bb92, 0xcf9569, 0x9a6544] },
+      kit: { bag: 0x27406b, bagDark: 0x1b2c4c, accent: 0xf2c130, towel: 0xf0eee6, towelStripe: 0x2f6fc4 },
+      judges: ['dennis', 'burgundy', 'groom'],
       camera2: true,
     },
   },

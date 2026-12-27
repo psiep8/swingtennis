@@ -1,8 +1,9 @@
 // Courtside dressing for every venue: player benches under umbrellas, a concrete planter, potted palms, a TV camera
-// (two where Style.court.camera2 is set), two ball kids and neutral boards with generic words (no brands). Models
-// from Sketchfab, CC BY 4.0 (see assets/CREDITS.md); the boards are drawn here on a canvas. Each stadium tints or
-// drops props its own way (umbrella colour, stone bench on clay, no umbrella indoors) and adds its court kit
-// (courtsideKit.ts: line judges, kit bags, towels). Repeated props are InstancedMesh: one draw call per part.
+// (two where Style.court.camera2 is set), two ball kids, three real line judges (officials.ts) and neutral boards
+// with generic words (no brands). Models from Sketchfab, CC BY 4.0 (see assets/CREDITS.md); the boards are drawn
+// here on a canvas. Each stadium tints or drops props its own way (umbrella colour, bench tint, no umbrella
+// indoors) and adds its court kit (courtsideKit.ts: kit bags, towels, stone benches). Repeated props are
+// InstancedMesh: one draw call per part.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
@@ -10,7 +11,8 @@ import type { SurfaceName } from '../sim/ball.ts';
 import { drawAdPanel, panelMaterial } from './ads.ts';
 import { venueFor } from './venues/index.ts';
 import { addCourtKit, bagSpots } from './courtsideKit.ts';
-import { cameraSpots, judgeSpotsFor, layoutFor, type At } from './courtsideLayouts.ts';
+import { cameraSpots, layoutFor, type At } from './courtsideLayouts.ts';
+import { JUDGE_FILES, JUDGE_HEIGHT, judgesFor } from './officials.ts';
 import { addContactShadows, type BlobSpot } from './contactShadow.ts';
 import { addTarps } from './tarps.ts';
 
@@ -67,7 +69,7 @@ function fit(gltf: G, height?: number, width?: number): THREE.Group | null {
 }
 
 /** Per-prop material touch-ups: matte photo scans, dark graphite camera body, no stray glow, venue tints. */
-function prep(name: Prop, root: THREE.Group, tint?: number): void {
+function prep(name: Prop | 'judge', root: THREE.Group, tint?: number): void {
   const tintColor = tint === undefined ? null : new THREE.Color(tint);
   root.traverse((n) => {
     const m = n as THREE.Mesh;
@@ -209,7 +211,12 @@ function addBoards(parent: THREE.Group, boards: At[], banners: [string, string][
 export async function dressCourtside(court: THREE.Group, base: string, surface: SurfaceName): Promise<void> {
   const loader = gltfLoader();
   const load = (file: string) => loader.loadAsync(`${base}models/courtside/${file}.glb`).catch(() => null);
-  const gltfs = await Promise.all(FILES.map((f) => load(f)));
+  const judges = judgesFor(surface);
+  const judgeKinds = [...new Set(judges.map((j) => j.kind))];
+  const [gltfs, judgeGltfs] = await Promise.all([
+    Promise.all(FILES.map((f) => load(f))),
+    Promise.all(judgeKinds.map((k) => loader.loadAsync(`${base}${JUDGE_FILES[k]}`).catch(() => null))),
+  ]);
   const byFile: Partial<Record<Prop, G>> = {};
   FILES.forEach((f, i) => (byFile[f] = gltfs[i] ?? null));
   const group = new THREE.Group();
@@ -242,8 +249,20 @@ export async function dressCourtside(court: THREE.Group, base: string, surface: 
   }
   addBoards(group, lay.boards, st.banners, st.led ?? false);
   for (const b of lay.boards) blobs.push({ x: b.x, z: b.z, sx: BOARD_BLOB[0], sz: BOARD_BLOB[1] });
-  addCourtKit(group, surface, lay.bench); // line judges, kit bags, towels, stone benches (one merged mesh)
-  for (const j of judgeSpotsFor(surface)) blobs.push({ x: j.x, z: j.z, sx: 0.4, sz: 0.4 });
+  // Real line judges (Tappa 3): photo scans from Style.court.judges, scaled to JUDGE_HEIGHT, feet on the ground and
+  // facing the court centre; one soft contact shadow each.
+  judges.forEach((j, i) => {
+    const proto = fit(judgeGltfs[judgeKinds.indexOf(j.kind)] ?? null, JUDGE_HEIGHT);
+    if (proto) {
+      prep('judge', proto);
+      proto.position.set(j.x, 0, j.z);
+      proto.rotation.y = j.yaw;
+      proto.name = `judge-${i}-${j.kind}`;
+      group.add(proto);
+    }
+    blobs.push({ x: j.x, z: j.z, sx: 0.4, sz: 0.4 });
+  });
+  addCourtKit(group, surface, lay.bench); // kit bags, towels, stone benches (one merged mesh)
   for (const b of bagSpots(lay.bench)) blobs.push({ x: b.x, z: b.z, sx: 0.38, sz: 0.3 });
   for (const b of lay.bench) if (noBench) blobs.push({ x: b.x, z: b.z, sx: 1.0, sz: 0.36 }); // stone benches of the kit
   addContactShadows(group, blobs); // one draw call: soft contact shadow under every prop

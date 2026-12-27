@@ -1,16 +1,14 @@
-// Per-venue court kit (MD 3.4, step S3): line judges, kit bags, towels and (Arena antica) stone benches,
-// built in code as low-poly vertex-coloured geometry and merged into ONE draw call (`courtside-kit`).
-// The colours come from Style.court (venues/types.ts): every stadium dresses its officials and bags its own way.
+// Per-venue court kit (MD 3.4, step S3): kit bags, towels and (Arena antica) stone benches, built in code as
+// low-poly vertex-coloured geometry and merged into ONE draw call (`courtside-kit`). The colours come from
+// Style.court (venues/types.ts): every stadium bags and towels its own way. Line judges are real photo scans
+// since Tappa 3 (officials.ts, placed in courtside.ts).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SurfaceName } from '../sim/ball.ts';
 import { venueFor } from './venues/index.ts';
 import type { CourtStyle } from './venues/types.ts';
-import { judgeSpotsFor } from './courtsideLayouts.ts';
 
 export type KitSpot = { x: number; z: number; yaw: number };
-export const JUDGE_HEIGHT = 1.76; // m, line judges are a little shorter than the players
-// Line judges (A6): one behind the far baseline centre, one on each long side at the tarpaulin (judgeSpotsFor).
 export const CHAIR_FILES = { mint: 'umpire-chair/chair-mint.glb', sf: 'umpire-chair/chair-sf.glb' } as const;
 const TOWEL_X = 0.34; // folded towel on the bench, offset toward one end (bench local, +x)
 const TOWEL_Z = 0.13; // toward the court (bench local +z is the seat front)
@@ -58,20 +56,7 @@ function box(w: number, h: number, d: number, x: number, y: number, z: number, c
   return colored(g, color);
 }
 
-function cyl(rTop: number, rBot: number, h: number, sides: number, x: number, y: number, z: number, color: number): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(rTop, rBot, h, sides);
-  g.translate(x, y, z);
-  return colored(g, color);
-}
-
-function ball(r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, color: number, ws = 8, hs = 6): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(r, ws, hs);
-  g.scale(sx, sy, sz);
-  g.translate(x, y, z);
-  return colored(g, color);
-}
-
-/** Cylinder from point a to point b (limbs and straps). */
+/** Cylinder from point a to point b (bag handles and straps). */
 function rod(a: [number, number, number], b: [number, number, number], r1: number, r2: number, color: number): THREE.BufferGeometry {
   const va = new THREE.Vector3(...a);
   const vb = new THREE.Vector3(...b);
@@ -84,40 +69,6 @@ function rod(a: [number, number, number], b: [number, number, number], r1: numbe
 }
 
 // ---- Pieces (each faces +z, origin at the ground / centre) ----
-/** Line judge: polo with sleeves, long trousers, white shoes, cap, hands clasped behind the back. */
-function judgeGeo(k: CourtStyle['kit'], skin: number, hair: number): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (const s of [-1, 1]) {
-    parts.push(box(0.11, 0.065, 0.27, s * 0.09, 0.033, 0.045, 0xe8e6de)); // white shoes
-    parts.push(cyl(0.06, 0.075, 0.8, 6, s * 0.09, 0.47, 0, k.trousers)); // trouser legs
-  }
-  parts.push(ball(0.15, 1, 0.6, 0.78, 0, 0.885, 0, k.trousers)); // hips (flush with the waist, not a skirt)
-  const torso = new THREE.CylinderGeometry(0.19, 0.155, 0.5, 8);
-  torso.scale(1, 1, 0.62);
-  torso.translate(0, 1.13, 0);
-  parts.push(colored(torso, k.polo));
-  const shoulders = new THREE.SphereGeometry(0.19, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.5);
-  shoulders.scale(1, 0.55, 0.62);
-  shoulders.translate(0, 1.38, 0);
-  parts.push(colored(shoulders, k.polo));
-  parts.push(cyl(0.075, 0.088, 0.045, 8, 0, 1.435, 0, k.towel)); // collar band
-  parts.push(cyl(0.05, 0.058, 0.1, 6, 0, 1.49, 0, skin)); // neck
-  parts.push(ball(0.105, 0.92, 1.08, 1, 0, 1.63, 0.005, skin)); // head
-  const hairG = new THREE.SphereGeometry(0.111, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.55);
-  hairG.scale(0.95, 1, 1);
-  hairG.translate(0, 1.635, -0.008);
-  parts.push(colored(hairG, hair));
-  parts.push(cyl(0.112, 0.108, 0.065, 8, 0, 1.705, 0, k.cap)); // cap crown
-  parts.push(box(0.17, 0.016, 0.12, 0, 1.685, 0.125, k.cap)); // cap brim
-  for (const s of [-1, 1]) {
-    // Elbows out past the torso, hands clasped behind the back: the arms read from the front too.
-    parts.push(rod([s * 0.2, 1.35, 0], [s * 0.26, 1.12, -0.06], 0.058, 0.05, k.polo)); // sleeve
-    parts.push(rod([s * 0.26, 1.12, -0.06], [s * 0.05, 1.0, -0.17], 0.046, 0.04, skin)); // forearm
-    parts.push(ball(0.046, 0.9, 1.1, 0.9, s * 0.045, 0.995, -0.175, skin, 6, 4)); // hand
-  }
-  return merge(parts);
-}
-
 /** Kit bag (duffel) with end straps, pocket, handles and a towel on top that hangs down the court side. */
 function bagGeo(k: CourtStyle['kit']): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
@@ -157,19 +108,13 @@ export function stoneBenchGeo(color: number): THREE.BufferGeometry {
   ]);
 }
 
-/** Add the venue's court kit (line judges, bags, towels, stone benches) to `parent` as one merged mesh. */
+/** Add the venue's court kit (bags, towels, stone benches) to `parent` as one merged mesh. */
 export function addCourtKit(parent: THREE.Group, surface: SurfaceName, benches: { x: number; z: number; yaw: number }[]): void {
   const st = venueFor(surface).style;
   const cs = st.court;
   if (!cs) return;
   const k = cs.kit;
   const parts: THREE.BufferGeometry[] = [];
-  judgeSpotsFor(surface).forEach((s, i) => {
-    const g = judgeGeo(k, k.skin[i % k.skin.length]!, 0x2a211b);
-    g.rotateY(s.yaw);
-    g.translate(s.x, 0, s.z);
-    parts.push(g);
-  });
   for (const s of bagSpots(benches)) {
     const g = bagGeo(k);
     g.rotateY(s.yaw);

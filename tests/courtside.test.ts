@@ -5,7 +5,8 @@ import { spaceOf } from '../src/config.ts';
 import { AI_X } from '../src/sim/ai.ts';
 import { VENUES, venueFor } from '../src/render/venues/index.ts';
 import { layoutFor, type Layout } from '../src/render/courtside.ts';
-import { CHAIR_FILES, JUDGE_HEIGHT, addCourtKit, bagSpots, chairFor, stoneBenchGeo } from '../src/render/courtsideKit.ts';
+import { CHAIR_FILES, addCourtKit, bagSpots, chairFor, stoneBenchGeo } from '../src/render/courtsideKit.ts';
+import { JUDGE_FILES } from '../src/render/officials.ts';
 import { insideBowl, innerOf } from '../src/render/bowlPlan.ts';
 import { TARPS, tarpLine } from '../src/render/tarps.ts';
 import { cameraSpots, judgeSpotsFor, type At, type Prop } from '../src/render/courtsideLayouts.ts';
@@ -26,24 +27,28 @@ function inRunLane(surface: (typeof SURFACES)[number], p: { x: number; z: number
   return p.x > -sp.xMin - 0.6 && p.x < AI_X + 0.6 && Math.abs(p.z) <= sp.zLimit + 0.6;
 }
 
-test('courtside kit: every venue has its own colours for bags, towels and line judges', () => {
+test('courtside kit: every venue has its own colours for bags and towels and its own line of real judges', () => {
   const looks = new Set<string>();
+  const rosters = new Set<string>();
   for (const s of SURFACES) {
     const cs = venueFor(s).style.court;
     assert.ok(cs, `${s}: court style missing`);
     assert.ok(cs.chair === 'mint' || cs.chair === 'sf');
-    for (const k of ['bag', 'bagDark', 'accent', 'towel', 'towelStripe', 'polo', 'trousers', 'cap'] as const) {
+    for (const k of ['bag', 'bagDark', 'accent', 'towel', 'towelStripe'] as const) {
       assert.ok(valid(cs.kit[k]), `${s}.kit.${k}: not a colour`);
     }
-    assert.ok(cs.kit.skin.length >= 2 && cs.kit.skin.every(valid), `${s}: skin tones`);
-    const cols = new Set([cs.kit.bag, cs.kit.accent, cs.kit.towel, cs.kit.towelStripe, cs.kit.polo, cs.kit.trousers, cs.kit.cap].filter(
-      (c, i, a) => a.indexOf(c) === i,
-    ));
-    assert.ok(cols.size >= 5, `${s}: kit too monochrome`);
-    assert.notEqual(cs.kit.polo, cs.kit.trousers, `${s}: shirt and trousers would blend`);
-    looks.add([cs.kit.bag, cs.kit.towelStripe, cs.kit.polo, cs.kit.cap, cs.kit.accent].join(','));
+    const cols = new Set([cs.kit.bag, cs.kit.bagDark, cs.kit.accent, cs.kit.towel, cs.kit.towelStripe]);
+    assert.ok(cols.size >= 4, `${s}: kit too monochrome`);
+    assert.notEqual(cs.kit.bag, cs.kit.bagDark, `${s}: bag body and pocket would blend`);
+    // Line judges (Tappa 3): three different real scanned people, all from the CC BY photo scans in JUDGE_FILES.
+    assert.equal(cs.judges.length, 3, `${s}: three line judges`);
+    assert.equal(new Set(cs.judges).size, 3, `${s}: three different officials, not one scan repeated`);
+    for (const j of cs.judges) assert.ok(j in JUDGE_FILES, `${s}: unknown judge kind ${j}`);
+    rosters.add(cs.judges.join(','));
+    looks.add([cs.kit.bag, cs.kit.towelStripe, cs.kit.accent, cs.judges.join('+')].join(','));
   }
   assert.equal(looks.size, 4, 'the four venues must not share the same courtside look');
+  assert.equal(rosters.size, 4, 'every venue lines up its three officials in its own order');
 });
 
 test('courtside styles: park bench on the clay club too, no umbrella indoors, second camera on hard and indoor', () => {
@@ -107,7 +112,7 @@ test('A6 kit bags: on the ground beside the net-side end of each bench, outside 
   }
 });
 
-test('court kit: one merged vertex-coloured mesh per venue, real triangles, all inside the front wall', () => {
+test('court kit: one merged vertex-coloured mesh per venue (bags and towels), real triangles, inside the front wall', () => {
   for (const s of SURFACES) {
     const grp = new THREE.Group();
     addCourtKit(grp, s, layoutFor(s).bench);
@@ -120,15 +125,18 @@ test('court kit: one merged vertex-coloured mesh per venue, real triangles, all 
     const col = g.attributes.color;
     assert.ok(col && col.count === pos.count, 'one colour per vertex');
     const tris = pos.count / 3;
-    assert.ok(tris > 1500 && tris < 6000, `${s}: kit has ${tris} triangles`);
+    assert.ok(tris > 400 && tris < 2500, `${s}: kit has ${tris} triangles`);
     g.computeBoundingBox();
     const bb = g.boundingBox!;
     const inner = innerOf(venueFor(s).plan);
     assert.ok(bb.min.y > -0.01 && bb.min.y < 0.05, `${s}: kit starts on the ground`);
-    assert.ok(bb.max.y > JUDGE_HEIGHT - 0.1 && bb.max.y < JUDGE_HEIGHT + 0.1, `${s}: kit top is a judge head (${bb.max.y.toFixed(2)})`);
+    // Bags sit beside the benches, towels on the benches: nothing stands taller than the folded towel on the seat.
+    assert.ok(bb.max.y > 0.48 && bb.max.y < 0.55, `${s}: kit top is the folded towel on the bench (${bb.max.y.toFixed(2)})`);
     assert.ok(bb.min.x > -inner.x + 0.3 && bb.max.x < inner.x - 0.3, `${s}: kit stays inside the front wall in x`);
     assert.ok(bb.min.z > -inner.z + 0.3 && bb.max.z < inner.z - 0.3, `${s}: kit stays inside the front wall in z`);
-    assert.ok(bb.max.x > 14.4 && bb.min.x < -3.2, `${s}: kit on both x sides (far judge and side judges)`);
+    const bx = layoutFor(s).bench[0]!.x;
+    assert.ok(bb.max.x > bx + 0.4 && bb.max.x < bx + 0.7, `${s}: towel near the far end of the +x bench (${bb.max.x.toFixed(2)}, bench ${bx})`);
+    assert.ok(bb.min.x > bx - 1.9 && bb.min.x < bx - 1.4, `${s}: bag on the net side of the +x bench (${bb.min.x.toFixed(2)}, bench ${bx})`);
     assert.ok(bb.max.z > 8 && bb.min.z < -8, `${s}: kit on both z sides, at the tarpaulin`);
   }
   // The stone bench (Arena antica) is one slab on two blocks, about as wide as the park bench it replaces.

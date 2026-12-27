@@ -27,7 +27,8 @@ export const CLAY: VenueSpec = {
     court: {
       chair: 'mint',
       chairTint: 0xffe9d2, // warm afternoon light on the green chair
-      kit: { bag: 0x1f4a32, bagDark: 0x17382a, accent: 0xf1e5d2, towel: 0xf3e8d6, towelStripe: 0x1f4a32, polo: 0xf1e5d2, trousers: 0x5a5140, cap: 0x2f5a45, skin: [0xe9bb92, 0xcf9569, 0x9a6544] },
+      kit: { bag: 0x1f4a32, bagDark: 0x17382a, accent: 0xf1e5d2, towel: 0xf3e8d6, towelStripe: 0x1f4a32 },
+      judges: ['burgundy', 'groom', 'dennis'],
       umbrella: 0xf0d8b8,
     },
   },

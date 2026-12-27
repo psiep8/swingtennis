@@ -6,6 +6,10 @@ export type Plan = 'rectangle' | 'rounded' | 'octagon' | 'horseshoe' | 'oval' | 
 export type SideName = 'near' | 'far' | 'left' | 'right';
 export type RoofKind = 'none' | 'cantilever' | 'canopy' | 'full'; // canopy = pitched roof on poles (Club del giardino), full = closed roof with exposed trusses (Palazzetto, built in palace.ts)
 
+/** Real scanned line judges (public/models/people, CC BY 4.0; official files in officials.ts): burgundy = hotel
+ *  staff in burgundy, groom = grey suit, dennis = standing businessman. */
+export type JudgeKind = 'burgundy' | 'groom' | 'dennis';
+
 export type Side = {
   rows: number; // rows of the first tier
   tiers: 1 | 2 | 3;
@@ -24,11 +28,8 @@ export type CourtStyle = {
     accent: number; // bag straps and tag
     towel: number; // towels
     towelStripe: number; // towel stripe
-    polo: number; // line judges' polo shirt
-    trousers: number; // line judges' trousers
-    cap: number; // line judges' cap
-    skin: number[]; // line judges' skin tones
   };
+  judges: [JudgeKind, JudgeKind, JudgeKind]; // real scans at the far baseline, the +z side and the -z side
   bench?: 'wood' | 'stone'; // courtside bench: park bench (default) or stone bench (Arena antica)
   benchTint?: number; // colour multiplied on the wooden bench texture
   umbrella?: number | null; // colour multiplied on the umbrella canopy; null = no umbrella (indoor)

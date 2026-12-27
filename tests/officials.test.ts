@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { CHAIR_FILES, chairFor } from '../src/render/courtsideKit.ts';
-import { chairRoofY, chairZ, CHAIR_HEIGHT, CHAIR_SEAT, UMPIRE, umpirePose, type ChairKind } from '../src/render/officials.ts';
+import { chairRoofY, chairZ, CHAIR_HEIGHT, CHAIR_SEAT, JUDGE_FILES, JUDGE_HEIGHT, judgesFor, UMPIRE, umpirePose, type ChairKind } from '../src/render/officials.ts';
+import { judgeSpotsFor } from '../src/render/courtsideLayouts.ts';
 import { tarpLine } from '../src/render/tarps.ts';
 import { insideBowl, innerOf } from '../src/render/bowlPlan.ts';
 import { venueFor } from '../src/render/venues/index.ts';
@@ -74,4 +75,28 @@ test('chair umpire: real seated photo scan (thousands of triangles, texture, mes
   const stadium = readFileSync('src/render/stadium.ts', 'utf8');
   assert.ok(!stadium.includes('umpire-figure'), 'stadium.ts no longer loads the standing low-poly umpire');
   assert.ok(readFileSync('src/render/court.ts', 'utf8').includes('umpirePose'), 'dressCourt places the seated umpire');
+});
+
+test('line judges: three real scanned officials per venue, one at each judge spot, facing the court', () => {
+  for (const s of SURFACES) {
+    const spots = judgeSpotsFor(s);
+    const judges = judgesFor(s);
+    assert.equal(judges.length, 3, `${s}: three line judges`);
+    assert.equal(new Set(judges.map((j) => j.kind)).size, 3, `${s}: three different scans, never one repeated`);
+    judges.forEach((j, i) => {
+      assert.deepEqual({ x: j.x, z: j.z, yaw: j.yaw }, spots[i], `${s}: judge ${i} stands at the A6 judge spot`);
+      assert.equal(j.file, JUDGE_FILES[j.kind], `${s}: file for ${j.kind}`);
+      const want = Math.atan2(-j.x, -j.z);
+      assert.ok(Math.abs(Math.atan2(Math.sin(j.yaw - want), Math.cos(j.yaw - want))) < 1e-6, `${s}: judge ${i} faces the court centre`);
+      const path = j.file.replace(/^models\//, 'public/models/');
+      assert.ok(existsSync(path), `${path} exists`);
+      const g = glbInfo(path);
+      assert.ok(g.tris >= 5000, `${j.kind}.glb has only ${g.tris} triangles: real photo scan expected, not the decimated crowd copy`);
+      assert.ok(g.images >= 1, `${j.kind}: keeps its photo texture`);
+      assert.ok(g.meshopt, `${j.kind}: meshopt-compressed`);
+    });
+  }
+  assert.ok(JUDGE_HEIGHT >= 1.7 && JUDGE_HEIGHT <= 1.85, `judge height ${JUDGE_HEIGHT} m looks human`);
+  assert.ok(!readFileSync('src/render/courtsideKit.ts', 'utf8').includes('judgeGeo'), 'the old low-poly judge geometry is gone');
+  assert.ok(readFileSync('src/render/courtside.ts', 'utf8').includes('judgesFor(surface)'), 'courtside.ts places the real judges');
 });

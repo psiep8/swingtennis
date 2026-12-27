@@ -31,12 +31,13 @@ export const INDOOR: VenueSpec = {
     flashes: true, // camera flashes twinkle in the stands
     // Dark-dressed front rows: navy, charcoal, burgundy and olive shirts.
     fans: [0x1c2b48, 0x2d323b, 0x5e2833, 0x3f4a36],
-    // Courtside at night: dim graphite chair, charcoal bags with gold straps, slate judges with gold caps,
+    // Courtside at night: dim graphite chair, charcoal bags with gold straps, three real line judges,
     // no umbrellas under the roof, darker bench, second camera.
     court: {
       chair: 'mint',
       chairTint: 0x9099ad,
-      kit: { bag: 0x2d323b, bagDark: 0x1b1f26, accent: 0xc9a13a, towel: 0x3a4150, towelStripe: 0xc9a13a, polo: 0x33415a, trousers: 0x1e2531, cap: 0x8a6a1e, skin: [0xe9bb92, 0xcf9569, 0x9a6544] },
+      kit: { bag: 0x2d323b, bagDark: 0x1b1f26, accent: 0xc9a13a, towel: 0x3a4150, towelStripe: 0xc9a13a },
+      judges: ['dennis', 'groom', 'burgundy'],
       benchTint: 0x9aa3b8,
       umbrella: null,
       camera2: true,
