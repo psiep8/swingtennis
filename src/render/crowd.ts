@@ -1,15 +1,13 @@
 // Audience extras (tennis-stadiums skill): photo impostor crowd cards (one InstancedMesh whose texture cells
-// are real seated scans baked into an atlas) filling the seats, the cheer reaction when a point ends, and
-// optional camera flashes twinkling in the dark stands (Palazzetto notturno). If the atlas is not available
+// are real seated scans baked into an atlas) filling the seats, Tappa 4 reactions (crowdReaction.ts: applause,
+// roar, "ooh", hands on head, standing ovation; every card with its own timing and, for some, its own atlas cell)
+// and optional camera flashes twinkling in the dark stands (Palazzetto notturno). If the atlas is not available
 // the cards fall back to plain coloured silhouettes.
 import * as THREE from 'three';
 import { QUALITY } from '../config.ts';
 import type { QualityTier } from './quality.ts';
 import type { Slot } from './stands.ts';
-
-const CHEER_DELAY = 0.18; // spread of the start times inside a cheer (s)
-const CHEER_DUR = 0.9; // one person's jump lasts this long (s)
-const CHEER_AMP = 0.2; // jump height of a full cheer (m)
+import { REACTION, reactionPose, restPose, type CellPose, type EventMood, type Pose } from './crowdReaction.ts';
 
 /**
  * Photo atlas baked from 14 scans of public/models/people: 10 x 9 cells of 192 x 240 px (tools/crowd-atlas.mjs,
@@ -19,8 +17,12 @@ const CHEER_AMP = 0.2; // jump height of a full cheer (m)
  * full body from the knee up, 2 angles). Cells 63..69 are empty.
  */
 export const ATLAS = { file: 'models/crowd/atlas.webp', cols: 10, rows: 9, cells: 90, base: 53, cellW: 192, cellH: 240 };
-/** Card size in metres: the seated scans are 1.36 m tall with feet 0.44 m below the seat step (hidden by the riser). */
-export const CARD = { w: 0.8, h: 1.36, drop: 0.44 };
+/**
+ * Card size in metres: the seated scans are 1.36 m tall with feet 0.44 m below the seat step (hidden by the riser).
+ * rise: how far a card lifts for a standing ovation (m): the standing cell shows the person from the knee up, so its
+ * head lands 0.88 m above the seated head.
+ */
+export const CARD = { w: 0.8, h: 1.36, drop: 0.44, rise: 0.86 };
 
 /** Standing scans in atlas order: first bust cell and number of angles of each (13 angles of seated scans come first). */
 const STAND_KINDS: readonly { start: number; n: number }[] = [
@@ -68,28 +70,18 @@ export function cardAlts(cell: number): CardAlts {
   return same;
 }
 
-/** True 3D spectators (cloned animated scans and instanced photo scans) driven by the quality tier and the cheer. */
+/** True 3D spectators (cloned animated scans and instanced photo scans) driven by the quality tier and the reactions. */
 export type Spectators = {
   count: number;
   /** Show only the first `max` people; the others are hidden. */
   setVisible(max: number): void;
-  /** t < 0: everyone back on their seat; else lift each person by the cheer jump at time t (seconds). */
-  setCheer(t: number, amp: number): void;
   /** True while the scanned person on the seat at (x, z) is shown: that seat then needs no photo card. */
   showsAt?(x: number, z: number): boolean;
+  /** Start a reaction: `round` grows at every event, so next time the same person reacts differently. */
+  react(round: number, mood: EventMood, strength: number): void;
+  /** t < 0: everyone back at rest; else advance the running reaction to t seconds after its start. */
+  advance(t: number): void;
 };
-
-/** Height of a jump `t` seconds after the person started cheering (0 before and after). */
-export function cheerJump(t: number): number {
-  if (t <= 0 || t >= CHEER_DUR) return 0;
-  const u = t / CHEER_DUR;
-  return Math.abs(Math.sin(u * Math.PI * 2.2)) * (1 - u) * CHEER_AMP;
-}
-
-/** Start delay of spectator `i` inside a cheer (s), spread over CHEER_DELAY. */
-export function cheerDelay(i: number, mod: number): number {
-  return (((i * 37) % mod) / mod) * CHEER_DELAY;
-}
 
 /**
  * Atlas cell of every card: a shuffled bag that holds each of the `cells` cells the same number of times, so every
@@ -160,7 +152,8 @@ export type Crowd = {
   mesh: THREE.InstancedMesh; // crowd cards
   flashes: THREE.InstancedMesh | null; // camera flashes (null unless the venue asks for them)
   setQuality(tier: QualityTier): void;
-  cheer(strength: number): void;
+  /** Start a crowd reaction: mood picks the mix (point, big, error, ooh), strength 0.4..1.4. */
+  cheer(strength: number, mood?: EventMood): void;
   update(dt: number): void;
 };
 
@@ -223,15 +216,18 @@ export function createCrowd(
     const cols = ATLAS.cols.toFixed(1);
     const rows = ATLAS.rows.toFixed(1);
     const lastRow = (ATLAS.rows - 1).toFixed(1);
-    // Each instance picks one atlas cell: patch the map UV once for all cards (one draw call).
+    // Each instance picks one atlas cell: patch the map UV once for all cards (one draw call). aAlt holds the four
+    // reaction cells of the card (standing ovation, hands on head, arms-up cheer, clap) and aMode picks between
+    // the base photo (0) and them (1 head, 2 cheer, 3 clap, 4 stand); a cell equal to the base changes nothing.
     mat.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aCell;')
+        .replace('#include <common>', '#include <common>\nattribute float aCell;\nattribute vec4 aAlt;\nattribute float aMode;')
         .replace(
           '#include <uv_vertex>',
           `#include <uv_vertex>
-          float crowdCol = mod( aCell, ${cols} );
-          float crowdRow = floor( aCell / ${cols} );
+          float crowdCell = aMode < 0.5 ? aCell : aMode < 1.5 ? aAlt.y : aMode < 2.5 ? aAlt.z : aMode < 3.5 ? aAlt.w : aAlt.x;
+          float crowdCol = mod( crowdCell, ${cols} );
+          float crowdRow = floor( crowdCell / ${cols} );
           vMapUv = vec2( ( crowdCol + uv.x ) / ${cols}, ( ${lastRow} - crowdRow + uv.y ) / ${rows} );`,
         );
     };
@@ -263,31 +259,73 @@ export function createCrowd(
     }
   }
   if (cells) geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 1));
+  const modes = cells ? new Float32Array(n) : null; // current reaction cell mode per card (0 base)
+  const canStand = cells ? new Uint8Array(n) : null; // 1: this card has a standing-ovation photo cell
+  let modeAttr: THREE.InstancedBufferAttribute | null = null;
+  if (cells && modes && canStand) {
+    const alt = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const a = cardAlts(cells[i]!);
+      alt[i * 4] = a.stand;
+      alt[i * 4 + 1] = a.head;
+      alt[i * 4 + 2] = a.cheer;
+      alt[i * 4 + 3] = a.clap;
+      if (a.stand !== cells[i]) canStand[i] = 1;
+    }
+    geo.setAttribute('aAlt', new THREE.InstancedBufferAttribute(alt, 4));
+    modeAttr = new THREE.InstancedBufferAttribute(modes, 1);
+    geo.setAttribute('aMode', modeAttr);
+  }
   cards.count = n;
   if (cards.instanceColor) cards.instanceColor.needsUpdate = true;
   cards.castShadow = false;
   cards.receiveShadow = false;
   cards.name = 'audience-cards';
 
-  const writeCards = (cheerT: number, amp: number): void => {
+  // ---- Reactions: state of the running event (t < 0: nobody is reacting) ----
+  let cheerT = -1;
+  let strength = 1;
+  let mood: EventMood = 'point';
+  let round = 0; // grows at every cheer: the same person gets a new reaction mix each time
+  const pose: Pose = { lift: 0, lean: 0, roll: 0, rise: 0, clap: 0, cell: 'base', active: false };
+  const AX = new THREE.Vector3(1, 0, 0);
+  const AZ = new THREE.Vector3(0, 0, 1);
+  const QA = new THREE.Quaternion();
+  const QB = new THREE.Quaternion();
+  const MODE: Record<CellPose, number> = { base: 0, head: 1, cheer: 2, clap: 3, stand: 4 };
+
+  const writeCards = (t: number): void => {
     const visual = real.visible; // scanned people are shown: their seats stay empty behind them
+    let modeDirty = false;
     for (let i = 0; i < n; i++) {
       const b = base[i]!;
-      const jump = cheerT < 0 ? 0 : cheerJump(cheerT - cheerDelay(i, 17)) * amp;
-      P.set(b.x, b.y + jump, b.z);
+      const p = t < 0 ? restPose(pose) : reactionPose(i, round, mood, strength, t, pose);
+      // Standing ovation: the whole card rises on the standing photo cell. A card with only a seated photo cannot
+      // stand: it stays on its seat and keeps its base cell (no photo floating in the air).
+      const stand = canStand?.[i] === 1;
+      const rise = stand ? p.rise : 0;
+      const cell = stand ? p.cell : p.cell === 'stand' ? 'base' : p.cell;
+      // Lift: jumps, bobbing, or the rise of the standing ovation.
+      P.set(b.x, b.y + p.lift + CARD.rise * rise, b.z);
       Q.setFromAxisAngle(Y, b.face);
+      if (p.lean !== 0 || p.roll !== 0) Q.multiply(QA.setFromAxisAngle(AX, p.lean)).multiply(QB.setFromAxisAngle(AZ, p.roll));
       const k = b.scan && visual && people.showsAt?.(b.x, b.z) ? 0 : b.k;
       S.set(k, k, k);
       M.compose(P, Q, S);
       cards.setMatrixAt(i, M);
+      if (modes) {
+        const m = MODE[cell];
+        if (modes[i] !== m) {
+          modes[i] = m;
+          modeDirty = true;
+        }
+      }
     }
     cards.instanceMatrix.needsUpdate = true;
+    if (modeDirty && modeAttr) modeAttr.needsUpdate = true;
   };
-  writeCards(-1, 0);
+  writeCards(-1);
   cards.computeBoundingSphere(); // over the placed instances, so the whole crowd culls as one sphere
-
-  let cheerT = -1;
-  let amp = 1;
 
   // ---- Camera flashes twinkling in the stands (one instanced draw call) ----
   let flashes: THREE.InstancedMesh | null = null;
@@ -368,7 +406,7 @@ export function createCrowd(
     cards.visible = cards.count > 0;
     real.visible = QUALITY[t].realCrowd > 0;
     people.setVisible(QUALITY[t].realCrowd);
-    writeCards(cheerT, amp); // hide the cards of the seats whose scanned person is shown (or bring them back)
+    writeCards(cheerT); // hide the cards of the seats whose scanned person is shown (or bring them back)
   };
   applyTier(tier);
 
@@ -376,9 +414,12 @@ export function createCrowd(
     mesh: cards,
     flashes,
     setQuality: applyTier,
-    cheer(strength) {
-      amp = Math.max(0.4, Math.min(1.4, strength));
+    cheer(strengthArg, moodArg = 'point') {
+      strength = Math.max(0.4, Math.min(1.4, strengthArg));
+      mood = moodArg;
+      round++;
       cheerT = 0;
+      people.react(round, mood, strength);
       if (flashes) {
         for (let k = 0; k < 6; k++) flashLife[Math.floor(rnd() * flashPos.length)] = 0; // a burst of flashes
       }
@@ -387,11 +428,11 @@ export function createCrowd(
       stepFlashes(dt);
       if (cheerT < 0) return;
       cheerT += dt;
-      if (real.visible) people.setCheer(cheerT, amp);
-      if (cards.visible) writeCards(cheerT, amp);
-      if (cheerT >= CHEER_DELAY + CHEER_DUR) {
-        people.setCheer(-1, 0);
-        if (cards.visible) writeCards(-1, 0);
+      people.advance(cheerT);
+      if (cards.visible) writeCards(cheerT);
+      if (cheerT >= REACTION.maxTime) {
+        people.advance(-1);
+        writeCards(-1);
         cheerT = -1;
       }
     },

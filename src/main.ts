@@ -18,6 +18,7 @@ import { boardRows } from './render/clubBoard.ts';
 import { createPlayerView } from './render/player.ts';
 import { PLAYER_RACKET_ID, RACKETS } from './render/racket.ts';
 import { dressAudience, type StadiumView } from './render/stadium.ts';
+import type { EventMood } from './render/crowdReaction.ts';
 import { dressNature } from './render/nature.ts';
 import { dressVenue } from './render/stands.ts';
 import { venueFor } from './render/venues/index.ts';
@@ -747,7 +748,7 @@ stage.renderer.setAnimationLoop(() => {
   }
 
   const events: MatchEvent[] = drainMatchEvents(match);
-  let cheer: { level: 0 | 1 | 2; strength: number } | null = null; // one cheer per batch: game/set/match replaces the point cheer
+  let cheer: { level: 0 | 1 | 2; strength: number; mood: EventMood } | null = null; // one cheer per batch: game/set/match replaces the point cheer
   for (const e of events) {
     if (e.type === 'hit') {
       rallyHits++;
@@ -757,8 +758,10 @@ stage.renderer.setAnimationLoop(() => {
       // Tappa 3: light impact shake on the TV camera (it decays by itself in a fraction of a second).
       if (!replay) tvCam.kick(0.4 + 0.6 * Math.min(1, e.speedKmh / 150));
     } else if (e.type === 'call') {
-      if (e.kind === 'let') audio.net('cord');
-      else if (e.kind === 'net') audio.net('body');
+      if (e.kind === 'let') {
+        audio.net('cord');
+        stadiumView?.ooh(0.8); // the crowd lets out an "ooh" at the net cord
+      } else if (e.kind === 'net') audio.net('body');
     } else if (e.type === 'point') {
       // Clay and grass wear a little more with every point: from the fresh look to the full worn look.
       pointsPlayed++;
@@ -767,10 +770,17 @@ stage.renderer.setAnimationLoop(() => {
       replayPending = true;
       replayTail = REC_TAIL;
       replayForNet = e.reason === 'net';
-      cheer = rallyHits >= 6 ? { level: 2, strength: 1.3 } : rallyHits >= 3 ? { level: 1, strength: 1.05 } : { level: 0, strength: 0.8 };
+      // Tappa 4: long rallies and winners get the big cheer (more roars and standing ovations); a short point lost
+      // on a miss gets the "error" mix (more hands on head and "ooh").
+      const miss = e.reason === 'out' || e.reason === 'net' || e.reason === 'doubleFault';
+      cheer = rallyHits >= 6
+        ? { level: 2, strength: 1.3, mood: 'big' }
+        : rallyHits >= 3
+          ? { level: 1, strength: 1.05, mood: 'point' }
+          : { level: 0, strength: 0.8, mood: miss ? 'error' : 'point' };
       rallyHits = 0;
     } else if (e.type === 'game' || e.type === 'set' || e.type === 'match') {
-      cheer = { level: 2, strength: 1.4 };
+      cheer = { level: 2, strength: 1.4, mood: 'big' };
       // End of the match: the slow-motion replay plays, then the TV menu offers "Rigioca".
       if (e.type === 'match') overAt = nowMs() + OVER_MENU_DELAY;
       // New set on clay (the match goes on): like real groundskeepers, the court is re-dragged during the break —
@@ -789,7 +799,7 @@ stage.renderer.setAnimationLoop(() => {
   }
   if (cheer) {
     audio.cheer(cheer.level);
-    stadiumView?.cheer(cheer.strength);
+    stadiumView?.cheer(cheer.strength, cheer.mood);
   }
   // The end-of-match screen waits for the pending replay to play (and stops a replay still running).
   if (overAt > 0 && nowMs() >= overAt && !menuView.open && !replay && !replayPending) openOverMenu();

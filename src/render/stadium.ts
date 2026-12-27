@@ -11,13 +11,17 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { QualityTier } from './quality.ts';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
-import { ATLAS, createCrowd, cheerDelay, cheerJump, type Spectators } from './crowd.ts';
+import { ATLAS, createCrowd, type Spectators } from './crowd.ts';
+import { reactionPose, type EventMood, type Pose } from './crowdReaction.ts';
 import type { Slot } from './stands.ts';
 
 export type StadiumView = {
   update(dt: number, ball?: { x: number; y: number; z: number }): void;
   setQuality(tier: QualityTier): void; // low: flat cards crowd; medium and up: real scanned people in the front rows
-  cheer(strength: number): void; // the audience stands, claps and jumps when a point ends
+  /** Crowd reaction when a point ends: per-person mix of applause, roar, "ooh", hands on head, standing ovation. */
+  cheer(strength: number, mood?: EventMood): void;
+  /** The crowd gasps: "ooh" at a net-cord let. */
+  ooh(strength: number): void;
 };
 
 export type SkinnedKind = 'sophia' | 'nathan';
@@ -154,7 +158,6 @@ type Kind3D = {
   y: Float32Array;
   z: Float32Array;
   yaw: Float32Array;
-  lift: Float32Array; // cheer lift written into the instance matrices
 };
 
 export async function dressAudience(
@@ -183,7 +186,8 @@ export async function dressAudience(
   const real = new THREE.Group(); // all real spectators: hidden on the low tier in favour of the cards
   real.name = 'audience-real';
   court.add(real);
-  const clones: { obj: THREE.Object3D; index: number; baseY: number; seat: string }[] = []; // animated scans, one clone each
+  // animated scans, one clone each (yaw kept to rebuild the quaternion during reactions)
+  const clones: { obj: THREE.Object3D; index: number; baseY: number; seat: string; yaw: number }[] = [];
   const seatKey = (x: number, z: number): string => `${Math.round(x * 100)},${Math.round(z * 100)}`;
   const shownSeats = new Set<string>(); // seats of the scanned people the current tier shows
   const kinds: Kind3D[] = []; // static scans, one InstancedMesh per kind
@@ -226,12 +230,13 @@ export async function dressAudience(
       const person = cloneSkinned(raw);
       person.scale.setScalar(kSp);
       person.position.set(slot.x, slot.y - feetDrop, slot.z);
-      const baseY = slot.y - feetDrop; // used by the cheer jump
-      person.rotation.y = slot.face + (rnd() - 0.5) * 0.4;
+      const baseY = slot.y - feetDrop; // used by the reactions
+      const yaw = slot.face + (rnd() - 0.5) * 0.4;
+      person.rotation.y = yaw;
       tintClone(person, rnd, dim);
       setShadows(person, false, false);
       real.add(person);
-      clones.push({ obj: person, index: nextIndex++, baseY, seat: seatKey(slot.x, slot.z) });
+      clones.push({ obj: person, index: nextIndex++, baseY, seat: seatKey(slot.x, slot.z), yaw });
       if (clip) {
         if (animated) {
           const mixer = new THREE.AnimationMixer(person);
@@ -280,7 +285,7 @@ export async function dressAudience(
     im.castShadow = false;
     im.receiveShadow = false;
     const X = new Float32Array(list.length), Y = new Float32Array(list.length), Z = new Float32Array(list.length);
-    const W = new Float32Array(list.length), L = new Float32Array(list.length);
+    const W = new Float32Array(list.length);
     const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1);
     const M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
     const start = nextIndex;
@@ -302,14 +307,28 @@ export async function dressAudience(
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.computeBoundingSphere(); // over all the instances, before the tier trims `count`
     real.add(im);
-    kinds.push({ mesh: im, start, n: list.length, x: X, y: Y, z: Z, yaw: W, lift: L });
+    kinds.push({ mesh: im, start, n: list.length, x: X, y: Y, z: Z, yaw: W });
   };
   staticIds.forEach((id, i) => {
     const s = STATIC[id];
     staticKind(staticGltfs[i] ?? null, s.h, s.drop, id, byKind[id]);
   });
 
-  // ---- The real spectators seen by the quality tiers and the cheer ----
+  // ---- The real spectators seen by the quality tiers and the reactions ----
+  const pose: Pose = { lift: 0, lean: 0, roll: 0, rise: 0, clap: 0, cell: 'base', active: false };
+  const RP = new THREE.Vector3();
+  const RQ = new THREE.Quaternion();
+  const RQ2 = new THREE.Quaternion();
+  const RQ3 = new THREE.Quaternion();
+  const RM = new THREE.Matrix4();
+  const RS = new THREE.Vector3(1, 1, 1);
+  const RUP = new THREE.Vector3(0, 1, 0);
+  const RX = new THREE.Vector3(1, 0, 0);
+  const RZ = new THREE.Vector3(0, 0, 1);
+  let rRound = 0;
+  let rMood: EventMood = 'point';
+  let rStrength = 1;
+  let atRest = true;
   const spectators: Spectators = {
     count: nextIndex,
     setVisible(max) {
@@ -328,22 +347,33 @@ export async function dressAudience(
     showsAt(x, z) {
       return shownSeats.has(seatKey(x, z));
     },
-    setCheer(t, amp) {
-      for (const c of clones) c.obj.position.y = c.baseY + (t < 0 ? 0 : cheerJump(t - cheerDelay(c.index, 13)) * amp);
-      const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1);
-      const M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
+    react(round, mood, strength) {
+      rRound = round;
+      rMood = mood;
+      rStrength = strength;
+    },
+    advance(t) {
+      if (t < 0 && atRest) return;
+      atRest = t < 0;
+      // Cloned rigged scans: jump / lean / sway; they are all on their feet already, so a standing ovation only
+      // gives them a light bounce and the clapping sway.
+      for (const c of clones) {
+        const p = reactionPose(c.index, rRound, rMood, rStrength, t, pose);
+        c.obj.position.y = c.baseY + p.lift + 0.015 * p.rise;
+        RQ.setFromAxisAngle(RUP, c.yaw);
+        if (p.lean !== 0 || p.roll !== 0) RQ.multiply(RQ2.setFromAxisAngle(RX, p.lean)).multiply(RQ3.setFromAxisAngle(RZ, p.roll));
+        c.obj.quaternion.copy(RQ);
+      }
+      // Static photo scans: one InstancedMesh per kind (128 people at ultra: cheap to rewrite while a reaction runs).
       for (const k of kinds) {
-        let dirty = false;
         for (let i = 0; i < k.n; i++) {
-          const lift = t < 0 ? 0 : cheerJump(t - cheerDelay(k.start + i, 13)) * amp;
-          if (lift === k.lift[i]) continue;
-          k.lift[i] = lift;
-          Q.setFromAxisAngle(UP, k.yaw[i]!);
-          M.compose(P.set(k.x[i]!, k.y[i]! + lift, k.z[i]!), Q, S);
-          k.mesh.setMatrixAt(i, M);
-          dirty = true;
+          const p = reactionPose(k.start + i, rRound, rMood, rStrength, t, pose);
+          RQ.setFromAxisAngle(RUP, k.yaw[i]!);
+          if (p.lean !== 0 || p.roll !== 0) RQ.multiply(RQ2.setFromAxisAngle(RX, p.lean)).multiply(RQ3.setFromAxisAngle(RZ, p.roll));
+          RM.compose(RP.set(k.x[i]!, k.y[i]! + p.lift + 0.015 * p.rise, k.z[i]!), RQ, RS);
+          k.mesh.setMatrixAt(i, RM);
         }
-        if (dirty) k.mesh.instanceMatrix.needsUpdate = true;
+        k.mesh.instanceMatrix.needsUpdate = true;
       }
     },
   };
@@ -355,8 +385,11 @@ export async function dressAudience(
 
   return {
     setQuality: crowd.setQuality,
-    cheer(strength) {
-      crowd.cheer(strength);
+    cheer(strength, mood = 'point') {
+      crowd.cheer(strength, mood);
+    },
+    ooh(strength) {
+      crowd.cheer(strength, 'ooh');
     },
     update(dt: number, _ball) {
       if (real.visible) for (const m of mixers) m.mixer.update(dt * m.rate);
