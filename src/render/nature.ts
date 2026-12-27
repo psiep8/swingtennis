@@ -356,6 +356,27 @@ function grassPatches(mat: THREE.MeshStandardMaterial, tile: number, wear: { val
   mat.needsUpdate = true;
 }
 
+/**
+ * Big soft patches on the outer meadow (Tappa 8, 29/12): the lawn photo is read again about nine times wider (circa
+ * 25 m per tile) and its brightness gently modulates the plain, so the far lawn shows sunlit and shaded grass from
+ * the high cameras instead of one flat green sheet.
+ */
+function meadowPatches(mat: THREE.MeshStandardMaterial, scale: number): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      {
+        vec3 lawnBig = texture2D(map, vMapUv * ${scale.toFixed(4)} + vec2(0.37, 0.61)).rgb;
+        float lawnLum = dot(lawnBig, vec3(0.2126, 0.7152, 0.0722));
+        diffuseColor.rgb *= 0.46 + 1.08 * clamp(lawnLum, 0.0, 1.0);
+      }`,
+    );
+  };
+  mat.customProgramCacheKey = () => 'lawn-meadow';
+  mat.needsUpdate = true;
+}
+
 async function dressGrass(court: THREE.Group, base: string): Promise<NatureView> {
   const { w: WORLD_W, d: WORLD_D } = courtWorld('grass'); // A6: run-off of the Club del giardino
   const loader = gltfLoader();
@@ -376,11 +397,12 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
   const field = lawn.clone();
   field.color.setRGB(0.17, 0.6, 0.23); // 26/12 sera: deeper, richer lawn (was pale yellow-green); 27/12: kept (owner prefers it)
   const outer = lawn.clone();
-  outer.color.setRGB(0.2, 0.46, 0.26);
+  outer.color.setRGB(0.2, 0.5, 0.24); // 29/12 (Tappa 8): the photographed lawn, a little less dark than the court itself
   disposed.push(field, outer);
   const TILE = 2.0; // metres covered by one 2K tile of lawn photo
   const grassWear = { value: 0 }; // surface wear 0..1: drives the lawn colour and the tufts (setWear)
   grassPatches(field, TILE, grassWear);
+  meadowPatches(outer, TILE * 1.4 / 25); // one big reading every 25 m on the far plain
   // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the lawn melts into the
   // horizon haze and no rectangle edge is visible (the far scenery sits on it).
   addPlane(court, added, 520, 520, TILE * 1.4, -0.02, outer);

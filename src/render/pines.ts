@@ -6,8 +6,11 @@
 // the near corners. Only the pines of the +z long side, the side the afternoon sun shines from, cast shadows on
 // the clay; the others are scenery. Casters and far pines use separate InstancedMeshes so the shadow pass does
 // not draw all 23 trees.
+// 29/12 sera: each variant has a light GLB (`fir-tree-*-lo.glb`, media/bassa) and the full one (alta/ultra);
+// treeQuality.ts shows one set or the other (media fps were back down to ~40 with the full trees only).
 import * as THREE from 'three';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
+import { registerTreeSet } from './treeQuality.ts';
 
 type Spot = { kind: 'a' | 'b' | 'c'; x: number; z: number; h: number; yaw: number; shadow?: boolean };
 
@@ -101,15 +104,13 @@ async function loadTree(base: string, file: string): Promise<{ parts: Part[]; he
   };
 }
 
-/** Add the pines of the Circolo dei Pini to `court`: one InstancedMesh per tree part and shadow group. */
-export async function addPines(court: THREE.Group, base: string): Promise<void> {
-  const [a, b, c] = await Promise.all([
-    loadTree(base, 'fir-tree-a.glb'),
-    loadTree(base, 'fir-tree-b.glb'),
-    loadTree(base, 'fir-tree-c.glb'),
-  ]);
-  const group = new THREE.Group();
-  group.name = 'club-pines';
+/** File names of the two tree sets: full (chiome piene, alta/ultra) and light (media/bassa, fps come prima). */
+const PINES_FULL = ['fir-tree-a.glb', 'fir-tree-b.glb', 'fir-tree-c.glb'] as const;
+const PINES_LIGHT = ['fir-tree-a-lo.glb', 'fir-tree-b-lo.glb', 'fir-tree-c-lo.glb'] as const;
+
+/** One tree set (variants a/b/c) into `group`: one InstancedMesh per tree part and shadow group. */
+async function buildPines(base: string, files: readonly [string, string, string], group: THREE.Group): Promise<void> {
+  const [a, b, c] = await Promise.all([loadTree(base, files[0]), loadTree(base, files[1]), loadTree(base, files[2])]);
   const C = new THREE.Color();
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
@@ -147,5 +148,18 @@ export async function addPines(court: THREE.Group, base: string): Promise<void> 
       }
     }
   }
+}
+
+/** Add the pines of the Circolo dei Pini to `court`: the full and the light set; setTreeDetail picks one by tier. */
+export async function addPines(court: THREE.Group, base: string): Promise<void> {
+  const group = new THREE.Group();
+  group.name = 'club-pines';
+  const full = new THREE.Group();
+  full.name = 'club-pines-full';
+  const light = new THREE.Group();
+  light.name = 'club-pines-light';
+  group.add(full, light);
+  await Promise.all([buildPines(base, PINES_FULL, full), buildPines(base, PINES_LIGHT, light)]);
+  registerTreeSet({ full, light });
   court.add(group);
 }

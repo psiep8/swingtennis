@@ -26,6 +26,7 @@ import { applyVenue } from './render/venue.ts';
 import { dressSky } from './render/sky.ts';
 import { dressApron, loadPbr } from './render/pbr.ts';
 import { dressBackdrop } from './render/backdrop.ts';
+import { setTreeDetail } from './render/treeQuality.ts';
 import { dressCourtside } from './render/courtside.ts';
 import { dressFloorDetail } from './render/floorDetail.ts';
 import { chairFor } from './render/courtsideKit.ts';
@@ -165,11 +166,13 @@ const floorDetail = await floorDetailPromise;
 const stadiumView: StadiumView | null = stadiumOn
   ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes })
   : null;
-// Quality can change at runtime (auto pick, button, key Q): update renderer, bloom, crowd, grass tufts and clay marks.
+// Quality can change at runtime (auto pick, button, key Q): update renderer, bloom, crowd, grass tufts, clay marks
+// and the tree set (full trees on alta/ultra, light ones on media/bassa: treeQuality.ts).
 const quality = createQualityControl(forcedQuality, (tier) => {
   stage.setQuality(tier);
   post.setTier(tier); // render chain of the tier: plain / N8AO / N8AO + TAA + bloom (post.ts)
   stadiumView?.setQuality(tier);
+  setTreeDetail(tier);
   natureView.setTufts(QUALITY[tier].tufts);
   fx.setMarks(QUALITY[tier].clayMarks);
 });

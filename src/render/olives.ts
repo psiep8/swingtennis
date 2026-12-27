@@ -7,6 +7,7 @@
 // One InstancedMesh per part (wood / leaves), no shadows.
 import * as THREE from 'three';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
+import { registerTreeSet } from './treeQuality.ts';
 
 export type OliveSpot = { kind?: 'b' | 'c'; x: number; z: number; h: number; yaw: number };
 
@@ -130,15 +131,30 @@ function instance(group: THREE.Group, parts: Part[], spots: OliveSpot[], prefix:
   }
 }
 
-/** Add the olives and the garden trees of the Circolo dei Pini to `court`. */
-export async function addOlives(court: THREE.Group, base: string): Promise<void> {
-  const [olive, b, c] = await Promise.all([loadTree(base, 'olive-tree.glb'), loadTree(base, 'tree-01.glb'), loadTree(base, 'tree-03.glb')]);
-  const group = new THREE.Group();
-  group.name = 'club-olives';
+/** File names of the two tree sets: full (chiome piene, alta/ultra) and light (media/bassa, fps come prima). */
+const TREES_FULL = ['olive-tree.glb', 'tree-01.glb', 'tree-03.glb'] as const;
+const TREES_LIGHT = ['olive-tree-lo.glb', 'tree-01-lo.glb', 'tree-03-lo.glb'] as const;
+
+/** One tree set into `group`: olives, garden broadleaves ('b') and old olives ('c'). */
+async function buildGarden(base: string, files: readonly [string, string, string], group: THREE.Group): Promise<void> {
+  const [olive, b, c] = await Promise.all([loadTree(base, files[0]), loadTree(base, files[1]), loadTree(base, files[2])]);
   if (olive) instance(group, olive, OLIVE_SPOTS, 'olive', 1.05);
   const gb = GARDEN_TREES.filter((s) => (s.kind ?? 'b') === 'b');
   const gc = GARDEN_TREES.filter((s) => s.kind === 'c');
   if (b) instance(group, b, gb, 'tree01', 0.95);
   if (c) instance(group, c, gc, 'tree03', 1.0);
-  if (group.children.length > 0) court.add(group);
+}
+
+/** Add the olives and the garden trees of the Circolo dei Pini to `court`: full and light set, picked by tier. */
+export async function addOlives(court: THREE.Group, base: string): Promise<void> {
+  const group = new THREE.Group();
+  group.name = 'club-olives';
+  const full = new THREE.Group();
+  full.name = 'club-olives-full';
+  const light = new THREE.Group();
+  light.name = 'club-olives-light';
+  group.add(full, light);
+  await Promise.all([buildGarden(base, TREES_FULL, full), buildGarden(base, TREES_LIGHT, light)]);
+  registerTreeSet({ full, light });
+  court.add(group);
 }

@@ -912,3 +912,23 @@ Metodo: stesse condizioni delle Tappe 1–3 — Edge headless (`--headless=new`,
 - **Verifiche**: `npx tsc --noEmit` pulito; `npm test` 265/265; `npm run build` pulito; sonda `vshot` in ultra e media: 0 errori in console. Schermate prima/dopo in `.freebuff/shots/t7/` (base-replay.jpg, midw-replay.jpg, hiw-replay.jpg).
 - **Limiti**: solo Edge headless 1280×720 su questa macchina, telefono e TV veri non provati; fps misurati con il loop del gioco, non con strumenti GPU. Le chiome restano geometria vera decimata: da vicino si vedono gli aghi, da lontano sono più piene ma non folte come una foto.
 - **File toccati**: `src/render/{pines,olives}.ts`, `public/models/nature/{fir-tree-a,fir-tree-b,fir-tree-c,olive-tree,tree-01,tree-03}.glb`, `assets/CREDITS.md`, `docs/{REALISMO-TAPPE,ASSETS}.md`.
+
+## Tappa 8: alberi pieni solo ad alta e ultra, Club del giardino parte 1 (29/12 notte)
+
+- **Alberi per qualità** (`src/render/treeQuality.ts` nuovo, `src/render/pines.ts`, `src/render/olives.ts`, `src/main.ts`): `treeDetailFor(tier)` dà `full` su alta e ultra, `light` su bassa e media. Abeti e alberi del giardino caricano due gruppi (`club-pines-full` / `club-pines-light`, `club-olives-full` / `club-olives-light`): i GLB pieni della Tappa 7 e le copie leggere `*-lo.glb` (stessi alberi Poly Haven, triangoli della Tappa 6). `setTreeDetail(tier)` gira dentro il callback di qualità, quindi il cambio vale anche a partita in corso.
+- **Fps misurati (Circolo dei Pini, vista di gioco, 1280×720, build di sviluppo, Edge headless, questa macchina, 2,5 s di loop)**:
+
+| | triangoli disegnati | chiamate | fps |
+| --- | --- | --- | --- |
+| media, alberi leggeri | 4,81 M | 172 | 53,5 (prima della Tappa 7: 51,9; con gli alberi pieni: 39,9) |
+| alta, alberi pieni | 7,42 M | 190 | 40,1 |
+| ultra, alberi pieni | 7,48 M | 194 | 28,0 |
+
+- **Club del giardino, parte 1** (`src/render/backdrop.ts`, `src/render/nature.ts`, `public/models/backdrop/mountains.glb` cancellato):
+  - via dal ramo erba gli alberi bianchi (`treeBelt` con `tree.glb`, tinta piatta 0xe8f0dc / 0xd6e6c6), le montagne a punta (`mountains.glb`) e i due paesi finti (`village.glb`);
+  - al loro posto un bosco di alberi veri Poly Haven (copie leggere `tree-01-lo.glb`, `tree-03-lo.glb`, `olive-tree-lo.glb`, `fir-tree-a-lo.glb`, `fir-tree-b-lo.glb`) in due anelli ellittici attorno al circolo (28 alberi a 43 × 38 m, 12 a 56 × 50 m), materiali e colori naturali delle foto, foglie un poco più chiare (le carte foglia degli island tree sono scure e a mezzogiorno leggevano quasi nere); restano liberi l'asse delle telecamere vicine (π rad) e l'angolo del replay (3,4–4,35 rad);
+  - colline con foschia: `hills.glb` in due anelli, verde basso a 124–142 m e azzurro ancora più basso e largo a 190–218 m (colore piatto di foschia, la nebbia lo scioglie nel cielo): niente più vette a punta;
+  - prato fotografato: il piano esterno (520 × 520 m) resta la foto Poly Haven del prato (`ground-lawn.glb`), con verde più pieno (0,2 / 0,5 / 0,24 invece di 0,2 / 0,46 / 0,26) e `meadowPatches`: la stessa foto riletta 9 volte più larga (un tile ogni 25 m) modula la luminosità, così da lontano si vedono chiazze di erba al sole e in ombra.
+- **Verifiche**: `npx tsc --noEmit` pulito; `npm test` 267/267 (nuovo `tests/giardino.test.ts`; estesi `pines`, `mare`, `erba`); `npm run build` pulito. Sonda grass in alta: 73,4 fps, 2,19 M triangoli disegnati, 177 chiamate, 0 errori in console. Scatti prima/dopo in `.freebuff/shots/t7/v-grass-*.jpg` (prima) e `.freebuff/shots/t8/v-gr3-*.jpg` (dopo: replay, alto, lontana, sede, spaltiL, spaltiR, dietro).
+- **Limiti**: solo Edge headless 1280×720 su questa macchina, telefono e TV veri non provati. Gli island tree sono scansioni vere ma radi: da lontano restano meno folti di una foto. Il prato esterno è ancora la stessa foto del campo (cambia la luminosità a chiazze, non la specie). Club house, siepi (parte 2), cemento (parte 3) e indoor (parte 4) restano da fare.
+- **File toccati**: `src/render/treeQuality.ts` (nuovo), `src/render/{pines,olives,backdrop,nature}.ts`, `src/main.ts`, `public/models/nature/{fir-tree-a,fir-tree-b,fir-tree-c,olive-tree,tree-01,tree-03}-lo.glb` (nuovi), `public/models/backdrop/mountains.glb` (cancellato), `tests/{pines,mare,erba,giardino}.test.ts`, `assets/CREDITS.md`, `docs/{REALISMO-TAPPE,ASSETS}.md`.

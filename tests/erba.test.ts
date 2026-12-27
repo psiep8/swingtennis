@@ -13,7 +13,10 @@ test('erba: manto florido all\'avvio, consumato ai fondocampi più lentamente de
   // reset so the photo repeats once per 2 m tile and the wear mask reads metres.
   assert.ok(nature.includes("loadGround(loader, base, 'ground-lawn.glb')") && !nature.includes('ground-lawn-b.glb'), 'one lawn photo ground: the old Leafy Grass, no second photo');
   assert.ok(nature.includes('for (const t of [lawn.map, lawn.normalMap, lawn.roughnessMap, lawn.metalnessMap]) if (t) t.repeat.set(1, 1);'), 'lawn photo repeats once per 2 m tile and the wear mask reads metres');
-  assert.ok(nature.includes('field.color.setRGB(0.17, 0.6, 0.23);') && nature.includes('outer.color.setRGB(0.2, 0.46, 0.26);'), 'old lawn colours kept: deeper court green, darker outer lawn');
+  // 29/12 (Tappa 8): the outer lawn keeps the field's richer green (was pale 0.2, 0.46, 0.26) and gets big meadow patches
+  // read from the lawn photo every 25 m, so the far plain reads as photographed grass, not a flat green sheet.
+  assert.ok(nature.includes('field.color.setRGB(0.17, 0.6, 0.23);') && nature.includes('outer.color.setRGB(0.2, 0.5, 0.24);'), 'court green kept, outer lawn a little less dark');
+  assert.ok(nature.includes('meadowPatches(outer, TILE * 1.4 / 25);') && nature.includes('lawn-meadow'), 'outer meadow modulated by big patches of the lawn photo');
   assert.ok(nature.includes('const GRASS_LAYERS = { c: 0.5299, s: 0.8480, scale: 1.27, ox: 0.19, oy: 0.43, mix: 0.45 };') && nature.includes('diffuseColor *= mix(lawnA, lawnB, ${GRASS_LAYERS.mix.toFixed(2)});'), 'the same photo blended twice so the 2 m tile repeat breaks up');
   // Wear shader on the swept lawn plane: lush rich green at wear 0; gentle wear at the baseline ends (paler yellow-green
   // blades, only a touch of earth in the strongest spots — owner's review 27/12: never heavy bare-soil patches).

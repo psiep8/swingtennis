@@ -1,7 +1,8 @@
-// Distant scenery for the venues: hills, mountains, a village, trees, clouds and a night city, all from free
-// Sketchfab models (CC BY 4.0, see assets/CREDITS.md), placed far beyond the stands so they show through the fog
-// haze: clay at sunset, grass on a sunny day, indoor at night with the lit city outside the windows, cement at dusk
-// with the city skyline ring beyond the oval bowl. Nothing is placed closer than ~60 m to the court centre.
+// Distant scenery for the venues: hills, a coastal village, trees, clouds and a night city, from free Sketchfab
+// models (CC BY 4.0) and real Poly Haven tree scans (CC0, see assets/CREDITS.md), placed far beyond the stands so
+// they show through the fog haze: clay at sunset, grass on a sunny day (real trees and hazy hills, Tappa 8), indoor
+// at night with the lit city outside the windows, cement at dusk with the city skyline ring beyond the oval bowl.
+// Nothing is placed closer than ~60 m to the court centre.
 import * as THREE from 'three';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
 import type { SurfaceName } from '../sim/ball.ts';
@@ -155,55 +156,72 @@ function softClouds(parent: THREE.Group, rnd: () => number, count: number, color
   }
 }
 
-/** A belt of trees right behind the stands (ellipse rx x rz): one InstancedMesh, feet on the ground, tinted. */
-function treeBelt(parent: THREE.Group, gltf: G, rnd: () => number, count: number, color: number, rx: number, rz: number, hMin: number, hMax: number): void {
-  if (!gltf) return;
+type GroveSpot = { x: number; z: number; h: number; yaw: number };
+
+/**
+ * Real Poly Haven garden trees (Tappa 8, 29/12): a photo-scanned tree GLB (normalised to 1 m, feet at the origin)
+ * placed on `spots` as one InstancedMesh per part, with its own photo materials (bark, leaf cards), natural colours.
+ * `spread` widens or narrows the crown (firs are narrow, broadleaves wide).
+ */
+function grove(parent: THREE.Group, gltf: G, name: string, spots: GroveSpot[], spread: number): void {
+  if (!gltf || spots.length === 0) return;
   gltf.scene.updateMatrixWorld(true);
-  const meshes: THREE.Mesh[] = [];
+  const raw: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }[] = [];
   gltf.scene.traverse((n) => {
     const m = n as THREE.Mesh;
-    if (m.isMesh) meshes.push(m);
+    if (m.isMesh) raw.push({ geo: bakedGeometry(m.geometry, m.matrixWorld), mat: m.material as THREE.MeshStandardMaterial });
   });
-  const src = meshes[0];
-  if (!src) return;
-  const geo = bakedGeometry(src.geometry, src.matrixWorld);
-  geo.computeBoundingBox();
-  const bb = geo.boundingBox!;
-  const size = bb.getSize(new THREE.Vector3());
-  const c = bb.getCenter(new THREE.Vector3());
-  geo.translate(-c.x, -bb.min.y, -c.z); // feet at y = 0, centred on the origin
-  const mat = (src.material as THREE.MeshStandardMaterial).clone();
-  mat.color.setHex(color);
-  // Flat hazy silhouette: the model's dark bark/leaf photo and vertex colours made the trees read as black.
-  mat.map = null;
-  mat.vertexColors = false;
-  mat.emissive.setHex(0x000000);
-  mat.emissiveMap = null;
-  mat.emissiveIntensity = 0;
-  mat.roughness = 1;
-  mat.metalness = 0;
-  mat.fog = true;
-  const inst = new THREE.InstancedMesh(geo, mat, count);
+  if (raw.length === 0) return;
+  const box = new THREE.Box3();
+  for (const r of raw) {
+    r.geo.computeBoundingBox();
+    box.union(r.geo.boundingBox!);
+  }
+  const size = box.getSize(new THREE.Vector3());
+  const c = box.getCenter(new THREE.Vector3());
+  const H = Math.max(0.01, size.y);
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
   const P = new THREE.Vector3();
   const S = new THREE.Vector3();
+  const C = new THREE.Color();
   const UP = new THREE.Vector3(0, 1, 0);
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + 0.08 + (rnd() - 0.5) * 0.1;
-    const rj = 1 + (rnd() - 0.5) * 0.09;
-    const h = hMin + rnd() * (hMax - hMin);
-    const k = h / Math.max(0.01, size.y);
-    P.set(Math.cos(a) * rx * rj, 0, Math.sin(a) * rz * rj);
-    Q.setFromAxisAngle(UP, rnd() * Math.PI * 2);
-    S.set(k * (0.85 + rnd() * 0.3), k, k * (0.85 + rnd() * 0.3));
-    M.compose(P, Q, S);
-    inst.setMatrixAt(i, M);
-  }
-  inst.instanceMatrix.needsUpdate = true;
-  inst.castShadow = false;
-  inst.receiveShadow = true;
-  parent.add(inst);
+  raw.forEach((r, k) => {
+    r.geo.translate(-c.x, -box.min.y, -c.z);
+    r.geo.scale(1 / H, 1 / H, 1 / H);
+    const leaf = /twig|leaves/i.test(r.mat.name ?? '');
+    const mat = r.mat.clone();
+    mat.metalness = 0;
+    mat.roughness = leaf ? 0.82 : 0.92;
+    if (leaf) {
+      mat.transparent = false;
+      mat.alphaTest = 0.36; // crisp leaf cards, depth written, no sorting
+      mat.depthWrite = true;
+      mat.side = THREE.DoubleSide;
+    } else {
+      mat.side = THREE.FrontSide;
+    }
+    if (mat.map) mat.map.anisotropy = 4;
+    const im = new THREE.InstancedMesh(r.geo, mat, spots.length);
+    spots.forEach((s, i) => {
+      Q.setFromAxisAngle(UP, s.yaw);
+      const w = s.h * spread * (0.9 + 0.2 * ((i * 7 + k) % 5) / 5); // crown spread varies a little tree by tree
+      M.compose(P.set(s.x, -0.05, s.z), Q, S.set(w, s.h, w));
+      im.setMatrixAt(i, M);
+      // Photo colours kept, a little brighter and greener on the leaves: the island-tree leaf cards are dark and at
+      // midday read almost black without this lift (the clay trees get the same from the warm low sun).
+      const t = leaf ? 1.08 + 0.22 * ((i * 5 + k) % 7) / 7 : 0.9 + 0.12 * ((i * 5 + k) % 7) / 7;
+      if (leaf) im.setColorAt(i, C.setRGB(t * 0.96, t * 1.06, t * 0.82));
+      else im.setColorAt(i, C.setRGB(t, t, t));
+    });
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.castShadow = false;
+    im.receiveShadow = true;
+    im.name = `grove-${name}-${leaf ? 'leaves' : 'wood'}-${k}`;
+    im.computeBoundingSphere();
+    parent.add(im);
+  });
 }
 
 function addAt(parent: THREE.Group, o: THREE.Object3D | null, x: number, y: number, z: number, yaw: number, sx = 1, sy = 1, sz = 1): void {
@@ -275,28 +293,59 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     addAt(group, hazeCopy(village, 8, 0xefdfc4), -104, 0, -40, 2.2);
     if (!hasSky) softClouds(group, rnd, 9, 0xfff0dc, 0.85, 78, 118, 200, 270, 95, 160);
   } else if (surface === 'grass') {
-    // Sunny day in the countryside: green hills, blue far peaks, two village clusters, trees, white clouds, blue sky.
-    const [hills, peaks, village, tree] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb')]);
+    // Club del giardino, sunny day (Tappa 8, 29/12): no white low-poly trees, no pointed mountains, no fake villages.
+    // Real photo-scanned Poly Haven trees (the light GLBs, CC0) stand behind the club house and the hedges in their
+    // natural colours; two rings of soft hills fade into the blue haze; the lawn is the photographed grass of nature.ts.
+    const nat = (f: string) => loader.loadAsync(`${base}models/nature/${f}`).catch(() => null);
+    const [hills, t01, t03, olive, firA, firB] = await Promise.all([
+      load('hills.glb'),
+      nat('tree-01-lo.glb'),
+      nat('tree-03-lo.glb'),
+      nat('olive-tree-lo.glb'),
+      nat('fir-tree-a-lo.glb'),
+      nat('fir-tree-b-lo.glb'),
+    ]);
     if (!hasSky) {
-      scene.fog = new THREE.Fog(0x9cc4e8, 58, 225);
-      scene.background = new THREE.Color(0x9cc4e8);
-      group.add(skyDome(0x2f6fc4, 0x7db4e8, 0xb9d8f2));
+      scene.fog = new THREE.Fog(0xaecbe8, 60, 220);
+      scene.background = new THREE.Color(0xaecbe8);
+      group.add(skyDome(0x2f6fc4, 0x7db4e8, 0xc4dcf2));
+    }
+    // Hills with haze: a low green ring near the garden and a lower, wider pale blue ring far back (the fog melts
+    // it into the sky). Flat haze colours and low heights: soft rolling silhouettes, no sharp peaks.
+    for (let i = 0; i < 13; i++) {
+      const a = (i / 13) * Math.PI * 2 + 0.05 + (rnd() - 0.5) * 0.2;
+      const r = 124 + rnd() * 18;
+      addAt(group, hazeCopy(hills, 7 + rnd() * 3, 0x8fb07c, 0.97), Math.cos(a) * r, -2.5, Math.sin(a) * r, a + Math.PI, 1.0 + rnd() * 0.3, 1, 1.0 + rnd() * 0.3);
     }
     for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + 0.1;
-      const r = 120 + rnd() * 20;
-      addAt(group, hazeCopy(hills, 13 + rnd() * 6, 0xa4cc90, 0.97), Math.cos(a) * r, -2, Math.sin(a) * r, a + Math.PI, 0.95 + rnd() * 0.3, 1, 0.95 + rnd() * 0.3);
+      const a = (i / 14) * Math.PI * 2 + 0.3 + (rnd() - 0.5) * 0.2;
+      const r = 190 + rnd() * 28;
+      addAt(group, hazeCopy(hills, 8 + rnd() * 4, 0x9cb9d2, 0.97), Math.cos(a) * r, -2.5, Math.sin(a) * r, a + Math.PI, 1.45 + rnd() * 0.5, 1, 1.45 + rnd() * 0.5);
     }
-    for (let i = 0; i < 4; i++) {
-      const a = 0.1 + (i / 4) * Math.PI * 1.5 - 0.2;
-      const r = 184 + rnd() * 16;
-      addAt(group, hazeCopy(peaks, 44 + rnd() * 16, 0x8fa6c4), Math.cos(a) * r, -2, Math.sin(a) * r, rnd() * 6);
-    }
-    addAt(group, hazeCopy(village, 10, 0xfff0d8), 62, 0, -32, 0.5);
-    addAt(group, hazeCopy(village, 9, 0xfbebd2), -36, 0, 58, 2.1);
-    // Tree belt behind the club house and the corner hedges (inner ring) and a lower sparse outer ring for depth.
-    treeBelt(group, tree, rnd, 38, 0xe8f0dc, 44, 39, 4.8, 7.4);
-    treeBelt(group, tree, rnd, 14, 0xd6e6c6, 54, 48, 4.0, 5.6);
+    // Real garden trees: a belt right behind the club house, the hedges and the stands (ellipse rx x rz), plus a
+    // sparser outer belt for depth. Two windows stay clear: the near camera axis (pi rad about +x, the Lontana / TV
+    // sight line) and the near-left corner (3.4..4.35 rad) where the replay orbit camera flies.
+    const spots: Record<'t01' | 't03' | 'olive' | 'firA' | 'firB', GroveSpot[]> = { t01: [], t03: [], olive: [], firA: [], firB: [] };
+    const plant = (rx: number, rz: number, count: number, hMin: number, hMax: number, start: number) => {
+      for (let i = 0; i < count; i++) {
+        const a = start + (i / count) * Math.PI * 2 + (rnd() - 0.5) * 0.14;
+        const an = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        if ((an > 2.8 && an < 3.48) || (an > 3.4 && an < 4.35)) continue;
+        const rj = 1 + (rnd() - 0.5) * 0.1;
+        const h = hMin + rnd() * (hMax - hMin);
+        const pick = rnd();
+        const kind = pick < 0.34 ? 't01' : pick < 0.62 ? 't03' : pick < 0.82 ? 'olive' : pick < 0.88 ? 'firA' : 'firB';
+        const tall = kind === 'firA' || kind === 'firB' ? 1.3 : kind === 'olive' ? 0.8 : 1;
+        spots[kind].push({ x: Math.cos(a) * rx * rj, z: Math.sin(a) * rz * rj, h: h * tall, yaw: rnd() * Math.PI * 2 });
+      }
+    };
+    plant(43, 38, 28, 5.6, 8.6, 0.2);
+    plant(56, 50, 12, 4.8, 7.2, 0.1);
+    grove(group, t01, 'tree01', spots.t01, 1.0);
+    grove(group, t03, 'tree03', spots.t03, 1.12);
+    grove(group, olive, 'olive', spots.olive, 1.2);
+    grove(group, firA, 'firA', spots.firA, 0.62);
+    grove(group, firB, 'firB', spots.firB, 0.62);
     if (!hasSky) softClouds(group, rnd, 11, 0xffffff, 0.95, 82, 130, 195, 280, 95, 170);
   } else {
     // Indoor, night: dark blue sky with a moon and a ring of lit city buildings seen through the hall's

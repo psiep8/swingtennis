@@ -99,6 +99,12 @@ test('Circolo dei Pini olives: real CC0 Poly Haven scan in the garden, outside t
     assert.ok(tt >= min, `${file}: ${Math.round(tt)} triangles, a real scan`);
     assert.ok(src.includes(file.split('/').pop()!), `olives.ts loads ${file}`);
   }
+  // 29/12 sera: light copies (*-lo.glb) for bassa/media, same trees with fewer triangles (treeQuality.ts).
+  for (const f of ['olive-tree', 'tree-01', 'tree-03']) {
+    assert.ok(src.includes(`${f}-lo.glb`), `olives.ts loads ${f}-lo.glb`);
+    assert.ok(existsSync(`public/models/nature/${f}-lo.glb`), `${f}-lo.glb exists`);
+  }
+  assert.ok(src.includes('registerTreeSet'), 'olives.ts registers the full and light tree sets');
   assert.ok(GARDEN_TREES.length >= 24 && GARDEN_TREES.length <= 40, `${GARDEN_TREES.length} garden trees`);
   for (const s of GARDEN_TREES) {
     assert.ok(s.kind === 'b' || s.kind === 'c', 'kind b (tree-01) or c (tree-03)');

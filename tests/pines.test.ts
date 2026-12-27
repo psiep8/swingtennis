@@ -82,3 +82,56 @@ test('Circolo dei Pini pines: only the +z side belt casts shadows, far pines are
   assert.ok(src.includes("${cast ? 'cast' : 'far'}"), 'separate instanced meshes for casters and far pines');
   assert.ok(/im\.castShadow = cast;/.test(src), 'castShadow follows the spot group');
 });
+/** Triangles of a meshopt GLB (JSON chunk only), plus a check that it carries meshopt and WebP extensions. */
+function glbTris(path: string, label: string): number {
+  const b = readFileSync(path);
+  const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')) as {
+    extensionsUsed?: string[];
+    accessors: { count: number }[];
+    meshes: { primitives: { indices?: number; attributes: { POSITION: number } }[] }[];
+  };
+  for (const e of ['EXT_meshopt_compression', 'EXT_texture_webp']) assert.ok((j.extensionsUsed ?? []).includes(e), `${label}: ${e}`);
+  let tris = 0;
+  for (const m of j.meshes) for (const p of m.primitives) tris += j.accessors[p.indices ?? p.attributes.POSITION]!.count / 3;
+  return tris;
+}
+
+test('Tree detail by quality tier (29/12 sera): full trees on alta/ultra, light GLBs (*-lo.glb) on bassa/media', async () => {
+  const { treeDetailFor, registerTreeSet, setTreeDetail } = await import('../src/render/treeQuality.ts');
+  assert.equal(treeDetailFor('bassa'), 'light');
+  assert.equal(treeDetailFor('media'), 'light');
+  assert.equal(treeDetailFor('alta'), 'full');
+  assert.equal(treeDetailFor('ultra'), 'full');
+  // Fresh registration starts light (the game starts at media).
+  const set = { full: { visible: false }, light: { visible: false } };
+  registerTreeSet(set);
+  assert.deepEqual([set.full.visible, set.light.visible], [false, true]);
+  setTreeDetail('alta');
+  assert.deepEqual([set.full.visible, set.light.visible], [true, false]);
+  setTreeDetail('media');
+  assert.deepEqual([set.full.visible, set.light.visible], [false, true]);
+  setTreeDetail('bassa');
+  assert.deepEqual([set.full.visible, set.light.visible], [false, true]);
+  setTreeDetail('ultra');
+  assert.deepEqual([set.full.visible, set.light.visible], [true, false]);
+  setTreeDetail('media');
+  // Wiring: main.ts switches the set when quality changes; pines.ts and olives.ts load both sets and register them.
+  assert.ok(readFileSync('src/main.ts', 'utf8').includes('setTreeDetail(tier)'), 'main.ts calls setTreeDetail with the tier');
+  const pines = readFileSync('src/render/pines.ts', 'utf8');
+  const olives = readFileSync('src/render/olives.ts', 'utf8');
+  assert.ok(pines.includes('registerTreeSet({ full, light })') && olives.includes('registerTreeSet({ full, light })'), 'both tree builders register full and light');
+  // Light GLBs: same Poly Haven trees, meshopt + WebP, real scans, fewer triangles than the full ones.
+  const pairs: [string, string][] = [
+    ['fir-tree-a', 'src/render/pines.ts'], ['fir-tree-b', 'src/render/pines.ts'], ['fir-tree-c', 'src/render/pines.ts'],
+    ['olive-tree', 'src/render/olives.ts'], ['tree-01', 'src/render/olives.ts'], ['tree-03', 'src/render/olives.ts'],
+  ];
+  for (const [f, file] of pairs) {
+    const lo = `public/models/nature/${f}-lo.glb`;
+    assert.ok(existsSync(lo), `${lo} exists`);
+    assert.ok(readFileSync(file, 'utf8').includes(`${f}-lo.glb`), `${file} loads ${f}-lo.glb`);
+    const fullT = glbTris(`public/models/nature/${f}.glb`, f);
+    const loT = glbTris(lo, `${f}-lo`);
+    assert.ok(loT >= 8000, `${f}-lo: ${Math.round(loT)} triangles (still a real scan)`);
+    assert.ok(loT < fullT * 0.85, `${f}-lo: ${Math.round(loT)} triangles, fewer than the full ${Math.round(fullT)}`);
+  }
+});
