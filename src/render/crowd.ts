@@ -18,11 +18,16 @@ import { REACTION, reactionPose, restPose, type CellPose, type EventMood, type P
  */
 export const ATLAS = { file: 'models/crowd/atlas.webp', cols: 10, rows: 9, cells: 90, base: 53, cellW: 192, cellH: 240 };
 /**
- * Card size in metres: the seated scans are 1.36 m tall with feet 0.44 m below the seat step (hidden by the riser).
- * rise: how far a card lifts for a standing ovation (m): the standing cell shows the person from the knee up, so its
- * head lands 0.88 m above the seated head.
+ * Card size in metres, matched to the molded seat shell (seat pan 0.44 m above the step, backrest top at 0.85 m,
+ * shell 0.44 m wide, pitch 0.52 m). The card is 1.30 m tall with its top 1.22 m above the step (local range
+ * -0.08..+1.22, so only 8 cm sink into the step; the old card was 1.36 m with 0.44 m below the step and 0.8 m wide,
+ * so people hung past the seats and overlapped their neighbours, owner's review 29/12):
+ * - seated cells (person 0.64 of the cell wide, full height): 0.46 m wide, head 1.19 m above the step, hips on the pan;
+ * - bust cells (0.52 wide, top 0.72 of the cell): 0.37 m wide, head at the same height, torso ending at 0.28 m above the
+ *   step, tucked inside the seat bucket;
+ * - standing-ovation cells (knee up): the card rises by `rise`, so the head lands 0.86 m above the seated head.
  */
-export const CARD = { w: 0.8, h: 1.36, drop: 0.44, rise: 0.86 };
+export const CARD = { w: 0.72, h: 1.30, drop: 0.08, rise: 0.86 };
 
 /** Standing scans in atlas order: first bust cell and number of angles of each (13 angles of seated scans come first). */
 const STAND_KINDS: readonly { start: number; n: number }[] = [

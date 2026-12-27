@@ -100,6 +100,19 @@ export function pickScanSlots(slots: Slot[], rnd: () => number, max: number): Sl
   return keyed.slice(0, Math.min(max, keyed.length)).map((k) => k.slot);
 }
 
+/**
+ * Seats of the standing scans (29/12): the highest rows first (back of the stands), where fans stand behind the seated
+ * crowd against the sky, never among the seats (a standing 1.8 m scan on a front-row seat towered over the seated
+ * people and read as a person past the seat, owner's review). Same slot interface as pickScanSlots.
+ */
+export function pickScanSlotsBack(slots: Slot[], rnd: () => number, max: number): Slot[] {
+  const keyed = slots
+    .filter((s) => !s.taken)
+    .map((slot) => ({ slot, key: -(slot.y + rnd() * 0.55), corner: slot.piece.includes('c') ? 2 : slot.piece.endsWith('b') ? 1 : 0 }))
+    .sort((a, b) => a.key - b.key || a.corner - b.corner);
+  return keyed.slice(0, Math.min(max, keyed.length)).map((k) => k.slot);
+}
+
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
@@ -201,17 +214,35 @@ export async function dressAudience(
     const j = Math.floor(rnd() * (i + 1));
     [plan[i], plan[j]] = [plan[j]!, plan[i]!];
   }
-  // Real scans stand in the front rows where the cameras see them (pickScanSlots): more variety than before and no
-  // people drawn by code. Their seats get no photo card while that person is shown (cards fill them on the low tier
-  // and for the scans a quality tier hides).
-  const chosen = pickScanSlots(slots, rnd, CROWD_PLAN.length);
-  for (const s of chosen) s.taken = true;
+  // The chosen seats lie side by side along the front rows: pull apart neighbours of the same kind, so identical
+  // scans never sit next to each other (three 'hands' clusters in a row read as copied).
+  for (let i = 1; i < plan.length; i++) {
+    if (plan[i] !== plan[i - 1]) continue;
+    for (let j = i + 1; j < plan.length; j++) {
+      if (plan[j] !== plan[i] && (j + 1 >= plan.length || plan[j + 1] !== plan[i])) {
+        [plan[i], plan[j]] = [plan[j]!, plan[i]!];
+        break;
+      }
+    }
+  }
+  // Real scans: the seated ones (STATIC drop > 0) sit in the front rows where the cameras see them; the standing ones
+  // (rigged sophia/nathan and the standing static scans) stand in the highest rows at the back of the stands, never
+  // on a seat among the seated crowd (29/12). Their seats get no photo card while that person is shown (cards fill
+  // them on the low tier and for the scans a quality tier hides).
+  const sitsOnSeat = (k: Kind): boolean => k !== 'sophia' && k !== 'nathan' && STATIC[k].drop > 0;
+  const nSeated = plan.filter(sitsOnSeat).length;
+  const frontSeats = pickScanSlots(slots, rnd, nSeated);
+  for (const s of frontSeats) s.taken = true;
+  const backSeats = pickScanSlotsBack(slots, rnd, plan.length - nSeated);
+  for (const s of backSeats) s.taken = true;
   const byKind: Record<Kind, Slot[]> = {} as Record<Kind, Slot[]>;
   for (const kind of ['sophia', 'nathan', ...staticIds] as Kind[]) byKind[kind] = [];
-  chosen.forEach((slot, i) => {
-    const kind = plan[i];
-    if (kind) byKind[kind].push(slot);
-  });
+  let iFront = 0;
+  let iBack = 0;
+  for (const kind of plan) {
+    const slot = sitsOnSeat(kind) ? frontSeats[iFront++] : backSeats[iBack++];
+    if (slot) byKind[kind].push(slot);
+  }
 
   // ---- Renderpeople scans that come with their own skeleton ----
   const skinned = (

@@ -318,7 +318,8 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
   if (seats.length > 0) {
     const im = new THREE.InstancedMesh(
       seatGeometry(),
-      new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0, side: THREE.DoubleSide }),
+      // Matte molded plastic (roughness 0.64): at 0.42 the pans caught the low sun as blown-out pale tiles (29/12).
+      new THREE.MeshStandardMaterial({ roughness: 0.64, metalness: 0, side: THREE.DoubleSide }),
       seats.length,
     );
     const M = new THREE.Matrix4();

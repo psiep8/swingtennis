@@ -284,7 +284,7 @@ test('ultra-real dressing: photo crowd atlas and the oval bowl flags in its styl
   assert.equal(webp.toString('latin1', 8, 16), 'WEBPVP8X', 'extended WebP with alpha channel');
   assert.deepEqual([1 + webp.readUIntLE(24, 3), 1 + webp.readUIntLE(27, 3)], [ATLAS.cols * ATLAS.cellW, ATLAS.rows * ATLAS.cellH]);
   assert.ok(webp.length < 350 * 1024, `atlas weight ${Math.round(webp.length / 1024)} KB`);
-  assert.ok(CARD.w > 0.6 && CARD.h > 1.2 && CARD.drop > 0.3, 'seated scan cards keep real proportions');
+  assert.ok(CARD.w > 0.62 && CARD.w < 0.78 && CARD.h > 1.22 && CARD.h < 1.4 && CARD.drop >= 0 && CARD.drop < 0.14, 'seated scan cards fit the seat shell (29/12)');
   assert.equal(VENUES.hard.style.led, true);
   assert.equal(VENUES.hard.style.glassRail, true);
   assert.equal(VENUES.indoor.style.led, true, 'indoor: LED boards at night');

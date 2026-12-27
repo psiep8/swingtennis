@@ -20,7 +20,11 @@ test('crowd atlas: 10 x 9 cells from 14 scans, 53 base cards and the extra react
   assert.equal(ATLAS.base, 53, '20 seated + 33 bust cards');
   assert.equal(STAND_START, 70, 'cells 63..69 stay empty between the poses and the standing cells');
   assert.equal(ATLAS.cellW / ATLAS.cellH, 192 / 240);
-  assert.ok(CARD.w > 0.6 && CARD.w < 1 && CARD.h > 1.2 && CARD.h < 1.5 && CARD.drop > 0.3 && CARD.drop < 0.5);
+  // 29/12: card sized to the seat shell (pitch 0.52, shell 0.44 wide, pan 0.44 above the step): the old 0.8 x 1.36
+  // card with 0.44 m below the step hung past the seats and overlapped its neighbours.
+  assert.ok(CARD.w > 0.62 && CARD.w < 0.78 && CARD.h > 1.22 && CARD.h < 1.4 && CARD.drop >= 0 && CARD.drop < 0.14);
+  assert.ok(CARD.h - CARD.drop > 1.1 && CARD.h - CARD.drop < 1.3, 'seated head 1.19 m above the step, just above the 0.85 m backrest');
+  assert.ok(CARD.w * 0.64 < 0.5 && CARD.w * 0.64 > 0.4, 'person 0.41-0.50 m wide on the card (real shoulders)');
 });
 
 test('crowd atlas: base cards never pick the posed or standing cells, and every base cell is used evenly', () => {
