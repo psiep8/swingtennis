@@ -436,6 +436,12 @@ export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, 
         footSlipCmPerMetre: rs.reduce((a, r) => a + r.tot.foot.runM, 0) > 0
           ? round((rs.reduce((a, r) => a + r.tot.foot.slipM, 0) / rs.reduce((a, r) => a + r.tot.foot.runM, 0)) * 100, 2)
           : 0,
+        footSlipM: round(rs.reduce((a, r) => a + r.tot.foot.slipM, 0), 2),
+        runM: round(rs.reduce((a, r) => a + r.tot.foot.runM, 0), 1),
+        stances: rs.reduce((a, r) => a + r.tot.foot.stances, 0),
+        stanceSlipMeanCm: rs.reduce((a, r) => a + r.tot.foot.stances, 0) > 0
+          ? round((rs.reduce((a, r) => a + r.tot.foot.stanceSlipSum, 0) / rs.reduce((a, r) => a + r.tot.foot.stances, 0)) * 100, 2)
+          : 0,
         incomplete: rs.filter((r) => r.tot.incomplete).length,
       };
     }

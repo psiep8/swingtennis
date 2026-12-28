@@ -419,3 +419,56 @@ Colpi di scambio e prove di riferimento: identici alla stesura M2 precedente (le
 - **Telefono**: identico alla stesura M2 precedente (2268 punti, 71,6% vinti, 77,8% raggiunte, 854 colpi larghi): l'autopilota non usa la legge dei tasti e il bot che colpisce al picco non arriva mai al colpo indietro in queste partite.
 - **Tiro indietro**: nuovo test in `tests/m2.test.ts`: palla dietro a 1,5 m (1,7 m al contatto) → lo swing la restituisce; senza swing la palla è persa a 2,25–2,35 m dietro i piedi. Prova a parte nel simulatore (palla dietro a 0,3–2 m, swing al primo passo della finestra → etichetta «weak»): lob 39–49 km/h, supera la rete di 1,3–2,6 m, rimbalza dentro il campo avversario a x 3,4–4,0 m (lob corto di recupero). Uno swing normale (palla davanti) contro una pallina veloce che passa non colpisce più dietro.
 - **Giudizio visivo a 0,25×** (fatto su `movimento.html`, Edge headless): atterraggio largo visibile; corsa laterale breve con il busto verso la rete; corsa frontale girata verso una palla lontana di lato; nessun busto a 90°; palla scavalcata → il corpo si gira e si vede in faccia. Un solo errore in console (404 della favicon). Non visto in fotogrammi fissi: la dissolvenza delle gambe.
+
+---
+
+# Fase M2 — aggiornamento: atterraggio largo che resta, passi di perno, presa per superficie (28/12/2026)
+
+Dopo il banco della sezione precedente (due scivolamenti misurati: rientro a piedi larghi dopo lo split step e piedi che ruotano piantati quando il corpo si gira verso la palla). Banco completo rifatto: `node --experimental-strip-types tools/bench-shots.mjs --out=docs/bench` (60 partite per modalità, 10.000 colpi per superficie, seme 1, 250 s). La simulazione non è cambiata: punti, vinti, raggiunte e colpi larghi sono identici.
+
+## Cosa è cambiato
+
+- **Piedi piantati in coordinate mondo** (`src/render/stride.ts`): il motore di passi lavora su `x, z, vx, vz` del campo più lo `yaw` del corpo (prima usava posizioni finte nel sistema del corpo). Un piede in appoggio resta fermo nello spazio del campo anche mentre il corpo si gira verso la palla; la "casa" del piede ruota con il corpo e, quando se ne allontana, scatta un passo di perno: un piede alla volta, sollevamento rapido (3 cm, profilo che stacca e appoggia netto) e durata proporzionale alla distanza (`homeTime` 0,16 s + 0,25 s per metro). `bodyFrame.ts`: `createLocoTracker` sostituito da `bodyVel` (solo velocità nel sistema del corpo per le clip mocap).
+- **Gambe mocap della corsa spente quando il corpo gira forte** (`src/render/mocapRun.ts`): `RUN_TURN_LO` 1,5 e `RUN_TURN_HI` 5 rad/s; sopra i 5 rad/s il peso della clip è 0 e restano le gambe procedurali (che piantano i piedi nel mondo). `player.ts` e `footSlip.ts` passano il tasso di imbardata (`turn`).
+- **Atterraggio largo dello split step nel motore di passi** (`stride.ts`, `poses.ts`): durante il salto (`hop > 0`) è il driver a portare i piedi fuori di `HOP_WIDE` 0,16 m per lato, in aria, ruotando con il corpo; all'atterraggio (`land > 0`) i piedi si piantano larghi nel mondo e restano larghi per tutto il tempo di atterraggio (`HOP_LAND` 0,18 s); poi rientrano a casa con passi veri (uno alla volta, in aria). La posa non aggiunge più l'offset largo né lo toglie di colpo; il bacino scende di `HOP_CROUCH` e risale.
+- **Presa diversa per superficie** (`FOOT_SLIP` in `src/config.ts`, usato da `stride.ts`): un piede piantato scivola solo se l'accelerazione orizzontale del corpo supera la presa della superficie; lo scivolamento è `drag` × eccesso (m/s), applicato al piede (trascinato nella direzione della spinta). terra: presa 6 m/s², drag 0,13; erba: 10, 0,02; cemento: 14, 0,005; indoor: 15, 0,004. La terra scivola molto più delle altre; `stride.update` riporta lo slittamento del frame in `StrideFeet.slip`.
+- **Polvere sui piedi che slittano** (`player.ts` `PlayerView.slip`, `main.ts`): quando un piede slitta, `fx.slideDust` emette polvere alla sua posizione, con forza `FOOT_SLIP[surface].dust` (terra 1, erba 0,5, cemento 0,3, indoor 0,2) e proporzionale alla velocità di slittamento. La polvere è solo nella scena del match (la pagina `movimento.html` non ha effetti).
+- **Banco**: `tools/bench/matches.mjs` aggiunge per superficie `footSlipCmPerMetre`, `footSlipM`, `runM`, `stances`, `stanceSlipMeanCm`; `tools/bench/report.mjs` aggiunge la colonna «Slittamento per appoggio cm» alla tabella «Per superficie» e aggiorna il paragrafo del watcher.
+- **Test** (`tests/m2.test.ts`): split step con i piedi dello stride riscritto (atterra largo, resta largo, rientra in aria con passi veri, 1,1 cm di slittamento in tutto il rientro); nuovo test perno (girata di 180° da fermo: 8,7 cm slittati in 4 passi di perno contro 110,8 cm di prima); nuovo test presa per superficie (stessa spinta: modello terra >> erba > cemento > indoor; watcher: terra molto sopra cemento). 312 test su 312 passano; typecheck e build puliti.
+
+## Numeri: banco completo (60 partite per modalità, seme 1, 250 s)
+
+| Grandezza | M2 (misura reale) | Aggiornamento precedente | Ora |
+| --- | ---: | ---: | ---: |
+| Slittamento piede piantato, telefono: cm per metro corso | 19,97 | 28,11 | **25,98** |
+| Slittamento piede piantato, tastiera: cm per metro corso | 35,73 | 48,93 | **44,06** |
+| Metri corsi / metri slittati (telefono) | 21.455,5 / 4.284,6 | 21.536,6 / 6.053,7 | 21.536,6 / 5.595,3 |
+| Appoggi; slittamento per appoggio medio / max (telefono) | 48.387; 8,27 cm / 200,8 cm | 46.346; 11,97 cm / 262,3 cm | 46.197; 11,18 cm / 262,8 cm |
+| Passi oltre 1 cm; campioni piantati in movimento (telefono) | 57,4%; 40,9% | 73,1%; 62,7% | 69,4%; 53,0% |
+| Metri corsi / metri slittati (tastiera) | 11.087,4 / 3.961,1 | 11.674,7 / 5.712,7 | 11.674,7 / 5.143,6 |
+| Appoggi; slittamento per appoggio medio / max (tastiera) | 39.453; 9,60 cm / 173,0 cm | 38.255; 13,41 cm / 178,4 cm | 38.365; 12,04 cm / 179,6 cm |
+| Passi oltre 1 cm; campioni piantati in movimento (tastiera) | 74,8%; 41,9% | 88,2%; 62,1% | 84,3%; 47,7% |
+| Contatti gambe / incroci (telefono / tastiera) | 0 / 0; 0 / 0 | 0 / 0; 0 / 0 | 0 / 0; 0 / 0 |
+| Min stinco-stinco / piede-piede (telefono) | 21,0 / 26,4 cm | 21,0 / 26,4 cm | 21,0 / 26,4 cm |
+| Min stinco-stinco / piede-piede (tastiera) | 24,8 / 26,4 cm | 24,8 / 26,4 cm | 24,8 / 26,4 cm |
+| Punti giocati; vinti; palle raggiunte (telefono) | 2268; 71,6%; 77,8% | 2268; 71,6%; 77,8% | 2268; 71,6%; 77,8% (identici) |
+| Punti giocati; vinti; palle raggiunte (tastiera) | 3045; 39,1%; 51,0% | 3175; 39,0%; 50,9% | 3175; 39,0%; 50,9% (identici) |
+
+Slittamento per superficie (cm per metro corso / cm per appoggio medio), dalla tabella «Per superficie» di `docs/bench/summary.md`:
+
+| Superficie | Telefono | Tastiera |
+| --- | ---: | ---: |
+| terra | 36,83 / 13,9 | 46,31 / 12,8 |
+| erba | 26,81 / 10,8 | 49,96 / 10,7 |
+| cemento | 23,29 / 10,6 | 41,48 / 12,2 |
+| indoor | 23,84 / 10,7 | 42,92 / 12,2 |
+
+- **Cosa dice il banco**:
+  - Lo slittamento totale scende (telefono 28,11 → 25,98 cm/m, tastiera 48,93 → 44,06) anche se la terra ora scivola di più: pesano di più le due cause tolte. Sonda con il watcher, da fermo, 3 s: atterraggio largo dello split step 34,6 cm in 2 appoggi → 1,1 cm in 4 appoggi; perno di 67° verso una palla di lato 39,9 cm → 6,5 cm; perno di 180° 110,8 cm → 8,7 cm (max per appoggio 3,2 cm). I "campioni piantati in movimento" scendono dal 62,7% al 53,0% (telefono) e dal 62,1% al 47,7% (tastiera); i passi oltre 1 cm dal 73,1% al 69,4% e dall'88,2% all'84,3%.
+  - La terra è la superficie che slitta di più per appoggio in entrambe le modalità (13,9 cm telefono, 12,8 tastiera) e per metro sul telefono (36,83 contro 23,29–26,81). In tastiera per metro sta in testa l'erba (49,96): lì si corre più piano (metri umano/punto p50 2,20 contro 3,08 della terra) e a passi più corti, quindi a parità di slittamento per appoggio si slitta di più per metro; per appoggio la terra resta prima (12,8 contro 10,7–12,2).
+  - Il massimo per appoggio resta ~263 cm (telefono) e ~180 cm (tastiera): viene dalle gambe mocap, dalle scivolate F9 e dalle transizioni; nella sonda dei passi in appoggio il max è 3,2 cm.
+  - Contatti gambe e incroci restano 0 in entrambe le modalità; minimi stinco-stinco e piede-piede invariati.
+- **Cosa non è stato verificato**:
+  - **A occhio**: nessun fotogramma guardato in questa tornata. La polvere sui piedi che slittano sulla terra, l'aspetto dello scivolamento nei passi di perno e nel rientro largo non sono stati visti a schermo (né a 0,25×). Da guardare con `npm run dev`, partita su terra: scatto da fermo e cambio di direzione (polvere e trascinamento del piede), split step (piedi larghi che restano e rientrano con passi), palla scavalcata (perno).
+  - **Polvere nella pagina `movimento.html`**: la pagina non ha effetti, lì non c'è polvere.
+  - **Valori di `FOOT_SLIP`**: scelti a mano (la terra a 0,13 per essere la più scivolosa nel banco e vedersi); non vengono da misure di campo.

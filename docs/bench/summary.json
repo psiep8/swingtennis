@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-28T13:57:56.180Z",
+  "generatedAt": "2026-12-28T14:38:03.871Z",
   "node": "v24.18.0",
-  "elapsedS": 241.9,
+  "elapsedS": 250,
   "seed": 1,
   "probes": {
     "spinCarry21": {
@@ -392,7 +392,7 @@
         "surface": "hard",
         "shots": 10000,
         "csv": "shots-hard.csv",
-        "elapsedS": 37.3,
+        "elapsedS": 37.7,
         "outcomes": {
           "in": 8996,
           "net": 36,
@@ -732,7 +732,7 @@
         "surface": "clay",
         "shots": 10000,
         "csv": "shots-clay.csv",
-        "elapsedS": 36.1,
+        "elapsedS": 37,
         "outcomes": {
           "in": 8946,
           "net": 56,
@@ -1072,7 +1072,7 @@
         "surface": "grass",
         "shots": 10000,
         "csv": "shots-grass.csv",
-        "elapsedS": 36.2,
+        "elapsedS": 37.6,
         "outcomes": {
           "in": 8983,
           "net": 34,
@@ -1412,7 +1412,7 @@
         "surface": "indoor",
         "shots": 10000,
         "csv": "shots-indoor.csv",
-        "elapsedS": 35.9,
+        "elapsedS": 37.8,
         "outcomes": {
           "in": 9003,
           "net": 57,
@@ -1759,7 +1759,7 @@
         "matches": 60,
         "matchesComplete": 60,
         "setsToWin": 1,
-        "elapsedS": 51,
+        "elapsedS": 52.8,
         "points": 2268,
         "pointsWonPct": 71.6,
         "pointReasons": {
@@ -1890,15 +1890,15 @@
         },
         "footSlip": {
           "runM": 21536.6,
-          "slipM": 6053.656,
-          "slipCmPerMetre": 28.11,
-          "plantedStances": 46346,
-          "stanceSlipMeanCm": 11.97,
-          "stanceSlipMaxCm": 262.3,
-          "stepsOver1cm": 33858,
-          "stepsOver1cmPct": 73.1,
-          "plantedSamples": 426844,
-          "plantedMovingPct": 62.7
+          "slipM": 5595.272,
+          "slipCmPerMetre": 25.98,
+          "plantedStances": 46197,
+          "stanceSlipMeanCm": 11.18,
+          "stanceSlipMaxCm": 262.8,
+          "stepsOver1cm": 32045,
+          "stepsOver1cmPct": 69.4,
+          "plantedSamples": 418418,
+          "plantedMovingPct": 53
         },
         "legs": {
           "samples60Hz": 110393,
@@ -2091,6 +2091,11 @@
               "p95": 6.56,
               "max": 7.19
             },
+            "footSlipCmPerMetre": 23.29,
+            "footSlipM": 1625.03,
+            "runM": 6978.4,
+            "stances": 14003,
+            "stanceSlipMeanCm": 10.61,
             "incomplete": 0
           },
           "clay": {
@@ -2127,6 +2132,11 @@
               "p95": 3.15,
               "max": 5.91
             },
+            "footSlipCmPerMetre": 36.83,
+            "footSlipM": 1011.7,
+            "runM": 2746.7,
+            "stances": 6859,
+            "stanceSlipMeanCm": 13.9,
             "incomplete": 0
           },
           "grass": {
@@ -2163,6 +2173,11 @@
               "p95": 4.14,
               "max": 5.66
             },
+            "footSlipCmPerMetre": 26.81,
+            "footSlipM": 1284.7,
+            "runM": 4791.5,
+            "stances": 11060,
+            "stanceSlipMeanCm": 10.84,
             "incomplete": 0
           },
           "indoor": {
@@ -2199,6 +2214,11 @@
               "p95": 6.5,
               "max": 7.12
             },
+            "footSlipCmPerMetre": 23.84,
+            "footSlipM": 1673.84,
+            "runM": 7020.1,
+            "stances": 14275,
+            "stanceSlipMeanCm": 10.68,
             "incomplete": 0
           }
         }
@@ -2208,7 +2228,7 @@
         "matches": 60,
         "matchesComplete": 60,
         "setsToWin": 1,
-        "elapsedS": 45.3,
+        "elapsedS": 47,
         "points": 3175,
         "pointsWonPct": 39,
         "pointReasons": {
@@ -2339,15 +2359,15 @@
         },
         "footSlip": {
           "runM": 11674.7,
-          "slipM": 5712.689,
-          "slipCmPerMetre": 48.93,
-          "plantedStances": 38255,
-          "stanceSlipMeanCm": 13.41,
-          "stanceSlipMaxCm": 178.4,
-          "stepsOver1cm": 33749,
-          "stepsOver1cmPct": 88.2,
-          "plantedSamples": 564691,
-          "plantedMovingPct": 62.1
+          "slipM": 5143.631,
+          "slipCmPerMetre": 44.06,
+          "plantedStances": 38365,
+          "stanceSlipMeanCm": 12.04,
+          "stanceSlipMaxCm": 179.6,
+          "stepsOver1cm": 32345,
+          "stepsOver1cmPct": 84.3,
+          "plantedSamples": 561669,
+          "plantedMovingPct": 47.7
         },
         "legs": {
           "samples60Hz": 58178,
@@ -2540,6 +2560,11 @@
               "p95": 0.08,
               "max": 0.23
             },
+            "footSlipCmPerMetre": 41.48,
+            "footSlipM": 1667.86,
+            "runM": 4021.3,
+            "stances": 12514,
+            "stanceSlipMeanCm": 12.16,
             "incomplete": 0
           },
           "clay": {
@@ -2576,6 +2601,11 @@
               "p95": 1.2,
               "max": 1.22
             },
+            "footSlipCmPerMetre": 46.31,
+            "footSlipM": 1013.99,
+            "runM": 2189.4,
+            "stances": 6907,
+            "stanceSlipMeanCm": 12.77,
             "incomplete": 0
           },
           "grass": {
@@ -2612,6 +2642,11 @@
               "p95": 0.82,
               "max": 0.84
             },
+            "footSlipCmPerMetre": 49.96,
+            "footSlipM": 828.51,
+            "runM": 1658.5,
+            "stances": 6694,
+            "stanceSlipMeanCm": 10.74,
             "incomplete": 0
           },
           "indoor": {
@@ -2648,6 +2683,11 @@
               "p95": 0.23,
               "max": 0.33
             },
+            "footSlipCmPerMetre": 42.92,
+            "footSlipM": 1633.27,
+            "runM": 3805.7,
+            "stances": 12250,
+            "stanceSlipMeanCm": 12.23,
             "incomplete": 0
           }
         }

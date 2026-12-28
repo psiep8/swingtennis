@@ -374,7 +374,7 @@ export const FOOTWORK = {
  *  Clay is loose and drags the most, grass yields a little, hard and indoor hold. `dust` (0..1) is the strength of
  *  the dust raised at the feet while they slip (clay: a clear puff of grains). */
 export const FOOT_SLIP = {
-  clay: { grip: 7, drag: 0.05, dust: 1 },
+  clay: { grip: 6, drag: 0.13, dust: 1 },
   grass: { grip: 10, drag: 0.02, dust: 0.5 },
   hard: { grip: 14, drag: 0.005, dust: 0.3 },
   indoor: { grip: 15, drag: 0.004, dust: 0.2 },
