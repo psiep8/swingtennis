@@ -10,7 +10,7 @@ import { movePose, poseFor } from './poses.ts';
 import { createHuman } from './human.ts';
 import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
 import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver } from './mocapRun.ts';
-import { createStrideDriver, strideFrame } from './stride.ts';
+import { createStrideDriver, strideFrame, urgencyOf } from './stride.ts';
 import { withLegs } from './mocapClips.ts';
 import { bodyVel, CLIP_ANKLE, createLegMixer, faceTarget, legAnkleRest, stepYaw } from './bodyFrame.ts';
 import { gripFor, type GripName } from './grip.ts';
@@ -146,7 +146,9 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       const bv = bodyVel(wvx, wvz, yaw);
       const speed = Math.hypot(bv.forward, bv.right);
       // feet planted in the world: the body moves and turns over them; the surface sets the grip
-      const feet = stride.update({ t: inp.t, x: wx, z: wz, vx: wvx, vz: wvz, yaw, surface: inp.surface, grass: inp.surface === 'grass', hop, land });
+      // M3: urgency of the move (ball distance) sets how deep the load before the first step is
+      const urgent = urgencyOf(Math.hypot(inp.ball.x - nowX, inp.ball.z - inp.z));
+      const feet = stride.update({ t: inp.t, x: wx, z: wz, vx: wvx, vz: wvz, yaw, surface: inp.surface, grass: inp.surface === 'grass', hop, land, urg: urgent, calm: inp.mood !== 'none' });
       slip = null;
       if (feet.slip && dt > 0) {
         const s = feet.slip;

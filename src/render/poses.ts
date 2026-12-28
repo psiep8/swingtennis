@@ -3,7 +3,6 @@ import { PLAYER, SERVE } from '../config.ts';
 import { strokeSide, type StrokeName } from '../sim/stroke.ts';
 import {
   CROSS_STEP_SPEED,
-  HOP_CROUCH,
   HOP_LAND,
   HOP_LIFT,
   HOP_TIME,
@@ -199,9 +198,8 @@ export function movePose(inp: AnimInput): Pose {
   const lift = HOP_LIFT * wave; // M2: 3-5 cm off the floor
   const landU = inp.land && inp.land > 0 ? clamp(inp.land / HOP_LAND, 0, 1) : 0; // wide landing after the hop
   const landK = ease(landU);
-  // the split-step spread and the wide landing are planted by the stride driver (src/render/stride.ts): here only
-  // the hop lift and the hip sink on the landing
-  const crouch = HOP_CROUCH * landK;
+  // the split-step spread, the wide landing and the loaded stance (hip sink) are done by the stride driver
+  // (src/render/stride.ts): here only the hop lift and the arms
 
   if (along) {
     // Running forward or pedalling backwards: alternating stride, the recovery knee bends.
@@ -248,7 +246,7 @@ export function movePose(inp: AnimInput): Pose {
     // two-bone IK. Split step: the hop lifts the whole body, the hips sink on the landing (knees bend through the
     // IK) and come back up while the feet return under the hips with real steps.
     const feet = {
-      hipY: inp.feet.hipY - crouch,
+      hipY: inp.feet.hipY,
       r: inp.feet.r,
       l: inp.feet.l,
     };

@@ -37,6 +37,24 @@ export const STRIDE = {
 };
 
 /**
+ * M3 loaded stance, push and first step (MOVIMENTO-REALE.md P3): after the split-step landing the body sinks into
+ * a loaded stance (knees bent to ~80-95 deg, hips 15-20 cm down, deeper for an urgent ball) and the feet stay
+ * planted while the player waits for the ball (at most LOAD.hold). When the move starts the opposite leg pushes:
+ * the hips come back up over LOAD.push and the first step is longer. It is all in the legs: the sim is not delayed.
+ */
+export const LOAD = {
+  time: 0.10, // s: the hips sink from the touchdown to the loaded stance
+  drop: 0.15, // m: hip sink of the loaded stance for the least urgent ball (on top of the stride reach of the wide stance)
+  dropK: 0.04, // m: extra sink at full urgency
+  hold: 1.5, // s: the loaded stance is held while waiting for the ball, then it relaxes
+  push: 0.18, // s: the hips come back up and the first step stays long over this time
+  lead: 0.20, // m: extra lead of the first (long) step at full push
+};
+
+/** Urgency of the next move from the ball distance (m): 0 = ball close (short move), 1 = ball 5.3 m or more away. */
+export const urgencyOf = (dist: number): number => Math.min(1, Math.max(0, (dist - 0.8) / 4.5));
+
+/**
  * Two-bone leg IK: ankle target relative to the hip joint (leg frame, before the torso rotation) -> LegPose.
  * Same convention as dirLeg() in human.ts: x forward, y up, z right; knee bends forward.
  */
@@ -68,6 +86,8 @@ export type StrideInput = {
   surface?: SurfaceName; // surface grip for the slip (FOOT_SLIP); default hard
   hop?: number; // s left in the split-step hop (feet in the air)
   land?: number; // s left in the wide landing after the hop
+  urg?: number; // 0..1 urgency of the next move (depth of the loaded stance after the landing): see urgencyOf()
+  calm?: boolean; // mood or other non-play moment: let the loaded stance relax
 };
 /** Surface slip of this frame: metres dragged, world position of the dragging foot, unit drag direction. */
 export type StrideSlip = { m: number; x: number; z: number; ux: number; uz: number };
@@ -100,6 +120,11 @@ export function createStrideDriver(): StrideDriver {
   let resting = true;
   let lastStart = 1; // right foot steps first when moving forward/back from rest
   let afterSplit = false; // the split-step landing just happened: the first step comes from the opposite leg
+  let loadUrg = 0; // urgency of the incoming ball at the landing (0..1): depth of the loaded stance
+  let loadMax = 0; // m: hip sink of the loaded stance
+  let loadDrop = 0; // m: hip sink now
+  let holdT = 0; // s: time spent in the loaded stance (0 = no loaded stance)
+  let pushing = 0; // s left of the push-off after the loaded stance (hips rise, first step long)
   let wasLand = false;
   let hipY = BODY.hipY - 0.03;
 
@@ -132,6 +157,10 @@ export function createStrideDriver(): StrideDriver {
         resting = true;
         lastStart = 1;
         afterSplit = false;
+        loadDrop = 0;
+        pushing = 0;
+        holdT = 0;
+        loadMax = 0;
         wasLand = false; // a hitch during the wide landing must not wipe the wide stance
       }
       // split step: in the hop (hop > 0) both feet are in the air and swing out wide with the body; on touchdown
@@ -148,6 +177,7 @@ export function createStrideDriver(): StrideDriver {
         }
         st[0] = st[1] = 0;
         resting = true;
+        holdT = 0;
       } else if (landNow && !wasLand) {
         for (let i = 0; i < 2; i++) {
           const h = home(i, HOP_WIDE);
@@ -157,6 +187,10 @@ export function createStrideDriver(): StrideDriver {
         st[0] = st[1] = 0;
         resting = true;
         afterSplit = true; // first step after the split-step landing: opposite leg (MOVIMENTO-REALE.md 2.1)
+        loadUrg = Math.min(1, Math.max(0, r.urg ?? 0.5));
+        loadMax = LOAD.drop + LOAD.dropK * loadUrg;
+        holdT = LOAD.time * 0.5; // the hips have already given way at the touchdown
+        pushing = 0;
       }
       wasLand = landNow;
       // body acceleration this frame: drives the surface slip of the planted feet
@@ -187,6 +221,25 @@ export function createStrideDriver(): StrideDriver {
       // possible, but the overshoot beyond the landing offset stays at most 7 cm so the leg can always reach it
       const ahead = Math.max(0.8, 1 - 0.07 / Math.max(0.1, (1 - stance) * strideLen));
       const slow = speed < STRIDE.minSpeed;
+
+      // M3 loaded stance and push: the hips sink while the feet stay planted, then come back up with the first step
+      if (pushing > 0) {
+        pushing = Math.max(0, pushing - dt);
+        loadDrop = pushing > 0 ? loadMax * (1 - ease(1 - pushing / LOAD.push)) : 0;
+      } else if (holdT > 0) {
+        if (r.calm) holdT = Math.max(holdT, LOAD.hold); // the mood lets the loaded stance go smoothly
+        holdT += dt;
+        const relax = holdT <= LOAD.hold ? 1 : Math.max(0, 1 - (holdT - LOAD.hold) / LOAD.push);
+        loadDrop = loadMax * ease(Math.min(1, holdT / LOAD.time)) * relax;
+        if (relax <= 0) {
+          holdT = 0;
+          loadDrop = 0;
+        }
+      } else {
+        loadDrop = 0;
+      }
+      // the first step after the loaded stance is longer (scaled with the urgency), fading over the push
+      const boost = pushing > 0 ? LOAD.lead * (0.5 + 0.5 * loadUrg) * (pushing / LOAD.push) : 0;
 
       if (slow) {
         // slow or stopped: feet stay where they are; one at a time, a foot too far from home takes a small step
@@ -224,6 +277,12 @@ export function createStrideDriver(): StrideDriver {
           // direction (cross-over step: running right the left leg goes first); otherwise the lead leg leads.
           resting = false;
           st[0] = st[1] = 0;
+          if (afterSplit) {
+            // M3 push-off: the first step is long; from the loaded stance the hips come back up
+            pushing = LOAD.push;
+            if (holdT > 0) loadDrop = loadMax;
+            holdT = 0;
+          }
           if (Math.abs(dirz) > 0.3) lastStart = (dirz > 0) !== afterSplit ? 1 : 0;
           afterSplit = false;
           // the lead foot is already in mid-swing: it lands first, the other foot lifts right after it lands
@@ -246,8 +305,8 @@ export function createStrideDriver(): StrideDriver {
               const cz = r.z - r.vz * dt * frac;
               // ahead along the movement, and always on the foot's own side of the turned body (z = right):
               // feet never cross, forward, backward or sideways
-              const px = cx + dirx * lead - s * side * W;
-              const pz = cz + dirz * lead + c * side * W;
+              const px = cx + dirx * (lead + boost) - s * side * W;
+              const pz = cz + dirz * (lead + boost) + c * side * W;
               wx[i] = px;
               wz[i] = pz;
             }
@@ -288,8 +347,8 @@ export function createStrideDriver(): StrideDriver {
             const sw = (q - stance) / (1 - stance);
             const tRem = ((1 - q) * strideLen) / speed;
             // landing spot relative to the body at the landing time: ahead along the movement, on its own side
-            const relLandX = dirx * lead - s * side * W;
-            const relLandZ = dirz * lead + c * side * W;
+            const relLandX = dirx * (lead + boost) - s * side * W;
+            const relLandZ = dirz * (lead + boost) + c * side * W;
             // world-space landing point: the foot reaches it before the end of the swing (swingAhead) and then
             // waits for the body to pass over it, so it touches down with no horizontal speed (no skid on landing)
             const lx = r.x + r.vx * tRem + relLandX;
@@ -318,7 +377,7 @@ export function createStrideDriver(): StrideDriver {
         const d = Math.min(L - 0.02, Math.hypot(a.x, a.z - (i === 1 ? 1 : -1) * LEG.hipZ));
         hy = Math.min(hy, a.y + Math.sqrt(Math.max(0.0004, L * L - d * d)));
       });
-      hipY = Math.max(hy - (r.grass ? 0.06 : 0), BODY.hipY - 0.3);
+      hipY = Math.max(hy - (r.grass ? 0.06 : 0) - loadDrop, BODY.hipY - 0.3);
       // settled: standing still, feet on the floor at home and no step running (so a mocap stance can take over)
       let settled = false;
       if (slow && hopT <= 0 && !landNow && st[0]! === 0 && st[1]! === 0) {

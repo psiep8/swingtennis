@@ -14,7 +14,6 @@ export const HOP_TIME = 0.15; // split-step hop (s): takeoff and landing (MOVIME
 export const HOP_LIFT = 0.04; // m: split-step height (feet off the floor, 3-5 cm)
 export const HOP_LAND = 0.18; // s: wide landing after the hop (the body sinks, knees bent, the feet come back in)
 export const HOP_WIDE = 0.16; // m: each foot moves this far out in the air: the feet land wide apart
-export const HOP_CROUCH = 0.10; // m: hip drop on the wide landing
 export const CROSS_STEP_SPEED = 4; // m/s: above this lateral speed the shuffle gets wider and faster
 
 export type ArmPose = { yaw: number; tilt: number; elbow: number };

@@ -12,7 +12,7 @@
 // feet are not tracked. Pure math on the render modules.
 import { BODY, HOP_LAND, HOP_TIME, ease, legPoints, rotTorso, type AnimInput, type Pose, type Vec3 } from './anim.ts';
 import { movePose, poseFor } from './poses.ts';
-import { createStrideDriver, strideFrame } from './stride.ts';
+import { createStrideDriver, strideFrame, urgencyOf } from './stride.ts';
 import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver, type RunResult } from './mocapRun.ts';
 import { withLegs, type ClipSet, type Frame } from './mocapClips.ts';
 import { frameLegGap, MIN_GAP } from './legs.ts';
@@ -125,7 +125,9 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
       if (dt > 0) turnRate = Math.abs(yawNew - yaw) / dt; // same rule as player.ts
       yaw = yawNew;
       const bv = bodyVel(vx, vz, yaw);
-      const feet = stride.update({ t: p.t, x: p.x, z: p.z, vx, vz, yaw, surface: p.surface, grass: p.surface === 'grass', hop, land });
+      // M3: same urgency the view uses for the load before the first step (ball distance in the player's frame)
+      const urgent = urgencyOf(Math.hypot(p.ballRelX ?? 0, p.ballZ));
+      const feet = stride.update({ t: p.t, x: p.x, z: p.z, vx, vz, yaw, surface: p.surface, grass: p.surface === 'grass', hop, land, urg: urgent });
       const anim: AnimInput = {
         t: p.t, vz: bv.right, vx: bv.forward, feet, swingT: p.swingT, swingKind, swingSide: 1, stroke: p.stroke,
         ballY: p.ballY, ballZ: p.ballZ, serveT: p.serveT, hop, land, mood: 'none', moodT: 0,
