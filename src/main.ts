@@ -149,8 +149,8 @@ const playerModel = modelOf(profile);
 const mpfb = query.get('atleta') === 'mpfb';
 const playerFile = mpfb ? 'characters/athlete-m.glb' : playerModel.file;
 const opponentFile = mpfb ? 'characters/athlete-o.glb' : 'opponent.glb';
-// Tappa 2: KTX2 asphalt photo base + state map on the cement floors, loading in parallel with the models.
-const floorDetailPromise = dressFloorDetail(court, base, stage.renderer, surface);
+// Tappa 2 / Tappa 6: live state map only on the cement floors (no photo texture: no streaks).
+const floorDetail = dressFloorDetail(court, surface);
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`, ballRadius),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerFile}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
@@ -162,7 +162,6 @@ const [ballView, playerView, aiView, , venueView, natureView] = await Promise.al
   courtsidePromise,
   pbrPromise,
 ]);
-const floorDetail = await floorDetailPromise;
 const stadiumView: StadiumView | null = stadiumOn
   ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes })
   : null;

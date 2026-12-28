@@ -1,17 +1,14 @@
-// Tappa 2 — photographic base and live state map on the cement floors (hard, indoor).
-// Photo base: Poly Haven "Asphalt Floor" (CC0, see assets/CREDITS.md), 1K KTX2 (ETC1S roughness, UASTC normal:
-// normal maps must not use ETC1S). It tiles every 3 m under the painted court canvas, which keeps the acrylic
-// colours and lines; the photo adds only the aggregate relief and roughness variation (its albedo is not used:
-// 29/12 the dark wavy patches of the photo read as dark streaks on the cement, owner's photos). The state map
-// (stateMap.ts) adds live footfalls, slides and ball bounces. Clay and grass get the no-op: their photographed GLB
-// grounds already carry full PBR maps.
+// Tappa 2 — live state map on the cement floors (hard, indoor).
+// The court canvas (court.ts) carries the paint, the surround and the white lines; the state map (stateMap.ts) adds
+// live footfalls, slides and ball bounces. Tappa 6 (owner's photos): the asphalt photo is not applied at all any
+// more — no colour, no normal map, no roughness map: even its relief and sheen still read as wavy dark streaks on
+// the cement floors of hard and indoor. Clay and grass get the no-op: their photographed GLB grounds already carry
+// full PBR maps.
 import * as THREE from 'three';
-import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { courtWorld } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { StateMap } from './stateMap.ts';
 
-const TILE = 3.0; // metres of court covered by one tile of the asphalt photo
 // How each kind of mark shows on the floor. radius (m) and strength (0..1) go into the state map; paint (albedo
 // darkening) and rough (roughness shift) are the weights of the floor shader. Owner's review 28/12: the bounce
 // marks were far too visible (dark dots everywhere), so they are now a faint small dot; footfalls and slide
@@ -52,9 +49,9 @@ function hook(mat: THREE.MeshStandardMaterial, state: StateMap, gain: number): v
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        // The asphalt photo adds only its relief (normal map) and roughness variation: its dark wavy patches are NOT
-        // multiplied into the paint (owner's photo 29/12: dark streaks on the cement courts). State map over the whole
-        // court world (vMapUv follows the plane: v grows toward -z).
+        // State map only: real footfalls, slides and bounces darken the paint slightly (no photo modulation and no
+        // extra texture that can read as streaks). State map over the whole court world (vMapUv follows the plane:
+        // v grows toward -z).
         {
           vec3 st = texture2D(tState, vec2(vMapUv.x, 1.0 - vMapUv.y)).rgb;
           diffuseColor.rgb *= max(${lit(PAINT_FLOOR)}, 1.0 - dot(st, ${paint}));
@@ -69,47 +66,19 @@ function hook(mat: THREE.MeshStandardMaterial, state: StateMap, gain: number): v
         }`,
       );
   };
-  mat.customProgramCacheKey = () => `floor-photo-state-${gain}`; // one program for each gain
+  mat.customProgramCacheKey = () => `floor-state-${gain}`; // one program for each gain
   mat.needsUpdate = true;
 }
 
-/** Dress the cement floor with the KTX2 asphalt photo base and the live state map (no-op on clay and grass). */
-export async function dressFloorDetail(court: THREE.Group, base: string, renderer: THREE.WebGLRenderer, surface: SurfaceName): Promise<FloorDetail> {
+/** Attach the live state map to the cement floor (hard, indoor; no-op on clay and grass). */
+export function dressFloorDetail(court: THREE.Group, surface: SurfaceName): FloorDetail {
   if (surface !== 'hard' && surface !== 'indoor') return noop;
   const floor = court.getObjectByName('court-floor') as THREE.Mesh | undefined;
   const mat = floor?.material as THREE.MeshStandardMaterial | undefined;
   if (!floor || !mat) return noop;
   const { w, d } = courtWorld(surface);
   const state = new StateMap(w, d);
-  const loader = new KTX2Loader();
-  try {
-    loader.setTranscoderPath(`${base}basis/`).detectSupport(renderer);
-    const path = `${base}textures/ground/`;
-    const [diff, nor, rough] = (await Promise.all([
-      loader.loadAsync(`${path}asphalt-diff.ktx2`),
-      loader.loadAsync(`${path}asphalt-nor.ktx2`),
-      loader.loadAsync(`${path}asphalt-rough.ktx2`),
-    ])) as [THREE.Texture, THREE.Texture, THREE.Texture];
-    diff.colorSpace = THREE.SRGBColorSpace; // normal and roughness maps stay linear (the default)
-    for (const t of [diff, nor, rough]) {
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(w / TILE, d / TILE);
-      t.anisotropy = 8;
-      t.needsUpdate = true;
-    }
-    mat.normalMap = nor;
-    // 26/12 sera: a little more aggregate relief on the outdoor hard court, so the close cameras read the acrylic grain.
-    const n = surface === 'indoor' ? 0.08 : 0.32;
-    mat.normalScale.set(n, n);
-    mat.roughnessMap = rough;
-    mat.roughness = surface === 'indoor' ? 0.82 : 1;
-    hook(mat, state, STATE_GAIN[surface]);
-  } catch {
-    // No KTX2 support or texture missing: the painted court canvas stays alone (no shader hook, no state map).
-    loader.dispose();
-    return noop;
-  }
-  loader.dispose();
+  hook(mat, state, STATE_GAIN[surface]);
   return {
     stamp(kind, x, z) {
       state.stamp(kind, x, z, LOOK[kind].radius, LOOK[kind].strength);

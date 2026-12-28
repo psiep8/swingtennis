@@ -1,7 +1,7 @@
 // Court floor drawn into one texture, at exact ITF sizes, in four surfaces: outdoor cement (hard),
 // clay, grass and indoor cement. Also holds the procedural net and the imported chair (see assets/CREDITS.md).
-// Tappa 2: KTX2 asphalt photo base (floorDetail.ts) + painted canvas with rubber scuff streaks at the baselines,
-// faint foot wear and lint; the live state map adds real footfalls, slides and bounce marks (stateMap.ts).
+// Tappa 6: the court canvas carries only the paint, the surround and the white lines; the live state map
+// (floorDetail.ts, stateMap.ts) adds real footfalls, slides and bounce marks.
 import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
 import { COURT, courtWorld } from '../config.ts';
@@ -111,15 +111,15 @@ function drawCourt(surface: SurfaceName): HTMLCanvasElement {
       g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
     }
   } else if (surface === 'indoor') {
-    // Indoor acrylic sports floor at night: dark slate playing area, deep navy surround. No painted seams, sheen
-    // or scratches: the photo asphalt base (aggregate, normal and roughness maps, floorDetail.ts) carries the
-    // surface and a light clear coat gives the soft hall reflections.
+    // Indoor acrylic sports floor at night: dark slate playing area, deep navy surround. No painted seams, sheen,
+    // scratches or photo texture (Tappa 6: its relief and sheen read as streaks): a light clear coat gives the soft
+    // hall reflections and the live state map adds what happens in play.
     g.fillStyle = pal.court;
     g.fillRect(px(-half), py(-dw), COURT.length * m, COURT.doublesWidth * m);
   } else {
     // Outdoor acrylic cement: flat blue-grey playing area in the dusty terracotta surround. Nothing is painted
-    // on the surface (owner's review 28/12: painted scuffs, mottle and sand grain read as fake streaks): the
-    // photo asphalt base carries the whole floor and the live state map adds only what happens in play.
+    // on the surface and no photo texture is applied (owner's review 28/12 and Tappa 6: scuffs, mottle, sand grain
+    // and the asphalt photo read as streaks): only the paint, the soft clear coat and the live state map.
     g.fillStyle = pal.court;
     g.fillRect(px(-half), py(-dw), COURT.length * m, COURT.doublesWidth * m);
   }
@@ -222,8 +222,8 @@ export function createCourt(surface: SurfaceName = 'hard'): CourtView {
       : surface === 'hard'
         ? new THREE.MeshPhysicalMaterial({ map: tex, roughness: 1.0, metalness: 0, clearcoat: 0.26, clearcoatRoughness: 0.5, envMapIntensity: 1.2 })
         : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
-  // Tappa 2: the acrylic micro-detail and the state map are attached by dressFloorDetail (floorDetail.ts) from the
-  // KTX2 asphalt photo base, in two UV scales: no tiled procedural noise that can read as a pattern.
+  // Tappa 2 / Tappa 6: the live state map is attached by dressFloorDetail (floorDetail.ts): no photo texture and no
+  // tiled procedural noise that can read as a pattern.
   const { w: worldW, d: worldD } = courtWorld(surface); // A6: floor plane covers the whole run-off
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldD), floorMat);
   floor.name = 'court-floor';

@@ -25,15 +25,17 @@ test('cemento outdoor e indoor (28/12): superficie liscia senza rigature dipinte
   ]) {
     assert.ok(!court.includes(dead), `painted fake detail removed: ${dead}`);
   }
-  // Aggregate grain from the asphalt photo: stronger relief on the outdoor hard court only, so close views read acrylic.
-  assert.ok(floor.includes("const n = surface === 'indoor' ? 0.08 : 0.32;"), 'hard: more aggregate relief from the asphalt photo');
-  assert.ok(floor.includes("mat.roughness = surface === 'indoor' ? 0.82 : 1;"), 'hard roughness still driven by the asphalt photo (under the clear coat)');
-  // 29/12 (owner's photos): the dark wavy patches of the asphalt photo must not be multiplied into the paint (they
-  // read as dark streaks on the cement); the photo keeps only its relief and roughness maps. Live marks softer, the
-  // ball bounce only a faint small dot.
-  assert.ok(floor.includes('hook(mat, state, STATE_GAIN[surface]);'), 'state map hook without the photo albedo mix');
+  // 29/12 (owner's photos) and Tappa 6 (28/12, "striature a terreno ancora presenti"): the asphalt photo is not
+  // applied at all on the cement floors — no luminance mix, no normal map, no roughness map: even its relief and
+  // sheen read as wavy dark streaks on hard and indoor. Only the painted canvas and the live state map remain;
+  // the live marks stay soft, the ball bounce only a faint small dot.
+  assert.ok(floor.includes('hook(mat, state, STATE_GAIN[surface]);'), 'state map hook only, without the photo albedo mix');
   assert.ok(!floor.includes('0.55 + lum * 0.95') && !floor.includes('float lum = dot(ph'), 'no photo luminance modulation on the paint');
-  assert.ok(floor.includes('mat.normalMap = nor;') && floor.includes('mat.roughnessMap = rough;'), 'asphalt photo still gives aggregate relief and roughness');
+  assert.ok(!floor.includes('normalMap') && !floor.includes('roughnessMap') && !floor.includes('tAsphalt') && !floor.includes('asphalt-diff') && !floor.includes('asphalt-nor') && !floor.includes('asphalt-rough'), 'no asphalt photo maps on the cement floor');
+  assert.ok(!floor.includes('KTX2Loader'), 'no KTX2 photo loading for the cement floor');
+  assert.ok(floor.includes('export function dressFloorDetail(court: THREE.Group, surface: SurfaceName): FloorDetail'), 'dressFloorDetail takes the court and the surface only');
+  assert.ok(readFileSync('src/main.ts', 'utf8').includes('const floorDetail = dressFloorDetail(court, surface);'), 'main.ts attaches the live state map directly');
+  assert.ok(court.includes('no photo texture') && !court.includes('KTX2 asphalt photo base'), 'court.ts comments: paint, clear coat and state map only');
   assert.ok(floor.includes("bounce: { radius: 0.12, strength: 0.7, paint: 0.07, rough: 0 }"), 'bounce mark faint and small');
   assert.ok(floor.includes('const STATE_GAIN = { hard: 1, indoor: 1.3 } as const;'), 'indoor state gain reduced (bounce marks were doubled there)');
 });
