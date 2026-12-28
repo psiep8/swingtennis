@@ -104,43 +104,43 @@ Miscela dei colpi del giocatore-bot: topspin 51,2%, slice 25,3%, flat 17,5%, lob
 
 | Modalità | Partite | Punti | Punti vinti | Colpi scambio (senza servizio) p50 (p25–p75) | Colpi nel punto (con servizio) p50 (p25–p75) | Metri umano/punto p50 (p25–p75) | Metri IA/punto p50 (p25–p75) | Palle avversarie raggiunte | Raggiunte in scambio |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono (autopilota, colpo al picco) | 60/60 | 2640 | 65,9% | 3,00 (2,00–5,00) | 4,00 (3,00–6,00) | 9,74 (6,70–14,47) | 12,18 (8,21–14,59) | 76,9% | 75,1% |
-| Tastiera (frecce laterali, tieni e rilascia) | 60/60 | 4193 | 50,3% | 2,00 (1,00–3,00) | 3,00 (2,00–4,00) | 2,39 (1,46–4,00) | 10,05 (6,72–12,96) | 64,1% | 54,2% |
+| Telefono (autopilota, colpo al picco) | 60/60 | 2268 | 71,6% | 3,00 (2,00–4,00) | 4,00 (3,00–5,00) | 7,88 (5,25–11,34) | 12,03 (7,81–14,39) | 77,8% | 75,5% |
+| Tastiera (frecce laterali, tieni e rilascia) | 60/60 | 3330 | 58,9% | 2,00 (1,00–3,00) | 3,00 (2,00–4,00) | 2,39 (1,55–3,79) | 9,77 (5,50–13,09) | 66,8% | 56,9% |
 
 | Modalità | Velocità a −0,4 s / impatto / +0,4 s (m/s, p50) | Colpi larghi (≥ 3 m/s a −0,4 s) | Velocità all'impatto nei colpi larghi m/s p50 (p25–p75) | Qualità p50 |
 | --- | --- | --- | --- | --- |
-| Telefono | 2,10 / 0,94 / 4,09 | 2093 (40,2%) | 3,00 (1,09–3,64) | 0,67 |
-| Tastiera | 0,00 / 0,00 / 0,00 | 7 (0,1%) | 0,00 (0,00–0,00) | 0,77 |
+| Telefono | 1,22 / 0,19 / 3,76 | 854 (20,9%) | 2,76 (2,34–3,41) | 0,67 |
+| Tastiera | 0,00 / 0,00 / 0,00 | 9 (0,2%) | 0,00 (0,00–0,00) | 0,78 |
 
 | Modalità | Metri corsi | Metri slittati (stima) | cm per metro corso | % metri corsi | Slittamento medio m/s | Slittamento max m/s | Episodi | Contatti gambe | Incroci | Min stinco-stinco cm | Campioni gambe (60 Hz) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | 25898.6 | 4765.86 | 18,40 | 18,4% | 1,52 | 7,45 | 12812 | 0 | 20 | 19,0 | 462740 |
-| Tastiera | 3656.8 | 2068.67 | 56,57 | 56,6% | 3,96 | 3,96 | 60 | 0 | 0 | — | 0 |
+| Telefono | 19409.9 | 2810.61 | 14,48 | 14,5% | 1,35 | 6,84 | 12803 | 0 | 0 | 18,7 | 336406 |
+| Tastiera | 2471.9 | 1398.39 | 56,57 | 56,6% | 3,96 | 3,96 | 60 | 0 | 0 | — | 0 |
 
 | Modalità | Sopra rete, palle dentro m p50 (p25–p75) | Sopra rete, tutte le palle che passano m p50 (p25–p75) | Colpi dentro entro 3 m dal fondo | Colpi dentro | Top giri/min (colpi top) p50 (p25–p75) | Giri/min (tutti i colpi) p50 (p25–p75) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | 0,76 (0,50–1,02) | 0,76 (0,51–1,04) | 53,9% | 4142 | 2483 (2483–2483) | 2483 (-1146–2483) |
-| Tastiera | 0,72 (0,43–1,06) | 0,72 (0,43–1,07) | 53,8% | 3976 | 2483 (2483–2483) | 2483 (-1146–2483) |
+| Telefono | 0,75 (0,50–1,01) | 0,76 (0,51–1,02) | 55,3% | 3490 | 2483 (2483–2483) | 2483 (-1623–2483) |
+| Tastiera | 0,71 (0,44–1,05) | 0,71 (0,43–1,05) | 52,7% | 3306 | 2483 (2483–2483) | 2483 (-1146–2483) |
 
 Colpi del giocatore-bot (l'avversario gioca quasi solo top e palloncini):
 
 | Modalità | Colpi totali | Top | Taglio | Piatto | Palloncino | Smorzata | Servizio |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | 6699 | 2695 (40,2%) | 1292 (19,3%) | 892 (13,3%) | 161 (2,4%) | 163 (2,4%) | 1496 (22,3%) |
-| Tastiera | 7263 | 2616 (36,0%) | 1218 (16,8%) | 865 (11,9%) | 145 (2,0%) | 164 (2,3%) | 2255 (31,0%) |
+| Telefono | 5371 | 2064 (38,4%) | 1026 (19,1%) | 735 (13,7%) | 129 (2,4%) | 126 (2,3%) | 1291 (24,0%) |
+| Tastiera | 5662 | 1999 (35,3%) | 955 (16,9%) | 704 (12,4%) | 104 (1,8%) | 134 (2,4%) | 1766 (31,2%) |
 
 ### Per superficie
 
 | Modalità | Superficie | Partite | Punti | Colpi scambio p50 | Raggiunte | Metri umano/punto p50 | Impatto colpi larghi m/s p50 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | hard | 15 | 471 | 3,00 | 82,3% | 8,95 | 2,40 |
-| Telefono | clay | 15 | 755 | 3,00 | 75,9% | 10,17 | 1,63 |
-| Telefono | grass | 15 | 878 | 3,00 | 71,0% | 10,00 | 3,96 |
-| Telefono | indoor | 15 | 536 | 3,00 | 80,9% | 9,11 | 2,44 |
-| Tastiera | hard | 15 | 963 | 2,00 | 64,5% | 2,42 | — |
-| Tastiera | clay | 15 | 1187 | 2,00 | 65,2% | 2,45 | 0,00 |
-| Tastiera | grass | 15 | 1000 | 2,00 | 62,2% | 2,16 | 0,00 |
-| Tastiera | indoor | 15 | 1043 | 2,00 | 64,1% | 2,45 | 0,00 |
+| Telefono | hard | 15 | 662 | 3,00 | 76,8% | 8,38 | 2,79 |
+| Telefono | clay | 15 | 421 | 2,00 | 84,1% | 6,93 | 1,18 |
+| Telefono | grass | 15 | 514 | 2,00 | 78,5% | 8,17 | 2,77 |
+| Telefono | indoor | 15 | 671 | 3,00 | 75,7% | 7,87 | 2,77 |
+| Tastiera | hard | 15 | 1029 | 2,00 | 64,4% | 2,45 | 0,00 |
+| Tastiera | clay | 15 | 543 | 2,00 | 73,8% | 2,39 | — |
+| Tastiera | grass | 15 | 810 | 2,00 | 67,0% | 2,19 | 0,00 |
+| Tastiera | indoor | 15 | 948 | 2,00 | 66,1% | 2,60 | 0,00 |
 
 ## File
 

@@ -218,3 +218,84 @@ Questi scostamenti sono il punto di partenza delle fasi successive (M1+): non so
 - Le impronte usano le ossa delle dita dei piedi (`LeftToeBase`, `RightToeBase`) sotto 7,5 cm: la soglia non è stata tarata su tutti i tipi di corridore (solo su questo rig). Con la corsa manuale veloce (7 m/s, passi procedurali) le dita restano basse: compaiono soprattutto impronte di trascinamento e passo/falcata possono saltare gli appoggi intermedi.
 - Lo slittamento è una stima dalla copertura delle andature, non una misura del piede sul terreno renderizzato; i contatti gambe vengono dai frame di andatura mocap (peso > 0,25), non dai frame di colpo.
 - Il banco misura il simulatore senza rendering né audio; non include il telefono vero né la latenza di rete.
+
+---
+
+# Fase M1 — Colpire in corsa e frenare dopo (28/12/2026)
+
+Fase M1 di `docs/MOVIMENTO-REALE.md` (priorità P1) più le accelerazioni di §2.2. Il banco è lo stesso di M0 (`node --experimental-strip-types tools/bench-shots.mjs --out=docs/bench`, 270,2 s): i file in `docs/bench/` ora sono la prova M1, i numeri M0 restano in questa pagina. I test esistenti non sono stati toccati.
+
+## Cosa è cambiato
+
+- **Legge di movimento** (`src/sim/footwork.ts`): prima la velocità voluta era `gap * 5` (rallenta e arriva fermo sul punto). Ora c'è `brakeSpeed(gap, maxV, brake)`: la velocità che permette di fermarsi sul punto frenando a `brake`. `stepSpeed` / `stepAxis` sono il controllore a un asse (avvio a `accel`, frenata a `brake`, inversione a `turn`, tutti per superficie con `moveRates`); `settleTime` dice fra quanto il giocatore è fermo sul punto, `reachTime` quanto ci mette ad arrivarci. `hitRunSpeed` è il profilo della palla larga: si arriva a `hitSpeed` sugli ultimi `hitZone` metri prima del punto, poi si frena e ci si ferma `hitSpeed² / (2 · brake)` metri oltre il punto.
+- **Autopilota del telefono** (`src/sim/autoMove.ts`): ogni palla nuova, dopo la reazione (0,15 s) e il primo passo più forte dopo lo split step (0,25 s), si decide se la palla è **comoda** (c'è tempo per essere fermi sul punto prima dell'impatto: `settleTime ≤ hp.t − settle`) o **larga** (no). Palla comoda: resta il piede piazzato sul punto. Palla larga: si arriva in corsa a `hitSpeed`, si frena fino al punto d'arresto naturale (`brakeZ`) e poi si recupera verso il centro. In profondità: stesso controllo verso la posizione d'attesa; dopo il colpo si frena fino all'arresto naturale e si torna a casa accelerando (prima si partiva a 7 m/s istantanei); per le palle corte il piede si ferma sulla posizione scelta in base a `settleTime` e al bordo del riquadro della racchetta.
+- **IA** (`src/sim/ai.ts`): stesse leggi (curva di frenata con i suoi valori di accelerazione, palla larga con frenata oltre la riga, `stepAxis` in profondità).
+- **Scivolate F9**: `planSlide` usa il `slideLead` della superficie (clay e grass 0,3 m; hard e indoor 0,8 m). Con la frenata a 8 m/s² su hard la velocità scende sotto i 4 m/s a circa 1,2 m dal punto, quindi la scivolata corta parte prima (resta 0,2–0,5 m).
+- **Nuovo test** `tests/m1.test.ts`: curva di frenata (si ferma esattamente sul punto, niente sorpassi), profilo della palla larga (`hitSpeed` nella zona, frenata oltre il punto), e il giocatore del telefono su una palla larga (passa sul punto a `hitSpeed`, si ferma dopo, torna al centro) e su una comoda (piede piazzato, velocità 0).
+
+## Parametri (`src/config.ts`)
+
+| Parametro | M0 | M1 | §2.2 [P] |
+| --- | ---: | ---: | ---: |
+| Velocità massima (`speed`) | 6,0 | 6,5 | 5,5 |
+| Accelerazione (`accel`) | 18 | 20 | 6 |
+| Picco dopo split step (`accelPeak`, per 0,25 s) | — | 24 | 7 |
+| Frenata su hard/indoor (`brake`) | ~30 (di fatto `gap * 5`) | 8 | 8 |
+| Frenata clay / grass (moltiplicatori) | — | 0,6 / 0,75 (4,8 / 6 m/s²) | — |
+| `hitSpeed` / `hitZone` / `settle` | — | 2,8 m/s / 0,7 m / 0,06 s | — |
+
+**Scostamento da §2.2.** Con i valori proposti (Vmax 5,5 · accel 6 · picco 7 · frenata 8) il giocatore non arriva più su troppe palle. Misura rapida su 10 partite telefono (stesse partite della prova M0: raggiunte 78,0%, in scambio 76,0%):
+
+| Accelerazione (Vmax 5,5) | Palle raggiunte | Raggiunte in scambio | Punti vinti | Impatto larghi p50 |
+| --- | ---: | ---: | ---: | ---: |
+| accel 6, picco 7 (§2.2) | 56,1% | 41,6% | 34,0% | 2,46 m/s |
+| accel 10, picco 12 | 68,4% | 62,1% | 47,1% | 2,42 m/s |
+| **M1: accel 20, picco 24, Vmax 6,5** | **78,3%** | **75,9%** | **71,1%** | **2,76 m/s** |
+
+Anche i test esistenti spingono in questa direzione e non sono stati modificati: F9 vuole una scivolata su hard che parta a oltre 4 m/s (con frenata 8 e `hitZone` 0,7 la velocità supera 4 m/s solo a circa 1,2 m dal punto, da qui `slideLead` 0,8), e `movement.test.ts` vuole il ritorno a casa (4,35 m da fermo) in 1 s. La frenata invece è quella di §2.2 (8 m/s² su hard).
+
+## Numeri: M0 → M1 (banco completo, 60 partite per modalità, 1 set, seme 1)
+
+| Grandezza | M0 | M1 |
+| --- | ---: | ---: |
+| **Impatto nei colpi larghi (≥ 3 m/s a −0,4 s), p50 (p25–p75)** | **3,00 (1,09–3,64)** | **2,76 (2,34–3,41)** |
+| Impatto nei colpi larghi, media (p5–p95) | 2,65 (0,45–5,10) | 2,80 (0,62–5,65) |
+| Colpi larghi (telefono) | 2093 (40,2%) | 854 (20,9%) |
+| Velocità a −0,4 s / impatto / +0,4 s, p50 (tutti i colpi) | 2,10 / 0,94 / 4,09 | 1,22 / 0,19 / 3,76 |
+| Velocità a −0,4 s / +0,4 s nei colpi larghi, p50 | 4,90 / 3,64 | 3,96 / 2,87 |
+| Palle avversarie raggiunte (telefono) | 76,9% (5203/6768) | 77,8% (4080/5242) |
+| Raggiunte in scambio (telefono) | 75,1% (4146/5517) | 75,5% (3151/4176) |
+| Palle avversarie raggiunte (tastiera) | 64,1% (5008/7813) | 66,8% (3896/5830) |
+| Raggiunte in scambio (tastiera) | 54,2% (3090/5698) | 56,9% (2343/4121) |
+| Punti vinti (telefono / tastiera) | 65,9% / 50,3% | 71,6% / 58,9% |
+| Punti giocati (telefono / tastiera) | 2640 / 4193 | 2268 / 3330 |
+| Colpi nello scambio p50 (telefono) | 3 | 3 |
+| Qualità del colpo p50 (telefono / tastiera) | 0,674 / 0,765 | 0,669 / 0,775 |
+| Metri corsi (telefono) | 25.899 | 19.410 |
+| Slittamento piedi (telefono) | 18,4 cm/m; 1,52 m/s medi, 7,45 max; 12.812 episodi | 14,48 cm/m; 1,35 m/s medi, 6,84 max; 12.803 episodi |
+| Slittamento piedi (tastiera) | 56,6 cm/m | 56,57 cm/m |
+| Contatti gambe / incroci (telefono) | 0 / 20 | 0 / 0 |
+| Min stinco-stinco / piede-piede (telefono) | 19,0 / 16,7 cm | 18,7 / 16,6 cm |
+| Sopra rete, palle dentro p50 | 0,76 m | 0,75 m |
+| Colpi dentro entro 3 m dal fondo | 53,9% | 55,3% |
+| Metri umano/punto p50 | 9,74 | 7,88 |
+
+Per superficie (telefono), M0 → M1:
+
+| Superficie | Raggiunte | Impatto larghi p50 |
+| --- | ---: | ---: |
+| hard | 82,3% → 76,8% | 2,40 → 2,79 m/s |
+| clay | 75,9% → 84,1% | 1,63 → 1,18 m/s |
+| grass | 71,0% → 78,5% | 3,96 → 2,77 m/s |
+| indoor | 80,9% → 75,7% | 2,44 → 2,77 m/s |
+
+- **Fatto quando**: mediana 2,2–2,9 m/s all'impatto nei colpi con almeno 3 m/s a −0,4 s → **2,76 m/s** (dentro); palle raggiunte non peggiori di M0 → **77,8% contro 76,9%** (dentro, +0,9 punti), in scambio 75,5% contro 75,1%.
+- La quota di colpi larghi scende da 40,2% a 20,9%: il giocatore frena prima, quindi a −0,4 s dall'impatto è già sotto i 3 m/s in più casi. Il clay resta basso (1,18 m/s): la scivolata lo porta quasi fermo sul punto. Clay e grass guadagnano palle raggiunte; hard e indoor perdono qualcosa (la frenata prima del punto costa tempo sulle palle di poco larghe).
+- Punti vinti e punti giocati cambiano perché le partite seguono un altro ramo del seme (il movimento cambia gli scambi): non sono un confronto a coppie.
+
+## Non verificato in M1
+
+- Giudizio visivo a 0,25× del nuovo movimento (rincorsa, appoggio esterno, frenata, recupero): controllato solo che la partita parte, la vista di debug e il replay girano senza errori in Edge headless; non guardato a 60 Hz reali.
+- TV e telefono veri, latenza di rete, sensori: il banco misura il simulatore senza rendering né audio.
+- Il banco non distingue l'impatto del bot (che scatta quando la palla entra nel riquadro della racchetta) dal contatto vero della racchetta; i numeri valgono per questo banco.
+- Lo slittamento dei piedi resta una stima dalle andature (come in M0), non è ancora il blocco del piede (fase M2).

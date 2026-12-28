@@ -4,6 +4,7 @@ import { DT, SURFACES, stepWithNet, type Ball, type NetSpec, type SurfaceName } 
 import { AI, NET_SPEC, PLAYER, spaceOf } from '../config.ts';
 import { gaussian, next, range, type Rng } from './rng.ts';
 import { isInOpponentCourt, isServeBoxIn } from './rules.ts';
+import { moveRates, settleTime, stepAxis } from './footwork.ts';
 import type { Player } from './scoring.ts';
 import type { SwingType } from '../net/protocol.ts';
 
@@ -48,6 +49,9 @@ export type AiState = {
   reactT: number; // reaction delay left before it starts moving
   repredictT: number; // time until the next fresh prediction
   targetZ: number;
+  wide: boolean; // M1: this ball is met in motion (no time to stop at the line before contact)
+  wideDecided: boolean; // M1: wide was already decided for this ball
+  brakeStop: boolean; // M1: after the hit, finish the braking at the stop point before going home
   wantHit: boolean;
   interceptT: number; // predicted seconds until the ball reaches its racket
   noise: number; // timing error for this swing (s)
@@ -58,7 +62,7 @@ export type AiState = {
 export function newAi(z = 0): AiState {
   return {
     z, vz: 0, x: AI_X, vx: 0, targetX: AI_X, tactic: 'baseline', homeZ: z, planId: -1, reactT: 0, repredictT: 0,
-    targetZ: z, wantHit: false, interceptT: 9, noise: 0, swingT: -1, serveT: 0,
+    targetZ: z, wide: false, wideDecided: false, brakeStop: false, wantHit: false, interceptT: 9, noise: 0, swingT: -1, serveT: 0,
   };
 }
 
@@ -74,6 +78,9 @@ export function resetAi(ai: AiState, z: number): void {
   ai.reactT = 0;
   ai.repredictT = 0;
   ai.targetZ = z;
+  ai.wide = false;
+  ai.wideDecided = false;
+  ai.brakeStop = false;
   ai.wantHit = false;
   ai.interceptT = 9;
   ai.noise = 0;
@@ -189,6 +196,8 @@ function planNetStance(ai: AiState, v: AiView, cfg: AiTuning, surface: SurfaceNa
 export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT, surface: SurfaceName = 'hard', speedMul = 1): boolean {
   const sp = speedMul === 1 ? cfg : { ...cfg, speed: cfg.speed * speedMul, accel: cfg.accel * speedMul };
   const zLim = spaceOf(surface).zLimit; // A6: the AI chases the ball as wide as the run-off allows (7.5 m)
+  // M1 movement rates: surface grip scales the AI rates too; braking uses the same brake/accel ratio as the autopilot.
+  const rates = moveRates(surface, sp.accel, (sp.accel * PLAYER.auto.brake) / PLAYER.auto.accel);
   if (ai.swingT >= 0) {
     ai.swingT += dt;
     if (ai.swingT > PLAYER.swing.duration) ai.swingT = -1;
@@ -204,6 +213,9 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
     ai.repredictT = 0;
     ai.wantHit = false;
     ai.targetZ = ai.z;
+    ai.wide = false;
+    ai.wideDecided = false;
+    ai.brakeStop = false;
     ai.interceptT = 9;
     ai.noise = gaussian(rng) * cfg.timingSigma;
   }
@@ -239,11 +251,20 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
         const playable = hp !== null && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= zLim + 0.3;
         if (playable && hp) {
           const canReach = Math.abs(hp.z - ai.z) <= sp.speed * hp.t + PLAYER.reachZ;
+          const spot = clamp(hp.z, -zLim, zLim);
+          if (!ai.wideDecided) {
+            ai.wideDecided = true;
+            // M1: wide ball = no time to stop on the ball line before contact: meet it in motion, then brake past it.
+            ai.wide = settleTime(ai.z, ai.vz, spot, sp.speed, rates, dt) > hp.t - PLAYER.auto.settle;
+          }
           ai.wantHit = canReach;
-          ai.targetZ = canReach ? clamp(hp.z, -zLim, zLim) : 0;
+          const side = hp.z >= 0 ? 1 : -1;
+          ai.targetZ = canReach ? clamp(spot + (ai.wide ? (side * PLAYER.auto.hitSpeed * PLAYER.auto.hitSpeed) / (2 * rates.brake) : 0), -zLim, zLim) : 0;
           ai.interceptT = hp.t;
         } else {
           ai.wantHit = false;
+          ai.wide = false;
+          ai.brakeStop = false;
           ai.targetZ = 0;
           ai.interceptT = 9;
         }
@@ -257,16 +278,26 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
     }
   }
 
-  // Move toward the target with limited speed and acceleration: sideways, then in depth.
-  const wantZ = active && ai.reactT <= 0 ? ai.targetZ : active ? ai.z : ai.homeZ;
-  const gap = wantZ - ai.z;
-  const targetV = clamp(gap * 5, -sp.speed, sp.speed);
-  ai.vz = clamp(ai.vz + clamp(targetV - ai.vz, -sp.accel * dt, sp.accel * dt), -sp.speed, sp.speed);
-  if (Math.abs(gap) < 0.03 && Math.abs(ai.vz) < sp.accel * dt * 2) {
+  // Move toward the target with the M1 brake-curve law: sideways, then in depth.
+  let wantZ = active && ai.reactT <= 0 ? ai.targetZ : active ? ai.z : ai.homeZ;
+  if (!active) {
+    if (ai.wide && !ai.brakeStop && ai.vz !== 0) ai.brakeStop = true; // the shot just left in motion: brake first
+    if (ai.brakeStop) wantZ = ai.targetZ;
+    else {
+      ai.wide = false;
+      wantZ = ai.homeZ;
+    }
+  }
+  const sZ = stepAxis(ai.z, ai.vz, wantZ, sp.speed, rates, dt);
+  ai.vz = sZ.v;
+  if (sZ.v === 0 && sZ.p === wantZ) {
     ai.z = wantZ;
-    ai.vz = 0;
+    if (!active) {
+      ai.brakeStop = false;
+      ai.wide = false;
+    }
   } else {
-    ai.z = clamp(ai.z + ai.vz * dt, -zLim, zLim);
+    ai.z = clamp(sZ.p, -zLim, zLim);
   }
   // Depth: baseline at AI_X, to the planned stance while the ball is coming, to the net once it is hit, back on a lob.
   let wantX = AI_X;
@@ -275,15 +306,10 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
     else if (ai.reactT <= 0) wantX = ai.targetX;
     else wantX = ai.x; // split-step while reacting
   }
-  const gapX = wantX - ai.x;
-  const targetVX = clamp(gapX * 5, -sp.speed, sp.speed);
-  ai.vx = clamp(ai.vx + clamp(targetVX - ai.vx, -sp.accel * dt, sp.accel * dt), -sp.speed, sp.speed);
-  if (Math.abs(gapX) < 0.03 && Math.abs(ai.vx) < sp.accel * dt * 2) {
-    ai.x = wantX;
-    ai.vx = 0;
-  } else {
-    ai.x = clamp(ai.x + ai.vx * dt, AI.net.minX, AI_X);
-  }
+  const sX = stepAxis(ai.x, ai.vx, wantX, sp.speed, rates, dt);
+  ai.vx = sX.v;
+  if (sX.v === 0 && sX.p === wantX) ai.x = wantX;
+  else ai.x = clamp(sX.p, AI.net.minX, AI_X);
   if (ai.tactic === 'approach' && ai.x <= AI.net.standX + 0.05) ai.tactic = 'net';
   if (ai.tactic === 'retreat' && Math.abs(ai.x - AI_X) < 0.03) ai.tactic = 'baseline';
   return swing;

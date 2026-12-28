@@ -2,11 +2,14 @@
 // and move the player there, leaving the ball about 0.7 m to the side instead of on the body.
 // In depth (stepAutoMoveAll): a short rally ball makes the player step in to meet it after the bounce;
 // once the ball is hit (or out of reach) he walks back to the baseline spot.
+// M1 (MOVIMENTO-REALE): speed follows the brake curve (accel, first push after the split step, brake per surface).
+// Comfortable balls are met planted on the spot; wide balls (no time to stop at the spot before contact) are met
+// in motion at hitSpeed (also in the last hitZone metres), then he brakes past the spot and recovers.
 // Arrow keys, when pressed, always win (manual movement). Pure TS: no DOM, no three.js.
 import { DT, type SurfaceName } from './ball.ts';
 import { AI, FOOTWORK, NET_SPEC, PLAYER, spaceOf, type PlayerSpace } from '../config.ts';
 import { AI_X, predictArrival, predictLanding, type AiView } from './ai.ts';
-import { farDistance, lateralAccel, planSlide, slipsOnCut } from './footwork.ts';
+import { brakeSpeed, farDistance, hitRunSpeed, moveRates, planSlide, settleTime, slipsOnCut, stepAxis, stepSpeed, type MoveRates } from './footwork.ts';
 import type { Player } from './scoring.ts';
 
 export type AutoMoveView = Pick<AiView, 'ball' | 'ballId' | 'incoming' | 'isServe' | 'server' | 'serveSide' | 'bounces'> & {
@@ -17,7 +20,7 @@ export type AutoMoveState = {
   planId: number; // ball flight it is reacting to (-1 = none)
   reactT: number; // reaction delay left before it starts moving (s)
   repredictT: number; // time until the next fresh prediction (s)
-  targetZ: number; // where the player wants to stand (m)
+  targetZ: number; // where the player wants to stand (m); on a wide ball, the stop point past the hit spot
   vz: number; // current lateral speed (m/s)
   side: 1 | -1; // +1: the ball stays on the +z side of the player; -1: on the -z side
   hasTarget: boolean; // side latched for this ball
@@ -25,6 +28,13 @@ export type AutoMoveState = {
   vx: number; // current depth speed (m/s)
   stanceX: number; // chosen intercept stance for the current ball, or the home depth (m)
   shortDecided: boolean; // this ball was already checked for being short
+  // M1 movement (hit in motion, brake after, recover):
+  spotZ: number; // hit spot without the braking extension (m)
+  burstT: number; // seconds left of the first push after the split step (0 = none)
+  wide: boolean; // this ball is met in motion (no time to stop at the spot before contact)
+  wideDecided: boolean; // wide was already decided for this ball
+  brakeStop: boolean; // after a wide hit: finish the braking at brakeZ before going home
+  brakeZ: number; // natural stop point after a wide hit (m)
   // F9 legs and surfaces:
   farChase: boolean; // this ball makes the player run far to the side (difficult ball)
   slideT: number; // seconds left of the current slide (0 = not sliding)
@@ -39,31 +49,155 @@ export type AutoMoveState = {
 export function newAutoMove(): AutoMoveState {
   return {
     planId: -1, reactT: 0, repredictT: 0, targetZ: 0, vz: 0, side: 1, hasTarget: false, targetX: 0, vx: 0, stanceX: 0, shortDecided: false,
+    spotZ: 0, burstT: 0, wide: false, wideDecided: false, brakeStop: false, brakeZ: 0,
     farChase: false, slideT: 0, slideDur: 0, slideV0: 0, slideId: 0, slidFor: -1, slipT: 0, cuts: 0,
   };
 }
 
 export function resetAutoMove(a: AutoMoveState): void {
-  a.planId = -1;
-  a.reactT = 0;
-  a.repredictT = 0;
-  a.targetZ = 0;
-  a.vz = 0;
-  a.side = 1;
-  a.hasTarget = false;
-  a.targetX = 0;
-  a.vx = 0;
-  a.stanceX = 0;
-  a.shortDecided = false;
-  a.farChase = false;
-  a.slideT = 0;
-  a.slideDur = 0;
-  a.slideV0 = 0;
-  a.slidFor = -1;
-  a.slipT = 0;
+  Object.assign(a, newAutoMove(), { cuts: a.cuts }); // the grass slip count is kept across points
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+/** M1 movement rates for the autopilot: surface-scaled start/brake/turn, stronger first push during the split-step burst. */
+function autoRates(surface: SurfaceName, vig: number, boost: number): MoveRates {
+  const cfg = PLAYER.auto;
+  const r = moveRates(surface, cfg.accel * vig, cfg.brake);
+  return boost === 1 ? r : { ...r, start: r.start * boost };
+}
+
+/** Stop distance past the hit spot on a wide ball: from hitSpeed down to rest on this surface. */
+const brakeDistOf = (brake: number): number => (PLAYER.auto.hitSpeed * PLAYER.auto.hitSpeed) / (2 * brake);
+
+/** Grass slip: the player loses almost all his grip for a moment (rates scaled down). */
+const slipRates = (r: MoveRates): MoveRates => ({
+  start: r.start * FOOTWORK.slipGrip,
+  brake: r.brake * FOOTWORK.slipGrip,
+  turn: r.turn * FOOTWORK.slipGrip,
+});
+
+/** New ball toward the player: reaction delay first, then a fresh prediction. */
+function startBall(auto: AutoMoveState, playerZ: number): void {
+  auto.reactT = PLAYER.auto.reaction;
+  auto.repredictT = 0;
+  auto.hasTarget = false;
+  auto.targetZ = playerZ;
+  auto.spotZ = playerZ;
+  auto.wide = false;
+  auto.wideDecided = false;
+  auto.brakeStop = false;
+  auto.farChase = false;
+  auto.slideT = 0;
+  auto.slideV0 = 0;
+  auto.slipT = 0;
+}
+
+/**
+ * Use a fresh arrival prediction (hp, hp.t): latch the side, decide whether the ball is wide (no time to stop at
+ * the spot before contact: hit in motion, then brake past it) and set the hit spot and the lateral target.
+ */
+function applyPrediction(auto: AutoMoveState, playerZ: number, hp: { t: number; y: number; z: number } | null, v: AutoMoveView, zLim: number, maxV: number, rates: MoveRates, dt: number): void {
+  const cfg = PLAYER.auto;
+  if (hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= zLim + cfg.offset) {
+    if (!auto.hasTarget) {
+      auto.side = hp.z >= 0 ? 1 : -1; // latch the side per ball: a centre ball does not flip sides
+      auto.hasTarget = true;
+    }
+    const spot = clamp(hp.z - auto.side * cfg.offset, -zLim, zLim);
+    if (!auto.wideDecided) {
+      auto.wideDecided = true;
+      auto.wide = settleTime(playerZ, auto.vz, spot, maxV, rates, dt) > hp.t - cfg.settle;
+    }
+    auto.spotZ = spot;
+    auto.targetZ = auto.wide ? clamp(spot + auto.side * brakeDistOf(rates.brake), -zLim, zLim) : spot;
+    // F9: far ball = the ball line is far to the side of where the player stands (hard needs a real stretch).
+    if (Math.abs(hp.z - playerZ) > farDistance(v.surface)) auto.farChase = true;
+  } else {
+    auto.hasTarget = false;
+    auto.wide = false;
+    auto.brakeStop = false;
+    auto.targetZ = 0; // out or unplayable: let it go and go back home
+    auto.farChase = false;
+  }
+}
+
+/**
+ * Lateral step for one frame: manual keys win; otherwise the M1 brake-curve controller, F9 slides and grass slips.
+ * scale = slow * vig (charging a shot, F8 tired legs); active = the ball is coming and the autopilot is on it.
+ */
+function stepLateral(auto: AutoMoveState, playerZ: number, move: -1 | 0 | 1, v: AutoMoveView, dt: number, zLim: number, scale: number, rates: MoveRates, active: boolean): number {
+  const cfg = PLAYER.auto;
+  const maxV = cfg.speed * scale;
+  if (move !== 0) {
+    auto.vz = 0;
+    auto.slideT = 0;
+    auto.slideV0 = 0;
+    auto.slipT = 0;
+    auto.wide = false;
+    auto.brakeStop = false;
+    return clamp(playerZ + move * PLAYER.speed * scale * dt, -zLim, zLim);
+  }
+  // M1: after a wide hit the player first brakes to a stop at brakeZ, then recovers to the middle.
+  if (!active) {
+    if (auto.wide && !auto.brakeStop && auto.vz !== 0) {
+      auto.brakeStop = true;
+      auto.brakeZ = clamp(playerZ + (Math.sign(auto.vz) * auto.vz * auto.vz) / (2 * rates.brake), -zLim, zLim);
+    }
+    if (!auto.brakeStop) {
+      auto.targetZ = 0;
+      auto.wide = false;
+    }
+  }
+  const onBall = active && auto.reactT <= 0;
+  let wantZ = active ? (auto.reactT > 0 ? playerZ : auto.targetZ) : auto.brakeStop ? auto.brakeZ : 0;
+  // F9 slide: toward a far ball, faster than 4 m/s, once per ball; the slide coasts to a stop over its glide.
+  if (auto.slideT <= 0 && onBall && auto.slidFor !== v.ballId) {
+    const plan = planSlide(v.surface, auto.spotZ - playerZ, auto.vz, auto.farChase);
+    if (plan) {
+      auto.slidFor = v.ballId;
+      auto.slideId++;
+      auto.slideT = plan.dur;
+      auto.slideDur = plan.dur;
+      auto.slideV0 = auto.vz;
+      auto.slipT = 0;
+    }
+  }
+  if (auto.slidFor === v.ballId) wantZ = auto.spotZ; // the slide is the braking: end at the hit spot, not past it
+  if (auto.slideT > 0) {
+    const speed = auto.slideDur > 0 ? auto.slideV0 * (auto.slideT / auto.slideDur) : 0;
+    auto.vz = speed;
+    const nextZ = clamp(playerZ + speed * dt, -zLim, zLim);
+    auto.slideT = Math.max(0, auto.slideT - dt);
+    if (auto.slideT === 0) {
+      auto.vz = 0;
+      auto.slideV0 = 0;
+    }
+    return nextZ;
+  }
+  // Wide ball on the way: come in at hitSpeed (also over the last hitZone metres before the spot), brake past it.
+  const wideRun = onBall && auto.wide && auto.slidFor !== v.ballId;
+  const vDes = wideRun
+    ? auto.side * hitRunSpeed((auto.spotZ - playerZ) * auto.side, maxV, rates.brake, cfg.hitSpeed, cfg.hitZone)
+    : brakeSpeed(wantZ - playerZ, maxV, rates.brake);
+  // Only hard cuts count (speed above slipSpeed): every slipEvery-th one makes the player lose footing.
+  if (auto.slipT <= 0 && v.surface === 'grass' && vDes * auto.vz < 0 && Math.abs(auto.vz) > FOOTWORK.slipSpeed) {
+    auto.cuts++;
+    if (slipsOnCut('grass', auto.cuts, Math.abs(auto.vz))) auto.slipT = FOOTWORK.slipTime;
+  }
+  if (auto.slipT > 0) auto.slipT = Math.max(0, auto.slipT - dt);
+  const s = stepSpeed(playerZ, auto.vz, vDes, maxV, auto.slipT > 0 ? slipRates(rates) : rates, dt);
+  auto.vz = s.v;
+  if (Math.abs(wantZ - s.p) < 0.02 && Math.abs(s.v) < 0.8) {
+    auto.vz = 0;
+    if (!active) {
+      auto.brakeStop = false;
+      auto.wide = false;
+    }
+    return wantZ;
+  }
+  return clamp(s.p, -zLim, zLim);
+}
 
 /**
  * Advance the automatic player movement by one step and return the new player Z.
@@ -74,59 +208,30 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 export function stepAutoMove(auto: AutoMoveState, playerZ: number, move: -1 | 0 | 1, v: AutoMoveView, dt = DT, side: Player = 0): number {
   const cfg = PLAYER.auto;
   const zLim = spaceOf(v.surface).zLimit; // A6: per-venue sideways limit
-  if (move !== 0) {
-    auto.vz = 0;
-    return clamp(playerZ + move * PLAYER.speed * dt, -zLim, zLim);
-  }
-
+  const boost = auto.burstT > 0 ? cfg.accelPeak / cfg.accel : 1;
+  const rates = autoRates(v.surface, 1, boost);
   if (!v.incoming) {
     auto.planId = -1;
   } else if (auto.planId !== v.ballId) {
-    // New ball toward the player: reaction delay first, then a fresh prediction.
     auto.planId = v.ballId;
-    auto.reactT = cfg.reaction;
-    auto.repredictT = 0;
-    auto.hasTarget = false;
-    auto.targetZ = playerZ;
+    startBall(auto, playerZ);
   }
-
   const active = v.incoming && auto.planId === v.ballId;
-  let wantZ = 0; // no ball coming (or right after the shot): go back to the middle
-  if (active) {
+  if (active && move === 0) {
     if (auto.reactT > 0) {
       auto.reactT -= dt;
-      wantZ = playerZ; // hold position while reacting
+      if (auto.reactT <= 0) auto.burstT = cfg.splitBurst; // split step landed: ready for a stronger first push
     } else {
       auto.repredictT -= dt;
       if (auto.repredictT <= 0) {
         auto.repredictT = 0.2; // refresh while the ball flies (the bounce changes the path)
-        const hp = predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side);
-        if (hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= zLim + cfg.offset) {
-          if (!auto.hasTarget) {
-            auto.side = hp.z >= 0 ? 1 : -1; // latch the side per ball: a centre ball does not flip sides
-            auto.hasTarget = true;
-          }
-          auto.targetZ = clamp(hp.z - auto.side * cfg.offset, -zLim, zLim);
-        } else {
-          auto.hasTarget = false;
-          auto.targetZ = 0; // out or unplayable: let it go and wait in the middle
-        }
+        applyPrediction(auto, playerZ, predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side), v, zLim, cfg.speed, rates, dt);
       }
-      wantZ = auto.targetZ;
     }
-  } else {
-    auto.targetZ = 0;
   }
-
-  // Proportional speed toward wantZ with limited speed and acceleration (same feel as the AI).
-  const gap = wantZ - playerZ;
-  const targetV = clamp(gap * 5, -cfg.speed, cfg.speed);
-  auto.vz = clamp(auto.vz + clamp(targetV - auto.vz, -cfg.accel * dt, cfg.accel * dt), -cfg.speed, cfg.speed);
-  if (Math.abs(gap) < 0.03 && Math.abs(auto.vz) < cfg.accel * dt * 2) {
-    auto.vz = 0;
-    return wantZ;
-  }
-  return clamp(playerZ + auto.vz * dt, -zLim, zLim);
+  const nextZ = stepLateral(auto, playerZ, move, v, dt, zLim, 1, rates, active);
+  if (auto.burstT > 0) auto.burstT = Math.max(0, auto.burstT - dt);
+  return nextZ;
 }
 
 const homeXOf = (side: Player): number => (side === 0 ? PLAYER.x : AI_X);
@@ -146,7 +251,7 @@ function planStance(auto: AutoMoveState, playerX: number, v: AutoMoveView, side:
   if (!landing) return; // out or into the net: let it go
   if (side === 0 ? landing.x >= 0 : landing.x <= 0) return; // bounces on the other side
   const sgn = side === 0 ? -1 : 1; // the incoming ball travels along this x sign after the bounce
-  const accelT = cfg.speed / (2 * cfg.accel); // extra time to accelerate from rest (s)
+  const rates = autoRates(v.surface, 1, 1);
   const fwd = side === 0 ? PLAYER.xMax : AI.net.minX;
   const back = side === 0 ? space.xMin : -space.xMin; // far human may retreat as far as the near one
   // Where the ball crosses the racket plane when the player stands at `stance`, and whether he can get there in time.
@@ -155,9 +260,9 @@ function planStance(auto: AutoMoveState, playerX: number, v: AutoMoveView, side:
     if (!hp) return null;
     if (hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) return null;
     if (Math.abs(hp.z) > space.zLimit + cfg.offset) return null;
-    const dist = Math.abs(stance - playerX);
-    const fromRest = dist > 0.3 && Math.abs(auto.vx) < 0.5;
-    return dist / cfg.speed + (fromRest ? accelT : 0) <= hp.t + 0.05 ? hp : null;
+    // He meets the ball if he is inside the racket box (reachX before the stance) when the ball crosses the plane.
+    const box = Math.sqrt((2 * PLAYER.reachX) / rates.brake);
+    return settleTime(playerX, auto.vx, stance, cfg.speed, rates, DT) - box <= hp.t + 0.05 ? hp : null;
   };
   const comfy = (y: number): boolean => y >= cfg.comfortMin && y <= cfg.comfortMax;
   const short = side === 0 ? -landing.x < cfg.shortX : landing.x < cfg.shortX;
@@ -212,31 +317,27 @@ export function stepAutoMoveAll(
   const zLim = space.zLimit;
   const homeX = homeXOf(side);
   const planeOff = planeOffsetOf(side);
+  const scale = slow * vig;
+  const maxV = cfg.speed * scale;
+  const boost = auto.burstT > 0 ? cfg.accelPeak / cfg.accel : 1;
+  const rates = autoRates(v.surface, vig, boost);
 
   if (!v.incoming) {
     auto.planId = -1;
   } else if (auto.planId !== v.ballId) {
     auto.planId = v.ballId;
-    auto.reactT = cfg.reaction;
-    auto.repredictT = 0;
-    auto.hasTarget = false;
-    auto.targetZ = playerZ;
+    startBall(auto, playerZ);
     auto.stanceX = homeX;
     auto.shortDecided = false;
     auto.targetX = playerX; // split-step: hold the depth while reacting
-    auto.farChase = false; // F9: a new ball decides again whether it is far
-    auto.slideT = 0;
-    auto.slideV0 = 0;
-    auto.slipT = 0;
   }
 
   const active = v.incoming && auto.planId === v.ballId;
-  let wantZ = 0;
   let wantX = homeX;
   if (active) {
     if (auto.reactT > 0) {
       auto.reactT -= dt;
-      wantZ = playerZ;
+      if (auto.reactT <= 0) auto.burstT = cfg.splitBurst; // split step landed: ready for a stronger first push
       wantX = playerX;
     } else {
       auto.repredictT -= dt;
@@ -250,110 +351,57 @@ export function stepAutoMoveAll(
         let hp = predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side, plane, false);
         const past = side === 0 ? v.ball.p.x < plane : v.ball.p.x > plane; // already bounced behind the racket plane
         if (v.bounces >= 1 && past) hp = null;
-        if (hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= zLim + cfg.offset) {
-          if (!auto.hasTarget) {
-            auto.side = hp.z >= 0 ? 1 : -1;
-            auto.hasTarget = true;
-          }
-          auto.targetZ = clamp(hp.z - auto.side * cfg.offset, -zLim, zLim);
-          auto.targetX = auto.stanceX;
-          // F9: far ball = the ball line is far to the side of where the player stands (hard needs a real stretch).
-          if (Math.abs(hp.z - playerZ) > farDistance(v.surface)) auto.farChase = true;
-        } else {
-          auto.hasTarget = false;
-          auto.targetZ = 0; // out or unplayable: let it go and go back home
+        const playable = hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= zLim + cfg.offset;
+        applyPrediction(auto, playerZ, hp, v, zLim, maxV, rates, dt);
+        if (playable) auto.targetX = auto.stanceX;
+        else {
           auto.targetX = homeX;
           auto.stanceX = homeX;
-          auto.farChase = false;
         }
       }
-      wantZ = auto.targetZ;
       wantX = auto.targetX;
     }
   } else {
-    auto.targetZ = 0;
     auto.targetX = homeX;
   }
 
-  const maxV = cfg.speed * slow * vig;
-  const baseAcc = cfg.accel * vig;
-  // Lateral: manual keys win; otherwise proportional speed toward wantZ, with F9 slides, surface grip and slips.
-  let nextZ: number;
-  if (move !== 0) {
-    auto.vz = 0;
-    auto.slideT = 0;
-    auto.slideV0 = 0;
-    auto.slipT = 0;
-    nextZ = clamp(playerZ + move * PLAYER.speed * slow * vig * dt, -zLim, zLim);
-  } else {
-    const gap = wantZ - playerZ;
-    // F9 slide: toward a far ball, faster than 4 m/s, once per ball; the slide coasts to a stop over its glide.
-    if (auto.slideT <= 0 && active && auto.slidFor !== v.ballId) {
-      const plan = planSlide(v.surface, gap, auto.vz, auto.farChase);
-      if (plan) {
-        auto.slidFor = v.ballId;
-        auto.slideId++;
-        auto.slideT = plan.dur;
-        auto.slideDur = plan.dur;
-        auto.slideV0 = auto.vz;
-        auto.slipT = 0;
-      }
-    }
-    if (auto.slideT > 0) {
-      const v = auto.slideDur > 0 ? auto.slideV0 * (auto.slideT / auto.slideDur) : 0;
-      auto.vz = v;
-      nextZ = clamp(playerZ + v * dt, -zLim, zLim);
-      auto.slideT = Math.max(0, auto.slideT - dt);
-      if (auto.slideT === 0) {
-        auto.vz = 0;
-        auto.slideV0 = 0;
-      }
-    } else {
-      const targetV = clamp(gap * 5, -maxV, maxV);
-      // Only hard cuts count (speed above slipSpeed): every slipEvery-th one makes the player lose footing.
-      if (auto.slipT <= 0 && v.surface === 'grass' && targetV * auto.vz < 0 && Math.abs(auto.vz) > FOOTWORK.slipSpeed) {
-        auto.cuts++;
-        if (slipsOnCut('grass', auto.cuts, Math.abs(auto.vz))) auto.slipT = FOOTWORK.slipTime;
-      }
-      let acc = lateralAccel(v.surface, baseAcc, auto.vz, targetV);
-      if (auto.slipT > 0) {
-        auto.slipT = Math.max(0, auto.slipT - dt);
-        acc *= FOOTWORK.slipGrip; // off balance: almost no grip
-      }
-      auto.vz = clamp(auto.vz + clamp(targetV - auto.vz, -acc * dt, acc * dt), -maxV, maxV);
-      if (Math.abs(gap) < 0.03 && Math.abs(auto.vz) < acc * dt * 2) {
-        auto.vz = 0;
-        nextZ = wantZ;
-      } else {
-        nextZ = clamp(playerZ + auto.vz * dt, -zLim, zLim);
-      }
-    }
-  }
-  // Depth: manual keys win; otherwise proportional speed toward wantX (stance or home).
+  const nextZ = stepLateral(auto, playerZ, move, v, dt, zLim, scale, rates, active);
+  if (auto.burstT > 0) auto.burstT = Math.max(0, auto.burstT - dt);
+
+  // Depth: manual keys win; otherwise the brake-curve controller toward wantX (stance or home).
   const lo = side === 0 ? space.xMin : AI.net.minX;
   const hi = side === 0 ? PLAYER.xMax : -space.xMin; // A6: the far human may also retreat into the run-off
   let nextX: number;
   if (moveX !== 0) {
     auto.vx = 0;
-    nextX = clamp(playerX + moveX * PLAYER.speed * slow * vig * dt, lo, hi);
-  } else {
-    if (!active) {
-      // No ball to play (after the shot, or a new point): walk straight home at PLAYER.speed, like before.
+    nextX = clamp(playerX + moveX * PLAYER.speed * scale * dt, lo, hi);
+  } else if (!active) {
+    const dir = Math.sign(homeX - playerX);
+    if (dir === 0) {
       auto.vx = 0;
-      const stepX = PLAYER.speed * slow * vig * dt;
-      nextX = Math.abs(homeX - playerX) <= stepX ? homeX : playerX + Math.sign(homeX - playerX) * stepX;
+      nextX = homeX;
+    } else if (auto.vx * dir < 0) {
+      // Still moving away from home after the shot: brake to the natural stop point first, then walk home.
+      const stopX = clamp(playerX + (Math.sign(auto.vx) * auto.vx * auto.vx) / (2 * rates.brake), lo, hi);
+      const s = stepAxis(playerX, auto.vx, stopX, maxV, rates, dt);
+      auto.vx = s.v;
+      nextX = clamp(s.p, lo, hi);
     } else {
-      const gapX = wantX - playerX;
-      const targetVX = clamp(gapX * 5, -maxV, maxV);
-      const accX = lateralAccel(v.surface, baseAcc, auto.vx, targetVX); // F9: same surface grip in depth
-      auto.vx = clamp(auto.vx + clamp(targetVX - auto.vx, -accX * dt, accX * dt), -maxV, maxV);
-      if (Math.abs(gapX) < 0.03 && Math.abs(auto.vx) < accX * dt * 2) {
+      // No ball to play (after the shot, or a new point): accelerate toward home and stop there (walking speed).
+      const top = PLAYER.speed * scale;
+      const s = stepSpeed(playerX, auto.vx, dir * top, top, rates, dt);
+      if ((homeX - s.p) * dir <= 0) {
         auto.vx = 0;
-        nextX = wantX;
+        nextX = homeX;
       } else {
-        nextX = clamp(playerX + auto.vx * dt, lo, hi);
+        auto.vx = s.v;
+        nextX = clamp(s.p, lo, hi);
       }
     }
+  } else {
+    const s = stepAxis(playerX, auto.vx, wantX, maxV, rates, dt);
+    auto.vx = s.v;
+    nextX = clamp(s.p, lo, hi);
   }
   return { x: nextX, z: nextZ };
 }

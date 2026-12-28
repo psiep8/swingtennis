@@ -78,8 +78,14 @@ export const PLAYER = {
   // with the keyboard alone there is no autopilot, see MatchInput.auto.
   auto: {
     reaction: 0.15, // s before it reacts to a new incoming ball
-    speed: 6.0, // m/s max speed across and along the court
-    accel: 18, // m/s^2
+    speed: 6.5, // M1 (MOVIMENTO-REALE §2.2): m/s max speed across and along the court (5.5 in §2.2; higher to keep the balls reached)
+    accel: 20, // M1 (§2.2): m/s^2 (6 in §2.2; higher to keep the balls reached and the old tests green, see docs/BASELINE.md)
+    accelPeak: 24, // M1 (§2.2): m/s^2, first push after the split step (peak on hard), for splitBurst seconds (7 in §2.2)
+    splitBurst: 0.25, // s: how long the first push after the split step lasts
+    brake: 8, // M1 (§2.2): braking on hard/indoor (m/s^2); FOOTWORK.surface[*].brake scales it per surface
+    hitSpeed: 2.8, // M1: lateral speed at contact on a wide ball (m/s); then he brakes and stops hitSpeed^2 / (2 * brake) past the spot
+    hitZone: 0.7, // M1: he already comes in at hitSpeed over this many metres before the spot (covers the racket box edge, 0.45 m)
+    settle: 0.06, // M1: a ball is comfortable when the player can stop at the spot this long before contact (s)
     offset: 0.7, // m: the player stands this far to the side of the ball line, not on the body
     // Depth autopilot (F6 completion): a short rally ball makes the player step in; after the shot he goes home.
     shortX: 6.6, // a rally ball bouncing nearer the net than this on the player's side is short (m, service box = 6.4)
@@ -338,20 +344,22 @@ export const STAMINA = {
 // Accelerations multiply PLAYER.auto.accel; slides happen only toward a far ball and above 4 m/s.
 export const FOOTWORK = {
   slideMinSpeed: 4.0, // m/s: a slide starts only above this speed (MD)
-  slideLead: 0.3, // m: the slide may start when the spot is at most slideMax + this away
   farBall: 1.4, // m: ball line farther than this from the player = far ball (clay)
   slipSpeed: 4.5, // m/s: grass loses footing only on hard cuts above this lateral speed
   slipEvery: 6, // grass: one hard cut in this many loses footing (deterministic, rare)
   slipTime: 0.18, // s off balance after a slip
   slipGrip: 0.12, // share of acceleration kept while off balance
+  // slideLead: the slide may start when the spot is at most slideMax + slideLead away. With the M1 brake
+  // (8 m/s^2 on hard) and the hitZone at hitSpeed, the speed drops below 4 m/s about 1.2 m before the spot,
+  // so hard/indoor need a longer lead than the F9 0.3.
   surface: {
-    // clay: slow start, long brake, slides 0.5–1.5 m toward a far ball.
-    clay: { accel: 0.72, brake: 0.4, turn: 0.85, slideMin: 0.5, slideMax: 1.5, stretchFar: 0 },
+    // clay: slow start, long brake (0.6 x PLAYER.auto.brake = 4.8 m/s^2), slides 0.5–1.5 m toward a far ball.
+    clay: { accel: 0.72, brake: 0.6, turn: 0.85, slideMin: 0.5, slideMax: 1.5, slideLead: 0.3, stretchFar: 0 },
     // grass: small steps and low stance (render), slow direction changes, no slide, rare slips.
-    grass: { accel: 0.62, brake: 0.75, turn: 0.5, slideMin: 0, slideMax: 0, stretchFar: 0 },
-    // hard / indoor: quick restart, sharp stop, short slide only when stretching for a far ball.
-    hard: { accel: 1, brake: 1.7, turn: 1.25, slideMin: 0.2, slideMax: 0.5, stretchFar: 2.0 },
-    indoor: { accel: 1, brake: 1.7, turn: 1.25, slideMin: 0.2, slideMax: 0.5, stretchFar: 2.0 },
+    grass: { accel: 0.62, brake: 0.75, turn: 0.5, slideMin: 0, slideMax: 0, slideLead: 0.3, stretchFar: 0 },
+    // hard / indoor: quick restart, sharp stop (8 m/s^2), short slide only when stretching for a far ball.
+    hard: { accel: 1, brake: 1, turn: 1.25, slideMin: 0.2, slideMax: 0.5, slideLead: 0.8, stretchFar: 2.0 },
+    indoor: { accel: 1, brake: 1, turn: 1.25, slideMin: 0.2, slideMax: 0.5, slideLead: 0.8, stretchFar: 2.0 },
   },
 } as const;
 
