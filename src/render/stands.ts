@@ -13,6 +13,7 @@ import { addArcade } from './arcade.ts';
 import { addGarden, addUmbrellas } from './garden.ts';
 import { addClubhouse } from './club.ts';
 import { addHedges } from './hedges.ts';
+import { addCornerFlowers } from './flowers.ts';
 import { addPines } from './pines.ts';
 import { addOlives } from './olives.ts';
 import { addMediterranean } from './mediterranean.ts';
@@ -128,6 +129,7 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   // foliage core + real 3D sprigs, hedges.ts), manual flip-board scoreboard.
   if (lm.includes('clubhouse')) await addClubhouse(court, base);
   if (lm.includes('hedges')) await addHedges(court, base);
+  if (lm.includes('hedges')) await addCornerFlowers(court, base, pbr); // corner flower beds (Tappa 11)
   if (lm.includes('manualboard')) addFlipBoard(court, bowl.outer.x + 1.3, bowl.wallTop + 0.55, -5.6, -Math.PI / 2);
   // Palazzetto notturno (indoor): hall with closed roof and trusses, cube screen, LED ring, lit tunnel.
   if (lm.includes('palace')) addPalace(court, spec, { outerOff: bowl.outerOff, wallTop: bowl.wallTop, outer: bowl.outer });

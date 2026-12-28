@@ -20,7 +20,8 @@ test('MD 3.5 skies: one landscape HDRI per venue in public/sky, 1K-2K Radiance f
     assert.ok(sky.background >= 0.25 && sky.background <= 1.4, `${s}: background intensity (HDR sky photos need a low display gain)`);
     assert.ok(sky.environment >= 0.1 && sky.environment <= 1.2, `${s}: environment intensity`);
     assert.ok(sky.exposure >= 0.6 && sky.exposure <= 1.6, `${s}: exposure`);
-    assert.ok(sky.fogNear >= 30 && sky.fogFar <= 280 && sky.fogNear < sky.fogFar, `${s}: fog range`);
+    const maxFar = s === 'grass' ? 950 : 280; // Tappa 11: grass looks out to the village and the parkland hills
+    assert.ok(sky.fogNear >= 30 && sky.fogFar <= maxFar && sky.fogNear < sky.fogFar, `${s}: fog range`);
     assert.ok(Number.isInteger(sky.fog) && sky.fog >= 0 && sky.fog <= 0xffffff, `${s}: fog colour`);
     assert.ok(Number.isFinite(sky.rotation), `${s}: rotation`);
   }

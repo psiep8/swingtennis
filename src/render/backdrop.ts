@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { addSea } from './sea.ts';
+import { addParkland } from './parkland.ts';
+import { addVillage, VILLAGE_HOUSES, nearVillage } from './village.ts';
 
 type G = { scene: THREE.Group } | null;
 
@@ -210,8 +212,8 @@ function grove(parent: THREE.Group, gltf: G, name: string, spots: GroveSpot[], s
       im.setMatrixAt(i, M);
       // Photo colours kept, a little brighter and greener on the leaves: the island-tree leaf cards are dark and at
       // midday read almost black without this lift (the clay trees get the same from the warm low sun).
-      const t = leaf ? 1.08 + 0.22 * ((i * 5 + k) % 7) / 7 : 0.9 + 0.12 * ((i * 5 + k) % 7) / 7;
-      if (leaf) im.setColorAt(i, C.setRGB(t * 0.96, t * 1.06, t * 0.82));
+      const t = leaf ? 1.16 + 0.26 * ((i * 5 + k) % 7) / 7 : 0.94 + 0.12 * ((i * 5 + k) % 7) / 7;
+      if (leaf) im.setColorAt(i, C.setRGB(t * 0.9, t * 1.1, t * 0.76));
       else im.setColorAt(i, C.setRGB(t, t, t));
     });
     im.instanceMatrix.needsUpdate = true;
@@ -295,10 +297,13 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
   } else if (surface === 'grass') {
     // Club del giardino, sunny day (Tappa 8, 29/12): no white low-poly trees, no pointed mountains, no fake villages.
     // Real photo-scanned Poly Haven trees (the light GLBs, CC0) stand behind the club house and the hedges in their
-    // natural colours; two rings of soft hills fade into the blue haze; the lawn is the photographed grass of nature.ts.
+    // natural colours; the lawn is the photographed grass of nature.ts.
+    // Tappa 11: the two flat haze rings of the old low-poly hill model (jagged pale cut-outs in front of the brown HDRI
+    // ground when the replay camera looked down from above) are gone. One continuous parkland terrain (parkland.ts) now
+    // runs flat under the village and rises to soft rolling hills all round the horizon, hiding the HDRI ground; round the
+    // club stands a little British village (village.ts: photo-textured cottages, a church with spire, lanes).
     const nat = (f: string) => loader.loadAsync(`${base}models/nature/${f}`).catch(() => null);
-    const [hills, t01, t03, olive, firA, firB] = await Promise.all([
-      load('hills.glb'),
+    const [t01, t03, olive, firA, firB] = await Promise.all([
       nat('tree-01-lo.glb'),
       nat('tree-03-lo.glb'),
       nat('olive-tree-lo.glb'),
@@ -306,25 +311,15 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
       nat('fir-tree-b-lo.glb'),
     ]);
     if (!hasSky) {
-      scene.fog = new THREE.Fog(0xaecbe8, 60, 220);
-      scene.background = new THREE.Color(0xaecbe8);
+      scene.fog = new THREE.Fog(0xb4cde6, 75, 560);
+      scene.background = new THREE.Color(0xb4cde6);
       group.add(skyDome(0x2f6fc4, 0x7db4e8, 0xc4dcf2));
     }
-    // Hills with haze: a low green ring near the garden and a lower, wider pale blue ring far back (the fog melts
-    // it into the sky). Flat haze colours and low heights: soft rolling silhouettes, no sharp peaks.
-    for (let i = 0; i < 13; i++) {
-      const a = (i / 13) * Math.PI * 2 + 0.05 + (rnd() - 0.5) * 0.2;
-      const r = 124 + rnd() * 18;
-      addAt(group, hazeCopy(hills, 7 + rnd() * 3, 0x8fb07c, 0.97), Math.cos(a) * r, -2.5, Math.sin(a) * r, a + Math.PI, 1.0 + rnd() * 0.3, 1, 1.0 + rnd() * 0.3);
-    }
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + 0.3 + (rnd() - 0.5) * 0.2;
-      const r = 190 + rnd() * 28;
-      addAt(group, hazeCopy(hills, 8 + rnd() * 4, 0x9cb9d2, 0.97), Math.cos(a) * r, -2.5, Math.sin(a) * r, a + Math.PI, 1.45 + rnd() * 0.5, 1, 1.45 + rnd() * 0.5);
-    }
+    await Promise.all([addParkland(group, base), addVillage(group, base)]);
     // Real garden trees: a belt right behind the club house, the hedges and the stands (ellipse rx x rz), plus a
-    // sparser outer belt for depth. Two windows stay clear: the near camera axis (pi rad about +x, the Lontana / TV
-    // sight line) and the near-left corner (3.4..4.35 rad) where the replay orbit camera flies.
+    // sparser outer belt for depth and one tree in the front garden of every other cottage. Two windows stay clear:
+    // the near camera axis (pi rad about +x, the Lontana / TV sight line) and the near-left corner (3.4..4.35 rad)
+    // where the replay orbit camera flies.
     const spots: Record<'t01' | 't03' | 'olive' | 'firA' | 'firB', GroveSpot[]> = { t01: [], t03: [], olive: [], firA: [], firB: [] };
     const plant = (rx: number, rz: number, count: number, hMin: number, hMax: number, start: number) => {
       for (let i = 0; i < count; i++) {
@@ -332,15 +327,39 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
         const an = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
         if ((an > 2.8 && an < 3.48) || (an > 3.4 && an < 4.35)) continue;
         const rj = 1 + (rnd() - 0.5) * 0.1;
+        const x = Math.cos(a) * rx * rj;
+        const z = Math.sin(a) * rz * rj;
+        if (nearVillage(x, z, 1.5)) continue; // keep clear of houses, church, lanes and the driveway
         const h = hMin + rnd() * (hMax - hMin);
         const pick = rnd();
         const kind = pick < 0.34 ? 't01' : pick < 0.62 ? 't03' : pick < 0.82 ? 'olive' : pick < 0.88 ? 'firA' : 'firB';
         const tall = kind === 'firA' || kind === 'firB' ? 1.3 : kind === 'olive' ? 0.8 : 1;
-        spots[kind].push({ x: Math.cos(a) * rx * rj, z: Math.sin(a) * rz * rj, h: h * tall, yaw: rnd() * Math.PI * 2 });
+        spots[kind].push({ x, z, h: h * tall, yaw: rnd() * Math.PI * 2 });
       }
     };
     plant(43, 38, 28, 5.6, 8.6, 0.2);
-    plant(56, 50, 12, 4.8, 7.2, 0.1);
+    plant(56, 50, 14, 4.8, 7.2, 0.1);
+    // A few lone field trees out in the parkland (150-330 m): only the light tree-01 / olive scans (35-53k triangles
+    // each, the other trees are up to 102k: thirty extra trees cost 2.4 M triangles and halved the frame rate).
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.35 + (rnd() - 0.5) * 0.3;
+      const r = 165 + rnd() * 150;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      if (nearVillage(x, z, 2.5)) continue;
+      const kind = i % 2 === 0 ? 'olive' : 't01';
+      spots[kind].push({ x, z, h: 6.6 + rnd() * 2.2, yaw: rnd() * Math.PI * 2 });
+    }
+    // A garden tree in front of every fifth cottage (olive or tree-01: the light scans) and one in the churchyard.
+    VILLAGE_HOUSES.forEach((h, i) => {
+      if (i % 5 !== 0) return;
+      const lx = (i % 10 === 0 ? 1 : -1) * (h.w / 2 + 2.6);
+      const lz = h.d / 2 + 3.6;
+      const x = h.x + Math.cos(h.yaw) * lx + Math.sin(h.yaw) * lz;
+      const z = h.z - Math.sin(h.yaw) * lx + Math.cos(h.yaw) * lz;
+      spots[i % 2 === 0 ? 'olive' : 't01'].push({ x, z, h: 4.8 + rnd() * 1.8, yaw: rnd() * Math.PI * 2 });
+    });
+    spots.olive.push({ x: 84, z: 12, h: 6.8, yaw: 1.2 });
     grove(group, t01, 'tree01', spots.t01, 1.0);
     grove(group, t03, 'tree03', spots.t03, 1.12);
     grove(group, olive, 'olive', spots.olive, 1.2);

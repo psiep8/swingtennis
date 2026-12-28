@@ -1,10 +1,13 @@
-// Clipped hedges of the four open corners of the Club del giardino (erba): 3D photo-real foliage (Tappa 9, parte 2).
-// Core: the corner masses as rounded, bumpy boxes (same places, sizes and heights as before) wrapped in a foliage
+// Clipped hedges of the four open corners of the Club del giardino (erba): 3D photo-real foliage (Tappa 9, parte 2;
+// Tappa 11: more compact, irregular clipped shape with a fine leafy fringe instead of big protruding twigs).
+// Core: the corner masses as rounded, slightly lumpy boxes (same places and sizes as before) wrapped in a foliage
 // photo tile (textures/hedgeleaf-{color,normal}.webp), made with real photo leaves of Poly Haven "Shrub 04" (CC0).
-// Foliage: hundreds of instanced 3D sprig cards (three crossed alpha planes each: textures/hedgespray-color.webp,
-// four leafy sprays built with the same photo leaves) spread over the tops, the sides and the edges, leaning
-// outward, so the hedge outline is irregular and leafy instead of a smooth green box. No flat vertex-coloured
-// green boxes any more; triangles stay tiny (six per sprig).
+// The surface bulges in and out a few centimetres with smooth 3D noise and the top line rises and falls a little,
+// so the hedge reads as a hand-clipped yew hedge, compact but not a perfect box.
+// Foliage: instanced 3D sprig cards (three crossed alpha planes each: textures/hedgespray-color.webp, four dense
+// tufts of small photo leaves, Tappa 11) set mostly inside the surface: only a short fringe of leaves stands out
+// of the clipped faces and of the top rim, small and dense, so the outline stays neat and irregular at once.
+// Triangles stay tiny (six per sprig).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -13,6 +16,7 @@ import { INNERS, RECT_GAP } from './bowlPlan.ts';
 
 const HEDGE_TILE = 1.15; // metres covered by one foliage photo tile
 const SPRAYS = 4; // 2 x 2 cells in the spray atlas
+const CORE_RADIUS = 0.36; // rounded edge of the clipped blocks (m)
 
 type Block = { x: number; z: number; w: number; d: number; h: number };
 /** A placed sprig: position, growth direction (leaning out), height (m) and sideways widening. */
@@ -38,7 +42,12 @@ function loadTex(url: string, srgb: boolean): Promise<THREE.Texture | null> {
     .catch(() => null);
 }
 
-/** Three crossed 1 m x 1 m quads (Y up, feet on the origin) with the UVs of one atlas cell; normals up, soft light. */
+/**
+ * Three crossed 1 m x 1 m quads (Y up, feet on the origin) with the UVs of one atlas cell. Tappa 11: every quad is
+ * doubled back to back (two single-sided faces, normals up on both), so the material can stay FrontSide and the
+ * leaves are lit from above on both sides (with DoubleSide three.js flips the normal on the back face and the
+ * cards turned away from the sun went black). Twelve triangles per tuft.
+ */
 function sprigGeometry(cell: number): THREE.BufferGeometry {
   const col = cell % 2;
   const row = Math.floor(cell / 2);
@@ -48,15 +57,26 @@ function sprigGeometry(cell: number): THREE.BufferGeometry {
   const v0 = v1 - 0.5;
   const parts: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 3; k++) {
-    const g = new THREE.BufferGeometry();
     const yaw = (k * Math.PI) / 3;
     const cx = Math.cos(yaw) * 0.5;
     const cz = Math.sin(yaw) * 0.5;
-    // quad corners: bottom-left, bottom-right, top-right, top-left (two triangles)
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-cx, 0, -cz, cx, 0, cz, cx, 1, cz, -cx, 0, -cz, cx, 1, cz, -cx, 1, -cz]), 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1]), 2));
-    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
-    parts.push(g);
+    // corners: bottom-left, bottom-right, top-right, top-left; two triangles each way (front, then reversed)
+    const p: [number, number, number][] = [[-cx, 0, -cz], [cx, 0, cz], [cx, 1, cz], [-cx, 1, -cz]];
+    const uv: [number, number][] = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    const tris = [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2];
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(tris.length * 3);
+    const uvs = new Float32Array(tris.length * 2);
+    const nrm = new Float32Array(tris.length * 3);
+    tris.forEach((c, i) => {
+      pos.set(p[c]!, i * 3);
+      uvs.set(uv[c]!, i * 2);
+      nrm[i * 3 + 1] = 1;
+    });
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    parts.push(geo);
   }
   const merged = mergeGeometries(parts)!;
   for (const p of parts) p.dispose();
@@ -72,40 +92,44 @@ function covered(blocks: Block[], self: Block, x: number, z: number): boolean {
   return false;
 }
 
-/** Sprig places of one block: a grid on the top face (leaning outward near the edges) and three rows on the sides. */
+/**
+ * Sprig places of one block (Tappa 11): a tight grid on the top face and three close rows on the sides. Every card
+ * starts 15-18 cm INSIDE the foliage surface and is shorter than before (32-48 cm instead of 60-84 cm), so only a
+ * fine irregular fringe of leaves shows out of the clipped hedge (about 15-25 cm, was up to 55 cm).
+ */
 function placeBlock(blocks: Block[], b: Block, rnd: () => number, out: Sprig[]): void {
-  const stepT = 0.82;
-  const nx = Math.max(2, Math.round((b.w - 0.8) / stepT) + 1);
-  const nz = Math.max(2, Math.round((b.d - 0.8) / stepT) + 1);
+  const stepT = 0.56;
+  const nx = Math.max(2, Math.round((b.w - 0.9) / stepT) + 1);
+  const nz = Math.max(2, Math.round((b.d - 0.9) / stepT) + 1);
   for (let ix = 0; ix < nx; ix++) {
     for (let iz = 0; iz < nz; iz++) {
       const fx = ix / (nx - 1);
       const fz = iz / (nz - 1);
-      const x = b.x + (fx - 0.5) * (b.w - 0.6) + (rnd() - 0.5) * 0.34;
-      const z = b.z + (fz - 0.5) * (b.d - 0.6) + (rnd() - 0.5) * 0.34;
+      const x = b.x + (fx - 0.5) * (b.w - 0.8) + (rnd() - 0.5) * 0.22;
+      const z = b.z + (fz - 0.5) * (b.d - 0.8) + (rnd() - 0.5) * 0.22;
       if (covered(blocks, b, x, z)) continue;
-      // lean toward the nearest edge: straight in the middle, tilted outward along the rim
+      // lean toward the nearest edge: straight up in the middle, tilted outward along the rim
       const ox = (x - b.x) / (b.w / 2);
       const oz = (z - b.z) / (b.d / 2);
-      const lx = Math.sign(ox) * Math.pow(Math.abs(ox), 2.2) * 0.6;
-      const lz = Math.sign(oz) * Math.pow(Math.abs(oz), 2.2) * 0.6;
-      out.push({ x, y: b.h - 0.12, z, dx: lx, dy: 1, dz: lz, s: 0.68 + rnd() * 0.26, wide: 1.05 });
+      const lx = Math.sign(ox) * Math.pow(Math.abs(ox), 2.6) * 0.55;
+      const lz = Math.sign(oz) * Math.pow(Math.abs(oz), 2.6) * 0.55;
+      out.push({ x, y: b.h - 0.17, z, dx: lx, dy: 1, dz: lz, s: 0.32 + rnd() * 0.12, wide: 1.08 });
     }
   }
-  const stepS = 0.78;
+  const stepS = 0.6;
   for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-    const half = (ux !== 0 ? b.d : b.w) / 2 - 0.35;
+    const half = (ux !== 0 ? b.d : b.w) / 2 - 0.32;
     const n = Math.max(2, Math.round((half * 2) / stepS) + 1);
-    for (const row of [0.3, 0.56, 0.82]) {
+    for (const row of [0.42, 0.68, 0.9]) {
       for (let i = 0; i < n; i++) {
-        const p = -half + (i / (n - 1)) * half * 2 + (rnd() - 0.5) * 0.3;
-        const y = row * b.h - 0.25;
-        // base a hair inside the face, so the leaves stand out of the clipped side
-        const x = b.x + ux * (b.w / 2 - 0.12) + (uz !== 0 ? p : 0);
-        const z = b.z + uz * (b.d / 2 - 0.12) + (ux !== 0 ? p : 0);
-        if (covered(blocks, b, x + ux * 0.35, z + uz * 0.35)) continue;
-        const tilt = 0.14 + rnd() * 0.4; // radians above horizontal: sprigs grow outward and up
-        out.push({ x, y, z, dx: ux, dy: Math.sin(tilt) / Math.cos(tilt), dz: uz, s: 0.6 + rnd() * 0.24, wide: 1.1 });
+        const p = -half + (i / (n - 1)) * half * 2 + (rnd() - 0.5) * 0.24;
+        const y = row * b.h - 0.24;
+        // base 22 cm inside the face: the tuft grows through the clipped surface, only its tips stand out
+        const x = b.x + ux * (b.w / 2 - 0.22) + (uz !== 0 ? p : 0);
+        const z = b.z + uz * (b.d / 2 - 0.22) + (ux !== 0 ? p : 0);
+        if (covered(blocks, b, x + ux * 0.3, z + uz * 0.3)) continue;
+        const tilt = 0.06 + rnd() * 0.16; // radians above horizontal: short fringe, more outward than upward
+        out.push({ x, y, z, dx: ux, dy: Math.sin(tilt) / Math.cos(tilt), dz: uz, s: 0.3 + rnd() * 0.12, wide: 0.95 });
       }
     }
   }
@@ -135,24 +159,31 @@ export async function addHedges(court: THREE.Group, base: string): Promise<void>
   group.name = 'club-hedges';
   const rnd = seeded(9173);
 
-  // ---- Core: rounded, bumpy blocks with the foliage photo tile (UVs in metres by box projection). ----
+  // ---- Core: rounded, lumpy clipped blocks with the foliage photo tile (UVs in metres by box projection). ----
   const parts: THREE.BufferGeometry[] = [];
   for (const b of blocks) {
-    const src = new RoundedBoxGeometry(b.w, b.h, b.d, 4, 0.46);
+    const src = new RoundedBoxGeometry(b.w, b.h, b.d, 5, CORE_RADIUS);
     const geo = src.index ? src.toNonIndexed() : src;
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const col = new Float32Array(pos.count * 3);
+    const seed = b.x * 0.37 + b.z * 0.19;
     for (let i = 0; i < pos.count; i++) {
       const px = pos.getX(i);
       const py = pos.getY(i);
       const pz = pos.getZ(i);
-      // Leafy relief: smooth 3D noise pushing the surface in and out a few centimetres (same at shared vertices: no cracks).
-      const n = Math.sin(px * 2.3 + py * 1.9) * Math.cos(pz * 2.7 - py * 1.3) + 0.5 * Math.sin(px * 5.2 + pz * 4.6 + py * 3.1);
-      const k = 1 + 0.05 * n;
-      pos.setXYZ(i, px * k, py, pz * k);
+      // Clipped-yew relief (Tappa 11): smooth 3D noise bulges the surface in and out, more than the old 5%,
+      // so the outline is visibly irregular; the top line also rises and falls a little along the hedge.
+      const n =
+        Math.sin(px * 1.5 + py * 1.3 + seed) * Math.cos(pz * 1.8 - py * 0.9 + seed) +
+        0.55 * Math.sin(px * 3.5 + pz * 3.1 + py * 2.3) +
+        0.3 * Math.sin(px * 6.3 - pz * 5.2 + py * 4.1 + seed);
+      const k = 1 + 0.058 * n;
+      const top = py > 0 ? Math.min(1, py / (b.h / 2)) : 0;
+      const hi = top * top * (0.07 * Math.sin(px * 1.15 + pz * 1.4 + seed) + 0.03 * Math.sin(px * 2.7 - pz * 2.15));
+      pos.setXYZ(i, px * k, py + hi, pz * k);
       // tone: darker at the foot where the hedge shades itself, full photo colour at the top, a little mottling
       const t = Math.max(0, Math.min(1, (py + b.h / 2) / b.h));
-      const m = (0.55 + 0.45 * t * t * (3 - 2 * t)) * (1 + 0.07 * Math.sin(px * 7.1 + py * 4.3 + pz * 6.3));
+      const m = (0.55 + 0.45 * t * t * (3 - 2 * t)) * (1 + 0.09 * Math.sin(px * 7.1 + py * 4.3 + pz * 6.3));
       col[i * 3] = m * 0.95;
       col[i * 3 + 1] = m;
       col[i * 3 + 2] = m * 0.94;
@@ -173,14 +204,14 @@ export async function addHedges(court: THREE.Group, base: string): Promise<void>
       roughness: 0.92,
       metalness: 0,
     });
-    if (leafNormal) mat.normalScale.set(0.9, 0.9);
+    if (leafNormal) mat.normalScale.set(1.05, 1.05);
     const mesh = new THREE.Mesh(core, mat);
     mesh.name = 'club-hedges-core';
     mesh.receiveShadow = true;
     group.add(mesh);
   }
 
-  // ---- Foliage: instanced 3D sprig cards (three crossed alpha planes, four spray variants from the atlas). ----
+  // ---- Foliage: small instanced tufts (three crossed alpha planes, four dense fine-leaf variants). ----
   if (sprayMap) {
     const lists: Sprig[][] = Array.from({ length: SPRAYS }, () => []);
     for (const b of blocks) {
@@ -202,19 +233,19 @@ export async function addHedges(court: THREE.Group, base: string): Promise<void>
         map: sprayMap,
         alphaTest: 0.42, // crisp leaf cutout, depth written, no sorting
         transparent: false,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide, // both faces are real quads with normals up: lit leaves on both sides
         roughness: 0.86,
         metalness: 0,
       });
       const im = new THREE.InstancedMesh(sprigGeometry(vi), mat, list.length);
       list.forEach((s, i) => {
         Q.setFromUnitVectors(Y, D.set(s.dx, s.dy, s.dz).normalize());
-        Q2.setFromAxisAngle(Y, rnd() * Math.PI * 2); // spin the spray round its own growth axis
+        Q2.setFromAxisAngle(Y, rnd() * Math.PI * 2); // spin the tuft round its own growth axis
         Q.multiply(Q2);
         M.compose(P.set(s.x, s.y, s.z), Q, S.set(s.s * s.wide, s.s, s.s * s.wide));
         im.setMatrixAt(i, M);
-        // slight tone differences sprig by sprig; the photo leaf colours stay
-        const t = 0.86 + 0.2 * ((i * 7 + vi * 3) % 9) / 9;
+        // slight tone differences tuft by tuft; the photo leaf colours stay
+        const t = 0.94 + 0.16 * ((i * 7 + vi * 3) % 9) / 9;
         im.setColorAt(i, C.setRGB(t * 0.97, t, t * 0.9));
       });
       im.instanceMatrix.needsUpdate = true;

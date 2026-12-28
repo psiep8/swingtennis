@@ -1,5 +1,6 @@
-// Erba — "Club del giardino": a rectangular lawn club with open corners. Low stands of different heights on
-// the four sides (6 to 10 rows, gentle steps), green pitched canopies on thin poles over the two long sides,
+// Erba — "Club del giardino": a rectangular lawn club with open corners. Stands of different heights on
+// the four sides (6 to 12 rows, gentle steps; Tappa 11 raised the two long sides and the church-facing far end by
+// two rows), green pitched canopies on thin poles over the two long sides,
 // a cream club house with a clock tower behind the far stand, clipped hedges filling the four open corners,
 // a manual flip-board scoreboard. Light seats and cream/green colours: bright clear morning, printed boards.
 import type { VenueSpec } from './types.ts';
@@ -8,9 +9,9 @@ export const GRASS: VenueSpec = {
   name: 'Club del giardino',
   plan: 'rectangle',
   near: { rows: 6, tiers: 1, rise: 0.42, roof: 'none' }, // low side behind the cameras
-  far: { rows: 8, tiers: 1, rise: 0.42, roof: 'none' },
-  left: { rows: 10, tiers: 1, rise: 0.42, roof: 'canopy' },
-  right: { rows: 9, tiers: 1, rise: 0.42, roof: 'canopy' },
+  far: { rows: 10, tiers: 1, rise: 0.42, roof: 'none' }, // church / club-house side: two rows more (Tappa 11)
+  left: { rows: 12, tiers: 1, rise: 0.42, roof: 'canopy' }, // long sides: two rows more (Tappa 11)
+  right: { rows: 11, tiers: 1, rise: 0.42, roof: 'canopy' },
   wall: { height: 0.85, material: '#1f4a32' }, // dark club green front wall
   landmarks: ['clubhouse', 'hedges', 'manualboard'],
   style: {

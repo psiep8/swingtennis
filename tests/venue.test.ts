@@ -117,7 +117,7 @@ test('Palazzetto notturno (indoor): horseshoe with two rings, glass suites, cube
   assert.ok(Math.abs(near[0]!.len - 2 * INNER.z) < 1e-6 && Math.abs(near[0]!.mx + INNER.x) < 1e-6, 'open near edge on the wall line');
 });
 
-test('Club del giardino (erba): rectangle with open corners, low unequal stands, canopies, club house and hedges', () => {
+test('Club del giardino (erba): rectangle with open corners, unequal stands (Tappa 11: 12/11/10/6 rows), canopies, club house and hedges', () => {
   const g = VENUES.grass;
   assert.equal(g.name, 'Club del giardino');
   assert.equal(g.plan, 'rectangle');
@@ -125,7 +125,7 @@ test('Club del giardino (erba): rectangle with open corners, low unequal stands,
   for (const k of SIDES) {
     assert.equal(g[k].tiers, 1, `${k}: one ring`);
     assert.equal(g[k].rise, 0.42, `${k}: gentle steps`);
-    assert.ok(g[k].rows >= 6 && g[k].rows <= 10, `${k}: low stands (6-10 rows)`);
+    assert.ok(g[k].rows >= 6 && g[k].rows <= 12, `${k}: low stands (6-12 rows, Tappa 11 raised sides and far end)`);
   }
   assert.equal(new Set(rows).size, 4, 'different heights on the four sides');
   const roofs = SIDES.filter((k) => g[k].roof !== 'none');

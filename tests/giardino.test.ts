@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { PARK_FAR, PARK_R, parkHeight } from '../src/render/parkland.ts';
+import { nearVillage, VILLAGE_CHURCH, VILLAGE_HOUSES } from '../src/render/village.ts';
+import { VENUES } from '../src/render/venues/index.ts';
 
 test('Club del giardino backdrop (Tappa 8, 29/12): real Poly Haven trees, hazy hills, no white trees / peak mountains / fake villages', () => {
   const src = readFileSync('src/render/backdrop.ts', 'utf8');
@@ -24,10 +27,16 @@ test('Club del giardino backdrop (Tappa 8, 29/12): real Poly Haven trees, hazy h
   }
   // Natural colours: the tree calls carry no flat hex tint (the old white 0xe8f0dc / 0xd6e6c6 belts are gone).
   assert.ok(!/grove\(group[^)]*0x[0-9a-f]{6}/i.test(grass), 'no flat white/coloured tint on the real trees');
-  // Two rings of hills with haze: flat haze colour (opacity 0.97) + fog, near green and far pale blue.
-  assert.ok(grass.includes("load('hills.glb')"), 'hills loaded');
-  assert.ok(/hazeCopy\(hills, 7 \+ rnd\(\) \* 3, 0x8fb07c, 0\.97\)/.test(grass), 'near green hazy hills ring');
-  assert.ok(/hazeCopy\(hills, 8 \+ rnd\(\) \* 4, 0x9cb9d2, 0\.97\)/.test(grass), 'far pale blue hazy hills ring, low and wide (no sharp peaks)');
+  // Tappa 11: the flat haze rings of hills.glb (jagged pale cut-outs in front of the brown HDRI ground from above)
+  // are replaced by one continuous parkland terrain with rolling hills and a little British village.
+  assert.ok(!grass.includes('hills.glb') && !grass.includes('hazeCopy('), 'no flat haze cut-out hills in the grass backdrop');
+  assert.ok(grass.includes('addParkland(group, base)') && grass.includes('addVillage(group, base)'), 'parkland hills and village added');
+  const park = readFileSync('src/render/parkland.ts', 'utf8');
+  assert.ok(park.includes('export function parkHeight') && park.includes('park-grass.webp'), 'continuous terrain with photo grass');
+  const vg = readFileSync('src/render/village.ts', 'utf8');
+  assert.ok(vg.includes('VILLAGE_HOUSES') && vg.includes('VILLAGE_CHURCH') && vg.includes('export async function addVillage'), 'village with houses and church');
+  assert.ok(vg.includes('ConeGeometry') && vg.includes('CylinderGeometry'), 'spire and chimney pots');
+  assert.ok(existsSync('public/textures/park-grass.webp'), 'park grass photo exists');
   // Trees keep clear of the near camera axis and of the replay orbit corner.
   assert.ok(grass.includes('an > 2.8 && an < 3.48') && grass.includes('an > 3.4 && an < 4.35'), 'camera lines stay clear');
   // Photographed lawn: the outer meadow is the lawn photo with big soft patches (no flat green sheet).
@@ -59,8 +68,8 @@ test('Club del giardino hedges (Tappa 9): photo leaf core and real 3D sprig card
   assert.ok(h.includes('hedgeleaf-color.webp') && h.includes('hedgeleaf-normal.webp'), 'foliage photo tile on the core');
   assert.ok(h.includes('hedgespray-color.webp'), 'spray atlas for the 3D cards');
   assert.ok(h.includes('new THREE.InstancedMesh(sprigGeometry(vi), mat, list.length)'), 'instanced sprig cards');
-  assert.ok(/alphaTest: 0\.42/.test(h) && h.includes('side: THREE.DoubleSide'), 'alpha-cutout cards, both sides');
-  assert.ok(h.includes('for (const row of [0.3, 0.56, 0.82])'), 'three rows of sprigs on the sides');
+  assert.ok(/alphaTest: 0\.42/.test(h) && h.includes('side: THREE.FrontSide') && h.includes('doubled back to back'), 'alpha-cutout cards, doubled quads lit on both sides');
+  assert.ok(h.includes('for (const row of [0.42, 0.68, 0.9])'), 'three rows of sprigs on the sides');
   assert.ok(h.includes('covered(blocks, b, x, z)'), 'no sprigs wasted inside overlapping blocks');
   assert.ok(!/vertexColors: true, roughness: 0\.95/.test(h), 'old single vertex-colour hedge material gone');
   const club = readFileSync('src/render/club.ts', 'utf8');
@@ -72,4 +81,49 @@ test('Club del giardino hedges (Tappa 9): photo leaf core and real 3D sprig card
   }
   const sp = readFileSync('public/textures/hedgespray-color.webp');
   assert.ok(sp.includes(Buffer.from('ALPH')) || sp.includes(Buffer.from('VP8X')), 'spray atlas carries alpha');
+});
+
+test('Club del giardino Tappa 11: compact clipped hedges, real 3D corner flowers, taller stands', () => {
+  const h = readFileSync('src/render/hedges.ts', 'utf8');
+  assert.ok(h.includes('const CORE_RADIUS = 0.36') && h.includes('0.058 * n'), 'lumpy compact core, irregular outline');
+  assert.ok(h.includes('0.3 + rnd() * 0.12') && h.includes('0.32 + rnd() * 0.12'), 'short fringe tufts (0.30-0.44 m, was 0.60-0.84)');
+  assert.ok(h.includes('base 22 cm inside the face') && h.includes('base 17 cm') === false, 'tufts start inside the hedge: only tips stand out');
+  const f = readFileSync('src/render/flowers.ts', 'utf8');
+  for (const file of ['flowers-celandine.glb', 'flowers-periwinkle.glb', 'flowers-gazania.glb']) {
+    assert.ok(f.includes(file), `flowers.ts loads ${file}`);
+    const p = `public/models/nature/${file}`;
+    assert.ok(existsSync(p) && statSync(p).size < 200 * 1024, `${p} exists and is small`);
+  }
+  assert.ok(f.includes("group.name = 'club-corner-flowers'") && f.includes('InstancedMesh(part.geo, part.mat, list.length)'), 'instanced 3D flower meshes');
+  assert.ok(f.includes("'flower-beds-soil'") && f.includes("'flower-beds-kerb'") && f.includes("'flower-beds-balls'"), 'soil bed, brick kerb, clipped box balls');
+  const stands = readFileSync('src/render/stands.ts', 'utf8');
+  assert.ok(stands.includes('await addCornerFlowers(court, base, pbr)'), 'stands.ts awaits the corner flower beds');
+  for (const file of ['soil-color.webp', 'soil-normal.webp', 'soil-rough.webp']) assert.ok(existsSync(`public/textures/${file}`), `${file} exists`);
+  assert.equal(VENUES.grass.left.rows, 12);
+  assert.equal(VENUES.grass.right.rows, 11);
+  assert.equal(VENUES.grass.far.rows, 10);
+  assert.equal(VENUES.grass.near.rows, 6);
+});
+
+test('Club del giardino Tappa 11: continuous parkland hides the HDRI ground, a British village fills the fields', () => {
+  assert.ok(Math.abs(parkHeight(0, 0) + 0.15) < 1e-6, 'flat fields at the club');
+  assert.equal(parkHeight(PARK_R * Math.cos(0.7), PARK_R * Math.sin(0.7)), -0.15, 'flat out to PARK_R');
+  let minCrest = Infinity;
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    minCrest = Math.min(minCrest, parkHeight(Math.cos(a) * PARK_FAR, Math.sin(a) * PARK_FAR));
+  }
+  assert.ok(minCrest > 44, `rolling hills all round above the venue eye line (min crest ${minCrest.toFixed(1)} m)`);
+  assert.ok(parkHeight(PARK_FAR, 0) > parkHeight(PARK_R + 40, 0), 'hills rise smoothly beyond the fields');
+  assert.ok(VILLAGE_HOUSES.length >= 40, `${VILLAGE_HOUSES.length} cottages`);
+  let minR = Infinity;
+  for (const h of VILLAGE_HOUSES) minR = Math.min(minR, Math.hypot(h.x, h.z));
+  assert.ok(minR > 80, 'houses stay clear of the club and its tree belt');
+  for (const w of ['render', 'brick', 'stone']) assert.ok(VILLAGE_HOUSES.some((h) => h.wall === w), `${w} cottages`);
+  for (const r of ['slate', 'tile']) assert.ok(VILLAGE_HOUSES.some((h) => h.roof === r), `${r} roofs`);
+  assert.ok(VILLAGE_HOUSES.some((h) => h.storeys === 1) && VILLAGE_HOUSES.some((h) => h.storeys === 2), 'one and two storeys');
+  const cr = Math.hypot(VILLAGE_CHURCH.x, VILLAGE_CHURCH.z);
+  assert.ok(cr > 80 && cr < 100, 'village church inside the village ring');
+  assert.ok(nearVillage(70, 4.2), 'driveway kept clear of trees');
+  assert.ok(!nearVillage(-45, 0), 'near camera axis stays clear');
 });

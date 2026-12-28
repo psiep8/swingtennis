@@ -105,12 +105,12 @@ export const SKIES: Record<SurfaceName, SkySpec> = {
     shadow: { halfW: 25, halfH: 31 },
     key: { source: 'sun', azimuth: 55.0, elevation: 33.0, color: 0xffd7a0, intensity: 3.45, distance: 60 },
   },
-  // Club del giardino: sunny midday with white cumulus clouds over grassy rocky hills (landscape HDRI, 2K,
-  // Kloofendal 48d Partly Cloudy), sun high on the right.
+  // Club del giardino: sunny midday with white cumulus clouds (landscape HDRI, 2K, Kloofendal 48d Partly Cloudy),
+  // sun high on the right. Tappa 11: the HDRI ground is always hidden by the parkland hills and the British village.
   grass: {
     file: 'day.hdr', source: 'kloofendal_48d_partly_cloudy', rotation: -23.8 * D2R,
     background: 0.58, environment: 0.46, exposure: 0.92, toneMapping: 'aces',
-    fog: 0xaecbe8, fogNear: 60, fogFar: 220,
+    fog: 0xb4cde6, fogNear: 80, fogFar: 900, // Tappa 11: long haze: hills at 380-540 m stay soft rolling downs, not a flat wall
     sun: { azimuth: 35.9, elevation: 47.9 },
     key: { source: 'sun', azimuth: 59.7, elevation: 47.9, color: 0xfff8e6, intensity: 2.6, distance: 60 },
   },
