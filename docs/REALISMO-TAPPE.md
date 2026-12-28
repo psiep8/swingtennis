@@ -1106,7 +1106,21 @@ Scatti `b-indoor-*` in `.freebuff/shots/t13/` (build di sviluppo, Edge headless 
   - `src/main.ts`: chiamata diretta `const floorDetail = dressFloorDetail(court, surface);` (niente promessa).
   - `src/render/court.ts`: solo commenti (nessuna foto asfalto: vernice, righe bianche, velo lucido morbido e mappa di stato). Colori del campo, righe, velo lucido (`clearcoat` 0,26 hard / 0,08 indoor), luci e ombre invariati.
   - `tests/hard.test.ts`: asserzioni aggiornate al nuovo disegno (stessi controlli su colori, velo e mappa di stato; ora verificano che nel pavimento non ci siano più normali, rugosità, KTX2 né la parola asfalto nei file, e che `main.ts` chiami `dressFloorDetail(court, surface)`).
-  - `assets/CREDITS.md`, `docs/ASSETS.md`: i tre file `public/textures/ground/asphalt-*.ktx2` restano nel progetto ma non sono più caricati da nessuno.
+  - `assets/CREDITS.md`, `docs/ASSETS.md`: i tre file `public/textures/ground/asphalt-*.ktx2` restano nel progetto ma non sono più caricati da nessuno (rimossi poi nella parte 1-ter).
 - **Verifiche**: `npx tsc --noEmit` pulito; `npm test` 286/286; `npm run build` pulito. Sonde Edge headless 1280x720, build di sviluppo, indoor e hard, qualità alta: 0 errori di console. Scatti prima/dopo in `.freebuff/shots/t6c/`: prima `prima-{hard,indoor}-{lontana,tv,campo,pov,vicina}.jpg` (e `prima-hard-replay.jpg`, `prima-indoor-replay.jpg`); dopo `dopo-{hard,indoor}-{lontana,tv,campo,pov,vicina}.jpg`, `dopo-hard-replay.jpg`, `dopo-indoor-schermo.jpg`. Il pavimento ora e liscio in tutte le viste; restano solo i segni veri del gioco.
 - **Limiti**: solo Edge headless 1280x720 su questa macchina, telefono e TV veri non provati; fps non rimisurato (la modifica toglie tre texture e un caricatore, quindi alleggerisce). La superficie del cemento ora e vernice piena con velo lucido: niente grana fotografica ravvicinata.
 - **File toccati**: `src/render/floorDetail.ts`, `src/main.ts`, `src/render/court.ts` (commenti), `tests/hard.test.ts`, `assets/CREDITS.md`, `docs/ASSETS.md`, `docs/REALISMO-TAPPE.md`.
+
+## Tappa 6, parte 1-ter (28/12): via dal progetto i file KTX2 inutili e il transcoder Basis
+
+- **Richiesta del proprietario**: ora che il pavimento in cemento non usa più la foto asfalto, togliere dal progetto i file `asphalt-*.ktx2` e il transcoder Basis se nessuno lo usa più, aggiornare crediti e documenti, verificare con test e build.
+- **Controllo**: `src/` non importa `KTX2Loader` da quando `floorDetail.ts` carica solo la mappa di stato (parte 1-bis). Nessun altro file del gioco usa KTX2 o il transcoder: ricerca in `src/`, `tests/` e `public/` senza altri riferimenti.
+- **Modifiche**:
+  - Rimossi `public/textures/ground/asphalt-diff.ktx2`, `asphalt-nor.ktx2`, `asphalt-rough.ktx2` (circa 1,7 MB) e `public/basis/basis_transcoder.js` + `basis_transcoder.wasm` (circa 0,6 MB); rimosse le cartelle vuote `public/textures/ground/` e `public/basis/`.
+  - `assets/CREDITS.md`: via la riga della foto asfalto Poly Haven e il riferimento a `KTX2Loader` e al transcoder Basis tra gli addon di three.js.
+  - `docs/ASSETS.md`, `docs/REALISMO-ASSET.md`: aggiornato l'elenco di cosa c'è nel progetto (pavimento in cemento dipinto con mappa di stato, nessuna foto asfalto KTX2) e aggiunta la voce di questa pulizia.
+  - `docs/REALISMO-PIANO.md`: nota che KTX2/Basis resta una tecnica possibile ma non è più nel progetto.
+  - `tests/hard.test.ts`: nuovo test che controlla che i file KTX2 e il transcoder Basis non esistano più, che in `public/` non resti nessun `.ktx2` o file Basis e che `src/` non citi `KTX2Loader` né `setTranscoderPath`.
+- **Verifiche**: `npx tsc --noEmit` pulito; `npm test` 287/287; `npm run build` pulito. Prova in Edge headless 1280x720 (build di sviluppo, hard e indoor, qualità alta): 0 errori di console, il gioco non chiede più questi file.
+- **Limiti**: solo Edge headless 1280x720 su questa macchina, telefono e TV veri non provati.
+- **File toccati**: `public/textures/ground/asphalt-*.ktx2` (rimossi), `public/basis/*` (rimossi), `tests/hard.test.ts`, `assets/CREDITS.md`, `docs/{ASSETS,REALISMO-TAPPE,REALISMO-ASSET,REALISMO-PIANO}.md`.

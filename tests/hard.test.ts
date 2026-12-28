@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 test('cemento outdoor e indoor (28/12): superficie liscia senza rigature dipinte, riflessi morbidi, colore del campo invariato', () => {
   const court = readFileSync('src/render/court.ts', 'utf8');
@@ -38,4 +38,20 @@ test('cemento outdoor e indoor (28/12): superficie liscia senza rigature dipinte
   assert.ok(court.includes('no photo texture') && !court.includes('KTX2 asphalt photo base'), 'court.ts comments: paint, clear coat and state map only');
   assert.ok(floor.includes("bounce: { radius: 0.12, strength: 0.7, paint: 0.07, rough: 0 }"), 'bounce mark faint and small');
   assert.ok(floor.includes('const STATE_GAIN = { hard: 1, indoor: 1.3 } as const;'), 'indoor state gain reduced (bounce marks were doubled there)');
+});
+
+test('pulizia 28/12: file KTX2 della foto asfalto e transcoder Basis rimossi, nessuno li usa più', () => {
+  for (const f of [
+    'public/textures/ground/asphalt-diff.ktx2',
+    'public/textures/ground/asphalt-nor.ktx2',
+    'public/textures/ground/asphalt-rough.ktx2',
+    'public/basis/basis_transcoder.js',
+    'public/basis/basis_transcoder.wasm',
+  ]) {
+    assert.ok(!existsSync(f), `${f} removed from the project`);
+  }
+  const pub = readdirSync('public', { recursive: true }).map(String);
+  assert.ok(!pub.some((f) => f.toLowerCase().endsWith('.ktx2') || f.toLowerCase().includes('basis')), 'no KTX2 or Basis file left in public/');
+  const code = readdirSync('src', { recursive: true }).map(String).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(`src/${f}`, 'utf8')).join('\n');
+  assert.ok(!/KTX2Loader|setTranscoderPath|basis_transcoder/.test(code), 'src/ does not use KTX2Loader or the Basis transcoder');
 });
