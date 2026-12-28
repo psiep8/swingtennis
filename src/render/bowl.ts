@@ -13,7 +13,7 @@ import { addBanners } from './ads.ts';
 import { addFlags } from './flags.ts';
 import { addTierRail } from './rails.ts';
 import { seatGeometry } from './seat.ts';
-import { boxUV, pbrMaterial, PBR_TILES, type PbrLibrary } from './pbr.ts';
+import { boxUV, pbrMaterial, PBR_TILES, type PbrKind, type PbrLibrary } from './pbr.ts';
 import type { SideName, VenueSpec } from './venues/types.ts';
 
 export type Slot = { x: number; y: number; z: number; face: number; piece: string; row: number; taken?: boolean };
@@ -284,19 +284,20 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
     }
   }
 
-  addMesh(court, steps, pbrMaterial(lib, 'concrete', { color: st.concrete, roughness: 0.94, side: THREE.DoubleSide, gain: 1.45 }), 'bowl-steps', true, PBR_TILES.concrete);
+  // Tappa 13: in the night hall (matte) steps and walls use diffuse-only photo materials: a standard material
+  // reflected the bright lower hemisphere of the night HDRI at grazing angles (pale glare on the stepped end walls).
+  const shellMat = (kind: PbrKind, color: THREE.ColorRepresentation, gain: number): THREE.Material => {
+    const set = lib[kind];
+    const rough = kind === 'concrete' ? 0.94 : 0.88;
+    if (!st.matte || !set) return pbrMaterial(lib, kind, { color, roughness: rough, metalness: kind === 'concrete' ? 0 : 0.02, side: THREE.DoubleSide, gain });
+    return new THREE.MeshLambertMaterial({ color: new THREE.Color(color).multiplyScalar(gain), map: set.map, normalMap: set.normalMap, side: THREE.DoubleSide });
+  };
+  addMesh(court, steps, shellMat('concrete', st.concrete, 1.45), 'bowl-steps', true, PBR_TILES.concrete);
   // Walls: painted concrete in the modern venues, exposed terracotta brick in the Arena antica (wallTexture).
   const wallKind = st.wallTexture ?? 'concrete';
   const wallCol = new THREE.Color(spec.wall.material);
   if (wallKind === 'brick') wallCol.lerp(new THREE.Color(0xffffff), 0.55); // the brick photo is already red
-  addMesh(
-    court,
-    walls,
-    pbrMaterial(lib, wallKind, { color: wallCol, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide, gain: wallKind === 'brick' ? 1.25 : 1.7 }),
-    'bowl-walls',
-    true,
-    PBR_TILES[wallKind],
-  );
+  addMesh(court, walls, shellMat(wallKind, wallCol, wallKind === 'brick' ? 1.25 : 1.7), 'bowl-walls', true, PBR_TILES[wallKind]);
   addMesh(court, steel, new THREE.MeshStandardMaterial({ color: st.rail, roughness: 0.32, metalness: 0.72, side: THREE.DoubleSide }), 'bowl-rails', false);
   if (glass.length > 0) {
     const gm = addMesh(

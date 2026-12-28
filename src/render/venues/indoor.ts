@@ -28,6 +28,7 @@ export const INDOOR: VenueSpec = {
     fascia: 1.5,
     setback: 2.0,
     crowdDim: 0.42, // crowd in dark clothes, deep in shadow
+    matte: true, // diffuse-only photo concrete on steps and walls: no pale glare at grazing angles
     flashes: true, // camera flashes twinkle in the stands
     // Dark-dressed front rows: navy, charcoal, burgundy and olive shirts.
     // Courtside at night: dim graphite chair, charcoal bags with gold straps, three real line judges,

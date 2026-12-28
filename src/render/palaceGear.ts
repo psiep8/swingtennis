@@ -1,9 +1,7 @@
-// Palazzetto notturno (indoor), the hanging gear and the tunnel: cube screen with its 2 x 2 screen atlas,
-// the LED halo ring around it (readable from the court and from outside) and the lit players' tunnel with
-// sign, bright corridor end and light spilling onto the apron.
+// Palazzetto notturno (indoor), the hanging gear: cube screen with its 2 x 2 screen atlas and the LED halo ring
+// around it (readable from the court and from outside). The lit tunnel lives in palaceTunnel.ts (Tappa 13).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { bg, CUBE, RING, TUN } from './palace.ts';
+import { CUBE, RING } from './palace.ts';
 import { boardRows, type BoardRow, type ClubBoard } from './clubBoard.ts';
 
 // ---- Canvas textures ----
@@ -110,36 +108,6 @@ function ringTexture(): THREE.CanvasTexture {
   return t;
 }
 
-/** Lit sign above the tunnel mouth. */
-function signTexture(): THREE.CanvasTexture {
-  const W = 512;
-  const H = 88;
-  const cv = document.createElement('canvas');
-  cv.width = W;
-  cv.height = H;
-  const g = cv.getContext('2d')!;
-  g.fillStyle = '#0b1018';
-  g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#f2c130';
-  g.lineWidth = 5;
-  g.strokeRect(6, 6, W - 12, H - 12);
-  g.fillStyle = '#f6f3e8';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = 'bold 54px Arial, Helvetica, sans-serif';
-  g.fillText('PLAYERS', W / 2, H / 2 + 3);
-  g.fillStyle = '#f2c130';
-  for (const x of [46, W - 46]) {
-    g.beginPath();
-    g.arc(x, H / 2, 8, 0, Math.PI * 2);
-    g.fill();
-  }
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
 /** Hanging cube screen over the court: four side screens and a bottom screen, one atlas; returns its board. */
 export function addCubeScreen(court: THREE.Group): ClubBoard {
   const h = CUBE.h - 0.02;
@@ -216,81 +184,4 @@ export function addLedRing(court: THREE.Group): void {
   const inner = band(0.99, innerTex, THREE.BackSide);
   inner.name = 'palace-ledring-in';
   court.add(outer, inner);
-}
-
-/** Bright corridor end inside the tunnel: white core fading to warm edges. */
-function exitTexture(): THREE.CanvasTexture {
-  const cv = document.createElement('canvas');
-  cv.width = 64;
-  cv.height = 64;
-  const g = cv.getContext('2d')!;
-  const gr = g.createRadialGradient(32, 34, 2, 32, 32, 46);
-  gr.addColorStop(0, '#ffffff');
-  gr.addColorStop(0.5, '#fff1d6');
-  gr.addColorStop(1, '#e9b377');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-/** Lit players' tunnel behind the open end: dark portal, glowing light strips, bright exit wall and sign. */
-export function addTunnel(court: THREE.Group): void {
-  const xm = TUN.mouth;
-  const xb = TUN.back;
-  const hw = TUN.hw;
-  const H = TUN.h;
-  const L = xm - xb;
-  const xc = (xm + xb) / 2;
-  const dark = 0x0e141d;
-  const trim = 0x0a0f16;
-  const shellParts: THREE.BufferGeometry[] = [];
-  shellParts.push(bg(L + 0.3, 0.3, 2 * hw + 0.7, xc, H + 0.15, 0, dark)); // roof
-  for (const s of [-1, 1]) shellParts.push(bg(L, H, 0.32, xc, H / 2, s * (hw + 0.16), dark)); // side walls
-  shellParts.push(bg(0.32, H + 0.3, 2 * hw + 0.9, xb - 0.16, (H + 0.3) / 2, 0, dark)); // closed back
-  shellParts.push(bg(L, 0.05, 2 * hw, xc, 0.025, 0, 0x1a212b)); // floor
-  for (const s of [-1, 1]) shellParts.push(bg(0.42, H + 0.1, 0.55, xm + 0.16, (H + 0.1) / 2, s * (hw + 0.28), trim)); // piers
-  shellParts.push(bg(0.42, 0.5, 2 * hw + 1.1, xm + 0.16, H + 0.22, 0, trim)); // header
-  const shell = mergeGeometries(shellParts);
-  for (const p of shellParts) p.dispose();
-  if (shell) {
-    const m = new THREE.Mesh(shell, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.1, side: THREE.DoubleSide }));
-    m.name = 'palace-tunnel-shell';
-    m.receiveShadow = true;
-    court.add(m);
-  }
-  const warm = 0xfff1cf;
-  const cyan = 0x9fe8ff;
-  const amber = 0xffc266;
-  const glow: THREE.BufferGeometry[] = [];
-  glow.push(bg(0.18, 0.2, 2 * hw + 1.4, xm + 0.44, H, 0, warm)); // portal LEDs
-  for (const s of [-1, 1]) {
-    glow.push(bg(0.18, H, 0.18, xm + 0.44, H / 2, s * (hw + 0.16), cyan));
-    glow.push(bg(L - 1, 0.1, 0.08, xc, 0.85, s * (hw - 0.05), cyan)); // wall strips
-    glow.push(bg(L - 1, 0.1, 0.08, xc, 1.65, s * (hw - 0.05), amber));
-  }
-  for (const z of [-1.15, 0, 1.15]) glow.push(bg(L - 1, 0.1, 0.24, xc, H - 0.1, z, warm)); // ceiling strips
-  glow.push(bg(L - 1.2, 0.035, 0.34, xc, 0.06, 0, amber)); // floor guide strip
-  const gm = mergeGeometries(glow);
-  for (const p of glow) p.dispose();
-  if (gm) {
-    const m = new THREE.Mesh(gm, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    m.name = 'palace-tunnel';
-    court.add(m);
-  }
-  const signGeo = new THREE.PlaneGeometry(2.8, 0.42);
-  signGeo.rotateY(Math.PI / 2);
-  const sign = new THREE.Mesh(signGeo, new THREE.MeshBasicMaterial({ map: signTexture(), side: THREE.DoubleSide }));
-  sign.position.set(xm + 0.39, H + 0.22, 0);
-  sign.name = 'palace-tunnel-sign';
-  court.add(sign);
-  // Bright corridor end inside the tunnel. No light spill quad on the apron: the additive warm gradient read as an
-  // unreal pool of light on the hall floor round the player (owner's photo 29/12), so the hall floor stays even.
-  const exitGeo = new THREE.PlaneGeometry(2 * hw - 0.2, H - 0.35);
-  exitGeo.rotateY(Math.PI / 2);
-  const exit = new THREE.Mesh(exitGeo, new THREE.MeshBasicMaterial({ map: exitTexture(), side: THREE.DoubleSide }));
-  exit.position.set(xb + 0.07, (H - 0.35) / 2 + 0.05, 0);
-  exit.name = 'palace-tunnel-exit';
-  court.add(exit);
 }

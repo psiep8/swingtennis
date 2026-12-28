@@ -1041,3 +1041,58 @@ Richiesta del proprietario (29/12 notte, con scatto "REPLAY · 0,35 · Venue dal
   - dopo: `a-hard-game0-game0.jpg`, `a-hard-game-game.jpg`, `a-hard-game1-game1.jpg` (orbita replay vera a u = 0 / 0,5 / 1: catino intero, schermo intero, belvedere acceso sopra la tribuna), `a-hard-orbitw-orbitw.jpg` (stessa camera larga di prima), `a-hard-casaalto-casaalto.jpg` e `a-hard-casaalto2-casaalto2.jpg` (dall'alto: tetto, belvedere, comignoli, facciate, piazza, siepi, alberi), `a-hard-casa-casa.jpg` (facciata), `a-hard-casa2-casa2.jpg` (tre quarti con portico e albero vero), `a-hard-piazza-piazza.jpg` (piazza, vialetto, lampioni, siepi, porta), `a-hard-torre-torre.jpg` (belvedere, comignoli, ardesia), `a-hard-siepe-siepe.jpg` (primo piano di una siepe: foglie foto e ciuffi, lampione, cordolo, olivo), `a-hard-wide-wide.jpg`, `a-hard-farhouse-farhouse.jpg`, `a-hard-clean-w0-{lontana,tv,alto}.jpg` (viste di gioco: campo invariato, casa coperta dalla tribuna).
 - **Limiti**: solo Edge headless 1280x720 su questa macchina; telefono e TV veri non provati. La club house e geometria nostra con foto CC0, non una scansione: da vicino le modanature sono scatole e cilindri. La facciata guarda a ovest mentre il faro chiave arriva da dietro: la luce calda e finta (due luci puntiformi, non un rimbalzo vero). Dalla camera di gioco normale (lontana, TV, alta) la tribuna alta 23,3 m copre quasi tutta la casa: si vede solo nell'orbita del replay, e li solo da ~21 m in su (belvedere, cuspide, finalino e un poco di colmo, ~50 x 40 px) attraverso 150 m di foschia arancione, che ne attenua i colori di circa meta. I grattacieli vicini alla piazza hanno texture sfocate (modello `city-night.glb` di prima). Fps del cemento sotto il valore della Tappa 10 (vedi tabella); il costo delle due luci e stato misurato togliendole. L'erba alta sta a 55,7-55,8 fps, appena sopra la soglia di 55.
 - **File toccati**: `src/render/hardClub.ts` (nuovo), `src/render/hedges.ts`, `src/render/backdrop.ts`, `src/render/stands.ts`, `src/render/venues/hard.ts`, `src/render/venues/types.ts`, `tests/catino.test.ts` (nuovo), `tests/giardino.test.ts`, `assets/CREDITS.md`, `docs/ASSETS.md`, `docs/REALISMO-TAPPE.md`.
+
+## Tappa 13 — Palazzetto notturno (indoor), parte 4: materiali fotografici e dettagli 3D (28/12)
+
+### Com'era prima
+
+Scatti `b-indoor-*` in `.freebuff/shots/t13/` (build di sviluppo, Edge headless 1280x720, indoor alta). Il campo colorato non e stato toccato. Intorno al campo la sala era ancora a colori piatti: pareti e timpani in cemento tinta unita (`0x2a303a`), tetto grigio scuro senza foto, capriate in acciaio tinta unita, nessuna lampada a soffitto (solo strisce di luce), nessun impianto audio e nessun pannello acustico. Tra i due anelli la fascia delle suite era un canvas dipinto (sagome scure e lampade disegnate, senza profondita). Il tunnel era una scatola scura con strisce piatte; dietro la vetrata vicina i grattacieli di `city-night.glb` stavano a 6-17 m dal vetro e leggevano come muri sfocati giganti.
+
+### Cosa e cambiato
+
+- **Tre set fotografici CC0 nuovi** (ambientCG, 1K JPG -> WebP, crediti in `assets/CREDITS.md`): `steel` (Metal038, acciaio graffiato: 18 + 1,5 + 7 KB), `roofdeck` (CorrugatedSteel009, lamiera grecata scura 1024x512: 33 + 5 + 11 KB), `fabric` (Fabric066, tessuto: 327 + 30 + 9 KB). Il legno usa il set `planks` gia in progetto. `PALACE_KINDS = ['steel', 'roofdeck', 'fabric', 'planks']` in `src/render/pbr.ts`; caricati solo per il Palazzetto con `loadPalaceLib(base, pbr)`.
+- **File divisi** (limite ~300 righe): `src/render/palaceKit.ts` (libreria, `ArenaGeo` con bucket e `boxUV`, `arenaMaterials`, costanti `CUBE`/`RING`/`TUN`), `src/render/palaceHall.ts` (guscio, capriate, lampade, PA, pannelli acustici), `src/render/palaceSuites.ts` (suite 3D), `src/render/palaceTunnel.ts` (tunnel), `src/render/palace.ts` (solo assemblaggio, 20 righe), `src/render/palaceGear.ts` (solo cubo schermo e anello LED). `stands.ts` chiama `await addPalace(...)` e `await addTunnel(...)`.
+- **Un mesh per materiale** (`palace-<bucket>`): `concrete`, `roofdeck`, `steel`, `darksteel`, `fabric`, `wood`, `carpet`, `guestA`, `guestB`, `skin`, `glass`, `lamp`, `lit`, `led`; il tunnel ha i suoi `palace-tunnel-*`. UV proiettate in metri (un passo di texture per tipo). Nessun `vertexColors`: senza texture (offline) restano i colori pieni di prima.
+- **Materiali e luce**:
+  - cemento `0x3d444e` x 1,18, acciaio `0x9aa8bc` x 1,15, acciaio scuro `0x3a4350` x 1,25: `MeshLambertMaterial` con foto + normali (solo luce diffusa);
+  - manto del tetto: `MeshBasicMaterial` con foto e tinta `0x7a8699` (non illuminato);
+  - tessuto `0x34425e` (pannelli acustici, griglie PA), legno `0x8a5630` (suite e porta del tunnel), moquette `0x5c3038`, ospiti `0x2b3550` / `0x5a2a33`: `pbrMaterial` con le foto;
+  - legno delle suite con auto-emissione calda (`0xffb070`, `emissiveMap` = foto assi, 0,42) per pareggiare la luce notturna disomogenea;
+  - vetro suite e vetrata: `opacity` 0,14; lampade `0xffd08a` x 3,0; luci calde (gola suite, strisce tunnel) `0xffb866` x 1,6; nastro e strisce LED `0x6fd8ff` x 1,8.
+- **Perche Lambert e non PBR** (difetto trovato e risolto): l'HDRI `night.hdr` (Qwantani Moonrise Pure Sky) ha l'emisfero inferiore molto luminoso. Con un materiale standard, a angolo radente, three r188 (che impone `scene.environmentIntensity` 0,55 a ogni materiale senza `envMap`) rifletteva quell'emisfero: pareti biancastre, tetto bianco e capriate sottili come tubi neon. Prima prova: tetto non illuminato. Poi: cemento, acciaio e acciaio scuro in Lambert (foto + normali, nessuna riflessione), e in `bowl.ts` gli spalti indoor con `style.matte` (gradoni e muri in Lambert). Stesso trattamento per i materiali foto degli spalti.
+- **Sala** (`palaceHall.ts`): guscio in cemento foto (timpani, pilastri, pareti laterali, fascia sotto la vetrata), tetto in lamiera grecata scura con colmo, vetrata vicina con montanti e traversi scuri; capriate reticolari ogni 6 m da x = -16 fino a fondo sala (piu una dietro la camera Lontana, x = -47) con arcarecci, tiranti del cubo e dell'anello in acciaio foto; **84 lampade high-bay** (12 colonne x 7 file, stelo, cono scuro, lente calda) appese al manto inclinato con canaline; **2 cluster PA** da 4 casse con griglia in tessuto a x = 8, z = +-8,6, appesi alle capriate con aste in acciaio; 3 file di pannelli acustici in tessuto sul timpano di fondo (quote 12,0 / 13,6 / 15,2 m) con guida scura.
+- **Suite 3D** (`palaceSuites.ts`): stanze dietro il filo vetrato lungo il ferro di cavallo (fondo e due lati), tra il muro di fondo dell'anello inferiore (8,65 m) e il muro frontale dell'anello superiore (9,50 m): vetro a 8,76 m, fondo in legno a 9,45 m (profondita 0,69 m), fascia vetrata da 5,71 a 7,13 m. Per ogni baia (~2,3 m): moquette, parete di fondo in assi con luce calda, soffitto scuro, montanti e chiusure laterali, tavolo rotondo in legno, lampada da tavolo accesa, due sedie e due ospiti (capsule in tessuto + testa). Sotto il vetro nastro LED cyan, sotto il soffitto gola calda.
+- **Tunnel** (`palaceTunnel.ts`, `TUN` invariato): muri, fondo e pavimento in cemento foto, tetto in lamiera, portale in acciaio scuro con stipiti in acciaio, binari, corrimano con staffe, due condotti sul tetto, porta laterale in legno con luce di uscita, armadio elettrico, cornice scura attorno all'uscita luminosa, strisce LED/lit e guida a terra, insegna `PLAYERS` e uscita come prima (canvas).
+- **Cielo dietro la vetrata** (`src/render/backdrop.ts`, ramo indoor): da 9 blocchi a 54-66 m a 18 blocchi a 88-112 m, altezze 32-58 m, impronte <= 30 m (prima i grattacieli riempivano i vetri a pochi metri). Il modello resta `city-night.glb`.
+- **In variato**: campo e colori del campo, cubo schermo e anello LED (`CUBE`, `RING`), pubblico, cartelloni, LED board, luci di gioco.
+
+### Fps (vista lontana, 1280x720, build di sviluppo, Edge headless, due serie)
+
+| indoor, vista lontana | triangoli scena | fps serie 1 / serie 2 |
+| --- | --- | --- |
+| alta, **prima** | 0,34 M (340.638) | 120,1 (una serie) |
+| alta, **dopo** | 0,40 M | **120,2 / 120,0** |
+| media, **dopo** | 0,40 M | **120,2 / 120,2** |
+
+  Le misure sono limitate dal vsync a 120 fps: in queste condizioni non mostrano il costo (circa +55-60 k triangoli nel Palazzetto: acciaio scuro 11 k, pelle e ospiti A/B 25 k, lampade 7 k, acciaio 5 k, legno e moquette 6 k, tessuto 1 k; tunnel e guscio sotto i 2 k ciascuno). Il tetto a 120 fps non e stato misurato a vsync spento.
+
+### Verifiche
+
+- `npx tsc --noEmit` pulito; `npm test` 286/286 (nuovo `tests/palazzetto.test.ts`, 4 test: set foto su disco e crediti; materiali foto/Lambert/Basic/emissivi e bucket; suite, 84 lampade, PA e pannelli dentro la sala; tunnel, cubo/anello invariati, anello citta 88-112 m e spalti opachi); `npm run build` pulito.
+- Sonde `ishot.mjs` e `vshot3.mjs`: 0 errori di console in tutti gli scatti e nelle misure fps.
+- Scatti prima/dopo in `.freebuff/shots/t13/` (Edge headless 1280x720, indoor alta):
+  - prima: `b-indoor-{lontana,tv,schermo,spaltiL,spaltiR,dietro,tunnel,suite,suite2,tetto,tetto2,vetrata,vetrata2,corner,alto,alto2,wide,led}.jpg`;
+  - dopo: `a-indoor-{lontana,tv,schermo,spaltiL,spaltiR,dietro,tunnel,tunnel2,suite,suite2,tetto,tetto2,vetrata,vetrata2,corner,alto,alto2,wide,led}.jpg`.
+
+### Limiti
+
+- Solo Edge headless 1280x720 su questa macchina; telefono e TV veri non provati.
+- Architettura inventata e costruita in codice (scatole, cilindri, capsule), non e una scansione: da vicino gli ospiti delle suite sono capsule con una sfera per testa, visti attraverso il vetro a 0,69 m.
+- Le 84 lampade sono mesh emissive, non luci vere: il campo e la sala tengono la luce dall'alto gia esistente. Non c'e luce indiretta; le pareti sono diffuse (Lambert) per scelta.
+- I grattacieli dietro la vetrata usano ancora il modello `city-night.glb` di prima (texture sfocate): ora sono lontani (88-112 m), ma restano un fondale.
+- Restano riflessi chiari sulle balaustre in vetro degli spalti (materiale `bowl-glass` condiviso con le altre venue, non toccato).
+- Fps al tetto del vsync (120): il costo reale non e misurato; chiamate e triangoli disegnati non sono stati rimisurati.
+
+### File toccati
+
+`src/render/palaceKit.ts`, `src/render/palaceHall.ts`, `src/render/palaceSuites.ts`, `src/render/palaceTunnel.ts` (nuovi), `src/render/palace.ts`, `src/render/palaceGear.ts`, `src/render/pbr.ts`, `src/render/stands.ts`, `src/render/bowl.ts`, `src/render/backdrop.ts`, `src/render/venues/indoor.ts`, `src/render/venues/types.ts`, `public/textures/{steel,roofdeck,fabric}-{color,normal,rough}.webp` (nuove), `tests/palazzetto.test.ts` (nuovo), `assets/CREDITS.md`, `docs/ASSETS.md`, `docs/REALISMO-TAPPE.md`.

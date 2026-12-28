@@ -294,6 +294,9 @@ Tutti **CC0 1.0** (nessun obbligo di attribuzione, citati per cortesia). Cieli i
 | File in gioco | Cosa | Fonte | Licenza |
 | --- | --- | --- | --- |
 | `public/textures/ground/asphalt-diff.ktx2`, `asphalt-nor.ktx2`, `asphalt-rough.ktx2` | Base fotografica del cemento (Grande catino e Palazzetto): asfalto fine a 1024 px, KTX2 ETC1S per colore e ruvidità, UASTC per le normali, mipmap incluse; ripetuta ogni 3 m sotto il campo dipinto, moltiplicata in luminanza e usata come normali e ruvidità. Ricavata dai JPG 2K originali | **Poly Haven** — Asphalt Floor, https://polyhaven.com/a/asphalt_floor | CC0 1.0 |
+| `public/textures/steel-color.webp`, `-normal.webp`, `-rough.webp` (18 + 1,5 + 7 KB) | Acciaio graffiato: capriate, arcarecci, tiranti, lampade, portale, binari e condotti del tunnel, telai delle suite (tinto scuro) | **ambientCG** — Metal038 (1K-JPG), https://ambientcg.com/view?id=Metal038 | CC0 1.0 | colore 1024 px, normali e ruvidità 512 px, WebP (script `.freebuff/arena_tex.py`; zip in `.freebuff/fab/`, non tracciato) |
+| `public/textures/roofdeck-color.webp`, `-normal.webp`, `-rough.webp` (33 + 5 + 11 KB) | Lamiera grecata scura: manto del tetto del Palazzetto e tetto del tunnel | **ambientCG** — CorrugatedSteel009 (1K-JPG), https://ambientcg.com/view?id=CorrugatedSteel009 | CC0 1.0 | colore 1024 x 512 px, normali e ruvidità 512 x 256 px (lastra 2:1), WebP (stesso script) |
+| `public/textures/fabric-color.webp`, `-normal.webp`, `-rough.webp` (327 + 30 + 9 KB) | Tessuto a trama: pannelli acustici, griglie delle casse, moquette, vestiti degli ospiti e dei pannelli del tunnel | **ambientCG** — Fabric066 (1K-JPG), https://ambientcg.com/view?id=Fabric066 | CC0 1.0 | colore 1024 px, normali e ruvidità 512 px, WebP (stesso script) |
 
 ## Foto di riferimento per il confronto (A1, 24/12, solo documentazione)
 

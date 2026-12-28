@@ -1,17 +1,18 @@
 // Photographed PBR materials of the venue shells (MD 3.5): concrete, bricks and corrugated metal from
-// ambientCG (Concrete034) and Poly Haven (Red Brick 03, Corrugated Iron), all CC0 (see assets/CREDITS.md).
+// ambientCG (Concrete034) and Poly Haven (Red Brick 03, Corrugated Iron), plus the indoor hall sets (Tappa 13:
+// scratched steel Metal038, dark corrugated steel CorrugatedSteel009, woven fabric Fabric066), all CC0 (see assets/CREDITS.md).
 // Merged meshes built in code have no UVs: `boxUV` projects every triangle on the plane of its main axis,
 // so one tile size (metres) keeps the photo continuous over steps, walls and roofs. Without textures
 // (offline) every material falls back to the flat venue colour.
 import * as THREE from 'three';
 import type { SurfaceName } from '../sim/ball.ts';
 
-export type PbrKind = 'concrete' | 'brick' | 'metal' | 'plaster' | 'slate' | 'stone' | 'planks' | 'tarp' | 'soil';
+export type PbrKind = 'concrete' | 'brick' | 'metal' | 'plaster' | 'slate' | 'stone' | 'planks' | 'tarp' | 'soil' | 'steel' | 'roofdeck' | 'fabric';
 export type PbrSet = { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture };
 export type PbrLibrary = Partial<Record<PbrKind, PbrSet>>;
 
 /** Metres covered by one photo tile: brick ~5 bricks across, corrugated iron ~20 ridges. */
-export const PBR_TILES: Record<PbrKind, number> = { concrete: 2.4, brick: 1.1, metal: 1.6, plaster: 2.6, slate: 2.0, stone: 1.8, planks: 1.2, tarp: 0.2, soil: 1.2 };
+export const PBR_TILES: Record<PbrKind, number> = { concrete: 2.4, brick: 1.1, metal: 1.6, plaster: 2.6, slate: 2.0, stone: 1.8, planks: 1.2, tarp: 0.2, soil: 1.2, steel: 1.2, roofdeck: 1.9, fabric: 0.9 };
 export const PBR_MAPS = ['color', 'normal', 'rough'] as const;
 /** Shell kinds of the stands: loaded for every venue by loadPbr. */
 export const PBR_KINDS: PbrKind[] = ['concrete', 'brick', 'metal'];
@@ -19,6 +20,8 @@ export const PBR_KINDS: PbrKind[] = ['concrete', 'brick', 'metal'];
 export const CLUB_KINDS: PbrKind[] = ['plaster', 'slate', 'stone', 'planks'];
 /** Windscreen tarpaulins (Tappa 10): woven canvas photo (ambientCG Fabric030), loaded only by tarps.ts. */
 export const TARP_KINDS: PbrKind[] = ['tarp'];
+/** Palazzetto notturno (Tappa 13): scratched steel, dark corrugated steel roof deck, woven fabric and wood planks. */
+export const PALACE_KINDS: PbrKind[] = ['steel', 'roofdeck', 'fabric', 'planks'];
 /** File of one map in public/textures/ (1K WebP). */
 export const pbrFile = (kind: PbrKind, map: (typeof PBR_MAPS)[number]): string => `${kind}-${map}.webp`;
 

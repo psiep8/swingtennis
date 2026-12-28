@@ -52,6 +52,7 @@ export type Style = {
   benchColor?: number; // bench stone colour (default: first seat colour)
   skyboxes?: boolean; // glazed lit suites between the rings (Palazzetto)
   crowdDim?: number; // crowd brightness 0..1: dark stands at night (default 1)
+  matte?: boolean; // steps/walls with diffuse-only photo shading (indoor night hall: no grazing glare of the night HDRI)
   flashes?: boolean; // camera flashes twinkle in the stands (indoor night)
   court: CourtStyle; // courtside kit: chair, judges, bags, towels, benches, umbrellas, cameras (courtsideKit.ts)
 };

@@ -22,7 +22,8 @@ import { addTileHouse } from './tilehouse.ts';
 import { addCatinoClub } from './hardClub.ts';
 import { addFlipBoard } from './flipboard.ts';
 import { addPalace } from './palace.ts';
-import { addCubeScreen, addLedRing, addTunnel } from './palaceGear.ts';
+import { addCubeScreen, addLedRing } from './palaceGear.ts';
+import { addTunnel } from './palaceTunnel.ts';
 import { loadPbr } from './pbr.ts';
 import type { ClubBoard } from './clubBoard.ts';
 
@@ -135,10 +136,11 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   // Grande catino (cemento): photo-textured club house, paved forecourt, lamps and 3D hedges behind the far stand.
   if (lm.includes('hardclub')) await addCatinoClub(court, base, pbr);
   if (lm.includes('manualboard')) addFlipBoard(court, bowl.outer.x + 1.3, bowl.wallTop + 0.55, -5.6, -Math.PI / 2);
-  // Palazzetto notturno (indoor): hall with closed roof and trusses, cube screen, LED ring, lit tunnel.
-  if (lm.includes('palace')) addPalace(court, spec, { outerOff: bowl.outerOff, wallTop: bowl.wallTop, outer: bowl.outer });
+  // Palazzetto notturno (indoor): photo hall with photo trusses, ceiling lamps and 3D suites (palace.ts), cube screen,
+  // LED ring and photo tunnel with 3D details.
+  if (lm.includes('palace')) await addPalace(court, spec, { outerOff: bowl.outerOff, wallTop: bowl.wallTop, outer: bowl.outer }, base, pbr);
   if (lm.includes('cubescreen')) board = addCubeScreen(court);
   if (lm.includes('ledring')) addLedRing(court);
-  if (lm.includes('tunnel')) addTunnel(court);
+  if (lm.includes('tunnel')) await addTunnel(court, base, pbr);
   return { slots: bowl.slots, crowdDim: spec.style.crowdDim, flashes: spec.style.flashes, bench: spec.style.bench, board };
 }

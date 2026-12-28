@@ -387,7 +387,8 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     if (!hasSky) softClouds(group, rnd, 11, 0xffffff, 0.95, 82, 130, 195, 280, 95, 170);
   } else {
     // Indoor, night: dark blue sky with a moon and a ring of lit city buildings seen through the hall's
-    // glazed near wall.
+    // glazed near wall. Tappa 13: the ring moved out to 88..112 m (was 54..66: the towers loomed right behind
+    // the glass and read as blurry walls) and the footprints are capped at 30 m, so the windows show a skyline.
     const [city] = await Promise.all([load('city-night.glb')]);
     if (!hasSky) {
       scene.fog = new THREE.Fog(0x0a0f1c, 55, 220);
@@ -396,10 +397,14 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
       group.add(disc(0xe8eefc, 9, [-180, 150, -210]));
     }
     group.add(groundDisc(0x0c1220, 320, -0.05));
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2 + 0.2;
-      const r = 54 + rnd() * 12;
-      addAt(group, hazeCopy(city, 30 + rnd() * 12, 0xd8dcf0, 1, true), Math.cos(a) * r, 0, Math.sin(a) * r, a + Math.PI / 2 + (rnd() - 0.5) * 0.4, 0.5 + rnd() * 0.16, 1, 0.5 + rnd() * 0.16);
+    const probe = boxOf(hazeCopy(city, 50, 0xd8dcf0, 1, true) ?? new THREE.Group()).size;
+    const dim = Math.max(probe.x, probe.z, 1);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + 0.2;
+      const r = 88 + rnd() * 24;
+      const h = 32 + rnd() * 26;
+      const s = Math.min(0.62, 30 / (dim * (h / 50))); // footprint at most 30 m wide
+      addAt(group, hazeCopy(city, h, 0xd8dcf0, 1, true), Math.cos(a) * r, 0, Math.sin(a) * r, a + Math.PI / 2 + (rnd() - 0.5) * 0.5, s, 1, s);
     }
   }
   scene.add(group);
