@@ -8,6 +8,8 @@ import { keepFeetApart } from './legs.ts';
 export const RUN_MIN_SPEED = 0.3; // below this (m/s) the character stays in the ready stance
 export const RUN_MAX_CADENCE = 1.3; // fastest playback of a clip relative to its captured speed (M2: 2 -> 1.3, doc 2.5)
 export const RUN_MIN_CADENCE = 0.55; // slowest playback: played slower, the clip's stride no longer matches the ground
+export const RUN_TURN_LO = 1.5; // rad/s of body yaw: below this the gait clip legs are used as they are
+export const RUN_TURN_HI = 5; // rad/s: above this the clip legs fade out; the procedural stride pivots its feet in the world
 
 type Dir = 'fwd' | 'right' | 'back' | 'left';
 const DIRS: Dir[] = ['fwd', 'right', 'back', 'left']; // counter-clockwise from forward; +z (right) at +90 degrees
@@ -75,7 +77,7 @@ export function gaitCoverage(set: ClipSet, forward: number, right: number): { sp
   return { speed: g.speed, cover: RUN_MAX_CADENCE * g.ns, weight: blendWeight(set, g) };
 }
 
-export type RunRequest = { t: number; forward: number; right: number }; // speeds in the player's frame (m/s)
+export type RunRequest = { t: number; forward: number; right: number; turn?: number }; // speeds in the player's frame (m/s), turn = yaw rate (rad/s)
 /** frame = mocap pose, weight = how much of it to use over the procedural step (1 = all mocap). */
 export type RunResult = { frame: Frame; weight: number; moving: boolean };
 export type RunDriver = { update(r: RunRequest): RunResult };
@@ -99,8 +101,11 @@ export function createRunDriver(gait: ClipSet, strokes: ClipSet): RunDriver {
       const fa = sampleClip(gait, na, phase * da, true);
       const fb = u > 1e-4 ? sampleClip(gait, nb, phase * db, true) : fa;
       const frame = keepFeetApart(withArms(mixFrames(fa, fb, u), ready)); // M2: no crossing/touching feet
-      // Out of the clip's playback band (too fast or too slow): the procedural stride takes over.
-      const weight = blendWeight(gait, g);
+      // Out of the clip's playback band (too fast or too slow), or the body turning fast toward the ball (the clip's
+      // feet would rotate planted): the procedural stride takes over.
+      const turn = r.turn ?? 0;
+      const calm = turn <= RUN_TURN_LO ? 1 : turn >= RUN_TURN_HI ? 0 : 1 - (turn - RUN_TURN_LO) / (RUN_TURN_HI - RUN_TURN_LO);
+      const weight = blendWeight(gait, g) * calm;
       return { frame, weight, moving: true };
     },
   };

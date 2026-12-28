@@ -433,6 +433,9 @@ export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, 
         humanDistMPerPoint: summarize(pts.map((p) => p.humanDist)),
         reachedPct: share(pts.reduce((a, p) => a + p.aiAnswered, 0), pts.reduce((a, p) => a + p.aiBalls, 0)),
         vImpactWideMps: summarize(w.map((h) => h.vImpact)),
+        footSlipCmPerMetre: rs.reduce((a, r) => a + r.tot.foot.runM, 0) > 0
+          ? round((rs.reduce((a, r) => a + r.tot.foot.slipM, 0) / rs.reduce((a, r) => a + r.tot.foot.runM, 0)) * 100, 2)
+          : 0,
         incomplete: rs.filter((r) => r.tot.incomplete).length,
       };
     }

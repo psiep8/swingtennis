@@ -59,7 +59,7 @@ import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
 import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed } from './net/presence.ts';
-import { CLAY_WEAR, GRASS_WEAR, MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA } from './config.ts';
+import { CLAY_WEAR, FOOT_SLIP, GRASS_WEAR, MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -974,6 +974,11 @@ stage.renderer.setAnimationLoop(() => {
       slideDir: Math.sign(match.auto2.slideV0) || (match.auto2.vz >= 0 ? 1 : -1),
       surface,
     });
+    // M2: dust at the feet when the surface loses grip (clay most: the planted foot drags and raises a puff of grains)
+    for (const v of [playerView, aiView]) {
+      const sl = v.slip;
+      if (sl && sl.speed > 0.01) fx.slideDust(sl.x, sl.z, sl.dir, frameDt * FOOT_SLIP[surface].dust * Math.min(2, sl.speed / 0.12));
+    }
     if (regia === 'tv') {
       // Tappa 3: automatic TV direction (no cuts during a rally) or a pinned shot for measures and screenshots.
       // While the TV menu is open the camera stays on the high shot; the manual views keep applyCamera below.

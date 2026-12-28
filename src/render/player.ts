@@ -12,7 +12,7 @@ import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
 import { createRunDriver, RUN_MIN_SPEED, type RunDriver } from './mocapRun.ts';
 import { createStrideDriver, strideFrame } from './stride.ts';
 import { withLegs } from './mocapClips.ts';
-import { createLegMixer, createLocoTracker, faceTarget, stepYaw } from './bodyFrame.ts';
+import { bodyVel, createLegMixer, faceTarget, stepYaw } from './bodyFrame.ts';
 import { gripFor, type GripName } from './grip.ts';
 
 const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
@@ -38,7 +38,9 @@ export type PlayerInput = {
   surface?: SurfaceName; // F9: court surface (grass = low stance, small steps)
 };
 
-export type PlayerView = { update(input: PlayerInput): void; readonly root: THREE.Group; readonly hands: THREE.Object3D; readonly stroke: StrokeName };
+/** M2: surface slip of the feet this frame (m/s), world position and lateral sign for the dust at the feet. */
+export type FootSlip = { speed: number; x: number; z: number; dir: number };
+export type PlayerView = { update(input: PlayerInput): void; readonly root: THREE.Group; readonly hands: THREE.Object3D; readonly stroke: StrokeName; readonly slip: FootSlip | null };
 
 export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): Promise<PlayerView> {
   // Mocap strokes in the match; ?pose=vecchie (no mocapUrl) keeps the old three-point poses.
@@ -50,7 +52,8 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
   const driver = strokes ? createMocapDriver(strokes) : null;
   const run: RunDriver | null = strokes && gait ? createRunDriver(gait, strokes) : null;
   const stride = createStrideDriver(); // M2 step engine for the legs the mocap gait does not cover
-  const loco = createLocoTracker(); // running position in the (turning) body frame
+  let turnRate = 0; // body yaw rate (rad/s): the gait clip legs fade out while the body turns fast
+  let slip: FootSlip | null = null; // surface slip of the feet this frame (for the dust)
   const legMix = createLegMixer(); // cross-fade between gait clip legs and stride legs
   let runEnter = 0; // 0..1 ramp when the mocap run replaces the procedural pose
   let runLeave = 0; // seconds left of the cross-fade back to the procedural pose
@@ -77,6 +80,9 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
     hands: human.hands.root,
     get stroke() {
       return stroke;
+    },
+    get slip() {
+      return slip;
     },
     update(inp) {
       const dt = lastT >= 0 ? Math.min(Math.max(inp.t - lastT, 0), 0.1) : 0;
@@ -129,16 +135,27 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       const relX = (inp.ball.x - nowX) * fx;
       const relZ = (inp.ball.z - inp.z) * fx;
       const ballAng = Math.atan2(relZ, relX);
-      yaw = stepYaw(yaw, faceTarget(ballAng, Math.abs(relZ), inp.incoming, inp.swingT >= 0, inp.serveT), dt);
-      const lf = loco.update(nowX * fx, inp.z * fx, vx * fx, vz * fx, yaw, dt);
-      const speed = Math.hypot(lf.forward, lf.right);
-
-      // M2: feet planted in the world (body frame of the turning character: forward = facing x world x, right = facing x world z)
-      const feet = stride.update({ t: inp.t, x: lf.x, z: lf.z, vx: lf.forward, vz: lf.right, grass: inp.surface === 'grass' });
+      const yawNew = stepYaw(yaw, faceTarget(ballAng, Math.abs(relZ), inp.incoming, inp.swingT >= 0, inp.serveT), dt);
+      turnRate = dt > 0 ? Math.abs(yawNew - yaw) / dt : 0;
+      yaw = yawNew;
+      // M2: canonical world coordinates (forward = facing x world x, right = facing x world z)
+      const wx = nowX * fx;
+      const wz = inp.z * fx;
+      const wvx = vx * fx;
+      const wvz = vz * fx;
+      const bv = bodyVel(wvx, wvz, yaw);
+      const speed = Math.hypot(bv.forward, bv.right);
+      // feet planted in the world: the body moves and turns over them; the surface sets the grip
+      const feet = stride.update({ t: inp.t, x: wx, z: wz, vx: wvx, vz: wvz, yaw, surface: inp.surface, grass: inp.surface === 'grass', hop, land });
+      slip = null;
+      if (feet.slip && dt > 0) {
+        const s = feet.slip;
+        slip = { speed: s.m / dt, x: s.x * fx, z: s.z * fx, dir: (s.uz < 0 ? -1 : 1) * fx };
+      }
       const anim = {
         t: inp.t,
-        vz: lf.right,
-        vx: lf.forward,
+        vz: bv.right,
+        vx: bv.forward,
         feet,
         swingT: inp.swingT,
         swingKind,
@@ -174,7 +191,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         // and only planted around contact), otherwise the character slides over the court in a frozen stance.
         let frame = mv.frame;
         if (run && inp.serveT < 0 && !inp.slide && speed >= RUN_MIN_SPEED) {
-          const r = run.update({ t: inp.t, forward: lf.forward, right: lf.right });
+          const r = run.update({ t: inp.t, forward: bv.forward, right: bv.right, turn: turnRate });
           // M2: while moving, the stroke legs come from the same source as the free run (mocap clip in its band,
           // procedural stride otherwise), with a short cross-fade when the source changes
           const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.3);
@@ -193,7 +210,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         legMix.reset();
         // M4: mocap run while the ball is not being played (no serve stance, split-step hop, slide or mood).
         const free = inp.swingT < 0 && inp.serveT < 0 && inp.mood === 'none' && hop <= 0 && !inp.slide && (!mv || mv.blend >= 1);
-        const r = free && run ? run.update({ t: inp.t, forward: lf.forward, right: lf.right }) : null;
+        const r = free && run ? run.update({ t: inp.t, forward: bv.forward, right: bv.right, turn: turnRate }) : null;
         if (r && r.moving && r.weight > 0.001) {
           runEnter = Math.min(1, runEnter + dt / MIX);
           runLeave = MIX;

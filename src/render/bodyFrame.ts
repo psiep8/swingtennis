@@ -32,37 +32,12 @@ export function stepYaw(yaw: number, target: number, dt: number): number {
   return Math.abs(d) <= m ? target : yaw + Math.sign(d) * m;
 }
 
-/** Running position and velocities in the yawed body frame: the stride engine and the gait clips work in it. */
-export type LocoFrame = { x: number; z: number; forward: number; right: number };
-export type LocoTracker = { update(x: number, z: number, vx: number, vz: number, yaw: number, dt: number): LocoFrame };
-
-/** Canonical court positions and velocities -> body frame (rotated by yaw). A teleport of the body (new point,
- *  serve reset) leaves the running position where it is, so the planted feet stay continuous. */
-export function createLocoTracker(): LocoTracker {
-  let px = 0;
-  let pz = 0;
-  let prevX = 0;
-  let prevZ = 0;
-  let has = false;
-  return {
-    update(x, z, vx, vz, yaw, dt) {
-      const c = Math.cos(yaw);
-      const s = Math.sin(yaw);
-      const forward = vx * c + vz * s;
-      const right = -vx * s + vz * c;
-      if (!has) {
-        px = x;
-        pz = z;
-      } else if (dt > 0 && Math.hypot(x - prevX, z - prevZ) <= 0.5) {
-        px += forward * dt;
-        pz += right * dt;
-      }
-      has = true;
-      prevX = x;
-      prevZ = z;
-      return { x: px, z: pz, forward, right };
-    },
-  };
+/** Canonical court velocities -> body frame (rotated by yaw): forward and right speeds (m/s) for the gait clips.
+ *  The stride engine works in world coordinates (x, z, yaw), so the planted feet stay in the world. */
+export function bodyVel(vx: number, vz: number, yaw: number): { forward: number; right: number } {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  return { forward: vx * c + vz * s, right: -vx * s + vz * c };
 }
 
 const LEG_KEYS = /^(hips|[lr](Hip|Knee|Ankle|Heel|Toe))/;

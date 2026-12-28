@@ -6,7 +6,7 @@ import { HOP_LAND, HOP_LIFT, HOP_TIME, HOP_WIDE, legGap, legPoints, spreadLegs, 
 import { FACE, createLegMixer, faceTarget, mixLegs, stepYaw } from '../src/render/bodyFrame.ts';
 import { stepManual, stepManual2D, type Box } from '../src/sim/footwork.ts';
 import { keysRates } from '../src/sim/autoMove.ts';
-import { PLAYER } from '../src/config.ts';
+import { FOOT_SLIP, PLAYER } from '../src/config.ts';
 import { drainMatchEvents, newMatchState, stepMatch } from '../src/sim/match.ts';
 import { backLostX } from '../src/sim/rules.ts';
 import { poseFor } from '../src/render/poses.ts';
@@ -196,27 +196,116 @@ test('M2 facing: turns toward a far ball on the side, right around for a ball pa
   assert.equal(stepYaw(0, 2.9, 1), 2.9, 'reaches the target');
 });
 
-test('M2 split step with stride feet: feet leave the floor, land wide, the body sinks and recovers', () => {
+test('M2 split step with stride feet: feet leave the floor, land wide and stay wide, then come home with real steps', () => {
   const drv = createStrideDriver();
-  let feet = drv.update({ t: 0, x: 0, z: 0, vx: 0, vz: 0 });
-  for (let i = 1; i <= 10; i++) feet = drv.update({ t: i * 0.016, x: 0, z: 0, vx: 0, vz: 0 });
+  const dt = 0.016;
+  let t = 0;
+  let feet = drv.update({ t, x: 0, z: 0, vx: 0, vz: 0 });
+  for (let i = 1; i <= 10; i++) feet = drv.update({ t: (t = i * dt), x: 0, z: 0, vx: 0, vz: 0 });
   const rest = poseFor({ ...base, t: 1, feet });
-  const air = poseFor({ ...base, t: 1, feet, hop: HOP_TIME / 2 });
-  const landed = poseFor({ ...base, t: 1, feet, land: HOP_LAND });
   const ankleY = (p: ReturnType<typeof poseFor>): number => legPoints(p.legR, 1).ankle.y + p.rootY;
   const gap = (p: ReturnType<typeof poseFor>): number => legGap(p.legR, p.legL).foot;
-  const airEnd = poseFor({ ...base, t: 1, feet, hop: HOP_TIME * 0.03 });
-  assert.ok(gap(air) > gap(rest) + 0.1, `feet spread in the air: ${gap(air).toFixed(2)} m vs ${gap(rest).toFixed(2)} m`);
-  assert.ok(gap(airEnd) > gap(rest) + 0.28, `feet at full spread before landing: ${gap(airEnd).toFixed(2)} m apart`);
+  const restGap = gap(rest);
+  // hop: the body lifts (pose) and the stride driver swings the feet out wide in the air
+  for (let i = 0; i < 4; i++) feet = drv.update({ t: (t += dt), x: 0, z: 0, vx: 0, vz: 0, hop: HOP_TIME * (1 - (i + 1) / 10) });
+  const air = poseFor({ ...base, t: 1, feet, hop: HOP_TIME - 4 * dt });
   assert.ok(ankleY(air) > ankleY(rest) + 0.03, 'feet off the floor in the air');
   assert.ok(air.rootY > rest.rootY + 0.03, 'body off the floor in the air');
-  assert.ok(gap(landed) > gap(rest) + 0.2, `feet land wide: ${gap(landed).toFixed(2)} m apart`);
+  assert.ok(gap(air) > restGap + 0.06, `feet spread in the air: ${gap(air).toFixed(2)} m vs ${restGap.toFixed(2)} m`);
+  for (let i = 4; i < 9; i++) feet = drv.update({ t: (t += dt), x: 0, z: 0, vx: 0, vz: 0, hop: HOP_TIME * (1 - (i + 1) / 10) });
+  feet = drv.update({ t: (t += dt), x: 0, z: 0, vx: 0, vz: 0, land: HOP_LAND });
+  const landed = poseFor({ ...base, t: 1, feet, land: HOP_LAND });
+  const wide = feet.r.z - feet.l.z;
+  assert.ok(HOP_WIDE > 0.1, 'wide landing');
+  assert.ok(wide > restGap + 0.25, `feet land wide: ${wide.toFixed(2)} m apart`);
   assert.ok(landed.rootY < rest.rootY - 0.06, `hips sink on the landing: ${(100 * (landed.rootY - rest.rootY)).toFixed(1)} cm`);
   assert.ok(landed.legR.knee > rest.legR.knee + 0.15, 'knees bend on the landing');
-  assert.ok(Math.abs(ankleY(landed) - ankleY(rest)) < 0.02, 'feet stay on the floor on the landing');
-  assert.ok(HOP_WIDE > 0.1, 'wide landing');
-  const done = poseFor({ ...base, t: 1, feet, land: 0 });
-  assert.ok(Math.abs(done.rootY - rest.rootY) < 1e-9 && Math.abs(gap(done) - gap(rest)) < 1e-9, 'back to the ready stance');
+  assert.ok(Math.abs(feet.r.y - ANKLE_FLOOR) < 1e-6 && Math.abs(feet.l.y - ANKLE_FLOOR) < 1e-6, 'feet on the floor on landing');
+  // the wide stance stays: the feet hold their world spot while on the floor, and come home only in the air
+  const pz = [feet.r.z, feet.l.z];
+  let movedOnFloor = 0;
+  let heldWide = wide;
+  for (let i = 0; i < 90; i++) {
+    const land = Math.max(0, HOP_LAND - (i + 1) * dt);
+    feet = drv.update({ t: (t += dt), x: 0, z: 0, vx: 0, vz: 0, land });
+    const zs = [feet.r.z, feet.l.z];
+    const ys = [feet.r.y - ANKLE_FLOOR, feet.l.y - ANKLE_FLOOR];
+    for (let k = 0; k < 2; k++) {
+      if (Math.abs(zs[k]! - pz[k]!) > 0.002 && ys[k]! < 0.02) movedOnFloor += Math.abs(zs[k]! - pz[k]!);
+      pz[k] = zs[k]!;
+    }
+    if (land > 0) heldWide = Math.min(heldWide, feet.r.z - feet.l.z);
+  }
+  assert.ok(movedOnFloor < 0.02, `${(100 * movedOnFloor).toFixed(1)} cm slid on the floor while coming home`);
+  const home = restGap + 0.02;
+  assert.ok(Math.abs(feet.r.z - feet.l.z - restGap) < home - restGap, `back home with steps: ${(feet.r.z - feet.l.z).toFixed(2)} m apart`);
+  assert.ok(Math.abs(feet.r.z - 0.21) < 0.02 && Math.abs(feet.l.z + 0.21) < 0.02, 'feet beside the body again');
+  assert.ok(heldWide > wide - 0.01, 'the wide stance holds during the landing');
+});
+
+test('M2 pivot: when the body turns toward the ball the planted feet stay put (pivot steps, no rotating feet)', () => {
+  const w = createFootWatcher({ gait, strokes });
+  const dt = 1 / 60;
+  for (let i = 0; i < 180; i++) {
+    const t = i * dt;
+    // 1 s standing, then the ball is behind the player: the body turns right around (180 deg)
+    const incoming = t >= 1.0;
+    w.update({
+      t, x: -2, z: 0, vx: 0, vz: 0, dt, play: true, swingT: -1, serveT: -1, stroke: 'forehand', ballY: 1.2,
+      ballZ: 0, ballRelX: incoming ? -3 : 0, incoming, slide: false, slideDir: 1, surface: 'hard', frame: null,
+    });
+  }
+  const tot = w.tot;
+  assert.ok(tot.stances >= 2, `${tot.stances} pivot steps`);
+  assert.ok(tot.slipM < 0.15, `${(100 * tot.slipM).toFixed(1)} cm of slip on a 180 deg turn in place (110.8 cm with rotating feet)`);
+});
+
+test('M2 grip depends on the surface: clay drags the most (and raises the most dust), then grass, hard and indoor', () => {
+  type Surf = 'clay' | 'grass' | 'hard' | 'indoor';
+  const dt = 1 / 60;
+  // the same hard push (backpedal from rest at 14.4 m/s^2, the clay acceleration, for every surface): the stride
+  // engine alone, so only the surface grip makes the difference
+  const model = (surface: Surf): number => {
+    const drv = createStrideDriver();
+    let x = -10;
+    let vx = 0;
+    let slip = 0;
+    for (let i = 0; i < 54; i++) {
+      vx = Math.max(-7, vx - 14.4 * dt);
+      x += vx * dt;
+      slip += drv.update({ t: i * dt, x, z: 0, vx, vz: 0, surface }).slip?.m ?? 0;
+    }
+    return slip;
+  };
+  const mClay = model('clay');
+  const mGrass = model('grass');
+  const mHard = model('hard');
+  const mIndoor = model('indoor');
+  const f = (v: number): string => `${(100 * v).toFixed(1)} cm`;
+  assert.ok(mClay > 0.08 && mClay > 3 * mGrass, `model: clay ${f(mClay)}, grass ${f(mGrass)}, hard ${f(mHard)}, indoor ${f(mIndoor)}`);
+  assert.ok(mGrass > mHard && mHard > mIndoor && mHard < 0.02, `model: grass ${f(mGrass)} > hard ${f(mHard)} > indoor ${f(mIndoor)}`);
+  // what the watcher measures on the displayed feet (procedural stride on every surface: backpedal has no clip)
+  const watched = (surface: Surf): number => {
+    const w = createFootWatcher({ gait, strokes });
+    let x = -10;
+    let vx = 0;
+    for (let i = 0; i < 54; i++) {
+      vx = Math.max(-7, vx - 14.4 * dt);
+      x += vx * dt;
+      w.update({
+        t: i * dt, x, z: 0, vx, vz: 0, dt, play: true, swingT: -1, serveT: -1, stroke: 'forehand', ballY: 1, ballZ: 0,
+        incoming: false, slide: false, slideDir: 1, surface, frame: null,
+      });
+    }
+    assert.ok(w.tot.src.pose.st > 0, `${surface}: the procedural stride is the source`);
+    return w.tot.slipM;
+  };
+  const clay = watched('clay');
+  const grass = watched('grass');
+  const hard = watched('hard');
+  assert.ok(clay > 1.6 * hard && clay > grass, `measured: clay ${f(clay)}, grass ${f(grass)}, hard ${f(hard)}`);
+  assert.ok(clay - hard > 0.06, `measured: clay ${f(clay)} vs hard ${f(hard)} on the same push`);
+  assert.ok(FOOT_SLIP.clay.dust > FOOT_SLIP.grass.dust && FOOT_SLIP.grass.dust > FOOT_SLIP.hard.dust && FOOT_SLIP.hard.dust >= FOOT_SLIP.indoor.dust, 'dust strongest on clay');
 });
 
 test('M2 leg cross-fade: switching leg source blends from the old legs over 0.12 s', () => {

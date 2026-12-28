@@ -7,7 +7,6 @@ import {
   HOP_LAND,
   HOP_LIFT,
   HOP_TIME,
-  HOP_WIDE,
   aim,
   armPoint,
   clamp,
@@ -200,7 +199,8 @@ export function movePose(inp: AnimInput): Pose {
   const lift = HOP_LIFT * wave; // M2: 3-5 cm off the floor
   const landU = inp.land && inp.land > 0 ? clamp(inp.land / HOP_LAND, 0, 1) : 0; // wide landing after the hop
   const landK = ease(landU);
-  const wide = inp.hop > 0 ? HOP_WIDE * ease(hopU) : HOP_WIDE * landK; // each foot moves out this far
+  // the split-step spread and the wide landing are planted by the stride driver (src/render/stride.ts): here only
+  // the hop lift and the hip sink on the landing
   const crouch = HOP_CROUCH * landK;
 
   if (along) {
@@ -244,13 +244,13 @@ export function movePose(inp: AnimInput): Pose {
   let rootY: number;
   const torso: Torso = { lean, twist, roll: torsoRoll };
   if (inp.feet) {
-    // M2 step engine: feet planted in the world, knees by two-bone IK. Split step: the hop lifts the whole body
-    // and the feet swing out in the air; they land wide apart, the hips sink on the landing (knees bend through
-    // the IK) and come back up while the feet return under the hips.
+    // M2 step engine: feet planted in the world (wide in the air and on the landing: see stride.ts), knees by
+    // two-bone IK. Split step: the hop lifts the whole body, the hips sink on the landing (knees bend through the
+    // IK) and come back up while the feet return under the hips with real steps.
     const feet = {
       hipY: inp.feet.hipY - crouch,
-      r: { x: inp.feet.r.x, y: inp.feet.r.y, z: inp.feet.r.z + wide },
-      l: { x: inp.feet.l.x, y: inp.feet.l.y, z: inp.feet.l.z - wide },
+      r: inp.feet.r,
+      l: inp.feet.l,
     };
     const st = strideLegs(feet, torso, lift);
     legR = st.legR;

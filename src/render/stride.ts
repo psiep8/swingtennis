@@ -1,11 +1,16 @@
-// M2 step engine: procedural legs for the movement that no mocap clip covers (lateral above the jog clip,
-// backpedal above the walk/jog clips, braking and restarting). Feet are planted in WORLD space: the body moves
-// over them; a foot lifts when it lags too far behind and lands ahead along the movement direction.
+// M2 step engine: procedural legs for movement and footwork (split-step landing, pivots, adjusting steps).
+// Planted feet live in WORLD court coordinates: the body moves and turns (yaw) over them; a foot lifts when it
+// lags too far behind and lands ahead along the movement, and when the body turns toward the ball the feet come
+// round with real adjusting steps (pivot steps) while the other foot stays planted. After the split-step hop the
+// feet land wide apart and stay there: only real steps bring them home. A surface can lose grip (clay most): a
+// planted foot drags along when the body accelerates harder than the surface holds (FOOT_SLIP).
 // The stride is driven by distance (phase), so a slower speed gives shorter steps and never slides.
 // Two-bone leg IK turns the ankle targets into hip/knee angles (the same angles as human.ts).
 // Feet stay on their own side (never cross). Pure math, no three.js.
 // Canonical frame: +x forward (toward the net), +y up, +z right.
-import { BODY, LEG, legPoints, rotTorso, rotTorsoInv, type LegPose, type Torso, type Vec3 } from './anim.ts';
+import { BODY, HOP_TIME, HOP_WIDE, LEG, legPoints, rotTorso, rotTorsoInv, type LegPose, type Torso, type Vec3 } from './anim.ts';
+import { FOOT_SLIP } from '../config.ts';
+import type { SurfaceName } from '../sim/ball.ts';
 import type { Frame } from './mocapClips.ts';
 
 /** Ankle height above the floor when the foot is planted: same value the procedural poses give (m). */
@@ -26,7 +31,8 @@ export const STRIDE = {
   lift: 0.05, // m: foot lift during swing
   liftK: 0.025,
   home: 0.06, // m: slower than minSpeed, a foot farther than this from home takes an adjusting step
-  homeTime: 0.16, // s: duration of an adjusting step
+  homeTime: 0.16, // s: duration of an adjusting step (also a pivot step while the body turns)
+  homeLift: 0.03, // m: ankle lift of an adjusting step
   reach: 0.97, // share of the leg length used (the knee never locks)
 };
 
@@ -52,9 +58,20 @@ export function solveLeg(dx: number, dy: number, dz: number): LegPose {
   };
 }
 
-/** Ankle targets in the feet frame (relative to the root on the floor) and the hip height (m). */
-export type StrideInput = { t: number; x: number; z: number; vx: number; vz: number; grass?: boolean };
-export type StrideFeet = { r: Vec3; l: Vec3; hipY: number };
+/** Ankle targets in the feet frame (relative to the root on the floor), the hip height (m) and the surface slip. */
+export type StrideInput = {
+  t: number;
+  x: number; z: number; // body position in world court coordinates (+x toward the far court)
+  vx: number; vz: number; // body velocity in world court coordinates (m/s)
+  yaw?: number; // body turn toward its right (+z), rad: the planted feet stay in the world
+  grass?: boolean; // F9: on grass: small steps, low stance
+  surface?: SurfaceName; // surface grip for the slip (FOOT_SLIP); default hard
+  hop?: number; // s left in the split-step hop (feet in the air)
+  land?: number; // s left in the wide landing after the hop
+};
+/** Surface slip of this frame: metres dragged, world position of the dragging foot, unit drag direction. */
+export type StrideSlip = { m: number; x: number; z: number; ux: number; uz: number };
+export type StrideFeet = { r: Vec3; l: Vec3; hipY: number; slip?: StrideSlip | null };
 export type StrideDriver = { update(r: StrideInput): StrideFeet };
 
 const ease = (u: number): number => u * u * (3 - 2 * u);
@@ -64,33 +81,83 @@ export function createStrideDriver(): StrideDriver {
   // feet in world coordinates: 0 = left (side -1), 1 = right (side +1)
   const wx = [0, 0];
   const wz = [0, 0];
-  // adjusting steps to home when slow: progress 0..1 (0 = none) and start position
+  // adjusting steps to home when slow: progress 0..1 (0 = none) and start position in the world
   const st = [0, 0];
+  const sd = [STRIDE.homeTime, STRIDE.homeTime]; // duration of the step in progress (longer for a long pivot step)
   const sx = [0, 0];
   const sz = [0, 0];
   let phase = 0; // right foot: stance at 0..stance, swing after; left foot is half a cycle later
   let prevT = -1;
   let prevX = 0;
   let prevZ = 0;
+  let prevVx = 0;
+  let prevVz = 0;
+  let hasVel = false;
   let started = false;
   let resting = true;
   let lastStart = 1; // right foot steps first when moving forward/back from rest
+  let wasLand = false;
   let hipY = BODY.hipY - 0.03;
 
   return {
     update(r) {
       const dt = prevT >= 0 ? r.t - prevT : 0;
       const jump = !started || dt <= 0 || dt > 0.2 || Math.hypot(r.x - prevX, r.z - prevZ) > 0.8;
+      const yaw = r.yaw ?? 0;
+      const c = Math.cos(yaw); // body forward in the world
+      const s = Math.sin(yaw); // body right in the world
+      const W = STRIDE.width * (r.grass ? 0.8 : 1); // F9: smaller steps on grass
+      // home of foot i beside the body in the world: it turns with the body, so a turn calls the feet round it
+      const home = (i: number, extra = 0): [number, number] => {
+        const off = (i === 1 ? 1 : -1) * (W + extra);
+        return [r.x - s * off, r.z + c * off];
+      };
       if (jump) {
         // first frame, new point or replay jump: feet under the body, wide ready stance
-        wx[0] = r.x;
-        wz[0] = r.z - STRIDE.width;
-        wx[1] = r.x;
-        wz[1] = r.z + STRIDE.width;
+        for (let i = 0; i < 2; i++) {
+          const h = home(i);
+          wx[i] = h[0];
+          wz[i] = h[1];
+        }
         st[0] = st[1] = 0;
         started = true;
         resting = true;
+        lastStart = 1;
       }
+      // split step: in the hop (hop > 0) both feet are in the air and swing out wide with the body; on touchdown
+      // (land > 0) the feet are planted wide apart and stay there. The adjusting steps below (real steps, one foot
+      // at a time) bring them back home after the landing.
+      const hopT = r.hop ?? 0;
+      const landNow = (r.land ?? 0) > 0;
+      if (hopT > 0) {
+        const spread = HOP_WIDE * ease(1 - hopT / HOP_TIME);
+        for (let i = 0; i < 2; i++) {
+          const h = home(i, spread);
+          wx[i] = h[0];
+          wz[i] = h[1];
+        }
+        st[0] = st[1] = 0;
+        resting = true;
+      } else if (landNow && !wasLand) {
+        for (let i = 0; i < 2; i++) {
+          const h = home(i, HOP_WIDE);
+          wx[i] = h[0];
+          wz[i] = h[1];
+        }
+        st[0] = st[1] = 0;
+        resting = true;
+      }
+      wasLand = landNow;
+      // body acceleration this frame: drives the surface slip of the planted feet
+      let ax = 0;
+      let az = 0;
+      if (!jump && dt > 0 && hasVel) {
+        ax = (r.vx - prevVx) / dt;
+        az = (r.vz - prevVz) / dt;
+      }
+      prevVx = r.vx;
+      prevVz = r.vz;
+      hasVel = true;
       prevT = r.t;
       prevX = r.x;
       prevZ = r.z;
@@ -108,11 +175,9 @@ export function createStrideDriver(): StrideDriver {
       // share of the swing after which the foot waits on its landing spot (fixed in the world): as early as
       // possible, but the overshoot beyond the landing offset stays at most 7 cm so the leg can always reach it
       const ahead = Math.max(0.8, 1 - 0.07 / Math.max(0.1, (1 - stance) * strideLen));
+      const slow = speed < STRIDE.minSpeed;
 
-      const homeX = r.x;
-      const homeZ = (i: number): number => r.z + (i === 1 ? 1 : -1) * STRIDE.width;
-
-      if (speed < STRIDE.minSpeed) {
+      if (slow) {
         // slow or stopped: feet stay where they are; one at a time, a foot too far from home takes a small step
         if (!resting) {
           resting = true;
@@ -120,18 +185,24 @@ export function createStrideDriver(): StrideDriver {
         }
         for (let i = 0; i < 2; i++) {
           if (st[i]! > 0) {
-            st[i] = Math.min(1, st[i]! + dt / STRIDE.homeTime);
+            st[i] = Math.min(1, st[i]! + dt / sd[i]!);
             const u = ease(st[i]!);
-            wx[i] = sx[i]! + (homeX - sx[i]!) * u;
-            wz[i] = sz[i]! + (homeZ(i) - sz[i]!) * u;
+            const h = home(i);
+            wx[i] = sx[i]! + (h[0] - sx[i]!) * u;
+            wz[i] = sz[i]! + (h[1] - sz[i]!) * u;
             if (st[i]! >= 1) st[i] = 0;
           }
         }
-        if (st[0]! === 0 && st[1]! === 0) {
-          const off = [0, 1].map((i) => Math.hypot(wx[i]! - homeX, wz[i]! - homeZ(i)));
+        // the wide landing holds while the landing timer runs; only real steps then bring the feet home
+        if (st[0]! === 0 && st[1]! === 0 && !landNow && hopT <= 0) {
+          const off = [0, 1].map((i) => {
+            const h = home(i);
+            return Math.hypot(wx[i]! - h[0], wz[i]! - h[1]);
+          });
           const far = off[0]! > STRIDE.home || off[1]! > STRIDE.home ? (off[0]! >= off[1]! ? 0 : 1) : -1;
           if (far >= 0) {
             st[far] = 1e-6;
+            sd[far] = STRIDE.homeTime + 0.25 * off[far]!; // a longer pivot step takes longer (no skating)
             sx[far] = wx[far]!;
             sz[far] = wz[far]!;
           }
@@ -160,10 +231,10 @@ export function createStrideDriver(): StrideDriver {
               const frac = dphi > 1e-9 ? qNew / dphi : 0;
               const cx = r.x - r.vx * dt * frac;
               const cz = r.z - r.vz * dt * frac;
-              // ahead along the movement, and always on the foot's own side (z = right): feet never cross,
-              // forward, backward or sideways (a side shuffle keeps the feet side by side)
-              const px = cx + dirx * lead;
-              const pz = cz + dirz * lead + side * STRIDE.width;
+              // ahead along the movement, and always on the foot's own side of the turned body (z = right):
+              // feet never cross, forward, backward or sideways
+              const px = cx + dirx * lead - s * side * W;
+              const pz = cz + dirz * lead + c * side * W;
               wx[i] = px;
               wz[i] = pz;
             }
@@ -172,7 +243,26 @@ export function createStrideDriver(): StrideDriver {
         }
       }
 
-      // ankle targets: planted feet at their world spot, swinging feet on the way to the predicted landing spot
+      // surface slip: a planted foot drags along when the body accelerates harder than the surface holds
+      // (clay most, hard and indoor hardly); the split-step hop keeps both feet in the air
+      const prof = FOOT_SLIP[r.surface ?? 'hard'];
+      const amag = Math.hypot(ax, az);
+      const drag = Math.min(0.03, Math.max(0, amag - prof.grip) * prof.drag * dt);
+      let slip: StrideSlip | null = null;
+      if (drag > 1e-6 && !((r.hop ?? 0) > 0)) {
+        const ux = ax / amag;
+        const uz = az / amag;
+        for (let i = 0; i < 2; i++) {
+          const planted = slow ? st[i]! === 0 : mod1(phase + (i === 0 ? 0.5 : 0)) < stance;
+          if (!planted) continue;
+          wx[i] = wx[i]! + ux * drag;
+          wz[i] = wz[i]! + uz * drag;
+          slip = { m: drag, x: wx[i]!, z: wz[i]!, ux, uz };
+        }
+      }
+
+      // ankle targets: planted feet at their world spot, swinging feet on the way to the predicted landing spot;
+      // returned in the body frame (relative to the root on the floor), as the legs are drawn
       const at = [0, 1].map((i): Vec3 => {
         const side = i === 1 ? 1 : -1;
         const shift = i === 0 ? 0.5 : 0;
@@ -180,13 +270,13 @@ export function createStrideDriver(): StrideDriver {
         let fx = wx[i]!;
         let fz = wz[i]!;
         let fy = 0;
-        if (!resting && speed >= STRIDE.minSpeed) {
+        if (!resting && !slow) {
           if (q >= stance) {
             const sw = (q - stance) / (1 - stance);
             const tRem = ((1 - q) * strideLen) / speed;
             // landing spot relative to the body at the landing time: ahead along the movement, on its own side
-            const relLandX = dirx * lead;
-            const relLandZ = dirz * lead + side * STRIDE.width;
+            const relLandX = dirx * lead - s * side * W;
+            const relLandZ = dirz * lead + c * side * W;
             // world-space landing point: the foot reaches it before the end of the swing (swingAhead) and then
             // waits for the body to pass over it, so it touches down with no horizontal speed (no skid on landing)
             const lx = r.x + r.vx * tRem + relLandX;
@@ -197,20 +287,26 @@ export function createStrideDriver(): StrideDriver {
             fy = lift * Math.sin(Math.PI * sw);
           }
         } else if (st[i]! > 0) {
-          fy = 0.03 * Math.sin(Math.PI * Math.min(1, st[i]!));
+          // the foot leaves the floor at once and lands cleanly (no scuff at the two ends of the step)
+          const su = Math.min(1, st[i]!);
+          fy = STRIDE.homeLift * ease(Math.min(1, su * 8, (1 - su) * 8));
         }
-        return { x: fx - r.x, y: ANKLE_FLOOR + fy, z: fz - r.z };
+        // world -> body frame (the root is at the body position, turned by yaw)
+        const dx = fx - r.x;
+        const dz = fz - r.z;
+        return { x: dx * c + dz * s, y: ANKLE_FLOOR + fy, z: -dx * s + dz * c };
       });
 
       // body height: the hips stay as high as both legs can reach (natural dip when a foot is far away)
       const L = (LEG.thigh + LEG.shin) * STRIDE.reach;
       let hy = BODY.hipY - 0.03;
-      at.forEach((a, i) => {
+      // (in the hop the feet are held by the legs: the wide spread does not pull the hips down)
+      if (hopT <= 0) at.forEach((a, i) => {
         const d = Math.min(L - 0.02, Math.hypot(a.x, a.z - (i === 1 ? 1 : -1) * LEG.hipZ));
         hy = Math.min(hy, a.y + Math.sqrt(Math.max(0.0004, L * L - d * d)));
       });
       hipY = Math.max(hy - (r.grass ? 0.06 : 0), BODY.hipY - 0.3);
-      return { r: at[1]!, l: at[0]!, hipY };
+      return { r: at[1]!, l: at[0]!, hipY, slip };
     },
   };
 }

@@ -369,6 +369,17 @@ export const FOOTWORK = {
   },
 } as const;
 
+/** M2: grip of each surface for the feet on screen (src/render/stride.ts). A planted foot stays put until the body
+ *  accelerates harder than `grip` (m/s^2); above that it drags along at `drag` (m/s of slip per m/s^2 of excess).
+ *  Clay is loose and drags the most, grass yields a little, hard and indoor hold. `dust` (0..1) is the strength of
+ *  the dust raised at the feet while they slip (clay: a clear puff of grains). */
+export const FOOT_SLIP = {
+  clay: { grip: 7, drag: 0.05, dust: 1 },
+  grass: { grip: 10, drag: 0.02, dust: 0.5 },
+  hard: { grip: 14, drag: 0.005, dust: 0.3 },
+  indoor: { grip: 15, drag: 0.004, dust: 0.2 },
+} as const;
+
 export const RENDER = {
   pixelRatioCap: 1.5,
   ballRealRadius: 0.0335, // ITF type 2 ball: 6.54-6.86 cm diameter; always used (27/12: the giant 12 cm ball was removed)

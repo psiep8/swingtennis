@@ -15,7 +15,7 @@ import { movePose, poseFor } from './poses.ts';
 import { createStrideDriver, strideFrame } from './stride.ts';
 import { createRunDriver, RUN_MIN_SPEED, type RunDriver, type RunResult } from './mocapRun.ts';
 import { withLegs, type ClipSet, type Frame } from './mocapClips.ts';
-import { createLegMixer, createLocoTracker, faceTarget, stepYaw, yawed } from './bodyFrame.ts';
+import { bodyVel, createLegMixer, faceTarget, stepYaw, yawed } from './bodyFrame.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { StrokeName } from '../sim/stroke.ts';
 
@@ -64,7 +64,7 @@ export type FootWatcher = { tot: FootTotals; update(p: FootSample): void };
 export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: ClipSet; strokes: ClipSet; tol?: number }): FootWatcher {
   const run: RunDriver = createRunDriver(gait, strokes);
   const stride = createStrideDriver();
-  const loco = createLocoTracker();
+  let turnRate = 0; // body yaw rate (rad/s): the gait clip legs fade out while the body turns fast
   const legMix = createLegMixer();
   let yaw = 0;
   let hop = 0;
@@ -115,11 +115,13 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
       const speed = Math.hypot(vx, vz);
       // facing toward the ball and body frame: same rules as player.ts
       const ballAng = p.ballRelX !== undefined ? Math.atan2(p.ballZ, p.ballRelX) : 0;
-      yaw = stepYaw(yaw, faceTarget(ballAng, Math.abs(p.ballZ), p.incoming, p.swingT >= 0, p.serveT), dt);
-      const lf = loco.update(p.x, p.z, vx, vz, yaw, dt);
-      const feet = stride.update({ t: p.t, x: lf.x, z: lf.z, vx: lf.forward, vz: lf.right, grass: p.surface === 'grass' });
+      const yawNew = stepYaw(yaw, faceTarget(ballAng, Math.abs(p.ballZ), p.incoming, p.swingT >= 0, p.serveT), dt);
+      turnRate = dt > 0 ? Math.abs(yawNew - yaw) / dt : 0;
+      yaw = yawNew;
+      const bv = bodyVel(vx, vz, yaw);
+      const feet = stride.update({ t: p.t, x: p.x, z: p.z, vx, vz, yaw, surface: p.surface, grass: p.surface === 'grass', hop, land });
       const anim: AnimInput = {
-        t: p.t, vz: lf.right, vx: lf.forward, feet, swingT: p.swingT, swingKind, swingSide: 1, stroke: p.stroke,
+        t: p.t, vz: bv.right, vx: bv.forward, feet, swingT: p.swingT, swingKind, swingSide: 1, stroke: p.stroke,
         ballY: p.ballY, ballZ: p.ballZ, serveT: p.serveT, hop, land, mood: 'none', moodT: 0,
         slide: p.slide, slideDir: p.slideDir, surface: p.surface,
       };
@@ -132,7 +134,7 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
       if (frame) {
         let f = frame;
         if (p.serveT < 0 && !p.slide && speed >= RUN_MIN_SPEED) {
-          r = run.update({ t: p.t, forward: lf.forward, right: lf.right });
+          r = run.update({ t: p.t, forward: bv.forward, right: bv.right, turn: turnRate });
           const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.3);
           if (u > 0) {
             const clipLegs = r.moving && r.weight > 0.001;
@@ -147,7 +149,7 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
       } else {
         legMix.reset();
         const free = p.swingT < 0 && p.serveT < 0 && hop <= 0 && !p.slide;
-        const rf = free ? run.update({ t: p.t, forward: lf.forward, right: lf.right }) : null;
+        const rf = free ? run.update({ t: p.t, forward: bv.forward, right: bv.right, turn: turnRate }) : null;
         if (rf && rf.moving && rf.weight > 0.001) {
           runEnter = Math.min(1, runEnter + dt / MIX);
           runLeave = MIX;
