@@ -49,6 +49,7 @@ import { Director } from './render/director.ts';
 import type { Mood } from './render/anim.ts';
 import { createGameAudio } from './audio/game-audio.ts';
 import { createKeyboard } from './input/keyboard.ts';
+import { createGamepad, type PadEvent } from './input/gamepad.ts';
 import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, tvUiHidden, type FeedbackTone } from './ui/hud.ts';
 import { createPairing } from './ui/pairing.ts';
 import { createMenuView } from './ui/menuView.ts';
@@ -177,6 +178,7 @@ const quality = createQualityControl(forcedQuality, (tier) => {
   fx.setMarks(QUALITY[tier].clayMarks);
 });
 const keys = createKeyboard();
+const pad = createGamepad(); // joystick / gamepad: menu, movement, shots and shortcuts (src/input/gamepad.ts)
 // Two players: ?giocatori=2 or the TV menu — the far player (1) is a second human on phone slot 1 instead of the AI.
 let twoPlayer = startChoices.players === 2;
 const hud = createHud(twoPlayer);
@@ -186,8 +188,8 @@ function updateHint(): void {
   const hint = document.querySelector<HTMLElement>('#hint');
   if (!hint) return;
   hint.textContent = twoPlayer
-    ? '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 viste · 0 regia TV · R replay'
-    : '← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · 1–4 viste · 0 regia TV · R replay';
+    ? '2 giocatori · Giocatore 1 (vicino): telefono, tastiera o joystick · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 viste · 0 regia TV · R replay'
+    : '← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · 1–4 viste · 0 regia TV · R replay · Joystick: levetta muovi, ✕/○/□/△/L1 colpi, Condividi vista, Opzioni regia TV, R3 replay';
 }
 updateHint();
 // Tappa 3: in play the TV hides bottom bar, hints, clock and phone panel; the H key (or ?comandi=1) shows them again.
@@ -358,6 +360,27 @@ window.addEventListener('keydown', (e) => {
     else startReplay();
   }
 });
+/** Joystick / gamepad events from one poll: menu keys go to the open menu or creator, shortcuts act in play. */
+function handlePadEvents(events: PadEvent[]): void {
+  for (const ev of events) {
+    if (creatorView.open) {
+      if (ev.kind === 'menu') creatorView.key(ev.key);
+      else if (ev.kind === 'back') creatorView.cancel();
+      continue;
+    }
+    if (menuView.open) {
+      if (ev.kind === 'menu') menuView.key(ev.key);
+      continue;
+    }
+    if (ev.kind !== 'action') continue;
+    if (ev.action === 'camNext') setCamMode(CAMERA_MODES[(CAMERA_MODES.indexOf(camMode) + 1) % CAMERA_MODES.length]!);
+    else if (ev.action === 'tv') setRegia(tvPin !== null ? regia : 'tv');
+    else if (ev.action === 'replay') {
+      if (replay) stopReplay();
+      else startReplay();
+    } else if (ev.action === 'toggleUi') showUi = !showUi;
+  }
+}
 const vistaParam = (query.get('vista') ?? '').toLowerCase();
 if ((CAMERA_MODES as string[]).includes(vistaParam)) setCamMode(vistaParam as CameraMode);
 else if ((query.get('regia') ?? '').toLowerCase() === 'tv' || tvPin !== null) setRegia('tv');
@@ -602,7 +625,7 @@ applySurfaceWear();
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, keys, debug,
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, keys, pad, debug,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView, felt,
     nature: natureView, // dev probes: setPattern(seed) / setWear(w) on the ground materials
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing; opts: F7 power, calibrated
@@ -638,9 +661,12 @@ stage.renderer.setAnimationLoop(() => {
   quality.tick(frameDt);
   const frameWall = nowMs();
   syncPhonePause(); // automatic pause for missing phones; closes itself when they are back
-  const keyShot = keys.consumeSwing(); // released shot key (the swing request); read also in the menu
-  const keyHoldMs = keys.holdMs(); // how long it was held (F4 power)
-  const keyHeld = keys.heldShot(); // shot key currently held (F4 charge and aim)
+  const padMode = creatorView.open ? 'creator' : menuView.open ? 'menu' : 'game';
+  handlePadEvents(pad.poll(frameDt * 1000, padMode));
+  const padSwing = pad.consumeSwing(); // joystick shot button released (same charge-and-release as the keyboard)
+  const keyShot = keys.consumeSwing() ?? padSwing?.shot ?? null; // released shot (keyboard or pad); read also in the menu
+  const keyHoldMs = padSwing ? padSwing.holdMs : keys.holdMs(); // how long it was held (F4 power)
+  const keyHeld = keys.heldShot() ?? pad.heldShot(); // shot currently held (F4 charge and aim)
   if (menuView.open) {
     phoneSwings.length = 0; // TV menu open: the match waits and phone swings are dropped
   } else {
@@ -707,9 +733,11 @@ stage.renderer.setAnimationLoop(() => {
       // releasing it swings. F7 phone: the swing itself carries its power (swing speed), its direction correction and
       // its timing aim; a phone never holds, so the arrows move the player. Without a hold the arrows move the player.
       const holding = keyHeld !== null;
+      const mv = keys.move() || pad.move();
+      const mvX = keys.moveX() || pad.moveX();
       const input: MatchInput = {
-        move: holding ? 0 : keys.move(),
-        moveX: holding ? 0 : keys.moveX(),
+        move: holding ? 0 : mv,
+        moveX: holding ? 0 : mvX,
         auto: phoneAuto,
         swing: pendingSwing,
         swingLead: pendingLead,
@@ -717,8 +745,8 @@ stage.renderer.setAnimationLoop(() => {
         hold: holding,
         holdMs: pendingSwing ? pendingHoldMs : undefined,
         power: pendingSwing ? pendingPower : undefined,
-        aimX: keyHeld !== null ? keys.move() : 0,
-        aimY: keyHeld !== null ? keys.moveX() : 0,
+        aimX: keyHeld !== null ? mv : 0,
+        aimY: keyHeld !== null ? mvX : 0,
         swingAimX: pendingSwing ? pendingAimX : undefined,
         swingAimY: pendingSwing ? pendingAimY : undefined,
         swingTimingAim: pendingSwing ? pendingTimingAim : false,

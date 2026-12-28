@@ -13,8 +13,13 @@ Il giocatore ora si muove anche in avanti e indietro, e le telecamere sono quatt
 | `1`–`4` o `C` | vista: Lontana, Media, Vicina, POV occhi |
 | `R` | replay slow motion on/off |
 | mouse / dito | pulsanti in basso: viste, Replay, qualità, pausa |
+| joystick (levetta o frecce) | muovi come le frecce |
+| joystick `✕` `○` `□` `△` `L1` | colpi: top, taglio, piatto, palloncino, smorzata (tieni premuto per caricare, mira con la levetta, rilascia per colpire) |
+| joystick `Condividi` / `Opzioni` / `R3` / `L3` | vista successiva / regia TV / replay / mostra-nascondi interfaccia |
+| joystick nei menu | frecce o levetta per muoverti, `✕` conferma, `○` annulla nel personaggio |
 
 Tastiera e telefono si possono usare insieme: i tasti vincono sempre sul movimento automatico.
+Il joystick (`src/input/gamepad.ts`) funziona con qualunque pad che il browser riconosca come "standard": PlayStation con DS4Windows o nativo, Xbox, Switch Pro, Logitech, 8BitDo. Usa il primo pad collegato; va bene anche un secondo pad in un'altra porta (viene ignorato). Se il pad non risponde, premilo una volta dopo aver aperto la pagina (i browser nascondono i pad finché non si preme un tasto) e controlla che Windows/DS4Windows lo veda come XInput/gioco.
 
 ## Come si muove il personaggio
 
