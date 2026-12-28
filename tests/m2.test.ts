@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import type { ClipSet, Frame } from '../src/render/mocapClips.ts';
+import { withLegs, type ClipSet, type Frame } from '../src/render/mocapClips.ts';
 import { HOP_LAND, HOP_LIFT, HOP_TIME, HOP_WIDE, legGap, legPoints, spreadLegs, type AnimInput } from '../src/render/anim.ts';
-import { FACE, createLegMixer, faceTarget, mixLegs, stepYaw, yawed } from '../src/render/bodyFrame.ts';
+import { FACE, CLIP_ANKLE, createLegMixer, faceTarget, legAnkleRest, mixLegs, stepYaw, yawed } from '../src/render/bodyFrame.ts';
 import { stepManual, stepManual2D, type Box } from '../src/sim/footwork.ts';
 import { keysRates } from '../src/sim/autoMove.ts';
 import { FOOT_SLIP, PLAYER } from '../src/config.ts';
@@ -502,4 +502,44 @@ test('M2 back shot window: a lob that bounced 1,5-2 m behind the player is retur
   }
   assert.ok(behindAtLoss > backLostX && behindAtLoss < backLostX + 0.1, `lost ${behindAtLoss.toFixed(2)} m behind the player (box ${backLostX} m)`);
   assert.equal(backLostX, PLAYER.contactX + PLAYER.backReachX + PLAYER.backLost);
+});
+
+test('M2 slow run (0.3-0.6 m/s) with a stroke frame on stride legs: the hip height follows the clip/stride mix weight', () => {
+  // planted feet: the stroke clip legs rest at CLIP_ANKLE (0.08 m, retargeter default), the stride legs on the floor
+  const stand = poseFor({ ...base, t: 0.5 });
+  const strideF = strideFrame({ ...stand, torsoLean: 0, torsoTwist: 0, torsoRoll: 0 }); // upright torso: ankles at the floor height
+  const low = (f: Frame): number => Math.min(f.lAnkle![1], f.rAnkle![1]);
+  assert.ok(Math.abs(low(strideF) - ANKLE_FLOOR) < 1e-6, `stride ankles on the floor (${low(strideF).toFixed(3)} m)`);
+  const dy = ANKLE_FLOOR - CLIP_ANKLE;
+  const clipF: Frame = {};
+  for (const [j, p] of Object.entries(strideF)) clipF[j] = [p[0], p[1] - dy, p[2]];
+  // the retargeter lifts the body so that the lower ankle sits at restAnkle + (low - rest) * k: the foot stays on the
+  // floor only when rest equals the lowest ankle of the mixed frame (k = 1 here, same leg lengths)
+  let worst = 0;
+  for (const speed of [0.3, 0.38, 0.45, 0.52, 0.6]) {
+    const u = Math.min(1, (speed - 0.3) / 0.3);
+    const rest = legAnkleRest('stride', 1, u);
+    assert.ok(Math.abs(rest - (CLIP_ANKLE + dy * u)) < 1e-9, `speed ${speed}: rest ${rest.toFixed(3)} is the mix of clip and stride rests`);
+    worst = Math.max(worst, Math.abs(low(withLegs(clipF, strideF, u)) - rest));
+  }
+  assert.ok(worst < 1e-6, `mixed frame and rest agree (${worst.toExponential(1)} m)`);
+  // at 0.45 m/s the old rest (full stride) sat (ANKLE_FLOOR - CLIP_ANKLE) / 2 = 6.5 cm too high: feet sunk into the court
+  const oldRest = ANKLE_FLOOR;
+  assert.ok(Math.abs(low(withLegs(clipF, strideF, 0.5)) - oldRest) > 0.06, 'the old formula left the foot about 6.5 cm too low');
+  // during the cross-fade between the run clip (clip rest) and the stride legs (floor) the rest follows the mixer weight w
+  const m = createLegMixer();
+  assert.deepEqual(m.mix('clip', clipF, 0.016), clipF, 'first frame: the run clip legs');
+  for (let i = 0; i < 8; i++) {
+    const legs = m.mix('stride', strideF, 0.02);
+    for (const u of [0.3, 0.6, 1]) {
+      const rest = legAnkleRest('stride', m.w, u);
+      assert.ok(Math.abs(low(withLegs(clipF, legs, u)) - rest) < 1e-6, `w ${m.w.toFixed(2)} u ${u}: foot on the floor`);
+    }
+  }
+  assert.equal(m.w, 1, 'after the cross-fade the stride weight is 1');
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+  assert.ok(near(legAnkleRest('clip', 1, 0.5), CLIP_ANKLE), 'clip run legs under a clip: clip rest');
+  assert.ok(near(legAnkleRest('stride', 1, 1), ANKLE_FLOOR), 'stride legs alone: floor rest');
+  assert.ok(near(legAnkleRest('stride', 1, 0), CLIP_ANKLE), 'stroke clip alone (u = 0): clip rest');
+  assert.ok(near(legAnkleRest('stride', 0.5, 0.5), CLIP_ANKLE + (ANKLE_FLOOR - CLIP_ANKLE) * 0.25), 'w and u multiply');
 });

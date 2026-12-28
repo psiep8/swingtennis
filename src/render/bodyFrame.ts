@@ -1,7 +1,10 @@
 // Facing toward the ball, frontal run and leg cross-fade: helpers shared by player.ts and footSlip.ts (pure math).
 // Canonical frame: +x forward (toward the net), +y up, +z right. yaw = turn toward the character's right (+z).
 import { clamp, ease, type Vec3 } from './anim.ts';
+import { ANKLE_FLOOR } from './stride.ts';
 import { mixFrames, type Frame } from './mocapClips.ts';
+
+export const CLIP_ANKLE = 0.08; // standing ankle height the retargeter assumes for the mocap clips (m)
 
 export const FACE = {
   behind: 1.75, // rad (~100 deg): the ball is behind the player: turn right around to face it (tweener / back lob)
@@ -50,6 +53,18 @@ export function mixLegs(a: Frame, b: Frame, u: number): Frame {
     out[j] = mixFrames({ p: a[j]! }, { p: b[j]! }, u).p;
   }
   return out;
+}
+
+/**
+ * Root-height calibration (ankleRest for the retargeter) of the legs under a mocap stroke frame, so the lowest foot
+ * stays on the floor: the frame's legs are a mix of the stroke clip legs (weight 1 - u, clip rest CLIP_ANKLE) and the
+ * run legs (weight u: mocap run clip or stride legs; during their cross-fade w = LegMixer.w, 0 = clip run, 1 = stride).
+ * The retargeter lifts the body by (ankle - ankleRest) * k: ignoring the mix weight u left the clip foot sunk into
+ * the court while a slow run (0.3-0.6 m/s, u < 1) blended the stroke clip with stride legs.
+ */
+export function legAnkleRest(cur: 'clip' | 'stride', w: number, u: number): number {
+  const run = cur === 'stride' ? CLIP_ANKLE + (ANKLE_FLOOR - CLIP_ANKLE) * w : ANKLE_FLOOR + (CLIP_ANKLE - ANKLE_FLOOR) * w;
+  return CLIP_ANKLE + (run - CLIP_ANKLE) * u;
 }
 
 export const LEG_MIX = 0.12; // s: cross-fade between two leg sources (mocap gait clip <-> procedural stride)

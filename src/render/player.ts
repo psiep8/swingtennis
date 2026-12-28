@@ -10,17 +10,12 @@ import { movePose, poseFor } from './poses.ts';
 import { createHuman } from './human.ts';
 import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
 import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver } from './mocapRun.ts';
-import { ANKLE_FLOOR, createStrideDriver, strideFrame } from './stride.ts';
+import { createStrideDriver, strideFrame } from './stride.ts';
 import { withLegs } from './mocapClips.ts';
-import { bodyVel, createLegMixer, faceTarget, stepYaw } from './bodyFrame.ts';
+import { bodyVel, CLIP_ANKLE, createLegMixer, faceTarget, legAnkleRest, stepYaw } from './bodyFrame.ts';
 import { gripFor, type GripName } from './grip.ts';
 
 const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
-const CLIP_ANKLE = 0.08; // standing ankle height the retargeter assumes for the mocap clips (m)
-/** Root-height calibration of the legs under a mocap frame: clip ankles (0.08 m) for clip legs, the floor height of
- *  the stride for stride legs, blended during the cross-fade (w = LegMixer.w). */
-const legRest = (cur: 'clip' | 'stride', w: number): number =>
-  cur === 'stride' ? CLIP_ANKLE + (ANKLE_FLOOR - CLIP_ANKLE) * w : ANKLE_FLOOR + (CLIP_ANKLE - ANKLE_FLOOR) * w;
 export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2; mocapUrl?: string; gaitUrl?: string; tint?: number };
 
 /** What the view needs from the sim / presentation each frame. */
@@ -207,7 +202,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
               const key = clipLegs ? 'clip' : 'stride';
               const legs = legMix.mix(key, clipLegs ? r.frame : strideFrame(movePose(anim)), dt);
               frame = withLegs(frame, legs, u);
-              rest = legRest(key, legMix.w);
+              rest = legAnkleRest(key, legMix.w, u); // u = withLegs weight: the stroke clip legs keep the clip rest
             }
           } else if (speed < RUN_MIN_SPEED) {
             // Standing still with a mocap stroke frame (prep, swing): the clip stance takes the legs only when the
@@ -218,7 +213,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
             const key = busy ? 'stride' : 'clip';
             const legs = legMix.mix(key, busy ? strideFrame(movePose(anim)) : mv.frame, dt);
             frame = withLegs(frame, legs, 1);
-            rest = legRest(key, legMix.w);
+            rest = legAnkleRest(key, legMix.w, 1);
           }
         } else {
           legMix.reset();
