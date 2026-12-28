@@ -2,95 +2,61 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { ClipSet } from '../src/render/mocapClips.ts';
-import { cadenceWeight, createRunDriver, RUN_MAX_CADENCE, RUN_MIN_CADENCE, RUN_MIN_SPEED } from '../src/render/mocapRun.ts';
+import { cadenceWeight, clipFor, createRunDriver, RUN_MAX_CADENCE, RUN_MIN_CADENCE, RUN_MIN_SPEED, runSector } from '../src/render/mocapRun.ts';
 
 const load = (f: string): ClipSet => JSON.parse(readFileSync(new URL(`../public/mocap/${f}`, import.meta.url), 'utf8')) as ClipSet;
 const gait = load('gait.json');
 const strokes = load('strokes.json');
 
-test('mocap run: stands still under 0.3 m/s, moves the legs above it', () => {
-  const run = createRunDriver(gait, strokes);
-  const still = run.update({ t: 0.1, forward: RUN_MIN_SPEED * 0.5, right: 0 });
-  assert.equal(still.moving, false);
-  assert.equal(still.weight, 0);
-  const jog = run.update({ t: 0.2, forward: 5, right: 0 }); // jogFwd captured at 5.7 m/s: inside its playback band
-  assert.equal(jog.moving, true);
-  assert.equal(jog.weight, 1);
-  assert.ok(jog.frame.hips && jog.frame.lAnkle, 'frame has the gait joints');
-  assert.ok(jog.frame.rTip, 'arms come from the ready stance (racket tip present)');
-  // The racket follows the ready pose, not the swinging arms of the gait capture.
-  const ready = run.update({ t: 0.2, forward: 0, right: 0 });
-  assert.ok(ready.frame.rTip, 'idle frame is the ready stance');
-});
-
-test('mocap run: phase advances with distance, so one cycle covers clip.speed * clip.duration metres', () => {
-  const walk = gait.clips.jogFwd!; // the jog clip is the one in use (M2: only the jog clips play)
-  const run = createRunDriver(gait, strokes);
-  const dt = 1 / 60;
-  const first = run.update({ t: 0, forward: walk.speed!, right: 0 });
-  let t = 0;
-  let half: typeof first | null = null;
-  const dur = (walk.frames.length - 1) / gait.fps;
-  for (let i = 0; i < Math.round(dur / dt); i++) {
-    t += dt;
-    const r = run.update({ t, forward: walk.speed!, right: 0 });
-    if (!half && t >= dur / 2) half = r;
+test('mocap run: no gait clip for any direction or speed; every run is the stride steps', () => {
+  // M2 checks at 0.25x in quality alta, vista lontana: jogFwd leaps (toes 29-43 cm up in flight, hips 0.897-1.168 m,
+  // two corrupted frames that popped the body to 2.14 m in the game) and the side clips hop; the backpedal clip
+  // slides. No clip legs: the procedural stride does every direction and speed.
+  for (const dir of ['fwd', 'right', 'back', 'left'] as const) assert.equal(clipFor(dir), '', `direction ${dir}: no clip`);
+  const runs: readonly (readonly [number, number])[] = [[5.7, 0], [0, 1.52], [0, -1.52], [-1.06, 0], [3, 3], [3, -3], [-3, 3], [-3, -3], [0, 0], [7, 0], [2, 0]];
+  for (const [f, r] of runs) {
+    const res = createRunDriver(gait, strokes).update({ t: 0.1, forward: f, right: r });
+    assert.equal(res.weight, 0, `direction ${f},${r}: no clip legs`);
+    assert.equal(res.moving, false, `direction ${f},${r}: the stride pose moves the legs`);
+    assert.ok(res.frame.rTip, `direction ${f},${r}: the ready stance frame is still available`);
   }
-  const last = run.update({ t: t + dt, forward: walk.speed!, right: 0 });
-  // Half a cycle: the legs are swapped with respect to the start.
-  const hipDiff = (a: typeof first, b: typeof first): number => Math.abs(a.frame.lAnkle[0] - b.frame.lAnkle[0]) + Math.abs(a.frame.rAnkle[0] - b.frame.rAnkle[0]);
-  // After one full cycle the pose is back where it started (a tiny step past the loop point is still close).
-  const back = hipDiff(first, last);
-  assert.ok(back < 0.12, `one cycle by distance returns to the start pose (diff ${back.toFixed(3)} m)`);
-  assert.ok(half !== null);
+  // The stride driver does not depend on the clip data: even an empty gait set asks for no clip legs.
+  const empty = { fps: 50, clips: {} } as unknown as ClipSet;
+  const none = createRunDriver(empty, strokes).update({ t: 0.1, forward: 6, right: 0 });
+  assert.equal(none.weight, 0);
+  assert.equal(none.moving, false);
+  assert.ok(none.frame.hips && none.frame.lAnkle, 'ready frame has the body joints');
 });
 
-test('mocap run: only the forward jog clip is used; side and diagonal runs fall to the stride steps', () => {
-  // The side clips were removed after the M2 check at 0.25x in quality alta (see the side-run test below), so the
-  // angle blend of two clips has no second clip left in the shipped set: a run off the forward axis has no clip.
-  for (const [f, r] of [[3, 3], [3, -3], [-3, 3], [-3, -3]] as const) {
-    const diag = createRunDriver(gait, strokes).update({ t: 0, forward: f, right: r });
-    assert.equal(diag.weight, 0, `direction ${f},${r}: stride steps, no clip legs`);
-    assert.equal(diag.moving, false, `direction ${f},${r}: no gait clip for a diagonal`);
-  }
-  // The forward clip inside its band is unchanged: moving, full weight, hips from the clip.
-  const jog = createRunDriver(gait, strokes).update({ t: 0.1, forward: gait.clips.jogFwd!.speed!, right: 0 });
-  assert.equal(jog.moving, true);
-  assert.equal(jog.weight, 1);
-});
-
-test('mocap run: clips play only inside their playback band (0.55x .. 1.3x the capture speed)', () => {
+test('mocap run: playback band math (0.55x .. 1.3x the capture speed) is unchanged', () => {
+  assert.equal(RUN_MIN_SPEED, 0.3);
   assert.equal(RUN_MIN_CADENCE, 0.55);
+  assert.equal(RUN_MAX_CADENCE, 1.3);
   // M2 real measure: outside the band (slow-motion clips, walk clips, the sprint clip below 1.1x) the captured
-  // foot slid 10-43 cm per stance against 1.5-2.2 cm of the procedural stride; the stride does those speeds
+  // foot slid 10-43 cm per stance against 1.5-2.2 cm of the procedural stride; the stride does those speeds.
   assert.equal(cadenceWeight(5.0, 5.7), 1);
   assert.equal(cadenceWeight(2.0, 5.7), 0, 'forward 2 m/s: stride, not a slow-motion jog clip');
   assert.equal(cadenceWeight(1.5, 1.52), 1, 'playback band math: 1.5 m/s is inside the band of a 1.52 m/s clip');
   assert.equal(cadenceWeight(1.5, 1.06), 0, 'the backpedal clip is not used');
-  const diag = createRunDriver(gait, strokes).update({ t: 0.1, forward: 4, right: 4 });
-  assert.equal(diag.weight, 0, 'diagonals have no clip in band: the stride steps diagonally');
-  const back = createRunDriver(gait, strokes).update({ t: 0.1, forward: -3, right: 0 });
-  assert.equal(back.weight, 0);
-  assert.equal(back.moving, false);
+  assert.equal(cadenceWeight(RUN_MAX_CADENCE * 5.7, 5.7), 1);
+  assert.equal(cadenceWeight(RUN_MAX_CADENCE * 5.7 + 0.01, 5.7), 0);
 });
 
-test('mocap run: the side run plays the stride steps, not the hopping side clips (0.85-1.98 m/s)', () => {
-  const jogRight = gait.clips.jogRight!;
-  // M2 check at 0.25x in quality alta: in its band the side clip hopped (toes 10-17 cm above the court, body
-  // bouncing 0.94-1.11 m). No clip legs for a side run at any speed, both sides: the procedural stride does it.
-  for (const speed of [0.9, 1.3, jogRight.speed!, 1.9]) {
-    const r = createRunDriver(gait, strokes).update({ t: 0, forward: 0, right: speed });
-    assert.equal(r.weight, 0, `side run ${speed} m/s: no clip legs`);
-    assert.equal(r.moving, false, `side run ${speed} m/s: the stride pose steps sideways`);
-  }
-  for (const speed of [1.0, 1.52, 1.9]) {
-    const l = createRunDriver(gait, strokes).update({ t: 0, forward: 0, right: -speed });
-    assert.equal(l.weight, 0, `side run to the left at ${speed} m/s: no clip legs`);
-  }
-  // The forward jog clip still plays in its band and stops beyond 1.3x its capture speed.
-  const jogFwd = gait.clips.jogFwd!;
-  const fwd = createRunDriver(gait, strokes).update({ t: 0, forward: jogFwd.speed!, right: 0 });
-  assert.equal(fwd.weight, 1);
-  const fast = createRunDriver(gait, strokes).update({ t: 0, forward: RUN_MAX_CADENCE * jogFwd.speed! * 1.3, right: 0 });
-  assert.equal(fast.weight, 0, 'beyond the limit the procedural steps take over');
+test('mocap run: runSector names the two nearest cardinal directions around the circle', () => {
+  const fwd = runSector(5, 0);
+  assert.deepEqual([fwd.na, fwd.nb, fwd.u], ['fwd', 'fwd', 0]);
+  assert.equal(fwd.speed, 5);
+  const right = runSector(0, 1.5);
+  assert.deepEqual([right.na, right.nb, right.u], ['right', 'right', 0]);
+  const back = runSector(-2, 0);
+  assert.deepEqual([back.na, back.nb, back.u], ['back', 'back', 0]);
+  const left = runSector(0, -3);
+  assert.deepEqual([left.na, left.nb, left.u], ['left', 'left', 0]);
+  const diag = runSector(3, 3);
+  assert.equal(diag.na, 'fwd');
+  assert.equal(diag.nb, 'right');
+  assert.ok(Math.abs(diag.u - 0.5) < 1e-9);
+  assert.ok(Math.abs(diag.speed - Math.hypot(3, 3)) < 1e-9);
+  assert.equal(clipFor(diag.na), '');
+  assert.equal(clipFor(diag.nb), '');
 });

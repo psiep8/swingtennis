@@ -101,10 +101,13 @@ test('M2 real slip measure: the displayed planted foot stays still (procedural s
     assert.ok(cmPerStance < 4, `${where}: ${cmPerStance.toFixed(1)} cm of slip per stance (was 15-45 cm with the old legs)`);
     assert.ok(t.src.pose.st > 0, `${where}: the procedural stride is the source`);
   }
-  // inside its playback band the jog clip is the source and stays under 8 cm per stance
+  // forward 5 m/s (the old jogFwd band, 3.14-7.41 m/s) is now the procedural stride too: no clip legs at all,
+  // under the same 4 cm per stance
   const jog = run(5, 0);
-  assert.ok(jog.src.mocap.st > 0, 'forward 5 m/s uses the jog clip');
-  assert.ok((100 * jog.stanceSlipSum) / jog.stances < 8, `forward 5 m/s: ${((100 * jog.stanceSlipSum) / jog.stances).toFixed(1)} cm per stance`);
+  assert.ok(jog.src.pose.st > 0, 'forward 5 m/s uses the procedural stride');
+  assert.equal(jog.src.mocap.st, 0, 'forward 5 m/s: no mocap clip stance any more');
+  assert.ok(jog.stances >= 8, `forward 5 m/s: ${jog.stances} stances`);
+  assert.ok((100 * jog.stanceSlipSum) / jog.stances < 4, `forward 5 m/s: ${((100 * jog.stanceSlipSum) / jog.stances).toFixed(1)} cm per stance`);
 });
 
 test('M2 stride engine: feet plant in world space, never cross, and step at a human cadence', () => {
@@ -136,17 +139,18 @@ test('M2 stride engine: feet plant in world space, never cross, and step at a hu
   }
 });
 
-test('M2 run frames: no leg contacts or crossed feet where the mocap gait is used', () => {
+test('M2 run frames: no mocap gait legs are used, every run direction and speed stays on the stride steps', () => {
+  // M2 check at 0.25x in quality alta (tests/mocapRun.test.ts): jogFwd leaps and its corrupted frames popped the
+  // body up, so no run frame comes from the mocap gait any more; the stride legs (gap, no crossing) are covered
+  // by the stride tests above. Here: the run driver never asks for clip legs, in any direction and at any speed.
   for (const [f, r] of [[1, 0], [0, 1], [0, -1], [-1, 0], [0.6, 0.8], [-0.5, -0.9]]) {
     for (const speed of [0.5, 1, 2.5, 4, 6]) {
       const run = createRunDriver(gait, strokes);
       for (let i = 0; i <= 60; i++) {
         const res = run.update({ t: i / 60, forward: f * speed, right: r * speed });
-        if (!res.moving || res.weight <= 0.25) continue;
-        const g = frameLegGap(res.frame);
         const where = `direction ${f},${r} at ${speed} m/s, t ${(i / 60).toFixed(2)}`;
-        assert.ok(g.gap >= MIN_GAP - 1e-9, `${where}: leg gap ${g.gap.toFixed(3)} m`);
-        assert.ok(!g.crossed, `${where}: feet crossed`);
+        assert.equal(res.weight, 0, `${where}: no clip legs`);
+        assert.equal(res.moving, false, `${where}: the stride pose moves the legs`);
       }
     }
   }
