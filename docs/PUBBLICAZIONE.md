@@ -17,6 +17,7 @@ Il gioco è un sito statico: si costruisce con `npm run build` (`dist/`) e si pu
 
 ## Come si aggiorna
 
+0. Se il gioco è cambiato, aggiorna il numero di versione con `docs/VERSIONE.md` (lo mostrano menu TV e telefono, con tag Git `vX.Y.Z`).
 1. `npm test` e `npm run build`.
 2. Distribuire `sites.manifest.json` nell'ambiente di anteprima (nuovo `requestId` a ogni pubblicazione).
 3. Controllare che l'anteprima sia pubblicata e aprirla.

@@ -2,6 +2,7 @@
 // Fallback without gyroscope: swipe on the screen. Sensors are optional; the PC always accepts the keyboard.
 import './style.css';
 import { SWING } from '../config.ts';
+import { APP_VERSION } from '../version.ts';
 import { nowMs } from '../net/clock.ts';
 import type { MenuKey, StateMessage, Tone } from '../net/protocol.ts';
 import { createPhoneLink, type PhoneLink, type PhoneStatus } from '../net/phone.ts';
@@ -35,6 +36,7 @@ const tvPadEl = $<HTMLElement>('#tv-pad');
 const debugInfoEl = $<HTMLElement>('#debug-info');
 const downloadBtn = $<HTMLButtonElement>('#debug-download');
 const clearBtn = $<HTMLButtonElement>('#debug-clear');
+$<HTMLElement>('#ctrl-foot').textContent = `Tennis Phone v${APP_VERSION}`;
 
 const SHOT_NAMES: Record<SwingEvent['shot'], string> = {
   topspin: 'Topspin',

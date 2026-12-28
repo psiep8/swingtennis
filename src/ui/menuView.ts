@@ -2,6 +2,7 @@
 // Big rows readable from the sofa; keys come from the PC keyboard, the phone's "Menu TV" pad or the mouse.
 import { menuKey, menuRows, menuSelect, newOverMenu, newPauseMenu, newSetupMenu, type MenuChoices, type MenuCommand, type MenuScreen, type MenuState } from './menu.ts';
 import type { MenuKey } from '../net/protocol.ts';
+import { APP_VERSION } from '../version.ts';
 
 export type MenuView = {
   readonly open: boolean;
@@ -99,6 +100,7 @@ export function createMenuView(onCommand: (cmd: Exclude<MenuCommand, null>, choi
           : 'Frecce su e giù: scegli · ← →: cambia · Invio oppure OK sul telefono: conferma';
     card.append(list);
     if (help) card.append(el('p', 'menu-help', help));
+    card.append(el('p', 'menu-foot', `Tennis Phone · v${APP_VERSION}`));
     root.append(card);
   };
 

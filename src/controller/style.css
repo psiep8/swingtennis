@@ -360,6 +360,16 @@ button[hidden] {
   background: var(--ink-700);
 }
 
+#ctrl-foot {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--muted);
+  opacity: 0.7;
+}
+
 #debug-info {
   font-family: ui-monospace, Consolas, monospace;
   word-break: break-word;

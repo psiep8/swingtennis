@@ -807,6 +807,15 @@ body.tv .sb-clock {
   text-wrap: pretty;
 }
 
+.menu-foot {
+  margin: 0.6em 0 0;
+  font-size: clamp(12px, 0.9vw, 14px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  opacity: 0.75;
+}
+
 /* Narrower windows: leave room on the right for the pairing panel, which stays above the menu backdrop. */
 @media (max-width: 1600px) {
   #menu {
