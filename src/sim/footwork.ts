@@ -42,9 +42,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 
 /** M1: speed allowed `gap` metres before the point where the player wants to stop (brake curve), capped at maxV. */
 export function brakeSpeed(gap: number, maxV: number, brake: number): number {
-  if (gap === 0) return 0;
-  const v = Math.min(maxV, Math.sqrt(2 * brake * Math.abs(gap)));
-  return gap > 0 ? v : -v;
+  return Math.sign(gap) * Math.min(maxV, Math.sqrt(2 * brake * Math.abs(gap)));
 }
 
 export type AxisStep = { p: number; v: number };
@@ -70,14 +68,15 @@ export function stepAxis(p: number, v: number, aim: number, maxV: number, rates:
 
 /**
  * M1 wide ball: wanted speed toward the hit spot `gap` metres ahead (gap > 0 = before the spot, gap < 0 = past it,
- * in the direction of `goal`). The player comes in at `hit` m/s over the last `hold` metres before the spot, then
+ * same direction of travel). The player comes in at `hit` m/s over the last `hold` metres before the spot, then
  * brakes at `brake` and stops hit^2 / (2 * brake) metres past it. Up to maxV before the hold zone.
  */
 export function hitRunSpeed(gap: number, maxV: number, brake: number, hit: number, hold: number): number {
   const db = (hit * hit) / (2 * brake); // stop distance past the spot
-  if (gap >= 0) return Math.min(maxV, Math.sqrt(hit * hit + 2 * brake * Math.max(0, gap - hold)));
+  const run = (d: number): number => Math.min(maxV, Math.sqrt(hit * hit + 2 * brake * Math.max(0, d - hold)));
+  if (gap >= 0) return run(gap);
   if (gap >= -db) return Math.sqrt(2 * brake * (db + gap)); // past the spot: keep braking to the stop point
-  return -Math.min(hit, maxV, Math.sqrt(hit * hit + 2 * brake * Math.max(0, -gap - db - hold))); // spot behind: come back
+  return -Math.min(hit, run(-gap - db)); // spot behind: come back, at most at hit speed
 }
 
 /** M1: seconds the same controller needs to be at rest at `aim` from (p, v); `limit` when it takes longer. */
@@ -94,34 +93,13 @@ export function settleTime(p: number, v: number, aim: number, maxV: number, rate
   return limit;
 }
 
-/** M1: shortest time to get to `aim` (any speed left) from (p, v): full start rate, no stop needed. */
-export function reachTime(p: number, v: number, aim: number, maxV: number, rates: MoveRates, dt: number, limit = 6): number {
-  let x = p;
-  let vel = v;
-  const dir = Math.sign(aim - p);
-  if (dir === 0) return 0;
-  const steps = Math.ceil(limit / dt);
-  for (let i = 1; i <= steps; i++) {
-    const gap = aim - x;
-    if (gap * dir <= 0) return (i - 1) * dt;
-    const vDes = dir * maxV;
-    const rate = vel * dir < 0 ? rates.turn : rates.start;
-    const nv = clamp(vel + clamp(vDes - vel, -rate * dt, rate * dt), -maxV, maxV);
-    const nx = x + nv * dt;
-    if ((aim - nx) * gap <= 0) return (i - 1) * dt + Math.abs(gap) / Math.max(Math.abs(nv), 1e-6);
-    x = nx;
-    vel = nv;
-  }
-  return limit;
-}
-
 /** How far the ball line must be from the player to count as a far (difficult) ball on this surface. */
 export function farDistance(surface: SurfaceName): number {
   const f = footOf(surface);
   return f.stretchFar > 0 ? f.stretchFar : FOOTWORK.farBall;
 }
 
-export type SlidePlan = { glide: number; dur: number; dir: 1 | -1 };
+export type SlidePlan = { glide: number; dur: number };
 
 /**
  * F9 slide: while chasing a far ball faster than FOOTWORK.slideMinSpeed, start a slide when the gap to the
@@ -137,7 +115,7 @@ export function planSlide(surface: SurfaceName, gap: number, vz: number, farChas
   const g = Math.abs(gap);
   if (g < f.slideMin || g > f.slideMax + f.slideLead) return null;
   const glide = Math.min(g, f.slideMax);
-  return { glide, dur: (2 * glide) / speed, dir: vz > 0 ? 1 : -1 };
+  return { glide, dur: (2 * glide) / speed };
 }
 
 /** Grass: every `slipEvery`-th hard direction change above slipSpeed makes the player lose footing (rare). */

@@ -248,8 +248,8 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
         } else if (ai.tactic === 'baseline') {
           hp = predictArrival(v.ball, v, NET_SPEC, 5, surface, 1, AI_CONTACT_X, false);
         }
-        const playable = hp !== null && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= zLim + 0.3;
-        if (playable && hp) {
+        // Playable: arrives in the racket zone and stays inside the run-off (with a small margin).
+        if (hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= zLim + 0.3) {
           const canReach = Math.abs(hp.z - ai.z) <= sp.speed * hp.t + PLAYER.reachZ;
           const spot = clamp(hp.z, -zLim, zLim);
           if (!ai.wideDecided) {
@@ -259,7 +259,8 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
           }
           ai.wantHit = canReach;
           const side = hp.z >= 0 ? 1 : -1;
-          ai.targetZ = canReach ? clamp(spot + (ai.wide ? (side * PLAYER.auto.hitSpeed * PLAYER.auto.hitSpeed) / (2 * rates.brake) : 0), -zLim, zLim) : 0;
+          const stop = ai.wide ? (side * PLAYER.auto.hitSpeed * PLAYER.auto.hitSpeed) / (2 * rates.brake) : 0;
+          ai.targetZ = canReach ? clamp(spot + stop, -zLim, zLim) : 0;
           ai.interceptT = hp.t;
         } else {
           ai.wantHit = false;
