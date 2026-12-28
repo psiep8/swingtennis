@@ -378,3 +378,44 @@ Con la banda stretta 0,55×–1,3× il watcher misura: motore procedurale **1,5�
 - **Clip di camminata, jog indietro e sprint**: non più usate (7–26 cm di slittamento per appoggio nella banda larga); restano in `gait.json`.
 - **Giudizio visivo a 0,25× in movimento continuo** (split step, shuffle, sprint, incroci, passaggio mocap → procedurale): non fatto. Nel browser sono stati visti solo fotogrammi fermati della nuova pagina (posa, corsa laterale, palla in volo).
 - **Uso umano della pagina `movimento.html`**: provata con script (tasti simulati), non a mano; il giudizio sul movimento e sulla comodità dei tasti spetta a chi gioca. TV e telefono veri, latenza, sensori: non verificati.
+
+---
+
+# Fase M2 — aggiornamento: correzioni viste a 0,25×, giocatore che guarda la palla, tiro indietro (28/12/2026)
+
+Dopo il giudizio visivo a 0,25× in movimento continuo (Edge headless su `movimento.html`, tempo rallentato a 0,25×, tasti veri, 38 fotogrammi) e le richieste dell'utente. Banco completo rifatto: `node --experimental-strip-types tools/bench-shots.mjs --out=docs/bench`, **241,9 s** su questo computer; seme 1, 60 partite per modalità, 10.000 colpi per superficie. **310 test, tutti verdi** (5 nuovi in `tests/m2.test.ts`); `npx tsc --noEmit` e `npm run build` puliti. Test esistente toccato dove cambia la legge: `movement` (linea di palla persa). `docs/bench/summary.md` è stato rigenerato con il testo aggiornato del watcher (`tools/bench/report.mjs`).
+
+## Cosa è cambiato
+
+- **Velocità diagonale**: `stepManual2D` (`src/sim/footwork.ts`), usato dai tasti del match e da `movimento.html`: la velocità totale è limitata a `PLAYER.speed` (7 m/s). In diagonale 4,95 m/s per asse, non 7 + 7 = 9,9 m/s. Con un solo asse è identico a `stepManual`.
+- **Split step leggibile** (`anim.ts`, `poses.ts`, `player.ts`, `footSlip.ts`): in aria i piedi si allargano (`HOP_WIDE` 0,16 m per lato; prima l'atterraggio largo esisteva solo nella posa senza motore di passi), atterraggio con il bacino `HOP_CROUCH` 0,10 m più basso e ginocchia piegate per `HOP_LAND` 0,18 s, poi i piedi rientrano. `HOP_LIFT` resta 0,04 m.
+- **Busto girato mentre corre**: la preparazione del colpo (clip mocap, busto a ~90°) viene ignorata se la velocità è ≥ `RUN_MIN_SPEED`; si vede da fermo o quando parte lo swing.
+- **Dissolvenze** (`src/render/bodyFrame.ts`): 0,12 s tra gambe della clip e gambe procedurali nelle gambe del colpo (`createLegMixer`) e 0,12 s tra corsa e posa del colpo (`poseFade`).
+- **Il giocatore guarda la palla** (`faceTarget` in `bodyFrame.ts`): palla che arriva a più di 2,2 m di lato → il corpo si gira verso la palla (fino a 80°) e corre frontale; sotto i 2,2 m resta lo shuffle verso la rete; palla scavalcata alle spalle (oltre ~100°) → si gira fino a 180°. Posa procedurale, stride e clip lavorano nel sistema del corpo girato; `footSlip.ts` e il banco usano le stesse regole e girano le caviglie nello spazio del campo.
+- **Tiro indietro** (`inBackReach` in `rules.ts`; `PLAYER.backReachX` 1,5 m, `backReachZ` 1,3 m, `backLost` 0,2 m, `backPowerLoss` 0,4 in `config.ts`; `swingBack` in `matchTypes.ts`/`match.ts`, `movimento.ts`): lo swing iniziato quando la palla è già ai piedi o dietro (`b.p.x ≤ playerX`; uno swing normale iniziato con la palla davanti non colpisce dietro) può prendere la palla dopo il rimbalzo nella scatola dietro il giocatore (da `contactX − backReachX` = 2,05 m dietro i piedi, prima 1,10 m). Il colpo è un lob di potenza piena: la rete è a 14 m e una pallina bassa dietro il corpo la colpirebbe. Più la palla è lontana dietro, più bassa la qualità (fino a −40% al fondo della scatola). Per il giocatore la palla è persa a `max(FEED.behind, contactX + backReachX + backLost)` = **2,25 m dietro i piedi** (era 1,2 m); l'IA resta a `FEED.behind` 1,2 m. La pagina `movimento.html` accetta il colpo dietro con velocità 8,5–10,5 m/s (lob).
+
+## Numeri: banco completo (60 partite per modalità, seme 1)
+
+Colpi di scambio e prove di riferimento: identici alla stesura M2 precedente (le modifiche non toccano quei percorsi).
+
+| Grandezza | M2 (misura reale) | Aggiornamento |
+| --- | ---: | ---: |
+| Slittamento piede piantato, telefono: cm per metro corso | 19,97 | **28,11** |
+| Slittamento piede piantato, tastiera: cm per metro corso | 35,73 | **48,93** |
+| Metri corsi / metri slittati (telefono) | 21.455,5 / 4.284,6 | 21.536,6 / 6.053,7 |
+| Appoggi; slittamento per appoggio medio / max (telefono) | 48.387; 8,27 cm / 200,8 cm | 46.346; 11,97 cm / 262,3 cm |
+| Passi oltre 1 cm; campioni piantati in movimento (telefono) | 57,4%; 40,9% | 73,1%; 62,7% |
+| Metri corsi / metri slittati (tastiera) | 11.087,4 / 3.961,1 | 11.674,7 / 5.712,7 |
+| Appoggi; slittamento per appoggio medio / max (tastiera) | 39.453; 9,60 cm / 173,0 cm | 38.255; 13,41 cm / 178,4 cm |
+| Passi oltre 1 cm; campioni piantati in movimento (tastiera) | 74,8%; 41,9% | 88,2%; 62,1% |
+| Contatti gambe / incroci (telefono / tastiera) | 0 / 0; 0 / 0 | **0 / 0; 0 / 0** |
+| Min stinco-stinco / piede-piede (telefono) | 21,0 / 26,4 cm | 21,0 / 26,4 cm |
+| Min stinco-stinco / piede-piede (tastiera) | 24,8 / 26,4 cm | 24,8 / 26,4 cm |
+| Punti giocati; vinti; palle raggiunte (telefono) | 2268; 71,6%; 77,8% | 2268; 71,6%; 77,8% (identici) |
+| Punti giocati; vinti; palle raggiunte (tastiera) | 3045; 39,1%; 51,0% | 3175; 39,0%; 50,9% |
+
+- **Lo slittamento misurato è salito, e il banco ha ragione.** Il watcher misura le caviglie mostrate a schermo: con le regole nuove conta due movimenti nuovi dei piedi piantati. (1) L'atterraggio largo dello split step: i piedi atterrano 16 cm più larghi per lato e poi rientrano strisciando sul pavimento — una prova a parte sul watcher dà **34,6 cm per split step** (scorrimento continuo, 0,5 cm per campione a 60 Hz). (2) Il corpo che si gira verso la palla con i piedi piantati: **~40 cm** per una giravolta di ~66° verso una palla laterale, **~111 cm** per una giravolta di 180° (palla scavalcata). Con una palla in arrivo per ogni colpo questi due contributi spiegano l'aumento (circa +1.770 m col telefono e +1.750 m con la tastiera; il resto viene dalle giravolte durante la corsa e dalla dissolvenza delle gambe del colpo). Non è un ritorno dello slittamento da clip riprodotta oltre la propria velocità: motore procedurale e clip restano come prima. **Da correggere nella prossima fase**: lo stride non conosce l'atterraggio largo (i piedi dovrebbero restare larghi dopo l'atterraggio e rientrare solo con passi veri) e la giravolta non alza i piedi (servirebbe un passo di perno).
+- **Tastiera**: punti giocati 3045 → 3175, raggiunte 51,0% → 50,9% (in scambio 46,3% → 45,7%), vinti 39,1% → 39,0%. Prende circa le stesse palle e ne gioca di più: metri corsi 11.087 → 11.675 (+5%), colpi nel punto con servizio p50 3,00 (prima 3,00; colpi di scambio p50 1,00 come prima). Per superficie: hard 775 → 918 punti (raggiunte 57,3% → 58,7%), indoor 888 → 890 punti (raggiunte 60,0% → 57,8%), clay 724 → 715 (36,0% → 35,6%), grass 658 → 652 (37,1% → 36,5%). Il colpo indietro dà al bot qualche punto in più (hard) ma il lob corto che ne esce è spesso attaccabile; l'effetto complessivo resta piccolo.
+- **Telefono**: identico alla stesura M2 precedente (2268 punti, 71,6% vinti, 77,8% raggiunte, 854 colpi larghi): l'autopilota non usa la legge dei tasti e il bot che colpisce al picco non arriva mai al colpo indietro in queste partite.
+- **Tiro indietro**: nuovo test in `tests/m2.test.ts`: palla dietro a 1,5 m (1,7 m al contatto) → lo swing la restituisce; senza swing la palla è persa a 2,25–2,35 m dietro i piedi. Prova a parte nel simulatore (palla dietro a 0,3–2 m, swing al primo passo della finestra → etichetta «weak»): lob 39–49 km/h, supera la rete di 1,3–2,6 m, rimbalza dentro il campo avversario a x 3,4–4,0 m (lob corto di recupero). Uno swing normale (palla davanti) contro una pallina veloce che passa non colpisce più dietro.
+- **Giudizio visivo a 0,25×** (fatto su `movimento.html`, Edge headless): atterraggio largo visibile; corsa laterale breve con il busto verso la rete; corsa frontale girata verso una palla lontana di lato; nessun busto a 90°; palla scavalcata → il corpo si gira e si vede in faccia. Un solo errore in console (404 della favicon). Non visto in fotogrammi fissi: la dissolvenza delle gambe.

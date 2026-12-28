@@ -7,6 +7,8 @@ import { FACE, createLegMixer, faceTarget, mixLegs, stepYaw } from '../src/rende
 import { stepManual, stepManual2D, type Box } from '../src/sim/footwork.ts';
 import { keysRates } from '../src/sim/autoMove.ts';
 import { PLAYER } from '../src/config.ts';
+import { drainMatchEvents, newMatchState, stepMatch } from '../src/sim/match.ts';
+import { backLostX } from '../src/sim/rules.ts';
 import { poseFor } from '../src/render/poses.ts';
 import { createRunDriver } from '../src/render/mocapRun.ts';
 import { createFootWatcher } from '../src/render/footSlip.ts';
@@ -235,4 +237,44 @@ test('M2 leg cross-fade: switching leg source blends from the old legs over 0.12
   assert.ok(Math.abs(mixed.hips![1] - 0.875) < 1e-9, 'hips follow the blend too');
   m.reset();
   assert.deepEqual(m.mix('clip', FA, 0.016), FA, 'after reset there is no stale blend');
+});
+
+test('M2 back shot window: a lob that bounced 1,5-2 m behind the player is returned; lost only past the back box', () => {
+  const setup = (behind: number): ReturnType<typeof newMatchState> => {
+    const s = newMatchState(1, 'normal', 1, 'hard', false);
+    s.phase = 'rally';
+    s.isServe = false;
+    s.lastHitBy = 1;
+    s.bounces = 1;
+    s.serveUnreturned = false;
+    s.playerX = -12.35;
+    s.playerZ = 0;
+    s.auto.vx = 0;
+    s.auto.vz = 0;
+    s.ball.p = { x: s.playerX - behind, y: 0.7, z: 0.2 };
+    s.ball.v = { x: -1.5, y: 1.5, z: 0 }; // rising after its bounce, like a lob
+    s.ball.w = { x: 0, y: 0, z: 0 };
+    s.prev = { p: { ...s.ball.p }, v: { ...s.ball.v }, w: { ...s.ball.w } };
+    return s;
+  };
+  // swing now: contact 0.13 s later with the ball about 0.2 m farther behind (1.5 -> 1.7 m behind the feet)
+  const s = setup(1.5);
+  let hit = false;
+  stepMatch(s, { move: 0, moveX: 0, swing: true, auto: false }, 1 / 240);
+  for (let i = 0; i < 60 && !hit; i++) {
+    stepMatch(s, { move: 0, moveX: 0, swing: false, auto: false }, 1 / 240);
+    for (const e of drainMatchEvents(s)) if (e.type === 'hit' && e.by === 0) hit = true;
+  }
+  assert.ok(hit, 'back shot returned with the ball 1.7 m behind the player (old window ended at 1.1 m)');
+  assert.equal(s.lastHitBy, 0);
+  assert.ok(s.ball.v.x > 0, 'the ball goes back toward the far court');
+  // no swing: the ball is lost only after it leaves the whole back box
+  const k = setup(1.7);
+  let behindAtLoss = 0;
+  for (let i = 0; i < 240 && behindAtLoss === 0; i++) {
+    stepMatch(k, { move: 0, moveX: 0, swing: false, auto: false }, 1 / 240);
+    if (k.phase !== 'rally') behindAtLoss = k.playerX - k.ball.p.x;
+  }
+  assert.ok(behindAtLoss > backLostX && behindAtLoss < backLostX + 0.1, `lost ${behindAtLoss.toFixed(2)} m behind the player (box ${backLostX} m)`);
+  assert.equal(backLostX, PLAYER.contactX + PLAYER.backReachX + PLAYER.backLost);
 });

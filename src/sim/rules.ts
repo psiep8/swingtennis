@@ -75,3 +75,17 @@ export function inReach(x: number, y: number, z: number, playerX: number, contac
     y <= PLAYER.maxHeight
   );
 }
+
+/** Contact box behind the player, after the ball already bounced past him: the player turned around to hit it
+ *  back (tweener / back lob). Same heights as the front box. */
+export function inBackReach(x: number, y: number, z: number, playerX: number, playerZ: number): boolean {
+  return (
+    Math.abs(x - (playerX - PLAYER.contactX)) <= PLAYER.backReachX &&
+    Math.abs(z - playerZ) <= PLAYER.backReachZ &&
+    y >= PLAYER.minHeight &&
+    y <= PLAYER.maxHeight
+  );
+}
+
+/** How far behind the player a ball that bounced in can go before it is lost (just past the back contact box). */
+export const backLostX = PLAYER.contactX + PLAYER.backReachX + PLAYER.backLost;

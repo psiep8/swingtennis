@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT } from '../src/sim/ball.ts';
 import { COURT, FEED, PLAYER, spaceOf } from '../src/config.ts';
+import { backLostX } from '../src/sim/rules.ts';
 import { awardPoint, drainMatchEvents, launchServe, newMatchState, stepMatch, type MatchState } from '../src/sim/match.ts';
 import { moveRates } from '../src/sim/footwork.ts';
 
@@ -164,16 +165,27 @@ test('stepping in lets the player hit a ball that is out of reach from the basel
 });
 
 test('the lost-ball line follows the player: behind him after a bounce the point is over', () => {
-  // Player stepped in to x = -8: a bounced ball 0.4 m behind his lost-ball line ends the point at once.
+  // Player stepped in to x = -8: a bounced ball 0.4 m past his lost-ball line (the end of the back box, where he
+  // can turn around and hit it) ends the point at once.
   const advanced = parkedRally();
   advanced.playerX = -8;
   advanced.lastHitBy = 1;
   advanced.bounces = 1;
-  setBall(advanced, [-8 - FEED.behind - 0.4, 1.2, 0], [-2, 0, 0]);
+  setBall(advanced, [-8 - backLostX - 0.4, 1.2, 0], [-2, 0, 0]);
   stepMatch(advanced, MANUAL, DT);
   const evs = drainMatchEvents(advanced);
   assert.equal(advanced.phase, 'dead');
   assert.ok(evs.some((e) => e.type === 'point' && e.winner === 1 && e.reason === 'winner'));
+
+  // Inside the back box (behind his feet, but within backReachX): the ball is not lost, he can still turn and hit it.
+  const inBox = parkedRally();
+  inBox.playerX = -8;
+  inBox.lastHitBy = 1;
+  inBox.bounces = 1;
+  setBall(inBox, [-8 - PLAYER.contactX - PLAYER.backReachX + 0.3, 1.2, 0], [-2, 0, 0]);
+  stepMatch(inBox, MANUAL, DT);
+  assert.equal(inBox.phase, 'rally', 'a ball still inside the back box is not lost');
+  assert.ok(PLAYER.contactX + PLAYER.backReachX < backLostX, 'the ball is lost only past the back box');
 
   // From the baseline that same spot is still in front of the player: the ball is in play.
   const baseline = parkedRally();

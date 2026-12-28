@@ -64,6 +64,12 @@ export const PLAYER = {
   contactX: 0.55, // racket reaches this far in front of the player
   reachX: 0.55, // half length of the contact box
   reachZ: 1.15, // half width of the contact box
+  // Ball passed behind the player (lob over the head): he turns around and tries a back shot (tweener / back lob).
+  // The back box is deeper than the front one and the ball is lost only after it leaves it.
+  backReachX: 1.5, // half length of the contact box behind the player (from contactX behind the feet)
+  backReachZ: 1.3, // half width of the back contact box
+  backLost: 0.2, // m past the back box before the passed ball is lost
+  backPowerLoss: 0.4, // share of hit quality lost when the ball is met at the far end of the back box
   minHeight: 0.12,
   maxHeight: 2.35,
   sweetHeight: 0.95,

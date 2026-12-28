@@ -95,6 +95,7 @@ export type MatchState = {
   swingT: number; // -1 idle, else seconds since the human swing started
   swingShot: SwingType; // shot type latched when the current swing started
   swingStroke: StrokeName; // stroke animation latched when the human swing started
+  swingBack: boolean; // the human swing started with the ball already at/behind his feet: back shot (turned around)
   holding: boolean; // F4: a shot key is held (charging the power bar and moving the aim)
   holdT: number; // seconds the shot key has been held
   holdShot: SwingType; // shot type of the held key

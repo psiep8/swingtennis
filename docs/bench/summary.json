@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-28T12:54:48.927Z",
+  "generatedAt": "2026-12-28T13:57:56.180Z",
   "node": "v24.18.0",
-  "elapsedS": 532.8,
+  "elapsedS": 241.9,
   "seed": 1,
   "probes": {
     "spinCarry21": {
@@ -392,7 +392,7 @@
         "surface": "hard",
         "shots": 10000,
         "csv": "shots-hard.csv",
-        "elapsedS": 85.3,
+        "elapsedS": 37.3,
         "outcomes": {
           "in": 8996,
           "net": 36,
@@ -732,7 +732,7 @@
         "surface": "clay",
         "shots": 10000,
         "csv": "shots-clay.csv",
-        "elapsedS": 81.7,
+        "elapsedS": 36.1,
         "outcomes": {
           "in": 8946,
           "net": 56,
@@ -1072,7 +1072,7 @@
         "surface": "grass",
         "shots": 10000,
         "csv": "shots-grass.csv",
-        "elapsedS": 81.5,
+        "elapsedS": 36.2,
         "outcomes": {
           "in": 8983,
           "net": 34,
@@ -1412,7 +1412,7 @@
         "surface": "indoor",
         "shots": 10000,
         "csv": "shots-indoor.csv",
-        "elapsedS": 79,
+        "elapsedS": 35.9,
         "outcomes": {
           "in": 9003,
           "net": 57,
@@ -1759,7 +1759,7 @@
         "matches": 60,
         "matchesComplete": 60,
         "setsToWin": 1,
-        "elapsedS": 107.9,
+        "elapsedS": 51,
         "points": 2268,
         "pointsWonPct": 71.6,
         "pointReasons": {
@@ -1789,22 +1789,22 @@
         },
         "humanDistMPerPoint": {
           "n": 2268,
-          "mean": 10.37,
+          "mean": 10.41,
           "p5": 1.6,
-          "p25": 5.25,
-          "p50": 7.88,
-          "p75": 11.34,
-          "p95": 29.62,
-          "max": 133.28
+          "p25": 5.3,
+          "p50": 7.93,
+          "p75": 11.42,
+          "p95": 29.68,
+          "max": 133.53
         },
         "aiDistMPerPoint": {
           "n": 2268,
-          "mean": 11.81,
+          "mean": 11.85,
           "p5": 0.43,
-          "p25": 7.81,
-          "p50": 12.03,
-          "p75": 14.39,
-          "p95": 24.17,
+          "p25": 7.89,
+          "p50": 12.06,
+          "p75": 14.43,
+          "p95": 24.19,
           "max": 102.45
         },
         "reachedPct": 77.8,
@@ -1832,7 +1832,7 @@
             "p25": 0,
             "p50": 1.22,
             "p75": 2.8,
-            "p95": 5.45,
+            "p95": 5.44,
             "max": 8.48
           },
           "vImpactMps": {
@@ -1853,7 +1853,7 @@
             "p50": 3.76,
             "p75": 4.92,
             "p95": 5.96,
-            "max": 8.96
+            "max": 8.94
           },
           "wideN": 854,
           "widePct": 20.9,
@@ -1885,23 +1885,23 @@
             "p50": 2.87,
             "p75": 3.99,
             "p95": 7.02,
-            "max": 8.96
+            "max": 8.94
           }
         },
         "footSlip": {
-          "runM": 21455.5,
-          "slipM": 4284.591,
-          "slipCmPerMetre": 19.97,
-          "plantedStances": 48387,
-          "stanceSlipMeanCm": 8.27,
-          "stanceSlipMaxCm": 200.8,
-          "stepsOver1cm": 27795,
-          "stepsOver1cmPct": 57.4,
-          "plantedSamples": 419455,
-          "plantedMovingPct": 40.9
+          "runM": 21536.6,
+          "slipM": 6053.656,
+          "slipCmPerMetre": 28.11,
+          "plantedStances": 46346,
+          "stanceSlipMeanCm": 11.97,
+          "stanceSlipMaxCm": 262.3,
+          "stepsOver1cm": 33858,
+          "stepsOver1cmPct": 73.1,
+          "plantedSamples": 426844,
+          "plantedMovingPct": 62.7
         },
         "legs": {
-          "samples60Hz": 110165,
+          "samples60Hz": 110393,
           "contactEvents": 0,
           "crossEvents": 0,
           "contactsPer100m": 0,
@@ -2072,13 +2072,13 @@
             },
             "humanDistMPerPoint": {
               "n": 662,
-              "mean": 11.56,
+              "mean": 11.61,
               "p5": 1.6,
-              "p25": 5.72,
-              "p50": 8.38,
-              "p75": 12.36,
-              "p95": 35.09,
-              "max": 77
+              "p25": 5.79,
+              "p50": 8.48,
+              "p75": 12.37,
+              "p95": 35.1,
+              "max": 77.02
             },
             "reachedPct": 76.8,
             "vImpactWideMps": {
@@ -2108,11 +2108,11 @@
             },
             "humanDistMPerPoint": {
               "n": 421,
-              "mean": 7.99,
+              "mean": 8.01,
               "p5": 1.6,
-              "p25": 4.8,
+              "p25": 4.86,
               "p50": 6.93,
-              "p75": 9.23,
+              "p75": 9.25,
               "p95": 19.24,
               "max": 32.67
             },
@@ -2144,12 +2144,12 @@
             },
             "humanDistMPerPoint": {
               "n": 514,
-              "mean": 9.31,
+              "mean": 9.34,
               "p5": 1.3,
               "p25": 3.92,
-              "p50": 8.17,
-              "p75": 10.7,
-              "p95": 25.37,
+              "p50": 8.18,
+              "p75": 10.86,
+              "p95": 25.4,
               "max": 87.69
             },
             "reachedPct": 78.5,
@@ -2180,13 +2180,13 @@
             },
             "humanDistMPerPoint": {
               "n": 671,
-              "mean": 11.5,
+              "mean": 11.56,
               "p5": 1.6,
-              "p25": 5.33,
+              "p25": 5.44,
               "p50": 7.87,
-              "p75": 12.29,
-              "p95": 36.62,
-              "max": 133.28
+              "p75": 12.34,
+              "p95": 36.71,
+              "max": 133.53
             },
             "reachedPct": 75.7,
             "vImpactWideMps": {
@@ -2196,8 +2196,8 @@
               "p25": 2.55,
               "p50": 2.77,
               "p75": 3.96,
-              "p95": 6.51,
-              "max": 7.14
+              "p95": 6.5,
+              "max": 7.12
             },
             "incomplete": 0
           }
@@ -2208,94 +2208,94 @@
         "matches": 60,
         "matchesComplete": 60,
         "setsToWin": 1,
-        "elapsedS": 97.1,
-        "points": 3045,
-        "pointsWonPct": 39.1,
+        "elapsedS": 45.3,
+        "points": 3175,
+        "pointsWonPct": 39,
         "pointReasons": {
-          "winner": 2206,
-          "ace": 490,
-          "out": 349
+          "winner": 2326,
+          "ace": 485,
+          "out": 364
         },
         "rallyHitsExclServe": {
-          "n": 3045,
-          "mean": 1.79,
+          "n": 3175,
+          "mean": 1.81,
           "p5": 0,
           "p25": 1,
           "p50": 1,
           "p75": 2,
-          "p95": 4,
-          "max": 18
+          "p95": 5,
+          "max": 14
         },
         "hitsInclServe": {
-          "n": 3045,
-          "mean": 2.83,
+          "n": 3175,
+          "mean": 2.85,
           "p5": 1,
           "p25": 2,
           "p50": 3,
           "p75": 3,
           "p95": 6,
-          "max": 19
+          "max": 15
         },
         "humanDistMPerPoint": {
-          "n": 3045,
-          "mean": 3.64,
+          "n": 3175,
+          "mean": 3.68,
           "p5": 0,
           "p25": 1.72,
           "p50": 2.97,
-          "p75": 4.62,
-          "p95": 9.37,
-          "max": 36.21
+          "p75": 4.66,
+          "p95": 9.56,
+          "max": 23.84
         },
         "aiDistMPerPoint": {
-          "n": 3045,
-          "mean": 8.4,
+          "n": 3175,
+          "mean": 8.57,
           "p5": 0,
-          "p25": 2.55,
-          "p50": 8.94,
-          "p75": 12.26,
-          "p95": 16.49,
-          "max": 58.26
+          "p25": 3.63,
+          "p50": 9.28,
+          "p75": 12.31,
+          "p95": 16.62,
+          "max": 36.37
         },
-        "reachedPct": 51,
-        "reachedRallyPct": 46.3,
-        "aiBalls": 4555,
-        "aiAnswered": 2321,
-        "aiRallyBalls": 3132,
-        "aiRallyAnswered": 1449,
+        "reachedPct": 50.9,
+        "reachedRallyPct": 45.7,
+        "aiBalls": 4780,
+        "aiAnswered": 2433,
+        "aiRallyBalls": 3308,
+        "aiRallyAnswered": 1513,
         "groundstrokes": {
-          "n": 2321,
+          "n": 2433,
           "quality": {
-            "n": 2321,
-            "mean": 0.674,
-            "p5": 0.43,
+            "n": 2433,
+            "mean": 0.676,
+            "p5": 0.433,
             "p25": 0.577,
-            "p50": 0.69,
-            "p75": 0.778,
-            "p95": 0.887,
-            "max": 0.987
+            "p50": 0.686,
+            "p75": 0.782,
+            "p95": 0.892,
+            "max": 0.971
           },
           "vBeforeMps": {
-            "n": 2321,
-            "mean": 1.15,
+            "n": 2433,
+            "mean": 1.14,
             "p5": 0,
             "p25": 0,
-            "p50": 1.07,
-            "p75": 2,
-            "p95": 2.86,
+            "p50": 1.03,
+            "p75": 1.97,
+            "p95": 2.87,
             "max": 7
           },
           "vImpactMps": {
-            "n": 2321,
-            "mean": 0.04,
+            "n": 2433,
+            "mean": 0.03,
             "p5": 0,
             "p25": 0,
             "p50": 0,
             "p75": 0,
-            "p95": 0.22,
+            "p95": 0.21,
             "max": 1.22
           },
           "vAfterMps": {
-            "n": 2321,
+            "n": 2433,
             "mean": 0,
             "p5": 0,
             "p25": 0,
@@ -2304,30 +2304,30 @@
             "p95": 0,
             "max": 0
           },
-          "wideN": 68,
+          "wideN": 70,
           "widePct": 2.9,
           "vImpactWideMps": {
-            "n": 68,
+            "n": 70,
             "mean": 0.25,
             "p5": 0,
             "p25": 0,
             "p50": 0.02,
-            "p75": 0.21,
+            "p75": 0.23,
             "p95": 1.13,
             "max": 1.22
           },
           "vBeforeWideMps": {
-            "n": 68,
-            "mean": 3.82,
-            "p5": 3.03,
-            "p25": 3.2,
-            "p50": 3.54,
-            "p75": 4.15,
-            "p95": 5.59,
+            "n": 70,
+            "mean": 3.97,
+            "p5": 3.02,
+            "p25": 3.17,
+            "p50": 3.5,
+            "p75": 4.36,
+            "p95": 6.02,
             "max": 7
           },
           "vAfterWideMps": {
-            "n": 68,
+            "n": 70,
             "mean": 0,
             "p5": 0,
             "p25": 0,
@@ -2338,19 +2338,19 @@
           }
         },
         "footSlip": {
-          "runM": 11087.4,
-          "slipM": 3961.087,
-          "slipCmPerMetre": 35.73,
-          "plantedStances": 39453,
-          "stanceSlipMeanCm": 9.6,
-          "stanceSlipMaxCm": 173,
-          "stepsOver1cm": 29495,
-          "stepsOver1cmPct": 74.8,
-          "plantedSamples": 506170,
-          "plantedMovingPct": 41.9
+          "runM": 11674.7,
+          "slipM": 5712.689,
+          "slipCmPerMetre": 48.93,
+          "plantedStances": 38255,
+          "stanceSlipMeanCm": 13.41,
+          "stanceSlipMaxCm": 178.4,
+          "stepsOver1cm": 33749,
+          "stepsOver1cmPct": 88.2,
+          "plantedSamples": 564691,
+          "plantedMovingPct": 62.1
         },
         "legs": {
-          "samples60Hz": 55632,
+          "samples60Hz": 58178,
           "contactEvents": 0,
           "crossEvents": 0,
           "contactsPer100m": 0,
@@ -2359,42 +2359,42 @@
           "minFootCm": 26.4
         },
         "netClearInM": {
-          "n": 1890,
-          "mean": 0.97,
-          "p5": 0.12,
-          "p25": 0.47,
-          "p50": 0.76,
+          "n": 1953,
+          "mean": 0.94,
+          "p5": 0.09,
+          "p25": 0.45,
+          "p50": 0.75,
           "p75": 1.12,
-          "p95": 1.73,
-          "max": 11.65
+          "p95": 1.67,
+          "max": 12.92
         },
         "netClearAllM": {
-          "n": 2321,
-          "mean": 0.99,
-          "p5": 0.12,
-          "p25": 0.47,
-          "p50": 0.77,
-          "p75": 1.14,
-          "p95": 1.76,
-          "max": 11.65
+          "n": 2433,
+          "mean": 0.98,
+          "p5": 0.09,
+          "p25": 0.45,
+          "p50": 0.76,
+          "p75": 1.13,
+          "p95": 1.73,
+          "max": 12.92
         },
         "depth": {
-          "inShots": 1890,
-          "nearBaselinePct": 51.8,
+          "inShots": 1953,
+          "nearBaselinePct": 51.4,
           "bounceXM": {
-            "n": 1890,
-            "mean": 8.8,
-            "p5": 6.66,
-            "p25": 7.5,
-            "p50": 8.96,
-            "p75": 10.35,
-            "p95": 11.05,
-            "max": 11.88
+            "n": 1953,
+            "mean": 8.78,
+            "p5": 6.65,
+            "p25": 7.49,
+            "p50": 8.95,
+            "p75": 10.37,
+            "p95": 11.02,
+            "max": 11.7
           }
         },
         "spin": {
           "topspinShotsRpm": {
-            "n": 1179,
+            "n": 1244,
             "mean": 2482.82,
             "p5": 2482.82,
             "p25": 2482.82,
@@ -2404,8 +2404,8 @@
             "max": 2482.82
           },
           "allRallyRpm": {
-            "n": 2321,
-            "mean": 929.63,
+            "n": 2433,
+            "mean": 935.38,
             "p5": -1623.38,
             "p25": -1623.38,
             "p50": 2482.82,
@@ -2414,8 +2414,8 @@
             "max": 2482.82
           },
           "inHitsRpm": {
-            "n": 1890,
-            "mean": 921.99,
+            "n": 1953,
+            "mean": 956.3,
             "p5": -1623.38,
             "p25": -1623.38,
             "p50": 2482.82,
@@ -2425,68 +2425,68 @@
           }
         },
         "shots": {
-          "total": 8620,
+          "total": 9043,
           "byType": {
             "serve": {
-              "n": 3167,
-              "pct": 36.7
+              "n": 3302,
+              "pct": 36.5
             },
             "topspin": {
-              "n": 4311,
-              "pct": 50
+              "n": 4552,
+              "pct": 50.3
             },
             "slice": {
-              "n": 605,
+              "n": 632,
               "pct": 7
             },
             "flat": {
-              "n": 411,
-              "pct": 4.8
+              "n": 418,
+              "pct": 4.6
             },
             "lob": {
-              "n": 53,
+              "n": 58,
               "pct": 0.6
             },
             "drop": {
-              "n": 73,
-              "pct": 0.8
+              "n": 81,
+              "pct": 0.9
             }
           }
         },
         "shotsHuman": {
           "serve": {
-            "n": 1744,
+            "n": 1830,
             "pct": 42.9
           },
           "topspin": {
-            "n": 1179,
-            "pct": 29
+            "n": 1244,
+            "pct": 29.2
           },
           "slice": {
-            "n": 605,
-            "pct": 14.9
+            "n": 632,
+            "pct": 14.8
           },
           "flat": {
-            "n": 411,
-            "pct": 10.1
+            "n": 418,
+            "pct": 9.8
           },
           "lob": {
-            "n": 53,
-            "pct": 1.3
+            "n": 58,
+            "pct": 1.4
           },
           "drop": {
-            "n": 73,
-            "pct": 1.8
+            "n": 81,
+            "pct": 1.9
           }
         },
         "shotsAi": {
           "serve": {
-            "n": 1423,
-            "pct": 31.2
+            "n": 1472,
+            "pct": 30.8
           },
           "topspin": {
-            "n": 3132,
-            "pct": 68.8
+            "n": 3308,
+            "pct": 69.2
           },
           "slice": {
             "n": 0,
@@ -2508,46 +2508,46 @@
         "bySurface": {
           "hard": {
             "matches": 15,
-            "points": 775,
+            "points": 918,
             "rallyShots": {
-              "n": 775,
-              "mean": 2.19,
+              "n": 918,
+              "mean": 2.29,
               "p5": 1,
               "p25": 1,
               "p50": 2,
               "p75": 3,
               "p95": 6,
-              "max": 14
+              "max": 12
             },
             "humanDistMPerPoint": {
-              "n": 775,
-              "mean": 4.23,
+              "n": 918,
+              "mean": 4.38,
               "p5": 0,
-              "p25": 1.82,
-              "p50": 3.21,
-              "p75": 5.89,
-              "p95": 10.81,
-              "max": 21.96
+              "p25": 1.9,
+              "p50": 3.3,
+              "p75": 6.5,
+              "p95": 10.94,
+              "max": 23.28
             },
-            "reachedPct": 57.3,
+            "reachedPct": 58.7,
             "vImpactWideMps": {
-              "n": 23,
+              "n": 28,
               "mean": 0.03,
               "p5": 0,
               "p25": 0,
               "p50": 0.01,
               "p75": 0.03,
-              "p95": 0.07,
+              "p95": 0.08,
               "max": 0.23
             },
             "incomplete": 0
           },
           "clay": {
             "matches": 15,
-            "points": 724,
+            "points": 715,
             "rallyShots": {
-              "n": 724,
-              "mean": 1.13,
+              "n": 715,
+              "mean": 1.12,
               "p5": 0,
               "p25": 0,
               "p50": 1,
@@ -2556,16 +2556,16 @@
               "max": 6
             },
             "humanDistMPerPoint": {
-              "n": 724,
-              "mean": 3.04,
+              "n": 715,
+              "mean": 3.06,
               "p5": 0,
               "p25": 1.91,
-              "p50": 3.07,
-              "p75": 4.13,
-              "p95": 5.29,
-              "max": 14.17
+              "p50": 3.08,
+              "p75": 4.15,
+              "p95": 5.35,
+              "max": 14.18
             },
-            "reachedPct": 36,
+            "reachedPct": 35.6,
             "vImpactWideMps": {
               "n": 9,
               "mean": 1.14,
@@ -2580,10 +2580,10 @@
           },
           "grass": {
             "matches": 15,
-            "points": 658,
+            "points": 652,
             "rallyShots": {
-              "n": 658,
-              "mean": 1.24,
+              "n": 652,
+              "mean": 1.22,
               "p5": 0,
               "p25": 0,
               "p50": 1,
@@ -2592,16 +2592,16 @@
               "max": 8
             },
             "humanDistMPerPoint": {
-              "n": 658,
-              "mean": 2.55,
+              "n": 652,
+              "mean": 2.54,
               "p5": 0,
-              "p25": 1.32,
-              "p50": 2.22,
-              "p75": 3.48,
-              "p95": 5.73,
+              "p25": 1.34,
+              "p50": 2.2,
+              "p75": 3.5,
+              "p95": 5.71,
               "max": 11.93
             },
-            "reachedPct": 37.1,
+            "reachedPct": 36.5,
             "vImpactWideMps": {
               "n": 7,
               "mean": 0.71,
@@ -2616,37 +2616,37 @@
           },
           "indoor": {
             "matches": 15,
-            "points": 888,
+            "points": 890,
             "rallyShots": {
-              "n": 888,
-              "mean": 2.39,
+              "n": 890,
+              "mean": 2.3,
               "p5": 1,
               "p25": 1,
               "p50": 2,
               "p75": 3,
               "p95": 6,
-              "max": 18
+              "max": 14
             },
             "humanDistMPerPoint": {
-              "n": 888,
-              "mean": 4.43,
+              "n": 890,
+              "mean": 4.28,
               "p5": 0,
-              "p25": 1.87,
-              "p50": 3.35,
-              "p75": 6.32,
-              "p95": 10.62,
-              "max": 36.21
+              "p25": 1.78,
+              "p50": 3.13,
+              "p75": 6.09,
+              "p95": 11.02,
+              "max": 23.84
             },
-            "reachedPct": 60,
+            "reachedPct": 57.8,
             "vImpactWideMps": {
-              "n": 29,
-              "mean": 0.03,
+              "n": 26,
+              "mean": 0.05,
               "p5": 0,
               "p25": 0,
               "p50": 0.01,
-              "p75": 0.03,
-              "p95": 0.14,
-              "max": 0.2
+              "p75": 0.06,
+              "p95": 0.23,
+              "max": 0.33
             },
             "incomplete": 0
           }

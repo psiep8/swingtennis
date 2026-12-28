@@ -4,7 +4,7 @@ import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName } from './ball
 import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE, SHOT, STAMINA, boundsFor, spaceOf } from '../config.ts';
 import { gaussian, newRng, next } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
-import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
+import { backLostX, dirOf, hitQuality, inBackReach, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
 import { AI_X, chooseAiShot, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
 import { keysRates, newAutoMove, resetAutoMove, stepAutoMoveAll } from './autoMove.ts';
 import { stepManual2D } from './footwork.ts';
@@ -110,6 +110,7 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     swingT: -1,
     swingShot: 'topspin',
     swingStroke: 'forehand',
+    swingBack: false,
     holding: false,
     holdT: 0,
     holdShot: 'topspin',
@@ -333,6 +334,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   if (input.swing && s.swingT < 0) {
     s.swingT = input.swingLead ?? 0;
     s.swingShot = input.shot ?? 'topspin'; // latched: the shot type stays for the whole swing
+    s.swingBack = b.p.x - s.playerX <= 0; // the ball is already at/behind the feet: a back shot (turned around)
     s.swingPower = powerNow; // F4: power and aim are latched at swing start
     // F7: a phone swing brings its own aim; keyboard uses the aim cursor.
     s.swingAimX = input.swingAimX !== undefined ? clamp(input.swingAimX, -1, 1) : s.aimX;
@@ -465,7 +467,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     // The human faces the ball: a ball already bounced in behind him (passed him) can still be reached by
     // turning around: the racket box sits behind him too and the return is a defensive lob (tweener / back lob).
     const inFront = inReach(b.p.x, b.p.y, b.p.z, s.playerX, PLAYER.contactX, s.playerZ);
-    const inBack = s.bounces >= 1 && inReach(b.p.x, b.p.y, b.p.z, s.playerX, -PLAYER.contactX, s.playerZ);
+    const inBack = s.swingBack && s.bounces >= 1 && inBackReach(b.p.x, b.p.y, b.p.z, s.playerX, s.playerZ);
     if (
       s.lastHitBy === 1 &&
       b.v.x < 0 &&
@@ -473,12 +475,14 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       s.swingT >= sw.contactStart && s.swingT <= sw.contactEnd &&
       (inFront || inBack)
     ) {
+      const q = hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ);
       if (!inFront && inBack) {
-        hitBall(s, 0, hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ), 'lob', {
-          power: 0.5, aimX: 0, aimY: 0.4, dev: timingDev(s.swingT), timingAim: s.swingTimingAim,
-        });
+        // Back shot: the ball is met behind the feet (turned around). From there, with the net 14 m away, the ball
+        // must go up: a firm lob, the farther behind the weaker. The player's aim cursor still steers it sideways.
+        q.q *= 1 - PLAYER.backPowerLoss * Math.min(1, Math.max(0, (s.playerX - b.p.x - PLAYER.contactX) / PLAYER.backReachX));
+        hitBall(s, 0, q, 'lob', { power: 1, aimX: s.swingAimX, aimY: 0.8, dev: timingDev(s.swingT), timingAim: s.swingTimingAim });
       } else {
-        hitBall(s, 0, hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ), s.swingShot, {
+        hitBall(s, 0, q, s.swingShot, {
           power: s.swingPower,
           aimX: s.swingAimX,
           aimY: s.swingAimY,
@@ -509,7 +513,8 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
 
   // A ball that already bounced in and is now behind a player was not returned: the last hitter wins.
   // (A ball flying past the baseline before its bounce is only out when it lands.)
-  if (s.bounces >= 1 && (b.p.x < s.playerX - FEED.behind || b.p.x > AI_X + FEED.behind)) {
+  // The human gets the whole back box first (he can turn around and hit it back); the AI keeps FEED.behind.
+  if (s.bounces >= 1 && (b.p.x < s.playerX - Math.max(FEED.behind, backLostX) || b.p.x > AI_X + FEED.behind)) {
     awardPoint(s, s.lastHitBy!, s.serveUnreturned ? 'ace' : 'winner');
   }
 }

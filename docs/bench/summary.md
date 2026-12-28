@@ -104,45 +104,45 @@ Miscela dei colpi del giocatore-bot: topspin 51,2%, slice 25,3%, flat 17,5%, lob
 
 | Modalità | Partite | Punti | Punti vinti | Colpi scambio (senza servizio) p50 (p25–p75) | Colpi nel punto (con servizio) p50 (p25–p75) | Metri umano/punto p50 (p25–p75) | Metri IA/punto p50 (p25–p75) | Palle avversarie raggiunte | Raggiunte in scambio |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono (autopilota, colpo al picco) | 60/60 | 2268 | 71,6% | 3,00 (2,00–4,00) | 4,00 (3,00–5,00) | 7,88 (5,25–11,34) | 12,03 (7,81–14,39) | 77,8% | 75,5% |
-| Tastiera (frecce laterali, tieni e rilascia) | 60/60 | 3045 | 39,1% | 1,00 (1,00–2,00) | 3,00 (2,00–3,00) | 2,97 (1,72–4,62) | 8,94 (2,55–12,26) | 51,0% | 46,3% |
+| Telefono (autopilota, colpo al picco) | 60/60 | 2268 | 71,6% | 3,00 (2,00–4,00) | 4,00 (3,00–5,00) | 7,93 (5,30–11,42) | 12,06 (7,89–14,43) | 77,8% | 75,5% |
+| Tastiera (frecce laterali, tieni e rilascia) | 60/60 | 3175 | 39,0% | 1,00 (1,00–2,00) | 3,00 (2,00–3,00) | 2,97 (1,72–4,66) | 9,28 (3,63–12,31) | 50,9% | 45,7% |
 
 | Modalità | Velocità a −0,4 s / impatto / +0,4 s (m/s, p50) | Colpi larghi (≥ 3 m/s a −0,4 s) | Velocità all'impatto nei colpi larghi m/s p50 (p25–p75) | Qualità p50 |
 | --- | --- | --- | --- | --- |
 | Telefono | 1,22 / 0,19 / 3,76 | 854 (20,9%) | 2,76 (2,34–3,41) | 0,67 |
-| Tastiera | 1,07 / 0,00 / 0,00 | 68 (2,9%) | 0,02 (0,00–0,21) | 0,69 |
+| Tastiera | 1,03 / 0,00 / 0,00 | 70 (2,9%) | 0,02 (0,00–0,23) | 0,69 |
 
-Slittamento del piede piantato (M2, misura reale): i piedi mostrati a schermo (gambe dei colpi mocap, gambe mocap della corsa, gambe procedurali del motore di passi, con le stesse fusioni di player.ts) sono seguiti nello spazio del campo a 60 Hz. Un piede è piantato quando la caviglia sta entro 2 cm dalla caviglia più bassa; se resta piantato tra due campioni, lo spostamento orizzontale è slittamento. «Passi oltre 1 cm» = appoggi con più di 1 cm di slittamento totale; «campioni piantati in movimento» = campioni piantati con il piede che scorre oltre 5 cm/s. Non sono contati i tratti in scivolata (posa forzata) né i salti di reset (palla fuori gioco, salti di tempo). Le gambe mocap sono misurate nelle coordinate della clip (il retargeter riscala le proporzioni del personaggio: non modellato); le dissolvenze di 0,12 s fra clip di corsa non sono modellate; le gambe della clip del colpo in piedi sono misurate come sono (il loro piccolo movimento a bassa velocità entra nel conto).
+Slittamento del piede piantato (M2, misura reale): i piedi mostrati a schermo (gambe dei colpi mocap, gambe mocap della corsa, gambe procedurali del motore di passi, con le stesse regole di player.ts: corpo girato verso la palla, preparazione del colpo ignorata mentre si corre, gambe del colpo con la dissolvenza di 0,12 s fra clip e passi) sono seguiti nello spazio del campo a 60 Hz. Un piede è piantato quando la caviglia sta entro 2 cm dalla caviglia più bassa; se resta piantato tra due campioni, lo spostamento orizzontale è slittamento. «Passi oltre 1 cm» = appoggi con più di 1 cm di slittamento totale; «campioni piantati in movimento» = campioni piantati con il piede che scorre oltre 5 cm/s. Non sono contati i tratti in scivolata (posa forzata) né i salti di reset (palla fuori gioco, salti di tempo). Le gambe mocap sono misurate nelle coordinate della clip (il retargeter riscala le proporzioni del personaggio: non modellato); la dissolvenza di 0,12 s fra corsa e posa del colpo e quella fra corsa e passo (fuori dai colpi) non sono modellate; le gambe della clip del colpo in piedi sono misurate come sono (il loro piccolo movimento a bassa velocità entra nel conto).
 
 | Modalità | Metri corsi | Metri slittati | cm per metro corso | Appoggi (piedi piantati) | Slittamento per appoggio medio cm | Slittamento max per appoggio cm | Passi oltre 1 cm | Campioni piantati in movimento | Contatti gambe | Incroci | Min stinco-stinco cm | Campioni gambe (60 Hz) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | 21455,5 | 4284,59 | 19,97 | 48387 | 8,27 | 200,8 | 27795 (57,4%) | 40,9% | 0 | 0 | 21,0 | 110165 |
-| Tastiera | 11087,4 | 3961,09 | 35,73 | 39453 | 9,60 | 173,0 | 29495 (74,8%) | 41,9% | 0 | 0 | 24,8 | 55632 |
+| Telefono | 21536,6 | 6053,66 | 28,11 | 46346 | 11,97 | 262,3 | 33858 (73,1%) | 62,7% | 0 | 0 | 21,0 | 110393 |
+| Tastiera | 11674,7 | 5712,69 | 48,93 | 38255 | 13,41 | 178,4 | 33749 (88,2%) | 62,1% | 0 | 0 | 24,8 | 58178 |
 
 | Modalità | Sopra rete, palle dentro m p50 (p25–p75) | Sopra rete, tutte le palle che passano m p50 (p25–p75) | Colpi dentro entro 3 m dal fondo | Colpi dentro | Top giri/min (colpi top) p50 (p25–p75) | Giri/min (tutti i colpi) p50 (p25–p75) |
 | --- | --- | --- | --- | --- | --- | --- |
 | Telefono | 0,75 (0,50–1,01) | 0,76 (0,51–1,02) | 55,3% | 3490 | 2483 (2483–2483) | 2483 (-1623–2483) |
-| Tastiera | 0,76 (0,47–1,12) | 0,77 (0,47–1,14) | 51,8% | 1890 | 2483 (2483–2483) | 2483 (-1623–2483) |
+| Tastiera | 0,75 (0,45–1,12) | 0,76 (0,45–1,13) | 51,4% | 1953 | 2483 (2483–2483) | 2483 (-1623–2483) |
 
 Colpi del giocatore-bot (l'avversario gioca quasi solo top e palloncini):
 
 | Modalità | Colpi totali | Top | Taglio | Piatto | Palloncino | Smorzata | Servizio |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Telefono | 5371 | 2064 (38,4%) | 1026 (19,1%) | 735 (13,7%) | 129 (2,4%) | 126 (2,3%) | 1291 (24,0%) |
-| Tastiera | 4065 | 1179 (29,0%) | 605 (14,9%) | 411 (10,1%) | 53 (1,3%) | 73 (1,8%) | 1744 (42,9%) |
+| Tastiera | 4263 | 1244 (29,2%) | 632 (14,8%) | 418 (9,8%) | 58 (1,4%) | 81 (1,9%) | 1830 (42,9%) |
 
 ### Per superficie
 
 | Modalità | Superficie | Partite | Punti | Colpi scambio p50 | Raggiunte | Metri umano/punto p50 | Impatto colpi larghi m/s p50 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | hard | 15 | 662 | 3,00 | 76,8% | 8,38 | 2,79 |
+| Telefono | hard | 15 | 662 | 3,00 | 76,8% | 8,48 | 2,79 |
 | Telefono | clay | 15 | 421 | 2,00 | 84,1% | 6,93 | 1,18 |
-| Telefono | grass | 15 | 514 | 2,00 | 78,5% | 8,17 | 2,77 |
+| Telefono | grass | 15 | 514 | 2,00 | 78,5% | 8,18 | 2,77 |
 | Telefono | indoor | 15 | 671 | 3,00 | 75,7% | 7,87 | 2,77 |
-| Tastiera | hard | 15 | 775 | 2,00 | 57,3% | 3,21 | 0,01 |
-| Tastiera | clay | 15 | 724 | 1,00 | 36,0% | 3,07 | 1,12 |
-| Tastiera | grass | 15 | 658 | 1,00 | 37,1% | 2,22 | 0,66 |
-| Tastiera | indoor | 15 | 888 | 2,00 | 60,0% | 3,35 | 0,01 |
+| Tastiera | hard | 15 | 918 | 2,00 | 58,7% | 3,30 | 0,01 |
+| Tastiera | clay | 15 | 715 | 1,00 | 35,6% | 3,08 | 1,12 |
+| Tastiera | grass | 15 | 652 | 1,00 | 36,5% | 2,20 | 0,66 |
+| Tastiera | indoor | 15 | 890 | 2,00 | 57,8% | 3,13 | 0,01 |
 
 ## File
 

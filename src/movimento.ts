@@ -15,7 +15,7 @@ import { solveShot } from './sim/shot.ts';
 import { keysRates } from './sim/autoMove.ts';
 import { stepManual2D } from './sim/footwork.ts';
 import { chooseStroke, type StrokeName } from './sim/stroke.ts';
-import { inReach } from './sim/rules.ts';
+import { inBackReach, inReach } from './sim/rules.ts';
 import type { SwingType } from './net/protocol.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
@@ -84,6 +84,7 @@ let vx = 0;
 let vz = 0;
 let swingT = -1; // -1 idle, else seconds since the swing started
 let swingHit = false; // this swing already tried the contact
+let swingBack = false; // the swing started with the ball at/behind the feet: back shot (turned around)
 let swingShot: SwingType = 'topspin';
 let swingStroke: StrokeName = 'forehand';
 let cameraMode: CameraMode = 'vicina'; // closes behind the player so feet and steps stay in view
@@ -144,7 +145,7 @@ function dropBall(text: string): void {
 function tryContact(back = false): void {
   if (feed !== 'throw') return;
   const front = inReach(ball.p.x, ball.p.y, ball.p.z, px, PLAYER.contactX, pz);
-  const behind = back && inReach(ball.p.x, ball.p.y, ball.p.z, px, -PLAYER.contactX, pz);
+  const behind = back && inBackReach(ball.p.x, ball.p.y, ball.p.z, px, pz);
   if (!front && !behind) {
     swingHit = true;
     setStatus('Fuori portata');
@@ -190,6 +191,7 @@ function stepSim(dt: number): void {
   const req = keys.consumeSwing();
   if (req && swingT < 0) {
     swingT = 0;
+    swingBack = ball.p.x - px <= 0;
     swingShot = req;
     swingHit = false;
     swingStroke = chooseStroke({ serve: false, ballY: ball.p.y, ballZ: ball.p.z - pz, bounces, shot: req, backhand: 2 });
@@ -199,7 +201,7 @@ function stepSim(dt: number): void {
     const sw = PLAYER.swing;
     if (!swingHit && feed === 'throw' && swingT >= sw.contactStart && swingT <= sw.contactEnd) {
       const reach = inReach(ball.p.x, ball.p.y, ball.p.z, px, PLAYER.contactX, pz);
-      const back = !reach && bounces >= 1 && inReach(ball.p.x, ball.p.y, ball.p.z, px, -PLAYER.contactX, pz);
+      const back = swingBack && !reach && bounces >= 1 && inBackReach(ball.p.x, ball.p.y, ball.p.z, px, pz);
       if (reach || back) tryContact(back);
       else if (swingT >= sw.contactSweet) {
         swingHit = true;
