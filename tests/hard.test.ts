@@ -29,15 +29,15 @@ test('cemento outdoor e indoor (28/12): superficie liscia senza rigature dipinte
   // applied at all on the cement floors — no luminance mix, no normal map, no roughness map: even its relief and
   // sheen read as wavy dark streaks on hard and indoor. Only the painted canvas and the live state map remain;
   // the live marks stay soft, the ball bounce only a faint small dot.
-  assert.ok(floor.includes('hook(mat, state, STATE_GAIN[surface]);'), 'state map hook only, without the photo albedo mix');
+  // 28/12 (owner: "striature su hard dopo che uno corre"): the state map is gone too on hard and indoor - no live
   assert.ok(!floor.includes('0.55 + lum * 0.95') && !floor.includes('float lum = dot(ph'), 'no photo luminance modulation on the paint');
   assert.ok(!floor.includes('normalMap') && !floor.includes('roughnessMap') && !floor.includes('tAsphalt') && !floor.includes('asphalt-diff') && !floor.includes('asphalt-nor') && !floor.includes('asphalt-rough'), 'no asphalt photo maps on the cement floor');
   assert.ok(!floor.includes('KTX2Loader'), 'no KTX2 photo loading for the cement floor');
   assert.ok(floor.includes('export function dressFloorDetail(court: THREE.Group, surface: SurfaceName): FloorDetail'), 'dressFloorDetail takes the court and the surface only');
   assert.ok(readFileSync('src/main.ts', 'utf8').includes('const floorDetail = dressFloorDetail(court, surface);'), 'main.ts attaches the live state map directly');
   assert.ok(court.includes('no photo texture') && !court.includes('KTX2 asphalt photo base'), 'court.ts comments: paint, clear coat and state map only');
-  assert.ok(floor.includes("bounce: { radius: 0.12, strength: 0.7, paint: 0.07, rough: 0 }"), 'bounce mark faint and small');
-  assert.ok(floor.includes('const STATE_GAIN = { hard: 1, indoor: 1.3 } as const;'), 'indoor state gain reduced (bounce marks were doubled there)');
+  // footfall, scuff or bounce marks that could read as streaks: the cement floor is only paint, lines and clear coat.
+  assert.ok(!floor.includes('tState') && !floor.includes('StateMap') && !floor.includes('onBeforeCompile'), 'no state map shader on the cement floor');
 });
 
 test('pulizia 28/12: file KTX2 della foto asfalto e transcoder Basis rimossi, nessuno li usa più', () => {

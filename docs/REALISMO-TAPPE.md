@@ -1124,3 +1124,14 @@ Scatti `b-indoor-*` in `.freebuff/shots/t13/` (build di sviluppo, Edge headless 
 - **Verifiche**: `npx tsc --noEmit` pulito; `npm test` 287/287; `npm run build` pulito. Prova in Edge headless 1280x720 (build di sviluppo, hard e indoor, qualità alta): 0 errori di console, il gioco non chiede più questi file.
 - **Limiti**: solo Edge headless 1280x720 su questa macchina, telefono e TV veri non provati.
 - **File toccati**: `public/textures/ground/asphalt-*.ktx2` (rimossi), `public/basis/*` (rimossi), `tests/hard.test.ts`, `assets/CREDITS.md`, `docs/{ASSETS,REALISMO-TAPPE,REALISMO-ASSET,REALISMO-PIANO}.md`.
+
+## Tappa 6, parte 3 - via la mappa di stato dal cemento (28/12)
+
+- **Richiesta del proprietario**: «io vedo ancora le striature su hard dopo che uno corre, devono essere eliminate».
+- **Cause**: sulla mappa di stato del pavimento in cemento (`src/render/floorDetail.ts`) ogni passo della corsa lasciava un'impronta morbida che, in fila, leggeva come una scia scura; inoltre la scivolata aggiungeva un graffio lungo (`scuff`) e `effects.slideMark` disegnava sul cemento un'altra striscia chiara.
+- **Modifiche**:
+  - `src/render/floorDetail.ts`: su hard e indoor la mappa di stato non viene piu' agganciata al pavimento (`dressFloorDetail` restituisce il no-op); restano solo vernice, righe e velo lucido morbido.
+  - `src/render/effects.ts`: su hard e indoor la scivolata non lascia piu' la striscia chiara (restano solo le piccole polveri).
+  - `tests/hard.test.ts`: aggiornato per verificare che sul cemento non ci sia piu' nessuno shader della mappa di stato.
+- **Verifiche**: saltate su richiesta del proprietario («non testare, pushare direttamente che testo io»).
+- **File toccati**: `src/render/floorDetail.ts`, `src/render/effects.ts`, `tests/hard.test.ts`, `docs/REALISMO-TAPPE.md`.

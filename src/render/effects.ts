@@ -381,7 +381,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
       mark(cx + nx * 0.085, cz + nz * 0.085, 7, 7, 0.07, 0.52, 0.23, 0.12, L + 0.02, rot);
       mark(cx - nx * 0.085, cz - nz * 0.085, 7, 7, 0.07, 0.52, 0.23, 0.12, L - 0.04, rot);
     } else if (surface === 'grass') mark(cx, cz, 4, 4, 0.15, 0.28, 0.31, 0.16, L, rot);
-    else mark(cx, cz, 1.5, 1.5, 0.11, 0.85, 0.9, 0.95, L + 0.06, rot);
+    // Hard / indoor: no skid streak at all (owner 28/12: no streaks on the cement after running or sliding).
     // torn surface particles kicked up along the slide
     const n = surface === 'clay' ? 6 : surface === 'grass' ? 5 : 3;
     for (let i = 0; i < n; i++) {
