@@ -6,10 +6,11 @@ import type { SurfaceName } from '../sim/ball.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { chooseStroke, type StrokeName } from '../sim/stroke.ts';
 import { HOP_TIME, ease, type Mood } from './anim.ts';
-import { poseFor } from './poses.ts';
+import { movePose, poseFor } from './poses.ts';
 import { createHuman } from './human.ts';
 import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
 import { createRunDriver, RUN_MIN_SPEED, type RunDriver } from './mocapRun.ts';
+import { createStrideDriver, strideFrame } from './stride.ts';
 import { withLegs } from './mocapClips.ts';
 import { gripFor, type GripName } from './grip.ts';
 
@@ -47,6 +48,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
   ]);
   const driver = strokes ? createMocapDriver(strokes) : null;
   const run: RunDriver | null = strokes && gait ? createRunDriver(gait, strokes) : null;
+  const stride = createStrideDriver(); // M2 step engine for the legs the mocap gait does not cover
   let runEnter = 0; // 0..1 ramp when the mocap run replaces the procedural pose
   let runLeave = 0; // seconds left of the cross-fade back to the procedural pose
 
@@ -110,10 +112,15 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       prevIncoming = inp.incoming;
       hop = Math.max(0, hop - dt);
 
-      const pose = poseFor({
+      // M2: feet planted in the world (canonical court coordinates: forward = facing × world x, right = facing × world z)
+      const feet = stride.update({
+        t: inp.t, x: nowX * opts.facing, z: inp.z * opts.facing, vx: vx * opts.facing, vz: vz * opts.facing, grass: inp.surface === 'grass',
+      });
+      const anim = {
         t: inp.t,
         vz,
         vx,
+        feet,
         swingT: inp.swingT,
         swingKind,
         swingSide,
@@ -127,7 +134,8 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         slide: inp.slide,
         slideDir: inp.slideDir,
         surface: inp.surface,
-      });
+      };
+      const pose = poseFor(anim);
       human.root.position.x = nowX;
       human.root.position.z = inp.z;
       const m = driver?.update({
@@ -144,10 +152,10 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         const speed = Math.hypot(vx, vz);
         if (run && inp.serveT < 0 && !inp.slide && speed >= RUN_MIN_SPEED) {
           const r = run.update({ t: inp.t, forward: vx * opts.facing, right: vz * opts.facing });
-          const fromContact = inp.swingT < 0 ? Infinity : Math.abs(inp.swingT - PLAYER.swing.contactSweet);
-          // M2: the run legs are used only as far as the captured gait covers the speed (r.weight, mocapRun.ts).
-          const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.9) * Math.max(0, Math.min(1, (fromContact - 0.08) / 0.2)) * r.weight;
-          if (r.moving) frame = withLegs(frame, r.frame, u);
+          // M2: while moving, the stroke legs come from the same source as the free run (mocap clip in its band,
+          // procedural stride otherwise); standing still, the stroke keeps its own planted legs
+          const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.3);
+          if (u > 0) frame = withLegs(frame, r.moving && r.weight > 0.001 ? r.frame : strideFrame(movePose(anim)), u);
         }
         human.applyFrame(frame, m.blend, { aim: m.aim, grip: clipGrip });
         runEnter = 0;

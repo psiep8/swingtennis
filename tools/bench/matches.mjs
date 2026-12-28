@@ -1,8 +1,9 @@
 // Whole matches vs the AI, measured from the sim alone (MOVIMENTO-REALE.md §6 and Priorità table):
 // a bot plays player 0 either as a phone player (autopilot movement, swings with phone power/aim/timing-aim)
 // or as a keyboard player (no autopilot, hold-release with power and aim cursor). The far player is the normal AI.
-// Logs: rally length, metres run, balls reached, speed at -0.4 s / impact / +0.4 s, foot slip (gait coverage),
-// leg contacts from the run frames, net clearance, depth, spin and the shot-type breakdown.
+// Logs: rally length, metres run, balls reached, speed at -0.4 s / impact / +0.4 s, real foot slip (planted feet
+// tracked in world space at 60 Hz, see src/render/footSlip.ts), leg contacts from the run frames, net clearance, depth,
+// spin and the shot-type breakdown.
 // Pure TS sim + pure clip math; no graphics, seeded RNG, the game itself is not changed.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,8 +14,9 @@ import { newMatchState, stepMatch, drainMatchEvents } from '../../src/sim/match.
 import { inReach, isInOpponentCourt } from '../../src/sim/rules.ts';
 import { newRng, next, range, gaussian } from '../../src/sim/rng.ts';
 import { createMocapDriver } from '../../src/render/mocapPlayer.ts';
-import { createRunDriver, gaitCoverage, RUN_MIN_SPEED } from '../../src/render/mocapRun.ts';
+import { createRunDriver, RUN_MIN_SPEED } from '../../src/render/mocapRun.ts';
 import { LEG_CONTACT_M, legsOfFrame } from './probes.mjs';
+import { createFootWatcher } from '../../src/render/footSlip.ts';
 import { clamp, csvLine, pickHumanShot, round, share, summarize } from './stats.mjs';
 
 const CS = PLAYER.swing.contactSweet;
@@ -40,6 +42,7 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
   const botRng = newRng((seed ^ 0x51ed270b) >>> 0);
   const mocap = createMocapDriver(strokes);
   const runDriver = createRunDriver(gait, strokes);
+  const footW = createFootWatcher({ gait, strokes }); // M2: real planted-foot slip of the displayed legs
 
   const points = [];
   const hits = [];
@@ -58,7 +61,7 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
   const tot = {
     steps: 0, simS: 0, incomplete: false, humanPoints: 0, aiPoints: 0,
     shots: emptyShotCounts(), shotsHuman: emptyShotCounts(), shotsAi: emptyShotCounts(),
-    runM: 0, slipM: 0, slipW: 0, slipEvents: 0, slipMax: 0, slipActive: false,
+    foot: null,
     legSamples: 0, contactEvents: 0, crossEvents: 0, minShin: Infinity, minFoot: Infinity,
     clearsIn: [], clearsAll: [], depthsIn: [], spinTop: [], spinAll: [],
   };
@@ -211,31 +214,6 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
       }
     }
 
-    // Foot slip: how far the captured gait cannot follow the run (RUN_MAX_CADENCE x capture speed, mocapRun.ts).
-    // M2: the run legs (also inside strokes) are used only with the gait weight, so beyond the cover they fade out.
-    if (playBefore && speed >= RUN_MIN_SPEED && s.auto.slideT <= 0) {
-      const cov = gaitCoverage(gait, vx, vz);
-      if (cov) {
-        const strokeLegs = mocapFrame && s.phase !== 'serve';
-        const w = cov.weight * (strokeLegs ? Math.min(1, (speed - RUN_MIN_SPEED) / 0.9) : 1);
-        if (w > 0) {
-          tot.runM += speed * DT;
-          const slipRate = Math.max(0, speed - cov.cover) * w;
-          if (slipRate > 1e-6) {
-            tot.slipM += slipRate * DT;
-            tot.slipW += w * DT;
-            tot.slipMax = Math.max(tot.slipMax, slipRate);
-            if (!tot.slipActive) {
-              tot.slipEvents++;
-              tot.slipActive = true;
-            }
-          } else {
-            tot.slipActive = false;
-          }
-        }
-      }
-    }
-
     // 60 Hz sampling: mocap stroke state (legs keep running on stroke frames), run gait for leg contacts.
     if (stepIdx % 4 === 0) {
       const mr = mocap.update({
@@ -244,6 +222,14 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
         incoming: inPlay && s.lastHitBy === 1 && s.ball.v.x < 0, stroke: s.swingStroke, ball: s.ball.p,
       });
       mocapFrame = mr.frame !== null;
+      // M2: the feet actually displayed at this sample -> planted-foot slip in world space (src/render/footSlip.ts)
+      footW.update({
+        t: s.t, x: s.playerX, z: s.playerZ, vx, vz, dt: 4 * DT, play: inPlay,
+        swingT: s.swingT, serveT: s.phase === 'serve' && s.score.server === 0 ? s.serveT : -1, stroke: s.swingStroke,
+        ballY: s.ball.p.y, ballZ: s.ball.p.z - s.playerZ, incoming: inPlay && s.lastHitBy === 1 && s.ball.v.x < 0,
+        slide: s.auto.slideT > 0, slideDir: Math.sign(s.auto.slideV0) || (s.auto.vz >= 0 ? 1 : -1), surface: s.surface,
+        frame: mr.frame,
+      });
       if (inPlay && speed >= RUN_MIN_SPEED && s.auto.slideT <= 0) {
         const rr = runDriver.update({ t: stepIdx * DT, forward: vx, right: vz });
         if (rr.moving && rr.weight > 0.25) {
@@ -346,6 +332,7 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
     tot.spinAll.push(h.spinRpm);
     if (h.shot === 'topspin') tot.spinTop.push(h.spinRpm);
   }
+  tot.foot = footW.tot;
   return { points, hits, tot, surface, mode, seed };
 }
 
@@ -396,9 +383,14 @@ export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, 
     const aiAnswered = allPoints.reduce((a, p) => a + p.aiAnswered, 0);
     const aiRallyBalls = allPoints.reduce((a, p) => a + p.aiRallyBalls, 0);
     const aiRallyAnswered = allPoints.reduce((a, p) => a + p.aiRallyAnswered, 0);
-    const runM = sum((t) => t.runM);
-    const slipM = sum((t) => t.slipM);
-    const slipW = sum((t) => t.slipW);
+    const foot = {
+      runM: sum((t) => t.foot.runM), slipM: sum((t) => t.foot.slipM), stances: sum((t) => t.foot.stances),
+      stanceSlipSum: sum((t) => t.foot.stanceSlipSum), stepsOver1cm: sum((t) => t.foot.stepsOver1cm),
+      downSamples: sum((t) => t.foot.downSamples), slipSamples: sum((t) => t.foot.slipSamples),
+      stanceSlipMax: Math.max(...runs.map((r) => r.tot.foot.stanceSlipMax)),
+    };
+    const runM = foot.runM;
+    const slipM = foot.slipM;
     const reasons = {};
     for (const p of allPoints) reasons[p.reason] = (reasons[p.reason] ?? 0) + 1;
     const shots = emptyShotCounts();
@@ -470,11 +462,16 @@ export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, 
         vAfterWideMps: summarize(wide.map((h) => h.vAfter)),
       },
       footSlip: {
-        runM: round(runM, 1), slipM: round(slipM, 2), slipTimeWeightedS: round(slipW, 2),
-        slipEvents: sum((t) => t.slipEvents),
-        slipMeanMps: slipW > 0 ? round(slipM / slipW, 2) : 0,
-        slipMaxMps: round(Math.max(...runs.map((r) => r.tot.slipMax)), 2),
+        // M2 real measure (src/render/footSlip.ts): planted feet tracked in world space at 60 Hz
+        runM: round(runM, 1), slipM: round(slipM, 3),
         slipCmPerMetre: runM > 0 ? round((slipM / runM) * 100, 2) : 0,
+        plantedStances: foot.stances,
+        stanceSlipMeanCm: foot.stances > 0 ? round((foot.stanceSlipSum / foot.stances) * 100, 2) : 0,
+        stanceSlipMaxCm: round(foot.stanceSlipMax * 100, 1),
+        stepsOver1cm: foot.stepsOver1cm,
+        stepsOver1cmPct: share(foot.stepsOver1cm, foot.stances),
+        plantedSamples: foot.downSamples,
+        plantedMovingPct: share(foot.slipSamples, foot.downSamples),
       },
       legs: {
         samples60Hz: legSamples, contactEvents, crossEvents,

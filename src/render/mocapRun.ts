@@ -1,26 +1,35 @@
 // M4 run: mocap gait clips (gait.json) blended by direction, phase driven by distance travelled
-// (MOVIMENTI-E-STADI.md 1.7). M2 (MOVIMENTO-REALE.md 2.5): a clip never plays faster than RUN_MAX_CADENCE (1.3x)
-// its captured speed; above that the procedural gait of poses.ts takes over, so the captured feet never slide.
-// Pure frame math, no three.js.
+// (MOVIMENTI-E-STADI.md 1.7). M2 (MOVIMENTO-REALE.md 2.5): a clip is played only inside its playback band
+// (RUN_MIN_CADENCE .. RUN_MAX_CADENCE times its captured speed); outside it the procedural stride engine of
+// stride.ts/poses.ts takes over. Pure frame math, no three.js.
 import { clipSeconds, mixFrames, sampleClip, sampleStroke, withArms, type ClipSet, type Frame } from './mocapClips.ts';
 import { keepFeetApart } from './legs.ts';
 
 export const RUN_MIN_SPEED = 0.3; // below this (m/s) the character stays in the ready stance
 export const RUN_MAX_CADENCE = 1.3; // fastest playback of a clip relative to its captured speed (M2: 2 -> 1.3, doc 2.5)
-const FADE_OUT = RUN_MAX_CADENCE; // cadence where the procedural gait takes over completely (feet cannot follow faster)
-const FADE_SPAN = 0.3; // cadence span of that crossfade (from the capture speed to FADE_OUT)
+export const RUN_MIN_CADENCE = 0.55; // slowest playback: played slower, the clip's stride no longer matches the ground
 
 type Dir = 'fwd' | 'right' | 'back' | 'left';
 const DIRS: Dir[] = ['fwd', 'right', 'back', 'left']; // counter-clockwise from forward; +z (right) at +90 degrees
 
-/** Clip for one cardinal direction at a given speed (m/s): slow walk, jog or sprint. */
-function pickClip(set: ClipSet, dir: Dir, speed: number): string {
-  const has = (n: string): boolean => !!set.clips[n];
-  const first = (names: string[]): string => names.find(has) ?? '';
-  if (dir === 'fwd') return speed < 1.6 ? first(['walkFwd', 'jogFwd']) : speed < 6.3 ? first(['jogFwd', 'sprintFwd']) : first(['sprintFwd', 'jogFwd']);
-  if (dir === 'back') return speed < 0.8 ? first(['walkBack', 'jogBack']) : first(['jogBack', 'walkBack']);
-  const side = dir === 'right' ? ['Right', 'Left'] : ['Left', 'Right']; // jogLeft/walkLeft come mirrored from the right ones
-  return speed < 0.8 ? first([`walk${side[0]}`, `jog${side[0]}`, `walk${side[1]}`]) : first([`jog${side[0]}`, `walk${side[0]}`, `jog${side[1]}`]);
+/** Shape of the clip playback band: 1 inside [RUN_MIN_CADENCE, RUN_MAX_CADENCE] times the captured speed,
+ *  0 outside. M2 real measure (tools/bench/footSlip.mjs): the jog clips keep the planted foot within 4-6 cm
+ *  per stance inside the band; the walk clips (10-28 cm) and the sprint clip below 1.1x (17-26 cm) were worse
+ *  than the procedural stride (1.5-2.2 cm), so only the jog clips are used and everything else falls to the
+ *  stride. Halfway blends of a clip with the stride slid 10-16 cm per stance, so the switch is on/off and
+ *  only the short crossfade of player.ts (MIX) passes through a blend. */
+export function cadenceWeight(speed: number, ns: number): number {
+  const cad = speed / ns;
+  return cad >= RUN_MIN_CADENCE && cad <= RUN_MAX_CADENCE ? 1 : 0;
+}
+
+/** Clip for one cardinal direction: the jog clip of that direction (jogLeft/Right are mirrored from the
+ *  right ones). The backpedal clip is not used (M2 real measure: 7-10 cm of slip per stance): the procedural
+ *  stride does the backpedal. */
+function pickClip(set: ClipSet, dir: Dir): string {
+  if (dir === 'back') return '';
+  const name = dir === 'fwd' ? 'jogFwd' : `jog${dir === 'right' ? 'Right' : 'Left'}`;
+  return set.clips[name] ? name : '';
 }
 
 /** Two nearest cardinal gait clips for a movement direction and speed (m/s, player's frame); null under RUN_MIN_SPEED. */
@@ -32,9 +41,11 @@ export function gaitBlend(set: ClipSet, forward: number, right: number): GaitBle
   const a = ((Math.atan2(right, forward) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   const sector = Math.floor(a / quarter) % 4;
   const u = a / quarter - Math.floor(a / quarter);
-  const na = pickClip(set, DIRS[sector]!, speed);
-  const nb = pickClip(set, DIRS[(sector + 1) % 4]!, speed);
+  const na = pickClip(set, DIRS[sector]!);
+  let nb = pickClip(set, DIRS[(sector + 1) % 4]!);
   const ca = set.clips[na];
+  // a missing neighbour clip (backpedal) only matters inside the blend: a pure cardinal run uses its own clip
+  if (u < 1e-4) nb = na;
   const cb = set.clips[nb];
   if (!ca || !cb) return null;
   const da = clipSeconds(set, ca);
@@ -44,19 +55,24 @@ export function gaitBlend(set: ClipSet, forward: number, right: number): GaitBle
   return { na, nb, u, ns: sa + (sb - sa) * u, da, db, speed };
 }
 
+/** Weight of a direction blend: a pure cardinal run (u = 0) is its own clip only; between two directions both
+ *  clips must be inside their playback band (the blended legs are not a real gait if either one slides). */
+function blendWeight(set: ClipSet, g: GaitBlend): number {
+  const wa = cadenceWeight(g.speed, set.clips[g.na]?.speed ?? 1);
+  if (g.u < 1e-4 || g.na === g.nb) return wa;
+  return Math.min(wa, cadenceWeight(g.speed, set.clips[g.nb]?.speed ?? 1));
+}
+
 /**
  * How far the captured gait keeps up with the player at this movement (m/s, player's frame):
  * cover = top speed the feet can follow (RUN_MAX_CADENCE x captured speed); weight = how much the mocap
- * legs count over the procedural step (1 = all mocap, 0 = procedural only). Pure math for the bench and tests.
+ * legs count over the procedural step (1 = all mocap, 0 = procedural only, both clips must agree).
+ * Pure math for the bench and tests.
  */
 export function gaitCoverage(set: ClipSet, forward: number, right: number): { speed: number; cover: number; weight: number } | null {
   const g = gaitBlend(set, forward, right);
   if (!g) return null;
-  return {
-    speed: g.speed,
-    cover: RUN_MAX_CADENCE * g.ns,
-    weight: Math.min(1, Math.max(0, (FADE_OUT * g.ns - g.speed) / (FADE_SPAN * g.ns))),
-  };
+  return { speed: g.speed, cover: RUN_MAX_CADENCE * g.ns, weight: blendWeight(set, g) };
 }
 
 export type RunRequest = { t: number; forward: number; right: number }; // speeds in the player's frame (m/s)
@@ -83,8 +99,8 @@ export function createRunDriver(gait: ClipSet, strokes: ClipSet): RunDriver {
       const fa = sampleClip(gait, na, phase * da, true);
       const fb = u > 1e-4 ? sampleClip(gait, nb, phase * db, true) : fa;
       const frame = keepFeetApart(withArms(mixFrames(fa, fb, u), ready)); // M2: no crossing/touching feet
-      // Faster than the clip can cover: the procedural gait takes over (weight fades to 0 at FADE_OUT).
-      const weight = Math.min(1, Math.max(0, (FADE_OUT * ns - speed) / (FADE_SPAN * ns)));
+      // Out of the clip's playback band (too fast or too slow): the procedural stride takes over.
+      const weight = blendWeight(gait, g);
       return { frame, weight, moving: true };
     },
   };

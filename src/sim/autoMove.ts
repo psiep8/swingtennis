@@ -8,7 +8,7 @@ import { DT, type SurfaceName } from './ball.ts';
 import { FOOTWORK, NET_SPEC, PLAYER, spaceOf } from '../config.ts';
 import { predictArrival, type AiView } from './ai.ts';
 import { homeXOf, planeOffsetOf, planStance, stepDepth } from './autoDepth.ts';
-import { brakeSpeed, farDistance, hitRunSpeed, moveRates, planSlide, settleTime, slipsOnCut, stepSpeed, type MoveRates } from './footwork.ts';
+import { brakeSpeed, farDistance, hitRunSpeed, moveRates, planSlide, settleTime, slipsOnCut, stepManual, stepSpeed, type MoveRates } from './footwork.ts';
 import type { Player } from './scoring.ts';
 
 export type AutoMoveView = Pick<AiView, 'ball' | 'ballId' | 'incoming' | 'isServe' | 'server' | 'serveSide' | 'bounces'> & {
@@ -56,6 +56,11 @@ export function resetAutoMove(a: AutoMoveState): void {
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+/** M2: movement rates for the keyboard-only player (no autopilot): surface grip scaled by tired legs (vig). */
+export function keysRates(surface: SurfaceName, vig: number): MoveRates {
+  return moveRates(surface, PLAYER.auto.accel * vig, PLAYER.auto.brake);
+}
 
 /** M1 movement rates for the autopilot: surface grip; during the split-step burst the start rate is higher. */
 function autoRates(surface: SurfaceName, vig: number, burst: boolean): MoveRates {
@@ -142,13 +147,15 @@ function stepLateral(auto: AutoMoveState, playerZ: number, move: -1 | 0 | 1, v: 
   const cfg = PLAYER.auto;
   const maxV = cfg.speed * scale;
   if (move !== 0) {
-    auto.vz = 0;
+    // M2: the keys use the footwork law too (start from rest, run at PLAYER.speed, brake near the limit)
     auto.slideT = 0;
     auto.slideV0 = 0;
     auto.slipT = 0;
     auto.wide = false;
     auto.brakeStop = false;
-    return clamp(playerZ + move * PLAYER.speed * scale * dt, -zLim, zLim);
+    const s = stepManual(playerZ, auto.vz, move, -zLim, zLim, PLAYER.speed * scale, rates, dt);
+    auto.vz = s.v;
+    return s.p;
   }
   // M1: after a wide hit the player first brakes to a stop at brakeZ, then recovers to the middle.
   if (!active) {

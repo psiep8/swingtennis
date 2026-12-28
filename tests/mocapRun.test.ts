@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { ClipSet } from '../src/render/mocapClips.ts';
-import { createRunDriver, RUN_MAX_CADENCE, RUN_MIN_SPEED } from '../src/render/mocapRun.ts';
+import { cadenceWeight, createRunDriver, RUN_MAX_CADENCE, RUN_MIN_CADENCE, RUN_MIN_SPEED } from '../src/render/mocapRun.ts';
 
 const load = (f: string): ClipSet => JSON.parse(readFileSync(new URL(`../public/mocap/${f}`, import.meta.url), 'utf8')) as ClipSet;
 const gait = load('gait.json');
@@ -15,7 +15,7 @@ test('mocap run: stands still under 0.3 m/s, moves the legs above it', () => {
   const still = run.update({ t: 0.1, forward: RUN_MIN_SPEED * 0.5, right: 0 });
   assert.equal(still.moving, false);
   assert.equal(still.weight, 0);
-  const jog = run.update({ t: 0.2, forward: 3, right: 0 });
+  const jog = run.update({ t: 0.2, forward: 5, right: 0 }); // jogFwd captured at 5.7 m/s: inside its playback band
   assert.equal(jog.moving, true);
   assert.equal(jog.weight, 1);
   assert.ok(jog.frame.hips && jog.frame.lAnkle, 'frame has the gait joints');
@@ -26,7 +26,7 @@ test('mocap run: stands still under 0.3 m/s, moves the legs above it', () => {
 });
 
 test('mocap run: phase advances with distance, so one cycle covers clip.speed * clip.duration metres', () => {
-  const walk = gait.clips.walkFwd!;
+  const walk = gait.clips.jogFwd!; // the jog clip is the one in use (M2: only the jog clips play)
   const run = createRunDriver(gait, strokes);
   const dt = 1 / 60;
   const first = run.update({ t: 0, forward: walk.speed!, right: 0 });
@@ -59,6 +59,21 @@ test('mocap run: two clips of the nearest directions blend by angle', () => {
       assert.ok(near(diag.frame[j]![c]!, avg, 0.02), `${j}[${c}] blended: ${diag.frame[j]![c]!.toFixed(3)} vs ${avg.toFixed(3)}`);
     }
   }
+});
+
+test('mocap run: clips play only inside their playback band (0.55x .. 1.3x the capture speed)', () => {
+  assert.equal(RUN_MIN_CADENCE, 0.55);
+  // M2 real measure: outside the band (slow-motion clips, walk clips, the sprint clip below 1.1x) the captured
+  // foot slid 10-43 cm per stance against 1.5-2.2 cm of the procedural stride; the stride does those speeds
+  assert.equal(cadenceWeight(5.0, 5.7), 1);
+  assert.equal(cadenceWeight(2.0, 5.7), 0, 'forward 2 m/s: stride, not a slow-motion jog clip');
+  assert.equal(cadenceWeight(1.5, 1.52), 1, 'side shuffle 1.5 m/s: jogLeft/Right at capture speed');
+  assert.equal(cadenceWeight(1.5, 1.06), 0, 'the backpedal clip is not used');
+  const diag = createRunDriver(gait, strokes).update({ t: 0.1, forward: 4, right: 4 });
+  assert.equal(diag.weight, 0, 'diagonals have no clip in band: the stride steps diagonally');
+  const back = createRunDriver(gait, strokes).update({ t: 0.1, forward: -3, right: 0 });
+  assert.equal(back.weight, 0);
+  assert.equal(back.moving, false);
 });
 
 test('mocap run: the slow side-step clips never play faster than twice the capture speed', () => {

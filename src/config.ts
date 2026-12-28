@@ -413,6 +413,32 @@ export const RENDER = {
 // low/medium, full on high); taa: temporal antialiasing + light camera motion blur; bloom: light bloom.
 // Chain: bassa = plain renderer; media = N8AO(low, half res) + OutputPass; alta = N8AO(medium, half res) + TAA +
 // bloom + OutputPass; ultra = N8AO(high, full res) + TAA + bloom + OutputPass.
+// Pagina "solo movimento" (movimento.html, src/movimento.ts): pallone automatico che lancia palline casuali all'infinito
+// nel campo del giocatore. Distanze in metri, velocità in m/s, spin in rad/s, tempi in secondi.
+export const MACHINE = {
+  surface: 'hard' as const,
+  x: 12.0, // where the machine stands on the far side (m)
+  y: 1.2, // nozzle height (m)
+  zSpread: 2.2, // the nozzle slides along z in [-zSpread, zSpread]
+  targetXMin: -11.5, // first bounce on the player's side: target box (m)
+  targetXMax: -2.2,
+  targetZ: 3.9, // target half width (m)
+  speedMin: 11.5, // throw speed range (m/s)
+  speedMax: 17.0,
+  spinMin: 10, // topspin range of the throw (rad/s)
+  spinMax: 30,
+  sideSpin: 6, // random side spin (rad/s)
+  pause: 0.9, // seconds between balls (s)
+  returnSpeedMin: 13, // the player's return when the racket meets the ball (m/s)
+  returnSpeedMax: 19,
+  returnXMin: 4.5, // return target on the far court (m)
+  returnXMax: 10.5,
+  returnZ: 3.2,
+  returnSpinMin: 20, // topspin of the return (rad/s)
+  returnSpinMax: 45,
+  maxFlight: 5, // a ball in the air longer than this is dropped (s)
+} as const;
+
 export const QUALITY = {
   bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 4200, realCrowd: 0, tufts: false, clayMarks: true, ao: 'off', taa: false, bloom: false },
   media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 7000, realCrowd: 12, tufts: true, clayMarks: true, ao: 'low', taa: false, bloom: false },

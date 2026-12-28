@@ -7,6 +7,7 @@ import { MatchRewindBuffer } from '../src/sim/matchRewind.ts';
 import { inReach, isServeBoxIn } from '../src/sim/rules.ts';
 import { predictArrival } from '../src/sim/ai.ts';
 import { newAutoMove, stepAutoMove } from '../src/sim/autoMove.ts';
+import { moveRates } from '../src/sim/footwork.ts';
 
 const NONE = { move: 0 as const, swing: false };
 
@@ -408,11 +409,18 @@ test('auto-move: reaction delay, sideways offset, arrows win and return to the m
   const offset = Math.abs(hp.z - z);
   assert.ok(offset > 0.6 && offset < 0.8, `ball ${offset.toFixed(2)} m to the side of the player`);
 
-  // Arrow keys take precedence: the player moves at PLAYER.speed even against the automatic target.
+  // Arrow keys take precedence even against the automatic target. M2: the keys follow the footwork law (they
+  // start from rest at the start rate), so from a standstill the first step is a fraction of a full-speed step.
+  const a = moveRates('hard', PLAYER.auto.accel, PLAYER.auto.brake).start;
   const right = stepAutoMove(auto, z, 1, view, DT);
-  assert.ok(Math.abs(right - (z + PLAYER.speed * DT)) < 1e-9, 'right arrow moves right');
+  assert.ok(right > z && right - z <= a * DT * DT + 1e-9, `right arrow moves right from rest: ${(right - z).toExponential(2)} m`);
   const left = stepAutoMove(auto, z, -1, view, DT);
-  assert.ok(Math.abs(left - (z - PLAYER.speed * DT)) < 1e-9, 'left arrow moves left');
+  assert.ok(left < z && z - left <= a * DT * DT + 1e-9, `left arrow moves left from rest: ${(z - left).toExponential(2)} m`);
+  // Holding the key builds up to PLAYER.speed and wins over the autopilot (fresh state, same ball).
+  const auto2 = newAutoMove();
+  let held = 0;
+  for (let i = 0; i < 240; i++) held = stepAutoMove(auto2, held, 1, view, DT);
+  assert.ok(held > 4, `a second on the right arrow moves him well to the right: z ${held.toFixed(2)} m`);
 
   // After the shot (ball flying away) the player goes back to the middle without delay.
   const away = { ...view, incoming: false, ballId: 2 };

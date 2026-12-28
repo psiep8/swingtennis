@@ -110,17 +110,20 @@ export function renderReport(sum, meta = {}) {
   }
   out.push(table(['Modalità', 'Velocità a −0,4 s / impatto / +0,4 s (m/s, p50)', 'Colpi larghi (≥ 3 m/s a −0,4 s)', 'Velocità all\'impatto nei colpi larghi m/s p50 (p25–p75)', 'Qualità p50'], sRows));
   out.push('');
+  out.push('Slittamento del piede piantato (M2, misura reale): i piedi mostrati a schermo (gambe dei colpi mocap, gambe mocap della corsa, gambe procedurali del motore di passi, con le stesse fusioni di player.ts) sono seguiti nello spazio del campo a 60 Hz. Un piede è piantato quando la caviglia sta entro 2 cm dalla caviglia più bassa; se resta piantato tra due campioni, lo spostamento orizzontale è slittamento. «Passi oltre 1 cm» = appoggi con più di 1 cm di slittamento totale; «campioni piantati in movimento» = campioni piantati con il piede che scorre oltre 5 cm/s. Non sono contati i tratti in scivolata (posa forzata) né i salti di reset (palla fuori gioco, salti di tempo). Le gambe mocap sono misurate nelle coordinate della clip (il retargeter riscala le proporzioni del personaggio: non modellato); le dissolvenze di 0,12 s fra clip di corsa non sono modellate; le gambe della clip del colpo in piedi sono misurate come sono (il loro piccolo movimento a bassa velocità entra nel conto).');
+  out.push('');
   const fRows = [];
   for (const [mode, m] of Object.entries(sum.matches.modes)) {
     const fs = m.footSlip;
     const lg = m.legs;
     fRows.push([
       mode === 'phone' ? 'Telefono' : 'Tastiera',
-      fs.runM, fs.slipM, f(fs.slipCmPerMetre, 2), (fs.runM > 0 ? f((100 * fs.slipM) / fs.runM, 1) : '0,0') + '%', f(fs.slipMeanMps, 2), f(fs.slipMaxMps, 2), fs.slipEvents,
+      f(fs.runM, 1), f(fs.slipM, 2), f(fs.slipCmPerMetre, 2),
+      fs.plantedStances, f(fs.stanceSlipMeanCm, 2), f(fs.stanceSlipMaxCm, 1), `${fs.stepsOver1cm} (${pct(fs.stepsOver1cmPct)})`, pct(fs.plantedMovingPct),
       lg.contactEvents, lg.crossEvents, f(lg.minShinCm, 1), lg.samples60Hz,
     ]);
   }
-  out.push(table(['Modalità', 'Metri corsi', 'Metri slittati (stima)', 'cm per metro corso', '% metri corsi', 'Slittamento medio m/s', 'Slittamento max m/s', 'Episodi', 'Contatti gambe', 'Incroci', 'Min stinco-stinco cm', 'Campioni gambe (60 Hz)'], fRows));
+  out.push(table(['Modalità', 'Metri corsi', 'Metri slittati', 'cm per metro corso', 'Appoggi (piedi piantati)', 'Slittamento per appoggio medio cm', 'Slittamento max per appoggio cm', 'Passi oltre 1 cm', 'Campioni piantati in movimento', 'Contatti gambe', 'Incroci', 'Min stinco-stinco cm', 'Campioni gambe (60 Hz)'], fRows));
   out.push('');
   const bRows = [];
   for (const [mode, m] of Object.entries(sum.matches.modes)) {

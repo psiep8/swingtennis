@@ -22,6 +22,7 @@ export default defineConfig({
         main: page('index.html'),
         controller: page('controller.html'),
         mocap: page('mocap-preview.html'),
+        movimento: page('movimento.html'),
       },
     },
   },

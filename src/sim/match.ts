@@ -6,7 +6,8 @@ import { gaussian, newRng, next } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
 import { AI_X, chooseAiShot, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
-import { newAutoMove, resetAutoMove, stepAutoMoveAll } from './autoMove.ts';
+import { keysRates, newAutoMove, resetAutoMove, stepAutoMoveAll } from './autoMove.ts';
+import { stepManual } from './footwork.ts';
 import { chooseStroke } from './stroke.ts';
 import { drainRun, drainSlide, powerCap, recover, speedMul } from './stamina.ts';
 import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
@@ -304,16 +305,23 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.playerZ = pos.z;
     if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
   } else {
+    // M2 keyboard-only movement: the same footwork law as the autopilot (start from rest, brake on release,
+    // turn to reverse). The keys no longer teleport the speed to PLAYER.speed.
     s.auto.planId = -1;
-    s.auto.vz = 0;
-    s.auto.vx = 0;
     s.auto.slideT = 0;
     s.auto.slideV0 = 0;
     s.auto.slipT = 0;
+    s.auto.wide = false;
+    s.auto.brakeStop = false;
     const sp = spaceOf(s.surface); // A6: per-venue movement limits
-    if (input.move !== 0) s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * slow * vig0 * dt, -sp.zLimit, sp.zLimit);
-    const moveX = input.moveX ?? 0;
-    if (moveX !== 0) s.playerX = clamp(s.playerX + moveX * PLAYER.speed * slow * vig0 * dt, sp.xMin, PLAYER.xMax);
+    const rates = keysRates(s.surface, vig0);
+    const maxV = PLAYER.speed * slow * vig0;
+    const sz = stepManual(s.playerZ, s.auto.vz, input.move, -sp.zLimit, sp.zLimit, maxV, rates, dt);
+    s.playerZ = sz.p;
+    s.auto.vz = sz.v;
+    const sx = stepManual(s.playerX, s.auto.vx, input.moveX ?? 0, sp.xMin, PLAYER.xMax, maxV, rates, dt);
+    s.playerX = sx.p;
+    s.auto.vx = sx.v;
   }
   if (s.swingT >= 0) {
     s.swingT += dt;

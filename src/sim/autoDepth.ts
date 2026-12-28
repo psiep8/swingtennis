@@ -5,7 +5,7 @@
 import { DT } from './ball.ts';
 import { AI, NET_SPEC, PLAYER, type PlayerSpace } from '../config.ts';
 import { AI_X, predictArrival, predictLanding } from './ai.ts';
-import { moveRates, settleTime, stepAxis, stepSpeed, type MoveRates } from './footwork.ts';
+import { moveRates, settleTime, stepAxis, stepManual, stepSpeed, type MoveRates } from './footwork.ts';
 import type { Player } from './scoring.ts';
 import type { AutoMoveState, AutoMoveView } from './autoMove.ts';
 
@@ -76,8 +76,10 @@ export function stepDepth(auto: AutoMoveState, playerX: number, moveX: -1 | 0 | 
   const lo = c.side === 0 ? c.space.xMin : AI.net.minX;
   const hi = c.side === 0 ? PLAYER.xMax : -c.space.xMin; // A6: the far human may also retreat into the run-off
   if (moveX !== 0) {
-    auto.vx = 0;
-    return clamp(playerX + moveX * PLAYER.speed * c.scale * c.dt, lo, hi);
+    // M2: the keys use the footwork law too (start from rest, run at PLAYER.speed, brake near the limit)
+    const s = stepManual(playerX, auto.vx, moveX, lo, hi, PLAYER.speed * c.scale, c.rates, c.dt);
+    auto.vx = s.v;
+    return s.p;
   }
   if (c.active) {
     const s = stepAxis(playerX, auto.vx, wantX, c.maxV, c.rates, c.dt);

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<title>Movimento – pallone automatico</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; }
+  #game { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 14px; top: 12px; color: #f4f7ff; font: 15px/1.35 system-ui, sans-serif;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); pointer-events: none; max-width: 560px; }
+  #hud h1 { margin: 0 0 4px; font-size: 19px; font-weight: 650; }
+  #hud .keys { opacity: 0.9; font-size: 13px; }
+  #status { margin-top: 8px; font-size: 17px; font-weight: 600; min-height: 1.3em; }
+  #cam { margin-top: 4px; font-size: 12px; opacity: 0.8; }
+  #count { margin-top: 2px; font-size: 13px; opacity: 0.85; }
+  #back { position: fixed; right: 14px; top: 12px; color: #dce6ff; font: 13px system-ui, sans-serif;
+    text-decoration: none; background: rgba(10, 14, 24, 0.55); padding: 6px 10px; border-radius: 8px; }
+</style>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <h1>Movimento – pallone automatico</h1>
+  <div class="keys">Frecce / WASD: muoviti (come in partita, senza autopilota) · Spazio = topspin, J = slice, K = piatto, L = lob, I = smorzata · C = cambia camera</div>
+  <div id="cam"></div>
+  <div id="status"></div>
+  <div id="count"></div>
+</div>
+<a id="back" href="./index.html">Partita</a>
+<script type="module" src="/src/movimento.ts"></script>
+</body>
+</html>

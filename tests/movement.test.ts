@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DT } from '../src/sim/ball.ts';
 import { COURT, FEED, PLAYER, spaceOf } from '../src/config.ts';
 import { awardPoint, drainMatchEvents, launchServe, newMatchState, stepMatch, type MatchState } from '../src/sim/match.ts';
+import { moveRates } from '../src/sim/footwork.ts';
 
 /** Keyboard alone: no autopilot, no keys pressed. */
 const MANUAL = { move: 0 as const, moveX: 0 as const, auto: false, swing: false };
@@ -66,22 +67,42 @@ test('keyboard alone: an incoming ball does not move the player by himself; with
   assert.ok(phone.playerX > PLAYER.x + 0.5, 'this ball is short: the autopilot also steps in toward the net (see tests/autoDepth.test.ts)');
 });
 
-test('keys move the player sideways and forward/back at PLAYER.speed and stop at the limits', () => {
+test('keys move the player sideways and forward/back: start from rest, run at PLAYER.speed, brake on release, stop at the limits', () => {
   const s = parkedRally();
-  // Forward (toward the net, +x) and sideways (+z) for 30 steps each.
-  for (let i = 0; i < 30; i++) stepMatch(s, { ...MANUAL, moveX: 1 }, DT);
-  assert.ok(near(s.playerX, PLAYER.x + PLAYER.speed * DT * 30));
+  const rates = moveRates('hard', PLAYER.auto.accel, PLAYER.auto.brake);
+  // M2: the keys follow the footwork law. From rest the first step moves at the start rate, not at full speed.
+  stepMatch(s, { ...MANUAL, moveX: 1 }, DT);
+  assert.ok(near(s.playerX, PLAYER.x + rates.start * DT * DT));
+  // 0.5 s forward: the start ramp (PLAYER.speed / start = 0.35 s) and then full speed.
+  for (let i = 1; i < 120; i++) stepMatch(s, { ...MANUAL, moveX: 1 }, DT);
+  let x = PLAYER.x;
+  let v = 0;
+  for (let i = 0; i < 120; i++) {
+    v = Math.min(PLAYER.speed, v + rates.start * DT);
+    x += v * DT;
+  }
+  assert.ok(near(s.playerX, x));
+  assert.ok(s.playerX < PLAYER.x + PLAYER.speed * 0.5, 'the start ramp loses time: slower than full speed all the way');
+  // Release: the player brakes at the brake rate (on hard) and stops after v^2 / (2 * brake) metres, not at once.
+  const xr = s.playerX;
+  const stopAt = xr + (PLAYER.speed * PLAYER.speed) / (2 * rates.brake);
+  stepMatch(s, MANUAL, DT);
+  assert.ok(s.playerX > xr + 0.02 && s.playerX < stopAt, 'still moving at speed one step after the release');
+  for (let i = 0; i < 240; i++) stepMatch(s, MANUAL, DT); // 1 s
+  assert.ok(Math.abs(s.playerX - stopAt) < 0.06, `brakes to a stop at ${stopAt.toFixed(2)} m: x ${s.playerX.toFixed(2)}`);
+  // Sideways (+z) for 30 steps from rest: same start ramp.
   for (let i = 0; i < 30; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT);
-  assert.ok(near(s.playerZ, PLAYER.speed * DT * 30));
+  assert.ok(near(s.playerZ, rates.start * DT * DT * ((30 * 31) / 2)));
+  for (let i = 0; i < 240; i++) stepMatch(s, MANUAL, DT); // brake to a stop
   // Clamps: forward one metre from the net, back behind the baseline, sideways at zLimit.
-  for (let i = 0; i < 480; i++) stepMatch(s, { ...MANUAL, moveX: 1 }, DT); // 2 s = 14 m: from the baseline to the net limit
+  for (let i = 0; i < 520; i++) stepMatch(s, { ...MANUAL, moveX: 1 }, DT); // enough for the start ramp: from the baseline to the net limit
   assert.equal(s.playerX, PLAYER.xMax);
   const space = spaceOf('hard'); // A6: the limits depend on the venue (the default match surface is cement)
-  for (let i = 0; i < 700; i++) stepMatch(s, { ...MANUAL, moveX: -1 }, DT); // 2.9 s = 20.4 m: enough to reach the back limit (19 m)
+  for (let i = 0; i < 820; i++) stepMatch(s, { ...MANUAL, moveX: -1 }, DT); // 3.4 s: start ramp, 18 m and the brake curve to the back limit (19 m)
   assert.equal(s.playerX, space.xMin);
-  for (let i = 0; i < 300; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT);
+  for (let i = 0; i < 460; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT); // 1.9 s: start ramp, run and brake curve to zLimit
   assert.equal(s.playerZ, space.zLimit);
-  for (let i = 0; i < 700; i++) stepMatch(s, { ...MANUAL, move: -1 }, DT);
+  for (let i = 0; i < 760; i++) stepMatch(s, { ...MANUAL, move: -1 }, DT);
   assert.equal(s.playerZ, -space.zLimit);
   // Limits are where the design says (Tappa 5 widened them): one metre from the net in front, 7.1 m behind the
   // baseline on cement (19 m), 7.6 m on clay (19.5 m), 6.6 m on grass (18.5 m), 7.1 m indoors (19 m), 8.2 m sideways.

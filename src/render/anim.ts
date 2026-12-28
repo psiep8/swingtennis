@@ -48,6 +48,7 @@ export type AnimInput = {
   slide?: boolean; // F9: the player is sliding toward a far ball (lunge pose)
   slideDir?: number; // F9: lateral slide direction (+ = toward +z), valid while slide
   surface?: SurfaceName; // F9: court surface (grass = low stance, small steps)
+  feet?: { r: Vec3; l: Vec3; hipY: number }; // M2 step engine: ankle targets (feet frame) and hip height
 };
 
 export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));

@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import type { ClipSet, Frame } from '../src/render/mocapClips.ts';
 import { HOP_LIFT, HOP_TIME, legGap, spreadLegs, type AnimInput } from '../src/render/anim.ts';
 import { poseFor } from '../src/render/poses.ts';
-import { createRunDriver, gaitCoverage, RUN_MAX_CADENCE, RUN_MIN_SPEED } from '../src/render/mocapRun.ts';
+import { createRunDriver } from '../src/render/mocapRun.ts';
+import { createFootWatcher } from '../src/render/footSlip.ts';
+import { createStrideDriver, ANKLE_FLOOR } from '../src/render/stride.ts';
 import { frameLegGap, keepFeetApart, MIN_GAP } from '../src/render/legs.ts';
 
 const load = (f: string): ClipSet => JSON.parse(readFileSync(new URL(`../public/mocap/${f}`, import.meta.url), 'utf8')) as ClipSet;
@@ -66,18 +68,64 @@ test('M2 anti-crossing guard on a mocap frame: crossing feet are moved apart', (
   assert.deepEqual(keepFeetApart(f).hips, f.hips, 'only the feet move');
 });
 
-test('M2 mocap run: a clip never plays faster than 1.3x its captured speed, so the estimated slip is zero', () => {
-  assert.equal(RUN_MAX_CADENCE, 1.3);
-  for (const [df, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.6, 0.8], [1, 0.3]]) {
-    const n = Math.hypot(df, dr);
-    const f = df / n;
-    const r = dr / n;
-    for (let speed = RUN_MIN_SPEED; speed <= 8; speed += 0.1) {
-      const cov = gaitCoverage(gait, f * speed, r * speed);
-      assert.ok(cov);
-      const slip = Math.max(0, cov.speed - cov.cover) * cov.weight; // same formula as tools/bench/matches.mjs
-      assert.ok(slip < 1e-9, `direction ${f},${r} at ${speed.toFixed(1)} m/s: slip ${slip.toFixed(4)} m/s`);
+test('M2 real slip measure: the displayed planted foot stays still (procedural stride, every direction)', () => {
+  // src/render/footSlip.ts rebuilds the legs shown on screen at 60 Hz and tracks the planted ankle in world space.
+  const run = (vx: number, vz: number): ReturnType<typeof createFootWatcher>['tot'] => {
+    const w = createFootWatcher({ gait, strokes });
+    const dt = 1 / 60;
+    let x = -10;
+    let z = 0;
+    for (let i = 0; i < 420; i++) {
+      x += vx * dt;
+      z += vz * dt;
+      w.update({
+        t: i * dt, x, z, vx, vz, dt, play: true, swingT: -1, serveT: -1, stroke: 'forehand', ballY: 1, ballZ: 0,
+        incoming: false, slide: false, slideDir: 1, surface: 'hard', frame: null,
+      });
     }
+    return w.tot;
+  };
+  // lateral shuffle, backpedal, forward jog, diagonal run: speeds where the procedural stride is the leg source
+  for (const [vx, vz] of [[0, 3.5], [0, -6], [2, 0], [-3, 0], [4.5, 4.5]] as const) {
+    const t = run(vx, vz);
+    const where = `vx ${vx} vz ${vz}`;
+    assert.ok(t.stances >= 8, `${where}: ${t.stances} stances`);
+    const cmPerStance = (100 * t.stanceSlipSum) / t.stances;
+    assert.ok(cmPerStance < 4, `${where}: ${cmPerStance.toFixed(1)} cm of slip per stance (was 15-45 cm with the old legs)`);
+    assert.ok(t.src.pose.st > 0, `${where}: the procedural stride is the source`);
+  }
+  // inside its playback band the jog clip is the source and stays under 8 cm per stance
+  const jog = run(5, 0);
+  assert.ok(jog.src.mocap.st > 0, 'forward 5 m/s uses the jog clip');
+  assert.ok((100 * jog.stanceSlipSum) / jog.stances < 8, `forward 5 m/s: ${((100 * jog.stanceSlipSum) / jog.stances).toFixed(1)} cm per stance`);
+});
+
+test('M2 stride engine: feet plant in world space, never cross, and step at a human cadence', () => {
+  for (const [vx, vz] of [[0, 6.5], [0, -6.5], [6.5, 0], [-6.5, 0], [4, 4], [0, 3], [-2, 0]] as const) {
+    const drv = createStrideDriver();
+    const dt = 1 / 60;
+    let x = 0;
+    let z = 0;
+    let steps = 0;
+    let wasSwing = [0, 0];
+    let crossed = 0;
+    let minHip = 9;
+    for (let i = 0; i < 180; i++) {
+      x += vx * dt;
+      z += vz * dt;
+      const f = drv.update({ t: i * dt, x, z, vx, vz });
+      const ys = [f.l.y - ANKLE_FLOOR, f.r.y - ANKLE_FLOOR];
+      for (let k = 0; k < 2; k++) {
+        if (wasSwing[k]! > 0.005 && ys[k]! === 0) steps++;
+        wasSwing[k] = ys[k]!;
+      }
+      if (ys[0]! === 0 && ys[1]! === 0 && Math.abs(f.r.z - f.l.z) < 0.06) crossed++;
+      minHip = Math.min(minHip, f.hipY);
+    }
+    const where = `vx ${vx} vz ${vz}`;
+    assert.equal(crossed, 0, `${where}: feet crossed while both planted`);
+    assert.ok(steps / 3 >= 3 && steps / 3 <= 6.5, `${where}: ${(steps / 3).toFixed(1)} steps/s`);
+    assert.ok(minHip > 0.6 && minHip <= 0.96, `${where}: hip height ${minHip.toFixed(2)} m`);
   }
 });
 

@@ -130,11 +130,14 @@ test('auto depth: after his shot the phone player walks back home, and arrow key
   assert.ok(reachedHome || walkedBack > 3, `after the shot he walks back toward the baseline (walked ${walkedBack.toFixed(2)} m from x ${startX.toFixed(2)})`);
   assert.ok(s.playerX < startX - 3, `he is no longer camping inside the court (x ${s.playerX.toFixed(2)} m)`);
 
-  // Arrow keys win over the autopilot: holding back (moveX = -1) moves at PLAYER.speed even with a short ball coming.
+  // Arrow keys win over the autopilot: holding back (moveX = -1) moves away even with a short ball coming.
+  // M2: the keys follow the footwork law too, so they start from rest at the start rate (20 m/s^2 on hard).
   const k = incoming(7);
   setShortBall(k);
   for (let i = 0; i < 60; i++) stepMatch(k, { move: 0, moveX: -1, swing: false }, DT);
-  assert.ok(Math.abs(k.playerX - (PLAYER.x - PLAYER.speed * DT * 60)) < 1e-6, `back key wins: x ${k.playerX.toFixed(2)}`);
+  // 0.25 s: slower than the old full-speed teleport (PLAYER.speed * 0.25 = 1.75 m), faster than nothing
+  const moved = PLAYER.x - k.playerX;
+  assert.ok(moved > 0.5 && moved < PLAYER.speed * 0.25, `back key wins: moved ${moved.toFixed(2)} m back (x ${k.playerX.toFixed(2)})`);
 });
 
 test('auto depth: the unit autopilot picks a forward stance, meets the ball and goes home when it is hit', () => {

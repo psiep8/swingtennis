@@ -23,6 +23,7 @@ import {
   type Vec3,
 } from './anim.ts';
 import { STROKES, TROPHY_AT } from './strokes.ts';
+import { strideLegs } from './stride.ts';
 
 // Ready stance: the racket head is held up in front (chest height), the free hand in front of the hip.
 const READY_R: Vec3 = { x: 0.62, y: 1.42, z: 0.32 };
@@ -173,7 +174,7 @@ function servePose(inp: AnimInput): Pose {
  * Idle ready stance and locomotion: side shuffle under 4 m/s, a faster wider shuffle above it (feet never cross),
  * sprint toward the net (vx > 0), back pedal (vx < 0) and the split-step hop (takeoff, flight, wide landing).
  */
-function movePose(inp: AnimInput): Pose {
+export function movePose(inp: AnimInput): Pose {
   const vz = inp.vz;
   const vx = inp.vx ?? 0;
   const grass = inp.surface === 'grass'; // F9: small steps, low centre of gravity
@@ -232,18 +233,29 @@ function movePose(inp: AnimInput): Pose {
     twist = 0.06 * Math.sin(inp.t * 2.6) * (1 - k);
     step = sp * k;
   }
-  if (grass) {
-    // F9: knees more bent and a forward lean: the centre of gravity is low on grass.
-    legR = { ...legR, hip: legR.hip + 0.12, knee: legR.knee + 0.28 };
-    legL = { ...legL, hip: legL.hip + 0.12, knee: legL.knee + 0.28 };
-    lean += 0.06;
-  }
-  // M2 anti-crossing guard: if shins or feet would touch or cross, move the support aside.
-  const sep = spreadLegs(legR, legL);
-  legR = sep.legR;
-  legL = sep.legL;
-  const rootY = groundOffset(legR, legL, lift);
+  let rootY: number;
   const torso: Torso = { lean, twist, roll: torsoRoll };
+  if (inp.feet) {
+    // M2 step engine: feet planted in the world, knees by two-bone IK; the hop lifts the whole body.
+    // The step lengths and the crouch on grass are already in the feet (stride.ts).
+    const st = strideLegs(inp.feet, torso, lift);
+    legR = st.legR;
+    legL = st.legL;
+    rootY = st.rootY;
+  } else {
+    if (grass) {
+      // F9: knees more bent and a forward lean: the centre of gravity is low on grass.
+      legR = { ...legR, hip: legR.hip + 0.12, knee: legR.knee + 0.28 };
+      legL = { ...legL, hip: legL.hip + 0.12, knee: legL.knee + 0.28 };
+      lean += 0.03;
+    }
+    // M2 anti-crossing guard: if shins or feet would touch or cross, move the support aside.
+    const sep = spreadLegs(legR, legL);
+    legR = sep.legR;
+    legL = sep.legL;
+    rootY = groundOffset(legR, legL, lift);
+    torso.lean = lean;
+  }
   const pose: Pose = {
     rootY,
     torsoLean: lean,

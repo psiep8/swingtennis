@@ -187,7 +187,7 @@ test('F8 match effects: a tired player reaches less power and misses wider; erro
 });
 
 test('F8 movement: tired legs are slower (speed -20%, slower start); the AI slows down too', () => {
-  // Match-level manual run: 0.2 s to the side; stamina 0 runs at 80% of the fresh speed.
+  // Match-level manual run: 0.6 s to the side (M2 keys start from rest: 0.6 s reaches top speed); stamina 0 runs at 80% of the fresh speed.
   const run = (stamina: number): number => {
     const s = newMatchState(2, 'normal');
     s.phase = 'rally';
@@ -195,7 +195,7 @@ test('F8 movement: tired legs are slower (speed -20%, slower start); the AI slow
     s.lastHitBy = 0; // no ball coming: just run
     s.stamina[0] = stamina;
     const z0 = s.playerZ;
-    for (let i = 0; i < 48; i++) stepMatch(s, { move: 1, moveX: 0, auto: false, swing: false }, DT);
+    for (let i = 0; i < 144; i++) stepMatch(s, { move: 1, moveX: 0, auto: false, swing: false }, DT);
     return s.playerZ - z0;
   };
   const fresh = run(100);

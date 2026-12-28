@@ -106,7 +106,7 @@ test('A6 + Tappa 5: every venue lets the player stand 6.6+ m behind the baseline
     assert.ok(-s.playerX - halfL >= 6.6, `${surface}: ${(-s.playerX - halfL).toFixed(2)} m behind the baseline (was 2.6 m, A6 6.1 m)`);
     assert.ok(-s.playerX - halfL >= 7.0 || surface === 'grass', `${surface}: at least 7 m behind the baseline`);
     for (let i = 0; i < 300; i++) stepMatch(s, { ...MANUAL, moveX: 1 }, DT);
-    for (let i = 0; i < 400; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT);
+    for (let i = 0; i < 620; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT); // M2 keys: start ramp + brake curve need up to 2.2 s (clay)
     assert.equal(s.playerZ, space.zLimit, `${surface}: side limit reached`);
     assert.ok(space.zLimit >= 8.2, `${surface}: sideways limit ${space.zLimit} m (was 7.5 in A6)`);
     assert.ok(space.zLimit - halfZ >= 2.5, `${surface}: at least 2.5 m beyond the doubles line (${halfZ.toFixed(2)} m)`);

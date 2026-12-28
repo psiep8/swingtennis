@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-28T11:42:28.088Z",
+  "generatedAt": "2026-12-28T12:54:48.927Z",
   "node": "v24.18.0",
-  "elapsedS": 407.1,
+  "elapsedS": 532.8,
   "seed": 1,
   "probes": {
     "spinCarry21": {
@@ -392,7 +392,7 @@
         "surface": "hard",
         "shots": 10000,
         "csv": "shots-hard.csv",
-        "elapsedS": 61,
+        "elapsedS": 85.3,
         "outcomes": {
           "in": 8996,
           "net": 36,
@@ -732,7 +732,7 @@
         "surface": "clay",
         "shots": 10000,
         "csv": "shots-clay.csv",
-        "elapsedS": 62,
+        "elapsedS": 81.7,
         "outcomes": {
           "in": 8946,
           "net": 56,
@@ -1072,7 +1072,7 @@
         "surface": "grass",
         "shots": 10000,
         "csv": "shots-grass.csv",
-        "elapsedS": 62.9,
+        "elapsedS": 81.5,
         "outcomes": {
           "in": 8983,
           "net": 34,
@@ -1412,7 +1412,7 @@
         "surface": "indoor",
         "shots": 10000,
         "csv": "shots-indoor.csv",
-        "elapsedS": 59.3,
+        "elapsedS": 79,
         "outcomes": {
           "in": 9003,
           "net": 57,
@@ -1759,7 +1759,7 @@
         "matches": 60,
         "matchesComplete": 60,
         "setsToWin": 1,
-        "elapsedS": 73.6,
+        "elapsedS": 107.9,
         "points": 2268,
         "pointsWonPct": 71.6,
         "pointReasons": {
@@ -1889,22 +1889,25 @@
           }
         },
         "footSlip": {
-          "runM": 4744.2,
-          "slipM": 0,
-          "slipTimeWeightedS": 0,
-          "slipEvents": 0,
-          "slipMeanMps": 0,
-          "slipMaxMps": 0,
-          "slipCmPerMetre": 0
+          "runM": 21455.5,
+          "slipM": 4284.591,
+          "slipCmPerMetre": 19.97,
+          "plantedStances": 48387,
+          "stanceSlipMeanCm": 8.27,
+          "stanceSlipMaxCm": 200.8,
+          "stepsOver1cm": 27795,
+          "stepsOver1cmPct": 57.4,
+          "plantedSamples": 419455,
+          "plantedMovingPct": 40.9
         },
         "legs": {
-          "samples60Hz": 150224,
+          "samples60Hz": 110165,
           "contactEvents": 0,
           "crossEvents": 0,
           "contactsPer100m": 0,
           "crossedPer100m": 0,
-          "minShinCm": 18.7,
-          "minFootCm": 16.6
+          "minShinCm": 21,
+          "minFootCm": 26.4
         },
         "netClearInM": {
           "n": 3490,
@@ -2205,94 +2208,94 @@
         "matches": 60,
         "matchesComplete": 60,
         "setsToWin": 1,
-        "elapsedS": 88.1,
-        "points": 3330,
-        "pointsWonPct": 58.9,
+        "elapsedS": 97.1,
+        "points": 3045,
+        "pointsWonPct": 39.1,
         "pointReasons": {
-          "winner": 2762,
-          "out": 489,
-          "ace": 79
+          "winner": 2206,
+          "ace": 490,
+          "out": 349
         },
         "rallyHitsExclServe": {
-          "n": 3330,
-          "mean": 2.41,
-          "p5": 1,
+          "n": 3045,
+          "mean": 1.79,
+          "p5": 0,
           "p25": 1,
-          "p50": 2,
-          "p75": 3,
-          "p95": 6,
-          "max": 22
+          "p50": 1,
+          "p75": 2,
+          "p95": 4,
+          "max": 18
         },
         "hitsInclServe": {
-          "n": 3330,
-          "mean": 3.45,
-          "p5": 2,
+          "n": 3045,
+          "mean": 2.83,
+          "p5": 1,
           "p25": 2,
           "p50": 3,
-          "p75": 4,
-          "p95": 7,
-          "max": 23
+          "p75": 3,
+          "p95": 6,
+          "max": 19
         },
         "humanDistMPerPoint": {
-          "n": 3330,
-          "mean": 3.18,
+          "n": 3045,
+          "mean": 3.64,
           "p5": 0,
-          "p25": 1.55,
-          "p50": 2.39,
-          "p75": 3.79,
-          "p95": 8.5,
-          "max": 24.56
+          "p25": 1.72,
+          "p50": 2.97,
+          "p75": 4.62,
+          "p95": 9.37,
+          "max": 36.21
         },
         "aiDistMPerPoint": {
-          "n": 3330,
-          "mean": 9.6,
-          "p5": 1.28,
-          "p25": 5.5,
-          "p50": 9.77,
-          "p75": 13.09,
-          "p95": 18.28,
-          "max": 57.85
+          "n": 3045,
+          "mean": 8.4,
+          "p5": 0,
+          "p25": 2.55,
+          "p50": 8.94,
+          "p75": 12.26,
+          "p95": 16.49,
+          "max": 58.26
         },
-        "reachedPct": 66.8,
-        "reachedRallyPct": 56.9,
-        "aiBalls": 5830,
-        "aiAnswered": 3896,
-        "aiRallyBalls": 4121,
-        "aiRallyAnswered": 2343,
+        "reachedPct": 51,
+        "reachedRallyPct": 46.3,
+        "aiBalls": 4555,
+        "aiAnswered": 2321,
+        "aiRallyBalls": 3132,
+        "aiRallyAnswered": 1449,
         "groundstrokes": {
-          "n": 3896,
+          "n": 2321,
           "quality": {
-            "n": 3896,
-            "mean": 0.759,
-            "p5": 0.52,
-            "p25": 0.674,
-            "p50": 0.775,
-            "p75": 0.86,
-            "p95": 0.938,
-            "max": 0.992
+            "n": 2321,
+            "mean": 0.674,
+            "p5": 0.43,
+            "p25": 0.577,
+            "p50": 0.69,
+            "p75": 0.778,
+            "p95": 0.887,
+            "max": 0.987
           },
           "vBeforeMps": {
-            "n": 3896,
-            "mean": 0.02,
+            "n": 2321,
+            "mean": 1.15,
             "p5": 0,
             "p25": 0,
-            "p50": 0,
-            "p75": 0,
-            "p95": 0,
+            "p50": 1.07,
+            "p75": 2,
+            "p95": 2.86,
             "max": 7
           },
           "vImpactMps": {
-            "n": 3896,
-            "mean": 0,
+            "n": 2321,
+            "mean": 0.04,
             "p5": 0,
             "p25": 0,
             "p50": 0,
             "p75": 0,
-            "p95": 0,
-            "max": 0
+            "p95": 0.22,
+            "max": 1.22
           },
           "vAfterMps": {
-            "n": 3896,
+            "n": 2321,
             "mean": 0,
             "p5": 0,
             "p25": 0,
@@ -2301,30 +2304,30 @@
             "p95": 0,
             "max": 0
           },
-          "wideN": 9,
-          "widePct": 0.2,
+          "wideN": 68,
+          "widePct": 2.9,
           "vImpactWideMps": {
-            "n": 9,
-            "mean": 0,
+            "n": 68,
+            "mean": 0.25,
             "p5": 0,
             "p25": 0,
-            "p50": 0,
-            "p75": 0,
-            "p95": 0,
-            "max": 0
+            "p50": 0.02,
+            "p75": 0.21,
+            "p95": 1.13,
+            "max": 1.22
           },
           "vBeforeWideMps": {
-            "n": 9,
-            "mean": 4.54,
-            "p5": 3.5,
-            "p25": 3.5,
-            "p50": 4.08,
-            "p75": 5.25,
-            "p95": 6.3,
+            "n": 68,
+            "mean": 3.82,
+            "p5": 3.03,
+            "p25": 3.2,
+            "p50": 3.54,
+            "p75": 4.15,
+            "p95": 5.59,
             "max": 7
           },
           "vAfterWideMps": {
-            "n": 9,
+            "n": 68,
             "mean": 0,
             "p5": 0,
             "p25": 0,
@@ -2335,60 +2338,63 @@
           }
         },
         "footSlip": {
-          "runM": 0,
-          "slipM": 0,
-          "slipTimeWeightedS": 0,
-          "slipEvents": 0,
-          "slipMeanMps": 0,
-          "slipMaxMps": 0,
-          "slipCmPerMetre": 0
+          "runM": 11087.4,
+          "slipM": 3961.087,
+          "slipCmPerMetre": 35.73,
+          "plantedStances": 39453,
+          "stanceSlipMeanCm": 9.6,
+          "stanceSlipMaxCm": 173,
+          "stepsOver1cm": 29495,
+          "stepsOver1cmPct": 74.8,
+          "plantedSamples": 506170,
+          "plantedMovingPct": 41.9
         },
         "legs": {
-          "samples60Hz": 0,
+          "samples60Hz": 55632,
           "contactEvents": 0,
           "crossEvents": 0,
           "contactsPer100m": 0,
           "crossedPer100m": 0,
-          "minShinCm": null,
-          "minFootCm": null
+          "minShinCm": 24.8,
+          "minFootCm": 26.4
         },
         "netClearInM": {
-          "n": 3306,
-          "mean": 0.93,
-          "p5": 0.08,
-          "p25": 0.44,
-          "p50": 0.71,
-          "p75": 1.05,
-          "p95": 1.56,
-          "max": 12.37
+          "n": 1890,
+          "mean": 0.97,
+          "p5": 0.12,
+          "p25": 0.47,
+          "p50": 0.76,
+          "p75": 1.12,
+          "p95": 1.73,
+          "max": 11.65
         },
         "netClearAllM": {
-          "n": 3896,
-          "mean": 0.94,
-          "p5": 0.08,
-          "p25": 0.43,
-          "p50": 0.71,
-          "p75": 1.05,
-          "p95": 1.56,
-          "max": 12.37
+          "n": 2321,
+          "mean": 0.99,
+          "p5": 0.12,
+          "p25": 0.47,
+          "p50": 0.77,
+          "p75": 1.14,
+          "p95": 1.76,
+          "max": 11.65
         },
         "depth": {
-          "inShots": 3306,
-          "nearBaselinePct": 52.7,
+          "inShots": 1890,
+          "nearBaselinePct": 51.8,
           "bounceXM": {
-            "n": 3306,
+            "n": 1890,
             "mean": 8.8,
             "p5": 6.66,
-            "p25": 7.48,
-            "p50": 9.01,
-            "p75": 10.4,
-            "p95": 11,
-            "max": 11.9
+            "p25": 7.5,
+            "p50": 8.96,
+            "p75": 10.35,
+            "p95": 11.05,
+            "max": 11.88
           }
         },
         "spin": {
           "topspinShotsRpm": {
-            "n": 1999,
+            "n": 1179,
             "mean": 2482.82,
             "p5": 2482.82,
             "p25": 2482.82,
@@ -2398,20 +2404,20 @@
             "max": 2482.82
           },
           "allRallyRpm": {
-            "n": 3896,
-            "mean": 970.69,
+            "n": 2321,
+            "mean": 929.63,
             "p5": -1623.38,
-            "p25": -1145.92,
+            "p25": -1623.38,
             "p50": 2482.82,
             "p75": 2482.82,
             "p95": 2482.82,
             "max": 2482.82
           },
           "inHitsRpm": {
-            "n": 3306,
-            "mean": 1004.35,
+            "n": 1890,
+            "mean": 921.99,
             "p5": -1623.38,
-            "p25": -1145.92,
+            "p25": -1623.38,
             "p50": 2482.82,
             "p75": 2482.82,
             "p95": 2482.82,
@@ -2419,68 +2425,68 @@
           }
         },
         "shots": {
-          "total": 11492,
+          "total": 8620,
           "byType": {
             "serve": {
-              "n": 3475,
-              "pct": 30.2
+              "n": 3167,
+              "pct": 36.7
             },
             "topspin": {
-              "n": 6120,
-              "pct": 53.3
+              "n": 4311,
+              "pct": 50
             },
             "slice": {
-              "n": 955,
-              "pct": 8.3
+              "n": 605,
+              "pct": 7
             },
             "flat": {
-              "n": 704,
-              "pct": 6.1
+              "n": 411,
+              "pct": 4.8
             },
             "lob": {
-              "n": 104,
-              "pct": 0.9
+              "n": 53,
+              "pct": 0.6
             },
             "drop": {
-              "n": 134,
-              "pct": 1.2
+              "n": 73,
+              "pct": 0.8
             }
           }
         },
         "shotsHuman": {
           "serve": {
-            "n": 1766,
-            "pct": 31.2
+            "n": 1744,
+            "pct": 42.9
           },
           "topspin": {
-            "n": 1999,
-            "pct": 35.3
+            "n": 1179,
+            "pct": 29
           },
           "slice": {
-            "n": 955,
-            "pct": 16.9
+            "n": 605,
+            "pct": 14.9
           },
           "flat": {
-            "n": 704,
-            "pct": 12.4
+            "n": 411,
+            "pct": 10.1
           },
           "lob": {
-            "n": 104,
-            "pct": 1.8
+            "n": 53,
+            "pct": 1.3
           },
           "drop": {
-            "n": 134,
-            "pct": 2.4
+            "n": 73,
+            "pct": 1.8
           }
         },
         "shotsAi": {
           "serve": {
-            "n": 1709,
-            "pct": 29.3
+            "n": 1423,
+            "pct": 31.2
           },
           "topspin": {
-            "n": 4121,
-            "pct": 70.7
+            "n": 3132,
+            "pct": 68.8
           },
           "slice": {
             "n": 0,
@@ -2502,138 +2508,145 @@
         "bySurface": {
           "hard": {
             "matches": 15,
-            "points": 1029,
+            "points": 775,
             "rallyShots": {
-              "n": 1029,
-              "mean": 2.53,
+              "n": 775,
+              "mean": 2.19,
               "p5": 1,
               "p25": 1,
               "p50": 2,
               "p75": 3,
               "p95": 6,
-              "max": 22
+              "max": 14
             },
             "humanDistMPerPoint": {
-              "n": 1029,
-              "mean": 3.38,
+              "n": 775,
+              "mean": 4.23,
               "p5": 0,
-              "p25": 1.6,
-              "p50": 2.45,
-              "p75": 4.29,
-              "p95": 8.77,
-              "max": 19.66
+              "p25": 1.82,
+              "p50": 3.21,
+              "p75": 5.89,
+              "p95": 10.81,
+              "max": 21.96
             },
-            "reachedPct": 64.4,
+            "reachedPct": 57.3,
             "vImpactWideMps": {
-              "n": 4,
-              "mean": 0,
+              "n": 23,
+              "mean": 0.03,
               "p5": 0,
               "p25": 0,
-              "p50": 0,
-              "p75": 0,
-              "p95": 0,
-              "max": 0
+              "p50": 0.01,
+              "p75": 0.03,
+              "p95": 0.07,
+              "max": 0.23
             },
             "incomplete": 0
           },
           "clay": {
             "matches": 15,
-            "points": 543,
+            "points": 724,
             "rallyShots": {
-              "n": 543,
-              "mean": 2.13,
-              "p5": 1,
-              "p25": 1,
-              "p50": 2,
+              "n": 724,
+              "mean": 1.13,
+              "p5": 0,
+              "p25": 0,
+              "p50": 1,
               "p75": 2,
-              "p95": 5,
-              "max": 12
+              "p95": 3,
+              "max": 6
             },
             "humanDistMPerPoint": {
-              "n": 543,
-              "mean": 2.94,
+              "n": 724,
+              "mean": 3.04,
               "p5": 0,
-              "p25": 1.52,
-              "p50": 2.39,
-              "p75": 3.53,
-              "p95": 7.7,
-              "max": 14.9
+              "p25": 1.91,
+              "p50": 3.07,
+              "p75": 4.13,
+              "p95": 5.29,
+              "max": 14.17
             },
-            "reachedPct": 73.8,
+            "reachedPct": 36,
             "vImpactWideMps": {
-              "n": 0
+              "n": 9,
+              "mean": 1.14,
+              "p5": 1.1,
+              "p25": 1.12,
+              "p50": 1.12,
+              "p75": 1.16,
+              "p95": 1.2,
+              "max": 1.22
             },
             "incomplete": 0
           },
           "grass": {
             "matches": 15,
-            "points": 810,
+            "points": 658,
             "rallyShots": {
-              "n": 810,
-              "mean": 2.15,
-              "p5": 0,
-              "p25": 1,
-              "p50": 2,
-              "p75": 3,
-              "p95": 6,
-              "max": 12
-            },
-            "humanDistMPerPoint": {
-              "n": 810,
-              "mean": 2.8,
-              "p5": 0,
-              "p25": 1.34,
-              "p50": 2.19,
-              "p75": 3.47,
-              "p95": 7.63,
-              "max": 19.45
-            },
-            "reachedPct": 67,
-            "vImpactWideMps": {
-              "n": 2,
-              "mean": 0,
+              "n": 658,
+              "mean": 1.24,
               "p5": 0,
               "p25": 0,
-              "p50": 0,
-              "p75": 0,
-              "p95": 0,
-              "max": 0
+              "p50": 1,
+              "p75": 2,
+              "p95": 3,
+              "max": 8
+            },
+            "humanDistMPerPoint": {
+              "n": 658,
+              "mean": 2.55,
+              "p5": 0,
+              "p25": 1.32,
+              "p50": 2.22,
+              "p75": 3.48,
+              "p95": 5.73,
+              "max": 11.93
+            },
+            "reachedPct": 37.1,
+            "vImpactWideMps": {
+              "n": 7,
+              "mean": 0.71,
+              "p5": 0.64,
+              "p25": 0.65,
+              "p50": 0.66,
+              "p75": 0.76,
+              "p95": 0.82,
+              "max": 0.84
             },
             "incomplete": 0
           },
           "indoor": {
             "matches": 15,
-            "points": 948,
+            "points": 888,
             "rallyShots": {
-              "n": 948,
-              "mean": 2.65,
+              "n": 888,
+              "mean": 2.39,
               "p5": 1,
               "p25": 1,
               "p50": 2,
               "p75": 3,
-              "p95": 7,
-              "max": 19
+              "p95": 6,
+              "max": 18
             },
             "humanDistMPerPoint": {
-              "n": 948,
-              "mean": 3.43,
-              "p5": 0.15,
-              "p25": 1.71,
-              "p50": 2.6,
-              "p75": 3.97,
-              "p95": 9.25,
-              "max": 24.56
+              "n": 888,
+              "mean": 4.43,
+              "p5": 0,
+              "p25": 1.87,
+              "p50": 3.35,
+              "p75": 6.32,
+              "p95": 10.62,
+              "max": 36.21
             },
-            "reachedPct": 66.1,
+            "reachedPct": 60,
             "vImpactWideMps": {
-              "n": 3,
-              "mean": 0,
+              "n": 29,
+              "mean": 0.03,
               "p5": 0,
               "p25": 0,
-              "p50": 0,
-              "p75": 0,
-              "p95": 0,
-              "max": 0
+              "p50": 0.01,
+              "p75": 0.03,
+              "p95": 0.14,
+              "max": 0.2
             },
             "incomplete": 0
           }

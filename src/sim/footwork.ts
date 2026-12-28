@@ -67,6 +67,23 @@ export function stepAxis(p: number, v: number, aim: number, maxV: number, rates:
 }
 
 /**
+ * M2 manual keys with the same footwork law as the autopilot: from rest the start rate up to maxV (brake curve
+ * before the limit lo/hi), the brake rate to a stop when the key is released, the turn rate to reverse.
+ */
+export function stepManual(p: number, v: number, dir: -1 | 0 | 1, lo: number, hi: number, maxV: number, rates: MoveRates, dt: number): AxisStep {
+  if (dir !== 0) {
+    const s = stepAxis(p, v, dir > 0 ? hi : lo, maxV, rates, dt);
+    return { p: clamp(s.p, lo, hi), v: s.v };
+  }
+  if (v === 0) return { p, v: 0 };
+  if ((p <= lo && v < 0) || (p >= hi && v > 0)) return { p: clamp(p, lo, hi), v: 0 };
+  // released: brake at the brake rate to a stop (v^2 / (2 * brake) metres) and stay there
+  const s = stepSpeed(p, v, 0, maxV, rates, dt);
+  const np = clamp(s.p, lo, hi);
+  return { p: np, v: np === s.p ? s.v : 0 };
+}
+
+/**
  * M1 wide ball: wanted speed toward the hit spot `gap` metres ahead (gap > 0 = before the spot, gap < 0 = past it,
  * same direction of travel). The player comes in at `hit` m/s over the last `hold` metres before the spot, then
  * brakes at `brake` and stops hit^2 / (2 * brake) metres past it. Up to maxV before the hold zone.

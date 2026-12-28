@@ -4,6 +4,7 @@ import { BALL_RADIUS, DT, SURFACES, stepWithNet } from '../src/sim/ball.ts';
 import { NET_SPEC, PLAYER, SHOT } from '../src/config.ts';
 import { drainMatchEvents, newMatchState, stepMatch, type MatchEvent, type MatchInput, type MatchState } from '../src/sim/match.ts';
 import { aimTarget, hitBall, type HumanShot } from '../src/sim/matchShots.ts';
+import { moveRates } from '../src/sim/footwork.ts';
 import { feedbackForMatchEvent } from '../src/ui/hud.ts';
 
 const MANUAL: MatchInput = { move: 0, moveX: 0, auto: false, swing: false };
@@ -152,8 +153,17 @@ test('F4 power: the ball is faster with more power and less accurate; hold time 
   assert.equal(s.holding, true);
   assert.ok(Math.abs(s.holdT - 0.2) < 1e-6, `hold time ${s.holdT.toFixed(3)} s`);
   assert.ok(Math.abs(s.aimX - 0.4) < 1e-6 && Math.abs(s.aimY + 0.4) < 1e-6, `aim cursor ${s.aimX.toFixed(2)}, ${s.aimY.toFixed(2)}`);
-  const expectedX = PLAYER.x + PLAYER.speed * PLAYER.chargeSlow * 0.2;
-  assert.ok(Math.abs(s.playerX - expectedX) < 1e-6, `the player slows down while charging: x ${s.playerX.toFixed(3)} (no charge would be ${(PLAYER.x + PLAYER.speed * 0.2).toFixed(3)})`);
+  // M2: the keys follow the footwork law: start from rest at the start rate up to the reduced speed.
+  const a = moveRates('hard', PLAYER.auto.accel, PLAYER.auto.brake).start;
+  const top = PLAYER.speed * PLAYER.chargeSlow;
+  let x = PLAYER.x;
+  let v = 0;
+  for (let i = 0; i < 48; i++) {
+    v = Math.min(top, v + a * DT);
+    x += v * DT;
+  }
+  assert.ok(Math.abs(s.playerX - x) < 1e-6, `the player slows down while charging: x ${s.playerX.toFixed(3)} vs ${x.toFixed(3)} (no charge would be ${(PLAYER.x + PLAYER.speed * 0.2).toFixed(3)})`);
+  assert.ok(s.playerX < PLAYER.x + PLAYER.speed * 0.2, 'charging reaches less far than a full-speed run');
   // Release: a swing starts with power from the hold time and the aim latched.
   stepMatch(s, { ...MANUAL, swing: true, shot: 'topspin', holdMs: 200 }, DT);
   assert.equal(s.holding, false);

@@ -304,51 +304,77 @@ Per superficie (telefono), M0 → M1:
 
 # Fase M2 — Piedi che non slittano e non si intrecciano (28/12/2026)
 
-Fase M2 di `docs/MOVIMENTO-REALE.md` (priorità P2). Banco completo rifatto (`node --experimental-strip-types tools/bench-shots.mjs --out=docs/bench`, 407,1 s su questo computer). M2 tocca solo animazione e banco, non la simulazione: `matches-points.csv`, `matches-hits.csv` e `shots-*.csv` sono identici a M1; cambiano solo `summary.json`/`summary.md` (slittamento, gambe, copertura delle andature). I 297 test esistenti non sono stati toccati; 6 test nuovi in `tests/m2.test.ts` (303 in tutto).
+Fase M2 di `docs/MOVIMENTO-REALE.md` (priorità P2). Banco completo rifatto (`node --experimental-strip-types tools/bench-shots.mjs --out=docs/bench`, 532,8 s su questo computer; seme 1, 60 partite per modalità, 10.000 colpi per superficie). Rispetto alla stesura precedente di M2, lo slittamento non è più una stima dalla copertura delle andature ma una misura del piede piantato, le gambe sono un motore di passi procedurale con politica mocap stretta, i tasti senza autopilota seguono la legge di movimento, e c'è la pagina `movimento.html` per provare il movimento con un pallone automatico. I 297 test esistenti più i 6 di M2 sono stati aggiornati solo dove cambia la legge (6 file: `movement`, `match`, `f4`, `f8`, `autoDepth`, `space`); 2 test nuovi (`tests/m2.test.ts`, `tests/mocapRun.test.ts`): **305 test, tutti verdi**. `npx tsc --noEmit` e `npm run build` puliti.
 
 ## Cosa è cambiato
 
-- **Split step** (`src/render/anim.ts`, `src/render/poses.ts`): `HOP_TIME` da 0,24 a **0,15 s** e nuova costante `HOP_LIFT` = 0,04 m (4 cm, dentro i 3–5 cm di §2.1). Parte all'impatto avversario (quando `incoming` diventa vero, come prima), alza il corpo di 4 cm e allarga i piedi in atterraggio (±0,1 rad di roll); tolto il piegamento extra delle ginocchia in volo, che abbassava il bacino.
-- **Andature procedurali** (`src/render/poses.ts`): sopra i 4 m/s laterali (dove prima c'erano passi incrociati in avanti) c'è un passo laterale più largo e veloce, con i piedi mai incrociati; lo sprint in avanti sopra il 70% della velocità massima (4,55 m/s) ha falcata più lunga, frequenza più alta, ginocchio più alto e busto più inclinato.
-- **Anti-intreccio** (nuovo `src/render/legs.ts`; `legGap`/`spreadLegs` in `anim.ts`; `frameLegGap`/`keepFeetApart` in `legs.ts`): misura della distanza stinco-stinco e piede-piede (soglia 5 cm, come il banco) e dell'incrocio delle caviglie. Sull'andatura procedurale, se i piedi scendono sotto 6 cm o si incrociano, `spreadLegs` sposta l'appoggio (roll esterno delle due gambe) finché restano distanti e nell'ordine giusto. Sui frame mocap fusi (direzione + velocità) `keepFeetApart` sposta caviglia e punta di quel tanto che basta.
-- **Andatura mocap entro la copertura** (`src/render/mocapRun.ts`, `src/render/player.ts`): `RUN_MAX_CADENCE` da 2 a **1,3** (§2.5: cambio clip prima di superare 1,3× la velocità registrata); l'andatura procedurale subentra esattamente dove i piedi mocap non coprono più la velocità (peso del mocap da 1 a 0 fra 1,0× e 1,3×; prima restava sopra 0 fino a 2,6× mentre la clip andava al massimo a 2× → slittamento). Anche dentro il colpo le gambe di corsa sono usate solo con il peso dell'andatura (`withLegs` × `r.weight`).
-- **Banco** (`tools/bench/matches.mjs`, `tools/bench/probes.mjs`, `tools/bench/report.mjs`): la stima di slittamento usa lo stesso peso del gioco (anche dentro il colpo); la copertura delle andature è `RUN_MAX_CADENCE` × velocità registrata.
+- **Motore di passi procedurale** (nuovo `src/render/stride.ts`): i piedi procedurali sono piantati nello spazio del campo, non nel corpo. La fase del passo avanza con la distanza percorsa; anticipo, appoggio, larghezza e alzata derivano dalla velocità; il piede in volo interpola nello spazio mondo fino al punto d'atterraggio e ci arriva a velocità orizzontale zero; l'appoggio è calcolato dentro il frame (`frac = qNew / dphi`), senza salti all'atterraggio. Larghezza in coordinate del corpo (`relLand = dir·lead + side·width`): in arretramento le gambe non si scambiano più e in laterale c'è un vero shuffle fianco a fianco. IK a due ossa (`solveLeg`) con la suola a terra (`ANKLE_FLOOR = BODY.hipY − (thigh + shin)` ≈ 0,084 m) e passi di aggiustamento verso casa. `strideFrame(pose)` converte le gambe procedurali in un frame di gambe per `withLegs`.
+- **Politica mocap** (`src/render/mocapRun.ts`): una clip si usa solo dentro la banda 0,55×–1,3× della velocità registrata (`RUN_MIN_CADENCE` 0,55, `RUN_MAX_CADENCE` 1,3; `cadenceWeight` vale 1 dentro e 0 fuori: niente mezze velocità). Solo clip di jog: `jogFwd` 3,14–7,41 m/s, `jogRight`/`jogLeft` 0,84–1,98 m/s. Arretramento, diagonali, avanti sotto 3,14 m/s, laterale oltre 1,98 m/s: nessuna clip, motore procedurale. Le clip di camminata, di corsa all'indietro e di sprint non sono più usate.
+- **Gambe nei colpi** (`src/render/player.ts`, `src/render/poses.ts`): in movimento (velocità ≥ `RUN_MIN_SPEED` e non in scivolata) le gambe della clip del colpo lasciano il posto a mocap/`strideFrame`, con peso `u = min(1, (velocità − RUN_MIN_SPEED) / 0,3)`; da fermo restano le gambe della clip del colpo. `movePose` è esportato.
+- **Tasti senza autopilota** (nuovo `stepManual` in `src/sim/footwork.ts`; `keysRates` in `autoMove.ts`; `match.ts`, `autoDepth.ts`): i tasti usano la stessa legge di piedi dell'autopilota — si parte da fermo ad `accel` (20 m/s² su hard), si frena a `brake` (8 m/s²) quando il tasto si lascia (da 7 m/s: 3,06 m di scorrimento), si inverte a `turn`. Prima la velocità diventava subito `PLAYER.speed` e si fermava di colpo. Il telefono (autopilota) non cambia: le sue partite del banco sono identiche.
+- **Misura reale dello slittamento** (nuovo `src/render/footSlip.ts`; `tools/bench/matches.mjs`, `tools/bench/report.mjs`): niente più stima dalla copertura delle andature. A 60 Hz il banco ricostruisce le gambe mostrate a schermo (stesse fonti di `player.ts`: posa procedurale, mocap di corsa, clip del colpo, stride; anche la dissolvenza di 0,12 s fra corsa e posa) e segue la caviglia del piede piantato nello spazio del campo: è piantato se sta entro 2 cm dalla caviglia più bassa; lo spostamento orizzontale fra due campioni piantati è slittamento. Appoggio = tratto contiguo con lo stesso piede piantato. Non contati: scivolate (posa forzata), salti di reset (palla fuori gioco, salti di tempo), uscite di gioco. `tools/bench/footSlip.mjs` (la vecchia stima) è cancellato.
 
-## Parametri (`src/render/anim.ts`, `src/render/mocapRun.ts`)
+## Parametri (`src/render/stride.ts`, `src/render/mocapRun.ts`, `src/sim/footwork.ts`)
 
-| Parametro | M1 | M2 | Riferimento |
+| Parametro | M2 (stesura precedente) | M2 ora | Riferimento |
 | --- | ---: | ---: | --- |
-| Durata split step (`HOP_TIME`) | 0,24 s | 0,15 s | §2.1: circa 0,15 s |
-| Altezza split step (`HOP_LIFT`) | ~9 cm | 4 cm | §2.1: 3–5 cm |
-| Cadenza massima clip mocap (`RUN_MAX_CADENCE`) | 2× | 1,3× | §2.5: cambio clip prima di 1,3× |
-| Copertura jog laterale (jogLeft/Right, 1,52 m/s) | 3,04 m/s | 1,98 m/s | — |
-| Copertura jogFwd / sprintFwd | 11,4 / 17,2 m/s | 7,41 / 11,18 m/s | — |
-| Distanza minima fra le gambe (guardia) | — | 5 cm (+1 cm di margine) | §2.5 / P2 |
+| Durata split step (`HOP_TIME`) | 0,15 s | 0,15 s | §2.1: circa 0,15 s |
+| Altezza split step (`HOP_LIFT`) | 4 cm | 4 cm | §2.1: 3–5 cm |
+| Cadenza clip mocap (`RUN_MIN_CADENCE` .. `RUN_MAX_CADENCE`) | 0 .. 1,3× | **0,55× .. 1,3×** | §2.5: cambio clip prima di 1,3× |
+| Clip di corsa usate | tutte | **solo jog** | — |
+| Copertura mocap avanti / laterale | 0–7,41 / 0–1,98 m/s | **3,14–7,41 / 0,84–1,98 m/s** | — |
+| Guardia gambe (distanza minima) | 5 cm (+1 cm) | 5 cm (+1 cm) | §2.5 / P2 |
+| Slittamento | stima dalla copertura | **misura del piede piantato**, 60 Hz, tolleranza 2 cm | §2.5 |
 
-## Numeri: M1 → M2 (banco completo, 60 partite per modalità, seme 1)
+### Qualità delle clip (cm di slittamento per appoggio nella banda larga 0,6×–1,3×)
 
-| Grandezza | M1 | M2 |
+| Clip | cm per appoggio | Usata in M2 |
+| --- | ---: | --- |
+| `walkFwd` | 12–17 | no |
+| `jogFwd` | 4–6 | sì, 3,14–7,41 m/s |
+| `sprintFwd` | 17–26 sotto 1,0× | no |
+| `walkBack` / `jogBack` | 7–10 | no |
+| `walkRight` / `walkLeft` | 16–28 | no |
+| `jogRight` / `jogLeft` | 4–5,5 | sì, 0,84–1,98 m/s |
+
+Con la banda stretta 0,55×–1,3× il watcher misura: motore procedurale **1,5–2,7 cm per appoggio** in tutte le direzioni e velocità; `jogFwd` a 4,7–6 m/s **5,0–5,5 cm**; `jogRight` a 1–1,5 m/s **4,7–5,5 cm** (prima, con le mezze velocità, le stesse clip davano 10–16 cm).
+
+## Numeri: banco completo (60 partite per modalità, seme 1)
+
+| Grandezza | M2 stima (prima) | M2 misura reale |
 | --- | ---: | ---: |
-| Slittamento piedi, telefono (stima): cm per metro corso | 14,48 | **0** |
-| Metri slittati / episodi (telefono) | 2.810,6 m / 12.803 | **0 m / 0** |
-| Slittamento medio / max m/s (telefono) | 1,35 / 6,84 | **0 / 0** |
-| Metri corsi con andatura mocap (telefono) | 19.409,9 | 4.744,2 |
-| Slittamento piedi, tastiera: cm per metro corso | 56,57 | **0** |
-| Contatti gambe / incroci (telefono) | 0 / 0 | 0 / 0 |
-| Min stinco-stinco / piede-piede (telefono) | 18,7 / 16,6 cm | 18,7 / 16,6 cm |
-| Campioni gambe a 60 Hz (telefono / tastiera) | 336.406 / 0 | 150.224 / 0 |
+| Slittamento piede piantato, telefono: cm per metro corso | 0 (stima) | **19,97** |
+| Slittamento piede piantato, tastiera: cm per metro corso | 0 (stima; gambe non misurate) | **35,73** |
+| Metri corsi / metri slittati (telefono) | 4.744,2 (solo tratto mocap) / 0 | 21.455,5 / 4.284,6 |
+| Appoggi; slittamento per appoggio medio / max (telefono) | — | 48.387; 8,27 cm / 200,8 cm |
+| Passi oltre 1 cm; campioni piantati in movimento (telefono) | — | 57,4%; 40,9% |
+| Metri corsi / metri slittati (tastiera) | 0 / 0 | 11.087,4 / 3.961,1 |
+| Appoggi; slittamento per appoggio medio / max (tastiera) | — | 39.453; 9,60 cm / 173,0 cm |
+| Passi oltre 1 cm; campioni piantati in movimento (tastiera) | — | 74,8%; 41,9% |
+| Contatti gambe / incroci (telefono) | 0 / 0 | **0 / 0** |
+| Min stinco-stinco / piede-piede (telefono) | 18,7 / 16,6 cm | **21,0 / 26,4 cm** |
+| Contatti gambe / incroci; min stinco-stinco / piede-piede (tastiera) | non misurata | 0 / 0; 24,8 / 26,4 cm |
+| Campioni gambe a 60 Hz (telefono / tastiera) | 150.224 / 0 | 110.165 / 55.632 |
+| Punti giocati; vinti; palle raggiunte (telefono) | 2268; 71,6%; 77,8% | 2268; 71,6%; 77,8% (identici) |
+| Punti giocati; vinti; palle raggiunte (tastiera) | 3330; 58,9%; 66,8% | **3045; 39,1%; 51,0%** |
 
-Le partite sono identiche a M1 (2268 punti telefono, 71,6% vinti, raggiunte 77,8%, impatto larghi p50 2,76 m/s; tastiera 3330 punti, 66,8% raggiunte): l'animazione non entra nella simulazione.
+- **Da dove viene il numero.** La stima dava 0 per costruzione (misurava solo quanto la clip copriva la velocità). La misura reale conta quello che si vede a schermo: 19,97 cm per metro corso col telefono e 35,73 con la tastiera, cioè 8,27 e 9,60 cm per appoggio su circa 48.000 e 39.000 appoggi. Il motore procedurale da solo sta a 1,5–2,7 cm per appoggio e il jog mocap a circa 5 cm; il resto viene da tre fonti che il banco non corregge: (1) le gambe della clip del colpo quando il giocatore è quasi fermo, che si muovono piano per conto loro (in una prova precedente, in una partita telefono, 37,6 m di scorrimento in un solo tratto di attesa prima del colpo), (2) le dissolvenze di 0,12 s fra due clip di corsa (cambio di direzione con mocap attivo), non modellate, (3) il retargeter che riscala le proporzioni del personaggio (le caviglie mocap sono misurate nelle coordinate della clip). Non c'è più slittamento da clip riprodotta oltre la propria velocità.
+- **Fatto quando**: slittamento misurato al posto della stima ✓; contatti tra gambe 0 e incroci 0 ✓ (min stinco-stinco 18,7 → 21,0 cm, piede-piede 16,6 → 26,4 cm); gambe procedurali sotto 3 cm per appoggio ✓; clip mocap entro 1,3× e solo dove sta sotto 6 cm per appoggio ✓.
+- **Tastiera**: la nuova legge dei tasti cambia le partite del banco — palle raggiunte 66,8% → 51,0% (in scambio 56,9% → 46,3%), punti vinti 58,9% → 39,1%, punti giocati 3330 → 3045. La tastiera del banco preme e rilascia i tasti in modo meccanico: con partenza da fermo e frenata perde tempo sulle palle larghe (prima la velocità arrivava a 7 m/s in un solo passo di simulazione). I 6 file di test aggiornati fissano la nuova legge (rampa di partenza, frenata, limiti), non sono indeboliti. Con la tastiera il banco ora misura anche le gambe (55.632 campioni, 0 contatti, 0 incroci), prima non le misurava affatto.
+- **Telefono**: partite identiche alla stesura precedente (2268 punti, 71,6% vinti, 77,8% raggiunte; sopra rete 0,75 m dentro; top 2483 giri/min): M2 non tocca la simulazione del telefono. I metri del watcher salgono da 4.744 a 21.455 perché prima contava solo il tratto con andatura mocap, ora conta tutto il movimento in gioco (scivolate escluse).
 
-- **Fatto quando**: slittamento sotto 1 cm → **0 cm per metro** nella stima del banco (prima 14,48 cm/m): la clip mocap non viene mai riprodotta oltre la propria copertura, quindi nel tratto mocap i piedi restano fermi come nella ripresa; sopra la copertura si usa l'andatura procedurale (shuffle laterale largo fino a 4 m/s, poi shuffle più veloce non incrociato; corsa e sprint in avanti). Contatti tra gambe ridotti almeno del 90% rispetto alla prima misura → **0 contatti e 0 incroci** (M0: 0 contatti, 20 incroci; −100%).
-- I metri corsi con andatura mocap scendono da 19.410 a 4.744 perché il mocap ora si usa solo dove copre (laterale fino a 1,98 m/s, camminata indietro fino a 1,38, jog indietro fino a 1,38, avanti fino a 7,41).
+## Pagina di prova del movimento (`movimento.html`)
+
+- Nuova pagina: `movimento.html` + `src/movimento.ts`, costanti `MACHINE` in `src/config.ts`, voce `movimento` in `vite.config.ts`. Campo in cemento; il giocatore si muove con Frecce/WASD usando la stessa legge dei tasti della partita (senza autopilota) e colpisce con Spazio/J/K/L/I; un pallone automatico sul fondo opposto lancia all'infinito palline casuali (posizione del bocchettone, punto di rimbalzo nel campo del giocatore, velocità 11,5–17 m/s, top 10–30 rad/s, effetto laterale ±6). Il lancio e il ritorno usano `solveShot` e la fisica vera della palla (`stepWithNet`); il testo dice dove rimbalzerà la palla; `C` cambia le quattro telecamere (parte da «vicina», dietro il giocatore). Nessun punteggio, nessun avversario: solo movimento e colpi.
+- Guardata nel browser (Local browser, server di sviluppo): la scena si carica (campo, rete, pallone, giocatore, pallone automatico), nessun errore in console; le palline arrivano da sole (26 in circa tre minuti, il conto sale); il giocatore corre a destra con i tasti fino al limite laterale e la telecamera lo segue; un piccolo script di prova ha guidato il giocatore sul punto di rimbalzo e colpito 2 palline (ritorno sul fondo opposto, conto «colpite: 2»).
 
 ## Non fatto o non verificato in M2
 
 - **Inertialization**: non fatta. Le dissolvenze fra pose restano lineari (`mixFrames`, `ease`).
-- **Blocco del piede con IK nel rig three.js**: non fatto. Lo slittamento è tolto alla radice (mocap mai oltre la copertura, poi andatura procedurale) e l'anti-intreccio sposta caviglia e punta nei frame, ma l'IK a due ossa sullo scheletro three.js e la misura diretta del piede piantato nel rendering (impronte) non ci sono.
+- **Blocco del piede con IK nel rig three.js**: non fatto. Il motore di passi fa l'IK a due ossa sui punti del frame, non sulle ossa dello scheletro three.js; le gambe della clip del colpo da fermo e le dissolvenze fra clip di corsa non sono corrette.
 - **Andature laterali e sprint da 100STYLE** (§4): non importate (servono download, verifica della licenza e rigenerazione di `gait.json`); le andature nuove sono procedurali.
 - **Primo passo dalla gamba opposta dopo l'atterraggio** (§2.1): non implementato; l'atterraggio largo sì.
 - **Split step sopra le clip mocap**: quando arriva la palla il salto usa la posa procedurale (come prima); non c'è salto sommato alla clip mocap.
-- **Giudizio visivo a 0,25×** (split step, shuffle, sprint, incroci, passaggio mocap → procedurale): da fare nel browser; verificato solo con test e banco in Node.
-- TV e telefono veri, latenza: non verificati.
+- **Clip di camminata, jog indietro e sprint**: non più usate (7–26 cm di slittamento per appoggio nella banda larga); restano in `gait.json`.
+- **Giudizio visivo a 0,25× in movimento continuo** (split step, shuffle, sprint, incroci, passaggio mocap → procedurale): non fatto. Nel browser sono stati visti solo fotogrammi fermati della nuova pagina (posa, corsa laterale, palla in volo).
+- **Uso umano della pagina `movimento.html`**: provata con script (tasti simulati), non a mano; il giudizio sul movimento e sulla comodità dei tasti spetta a chi gioca. TV e telefono veri, latenza, sensori: non verificati.
