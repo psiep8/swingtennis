@@ -1,12 +1,14 @@
-// Opponent AI: predicts with the real ball sim, moves with limited speed and acceleration,
-// reacts after a delay and aims with difficulty-dependent error. Pure TS, seeded RNG.
+// Opponent AI: predicts with the real ball sim, moves with limited speed and acceleration, reacts after a delay
+// and aims with difficulty-dependent error. Shot choice (type and aim) is in aiShot.ts, re-exported below.
+// Pure TS, seeded RNG.
 import { DT, SURFACES, stepWithNet, type Ball, type NetSpec, type SurfaceName } from './ball.ts';
 import { AI, NET_SPEC, PLAYER, spaceOf } from '../config.ts';
-import { gaussian, next, range, type Rng } from './rng.ts';
+import { gaussian, range, type Rng } from './rng.ts';
 import { isInOpponentCourt, isServeBoxIn } from './rules.ts';
 import { moveRates, settleTime, stepAxis } from './footwork.ts';
 import type { Player } from './scoring.ts';
-import type { SwingType } from '../net/protocol.ts';
+
+export { chooseAiShot, planAiShot, type AiShotContext } from './aiShot.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -38,21 +40,21 @@ export function tuningOf(d: Difficulty): AiTuning {
 export type AiTactic = 'baseline' | 'approach' | 'net' | 'retreat';
 
 export type AiState = {
-  z: number;
-  vz: number;
+  z: number; // lateral position (m)
+  vz: number; // lateral speed (m/s)
   x: number; // depth: AI_X at the baseline, AI.net.standX at the net
-  vx: number;
+  vx: number; // depth speed (m/s)
   targetX: number; // stance depth target while approaching or at the net (interception point)
   tactic: AiTactic;
   homeZ: number; // where it waits when no ball is coming
   planId: number; // ball flight it is reacting to (-1 = none)
-  reactT: number; // reaction delay left before it starts moving
-  repredictT: number; // time until the next fresh prediction
-  targetZ: number;
+  reactT: number; // reaction delay left before it starts moving (s)
+  repredictT: number; // time until the next fresh prediction (s)
+  targetZ: number; // lateral point to reach: hit spot, or the stop point past it on a wide ball (m)
   wide: boolean; // M1: this ball is met in motion (no time to stop at the line before contact)
   wideDecided: boolean; // M1: wide was already decided for this ball
   brakeStop: boolean; // M1: after the hit, finish the braking at the stop point before going home
-  wantHit: boolean;
+  wantHit: boolean; // it can reach the ball: swing when the time comes
   interceptT: number; // predicted seconds until the ball reaches its racket
   noise: number; // timing error for this swing (s)
   swingT: number; // -1 idle, else seconds since the AI swing started
@@ -66,26 +68,9 @@ export function newAi(z = 0): AiState {
   };
 }
 
+/** Back to the initial state on the same object (a new point or match). */
 export function resetAi(ai: AiState, z: number): void {
-  ai.z = z;
-  ai.vz = 0;
-  ai.x = AI_X;
-  ai.vx = 0;
-  ai.targetX = AI_X;
-  ai.tactic = 'baseline';
-  ai.homeZ = z;
-  ai.planId = -1;
-  ai.reactT = 0;
-  ai.repredictT = 0;
-  ai.targetZ = z;
-  ai.wide = false;
-  ai.wideDecided = false;
-  ai.brakeStop = false;
-  ai.wantHit = false;
-  ai.interceptT = 9;
-  ai.noise = 0;
-  ai.swingT = -1;
-  ai.serveT = 0;
+  Object.assign(ai, newAi(z));
 }
 
 export type AiView = {
@@ -99,6 +84,11 @@ export type AiView = {
 };
 
 type FlightView = Pick<AiView, 'isServe' | 'server' | 'serveSide' | 'bounces'>;
+type Arrival = { t: number; y: number; z: number };
+
+/** A bounce is good: in the service box on a serve, in the opponent court otherwise. */
+const bounceIn = (v: FlightView, hitter: Player, b: Ball): boolean =>
+  v.isServe ? isServeBoxIn(v.server, v.serveSide, b.p.x, b.p.z) : isInOpponentCourt(hitter, b.p.x, b.p.z);
 
 /**
  * Predict with the real ball sim where the ball reaches the receiving player's hitting plane.
@@ -116,7 +106,7 @@ export function predictArrival(
   side: Player = 1,
   planeX?: number,
   volley = false,
-): { t: number; y: number; z: number } | null {
+): Arrival | null {
   const b: Ball = { p: { ...ball.p }, v: { ...ball.v }, w: { ...ball.w } };
   const s = SURFACES[surface];
   let bounces = v.bounces;
@@ -130,8 +120,7 @@ export function predictArrival(
     if (r.bounced) {
       if (bounces > 0) return null; // second bounce: the ball is dead
       bounces = 1;
-      const legal = v.isServe ? isServeBoxIn(v.server, v.serveSide, b.p.x, b.p.z) : isInOpponentCourt(hitter, b.p.x, b.p.z);
-      if (!legal) return null; // it will be called out: let it go
+      if (!bounceIn(v, hitter, b)) return null; // it will be called out: let it go
     }
     const crossed = side === 1 ? b.p.x >= plane : b.p.x <= plane;
     if (crossed && bounces >= 1) return { t: i * DT, y: b.p.y, z: b.p.z };
@@ -160,8 +149,7 @@ export function predictLanding(
     if (r.net === 'net') return null;
     if (r.bounced) {
       if (v.bounces > 0) return null; // already bounced: the next bounce is the second one
-      const legal = v.isServe ? isServeBoxIn(v.server, v.serveSide, b.p.x, b.p.z) : isInOpponentCourt(hitter, b.p.x, b.p.z);
-      return legal ? { t: i * DT, x: b.p.x, z: b.p.z } : null;
+      return bounceIn(v, hitter, b) ? { t: i * DT, x: b.p.x, z: b.p.z } : null;
     }
     if ((side === 1 ? b.p.x > 14 : b.p.x < -14) || Math.abs(b.p.z) > 16) return null;
   }
@@ -172,15 +160,13 @@ export function predictLanding(
  * While approaching or at the net, pick the most forward stance (closest to the net) from which the AI can meet the
  * ball in time: a volley in the air or a groundstroke after the bounce. Null when no stance works (e.g. a lob).
  */
-function planNetStance(ai: AiState, v: AiView, cfg: AiTuning, surface: SurfaceName): { x: number; hp: { t: number; y: number; z: number } } | null {
+function planNetStance(ai: AiState, v: AiView, cfg: AiTuning, surface: SurfaceName): { x: number; hp: Arrival } | null {
   const N = AI.net;
   const zLim = spaceOf(surface).zLimit; // A6: per-venue sideways limit
   const accelT = cfg.speed / (2 * cfg.accel); // extra time to accelerate from rest to top speed (s)
   for (let sx = N.standX; sx <= AI_X + 1e-6; sx += 0.35) {
     const hp = predictArrival(v.ball, v, NET_SPEC, 2.5, surface, 1, sx - PLAYER.contactX, true);
-    if (!hp) continue;
-    if (hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) continue;
-    if (Math.abs(hp.z) > zLim + 0.3) continue;
+    if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight || Math.abs(hp.z) > zLim + 0.3) continue;
     if (Math.abs(hp.z - ai.z) > cfg.speed * hp.t + PLAYER.reachZ) continue; // too wide to get there
     const dist = Math.abs(sx - ai.x);
     // From rest it also needs time to accelerate; while already running toward the ball it does not.
@@ -211,12 +197,9 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
     ai.planId = v.ballId;
     ai.reactT = cfg.reactionMs / 1000 + range(rng, 0, 0.06);
     ai.repredictT = 0;
-    ai.wantHit = false;
-    ai.targetZ = ai.z;
-    ai.wide = false;
-    ai.wideDecided = false;
-    ai.brakeStop = false;
     ai.interceptT = 9;
+    ai.wantHit = ai.wide = ai.wideDecided = ai.brakeStop = false;
+    ai.targetZ = ai.z;
     ai.noise = gaussian(rng) * cfg.timingSigma;
   }
 
@@ -235,16 +218,15 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
           if (shortBall) ai.tactic = 'approach';
         }
         const netTactic = ai.tactic === 'approach' || ai.tactic === 'net';
-        let hp: { t: number; y: number; z: number } | null = null;
+        let hp: Arrival | null = null;
         if (netTactic) {
           // Move in only as far as the ball allows: meet it at the most forward stance reachable in time.
           const plan = planNetStance(ai, v, sp, surface);
           if (plan) hp = plan.hp;
           ai.targetX = plan ? plan.x : ai.x;
           // No stance works and the ball is going over the AI (lob) or has bounced behind it: run back.
-          if (!plan && ((landing !== null && landing.x > ai.x + 1.0) || (v.bounces >= 1 && v.ball.p.x > ai.x + 0.3))) {
-            ai.tactic = 'retreat';
-          }
+          const over = (landing !== null && landing.x > ai.x + 1.0) || (v.bounces >= 1 && v.ball.p.x > ai.x + 0.3);
+          if (!plan && over) ai.tactic = 'retreat';
         } else if (ai.tactic === 'baseline') {
           hp = predictArrival(v.ball, v, NET_SPEC, 5, surface, 1, AI_CONTACT_X, false);
         }
@@ -263,9 +245,7 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
           ai.targetZ = canReach ? clamp(spot + stop, -zLim, zLim) : 0;
           ai.interceptT = hp.t;
         } else {
-          ai.wantHit = false;
-          ai.wide = false;
-          ai.brakeStop = false;
+          ai.wantHit = ai.wide = ai.brakeStop = false;
           ai.targetZ = 0;
           ai.interceptT = 9;
         }
@@ -279,84 +259,29 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
     }
   }
 
-  // Move toward the target with the M1 brake-curve law: sideways, then in depth.
-  let wantZ = active && ai.reactT <= 0 ? ai.targetZ : active ? ai.z : ai.homeZ;
-  if (!active) {
+  // Movement with the M1 brake-curve law: sideways (spot while on the ball, stop point while braking, home else),
+  // then in depth (baseline at AI_X, planned stance while the ball comes, the net once hit, back on a lob).
+  let wantZ = ai.homeZ;
+  if (active) wantZ = ai.reactT > 0 ? ai.z : ai.targetZ;
+  else {
     if (ai.wide && !ai.brakeStop && ai.vz !== 0) ai.brakeStop = true; // the shot just left in motion: brake first
     if (ai.brakeStop) wantZ = ai.targetZ;
-    else {
-      ai.wide = false;
-      wantZ = ai.homeZ;
-    }
+    else ai.wide = false;
   }
   const sZ = stepAxis(ai.z, ai.vz, wantZ, sp.speed, rates, dt);
   ai.vz = sZ.v;
   if (sZ.v === 0 && sZ.p === wantZ) {
     ai.z = wantZ;
-    if (!active) {
-      ai.brakeStop = false;
-      ai.wide = false;
-    }
-  } else {
-    ai.z = clamp(sZ.p, -zLim, zLim);
-  }
-  // Depth: baseline at AI_X, to the planned stance while the ball is coming, to the net once it is hit, back on a lob.
+    if (!active) ai.brakeStop = ai.wide = false;
+  } else ai.z = clamp(sZ.p, -zLim, zLim);
+
+  const atNet = ai.tactic === 'approach' || ai.tactic === 'net';
   let wantX = AI_X;
-  if (ai.tactic === 'approach' || ai.tactic === 'net') {
-    if (!active) wantX = AI.net.standX;
-    else if (ai.reactT <= 0) wantX = ai.targetX;
-    else wantX = ai.x; // split-step while reacting
-  }
+  if (atNet) wantX = !active ? AI.net.standX : ai.reactT <= 0 ? ai.targetX : ai.x; // split-step while reacting
   const sX = stepAxis(ai.x, ai.vx, wantX, sp.speed, rates, dt);
   ai.vx = sX.v;
-  if (sX.v === 0 && sX.p === wantX) ai.x = wantX;
-  else ai.x = clamp(sX.p, AI.net.minX, AI_X);
+  ai.x = sX.v === 0 && sX.p === wantX ? wantX : clamp(sX.p, AI.net.minX, AI_X);
   if (ai.tactic === 'approach' && ai.x <= AI.net.standX + 0.05) ai.tactic = 'net';
   if (ai.tactic === 'retreat' && Math.abs(ai.x - AI_X) < 0.03) ai.tactic = 'baseline';
   return swing;
-}
-
-export type AiShotContext = {
-  humanAtNet?: boolean; // the human is near the net: pass him or lob over him
-  playerZ?: number; // human lateral position (m)
-  shot?: SwingType; // shot type chosen for this swing ('lob' = lob)
-};
-
-/** Pick the AI shot type for a new swing: a lob or a passing shot when the human attacks the net. No extra RNG draws otherwise. */
-export function chooseAiShot(rng: Rng, humanAtNet: boolean): SwingType {
-  if (!humanAtNet) return 'topspin';
-  return next(rng) < AI.net.lobChance ? 'lob' : 'topspin';
-}
-
-/** Choose where the AI will aim its next shot (landing spot on the player's side, x negative). */
-export function planAiShot(cfg: AiTuning, rng: Rng, hitZ: number, ctx?: AiShotContext): { x: number; z: number } {
-  const P = AI.plan;
-  const side = hitZ >= 0 ? 1 : -1;
-  if (ctx?.humanAtNet) {
-    // The human is at the net: pass him on the open side, or throw a lob over his head.
-    const N = AI.net;
-    const pz = ctx.playerZ ?? 0;
-    const away = Math.abs(pz) > 0.6 ? (pz > 0 ? -1 : 1) : -side; // cross-court when the human is in the middle
-    if (ctx.shot === 'lob') {
-      return { x: -range(rng, N.lobDepthMin, N.lobDepthMax), z: clamp(away * range(rng, N.lobZMin, N.lobZMax), -5.2, 5.2) };
-    }
-    return { x: -range(rng, N.passDepthMin, N.passDepthMax), z: clamp(away * range(rng, N.passZMin, N.passZMax), -5.2, 5.2) };
-  }
-  let depth: number;
-  let z: number;
-  if (next(rng) < cfg.risk) {
-    // Go for the lines: close to the sideline and the baseline (error can take it out).
-    depth = range(rng, P.riskDepth - P.zSpread, P.riskDepth + 0.3 * P.zSpread);
-    z = (next(rng) < 0.5 ? -1 : 1) * range(rng, P.riskZ - 0.6 * P.zSpread, P.riskZ + 0.2 * P.zSpread);
-  } else {
-    const d = next(rng);
-    if (d < 0.15) depth = range(rng, P.depthShort - P.zSpread, P.depthShort + P.zSpread);
-    else if (d < 0.55) depth = range(rng, P.depthMid - P.depthSpread, P.depthMid + P.depthSpread);
-    else depth = range(rng, P.depthDeep - P.zSpread, P.depthDeep + 0.5 * P.zSpread);
-    const lat = next(rng);
-    if (lat < 0.45) z = -side * range(rng, P.crossZ - P.zSpread, P.crossZ + P.zSpread); // cross-court
-    else if (lat < 0.8) z = side * range(rng, P.lineZ - P.zSpread, P.lineZ + P.zSpread); // down the line
-    else z = range(rng, -P.middleZ, P.middleZ);
-  }
-  return { x: -depth, z: clamp(z, -5.2, 5.2) };
 }
