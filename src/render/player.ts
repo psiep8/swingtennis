@@ -5,13 +5,14 @@ import { PLAYER } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { chooseStroke, type StrokeName } from '../sim/stroke.ts';
-import { HOP_TIME, ease, type Mood } from './anim.ts';
+import { HOP_LAND, HOP_TIME, ease, type Mood } from './anim.ts';
 import { movePose, poseFor } from './poses.ts';
 import { createHuman } from './human.ts';
 import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
 import { createRunDriver, RUN_MIN_SPEED, type RunDriver } from './mocapRun.ts';
 import { createStrideDriver, strideFrame } from './stride.ts';
 import { withLegs } from './mocapClips.ts';
+import { createLegMixer, createLocoTracker, faceTarget, stepYaw } from './bodyFrame.ts';
 import { gripFor, type GripName } from './grip.ts';
 
 const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
@@ -49,8 +50,12 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
   const driver = strokes ? createMocapDriver(strokes) : null;
   const run: RunDriver | null = strokes && gait ? createRunDriver(gait, strokes) : null;
   const stride = createStrideDriver(); // M2 step engine for the legs the mocap gait does not cover
+  const loco = createLocoTracker(); // running position in the (turning) body frame
+  const legMix = createLegMixer(); // cross-fade between gait clip legs and stride legs
   let runEnter = 0; // 0..1 ramp when the mocap run replaces the procedural pose
   let runLeave = 0; // seconds left of the cross-fade back to the procedural pose
+  let poseFade = MIX; // seconds since the stroke pose replaced the free run (fade in)
+  let yaw = 0; // body turn toward the ball (rad, + = to the character's right)
 
   const baseX = opts.x;
   let lastX = baseX;
@@ -61,6 +66,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
   let prevSwingT = -1;
   let prevIncoming = false;
   let hop = 0;
+  let land = 0; // seconds left of the wide landing after the split-step hop
   let swingKind: 'rally' | 'serve' = 'rally';
   let swingSide: 1 | -1 = 1;
   let stroke: StrokeName = 'forehand';
@@ -107,28 +113,42 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       if (inp.stroke) stroke = inp.stroke; // the sim decided it (live) or the replay recorded it
       prevSwingT = inp.swingT;
 
-      // Split-step hop when the ball starts coming toward this character.
-      if (inp.incoming && !prevIncoming) hop = HOP_TIME;
+      // Split-step hop when the ball starts coming toward this character, then the wide landing.
+      if (inp.incoming && !prevIncoming) {
+        hop = HOP_TIME;
+        land = 0;
+      }
       prevIncoming = inp.incoming;
+      const hopBefore = hop;
       hop = Math.max(0, hop - dt);
+      if (hopBefore > 0 && hop === 0) land = HOP_LAND;
+      else if (land > 0) land = Math.max(0, land - dt);
 
-      // M2: feet planted in the world (canonical court coordinates: forward = facing × world x, right = facing × world z)
-      const feet = stride.update({
-        t: inp.t, x: nowX * opts.facing, z: inp.z * opts.facing, vx: vx * opts.facing, vz: vz * opts.facing, grass: inp.surface === 'grass',
-      });
+      // Facing: run turned toward a ball far to the side, turn right around for a ball passed behind (canonical frame).
+      const fx = opts.facing;
+      const relX = (inp.ball.x - nowX) * fx;
+      const relZ = (inp.ball.z - inp.z) * fx;
+      const ballAng = Math.atan2(relZ, relX);
+      yaw = stepYaw(yaw, faceTarget(ballAng, Math.abs(relZ), inp.incoming, inp.swingT >= 0, inp.serveT), dt);
+      const lf = loco.update(nowX * fx, inp.z * fx, vx * fx, vz * fx, yaw, dt);
+      const speed = Math.hypot(lf.forward, lf.right);
+
+      // M2: feet planted in the world (body frame of the turning character: forward = facing x world x, right = facing x world z)
+      const feet = stride.update({ t: inp.t, x: lf.x, z: lf.z, vx: lf.forward, vz: lf.right, grass: inp.surface === 'grass' });
       const anim = {
         t: inp.t,
-        vz,
-        vx,
+        vz: lf.right,
+        vx: lf.forward,
         feet,
         swingT: inp.swingT,
         swingKind,
         swingSide,
         stroke,
         ballY: inp.ball.y,
-        ballZ: (inp.ball.z - inp.z) * opts.facing,
+        ballZ: relZ,
         serveT: inp.serveT,
         hop,
+        land,
         mood: inp.mood,
         moodT: inp.moodT,
         slide: inp.slide,
@@ -138,32 +158,42 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       const pose = poseFor(anim);
       human.root.position.x = nowX;
       human.root.position.z = inp.z;
+      human.root.rotation.y = (fx * Math.PI) / 2 - yaw; // model faces +z: face the net, turned by yaw
       const m = driver?.update({
         t: inp.t, x: nowX, z: inp.z, facing: opts.facing, backhand: opts.backhand ?? 2,
         swingT: inp.swingT, serveT: inp.serveT, incoming: inp.incoming, stroke, ball: inp.ball,
       });
+      // Running to the ball the body keeps facing the run: the wind-up torso of the preparation clip (turned
+      // ~90 deg to the side) is not shown until the player slows down or the swing itself starts.
+      const mv = m && m.prep && speed >= RUN_MIN_SPEED ? null : m;
       // A1: grip of the stroke (changed in preparation: the mocap clip names the stroke before contact).
       const idleGrip: GripName = inp.serveT >= 0 && inp.swingT < 0 ? 'continental' : gripFor(stroke, inp.shot);
-      const clipGrip: GripName = m?.clip ? gripFor(m.clip as StrokeName, inp.shot) : idleGrip;
-      if (m?.frame) {
+      const clipGrip: GripName = mv?.clip ? gripFor(mv.clip as StrokeName, inp.shot) : idleGrip;
+      if (mv?.frame) {
         // Still moving while preparing or finishing the stroke: the legs keep running (never during the serve,
         // and only planted around contact), otherwise the character slides over the court in a frozen stance.
-        let frame = m.frame;
-        const speed = Math.hypot(vx, vz);
+        let frame = mv.frame;
         if (run && inp.serveT < 0 && !inp.slide && speed >= RUN_MIN_SPEED) {
-          const r = run.update({ t: inp.t, forward: vx * opts.facing, right: vz * opts.facing });
+          const r = run.update({ t: inp.t, forward: lf.forward, right: lf.right });
           // M2: while moving, the stroke legs come from the same source as the free run (mocap clip in its band,
-          // procedural stride otherwise); standing still, the stroke keeps its own planted legs
+          // procedural stride otherwise), with a short cross-fade when the source changes
           const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.3);
-          if (u > 0) frame = withLegs(frame, r.moving && r.weight > 0.001 ? r.frame : strideFrame(movePose(anim)), u);
+          if (u > 0) {
+            const clipLegs = r.moving && r.weight > 0.001;
+            const legs = legMix.mix(clipLegs ? 'clip' : 'stride', clipLegs ? r.frame : strideFrame(movePose(anim)), dt);
+            frame = withLegs(frame, legs, u);
+          }
         }
-        human.applyFrame(frame, m.blend, { aim: m.aim, grip: clipGrip });
+        if (poseFade < MIX) poseFade = Math.min(MIX, poseFade + dt);
+        human.applyFrame(frame, Math.min(mv.blend, ease(poseFade / MIX)), { aim: mv.aim, grip: clipGrip });
         runEnter = 0;
         runLeave = 0;
       } else {
+        poseFade = 0;
+        legMix.reset();
         // M4: mocap run while the ball is not being played (no serve stance, split-step hop, slide or mood).
-        const free = inp.swingT < 0 && inp.serveT < 0 && inp.mood === 'none' && hop <= 0 && !inp.slide && (!m || m.blend >= 1);
-        const r = free && run ? run.update({ t: inp.t, forward: vx * opts.facing, right: vz * opts.facing }) : null;
+        const free = inp.swingT < 0 && inp.serveT < 0 && inp.mood === 'none' && hop <= 0 && !inp.slide && (!mv || mv.blend >= 1);
+        const r = free && run ? run.update({ t: inp.t, forward: lf.forward, right: lf.right }) : null;
         if (r && r.moving && r.weight > 0.001) {
           runEnter = Math.min(1, runEnter + dt / MIX);
           runLeave = MIX;
@@ -172,10 +202,10 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
           const b = 1 - runLeave / MIX;
           runLeave = Math.max(0, runLeave - dt);
           runEnter = 0;
-          human.apply(pose, Math.max(m ? m.blend : 1, b), idleGrip);
+          human.apply(pose, Math.max(mv ? mv.blend : 1, b), idleGrip);
         } else {
           runEnter = 0;
-          human.apply(pose, m ? m.blend : 1, idleGrip);
+          human.apply(pose, mv ? mv.blend : 1, idleGrip);
         }
       }
     },

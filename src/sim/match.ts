@@ -7,7 +7,7 @@ import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
 import { AI_X, chooseAiShot, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
 import { keysRates, newAutoMove, resetAutoMove, stepAutoMoveAll } from './autoMove.ts';
-import { stepManual } from './footwork.ts';
+import { stepManual2D } from './footwork.ts';
 import { chooseStroke } from './stroke.ts';
 import { drainRun, drainSlide, powerCap, recover, speedMul } from './stamina.ts';
 import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
@@ -316,12 +316,15 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     const sp = spaceOf(s.surface); // A6: per-venue movement limits
     const rates = keysRates(s.surface, vig0);
     const maxV = PLAYER.speed * slow * vig0;
-    const sz = stepManual(s.playerZ, s.auto.vz, input.move, -sp.zLimit, sp.zLimit, maxV, rates, dt);
-    s.playerZ = sz.p;
-    s.auto.vz = sz.v;
-    const sx = stepManual(s.playerX, s.auto.vx, input.moveX ?? 0, sp.xMin, PLAYER.xMax, maxV, rates, dt);
-    s.playerX = sx.p;
-    s.auto.vx = sx.v;
+    // Diagonal runs are capped at the same total speed (stepManual2D): no faster diagonally than straight.
+    const st = stepManual2D(
+      s.playerX, s.auto.vx, s.playerZ, s.auto.vz, input.moveX ?? 0, input.move,
+      { xLo: sp.xMin, xHi: PLAYER.xMax, zLo: -sp.zLimit, zHi: sp.zLimit }, maxV, rates, dt,
+    );
+    s.playerX = st.x;
+    s.auto.vx = st.vx;
+    s.playerZ = st.z;
+    s.auto.vz = st.vz;
   }
   if (s.swingT >= 0) {
     s.swingT += dt;
@@ -459,20 +462,30 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   // bounce (bounces === 0, not on a serve). The ball must be on the hitter's side of the net, never over it.
   const canHit = s.bounces >= 1 || (!s.isServe && s.bounces === 0);
   if (canHit) {
+    // The human faces the ball: a ball already bounced in behind him (passed him) can still be reached by
+    // turning around: the racket box sits behind him too and the return is a defensive lob (tweener / back lob).
+    const inFront = inReach(b.p.x, b.p.y, b.p.z, s.playerX, PLAYER.contactX, s.playerZ);
+    const inBack = s.bounces >= 1 && inReach(b.p.x, b.p.y, b.p.z, s.playerX, -PLAYER.contactX, s.playerZ);
     if (
       s.lastHitBy === 1 &&
       b.v.x < 0 &&
       b.p.x <= -BALL_RADIUS &&
       s.swingT >= sw.contactStart && s.swingT <= sw.contactEnd &&
-      inReach(b.p.x, b.p.y, b.p.z, s.playerX, PLAYER.contactX, s.playerZ)
+      (inFront || inBack)
     ) {
-      hitBall(s, 0, hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ), s.swingShot, {
-        power: s.swingPower,
-        aimX: s.swingAimX,
-        aimY: s.swingAimY,
-        dev: timingDev(s.swingT),
-        timingAim: s.swingTimingAim,
-      });
+      if (!inFront && inBack) {
+        hitBall(s, 0, hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ), 'lob', {
+          power: 0.5, aimX: 0, aimY: 0.4, dev: timingDev(s.swingT), timingAim: s.swingTimingAim,
+        });
+      } else {
+        hitBall(s, 0, hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ), s.swingShot, {
+          power: s.swingPower,
+          aimX: s.swingAimX,
+          aimY: s.swingAimY,
+          dev: timingDev(s.swingT),
+          timingAim: s.swingTimingAim,
+        });
+      }
       return;
     }
     if (

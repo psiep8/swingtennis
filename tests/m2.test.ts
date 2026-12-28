@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { ClipSet, Frame } from '../src/render/mocapClips.ts';
-import { HOP_LIFT, HOP_TIME, legGap, spreadLegs, type AnimInput } from '../src/render/anim.ts';
+import { HOP_LAND, HOP_LIFT, HOP_TIME, HOP_WIDE, legGap, legPoints, spreadLegs, type AnimInput } from '../src/render/anim.ts';
+import { FACE, createLegMixer, faceTarget, mixLegs, stepYaw } from '../src/render/bodyFrame.ts';
+import { stepManual, stepManual2D, type Box } from '../src/sim/footwork.ts';
+import { keysRates } from '../src/sim/autoMove.ts';
+import { PLAYER } from '../src/config.ts';
 import { poseFor } from '../src/render/poses.ts';
 import { createRunDriver } from '../src/render/mocapRun.ts';
 import { createFootWatcher } from '../src/render/footSlip.ts';
@@ -143,4 +147,92 @@ test('M2 run frames: no leg contacts or crossed feet where the mocap gait is use
       }
     }
   }
+});
+
+test('M2 keyboard diagonal: total speed capped at 7 m/s, straight keys unchanged', () => {
+  const rates = keysRates('hard', 1);
+  const lim: Box = { xLo: -30, xHi: 10, zLo: -30, zHi: 30 };
+  const dt = 1 / 240;
+  let x = -12;
+  let vx = 0;
+  let z = 0;
+  let vz = 0;
+  let maxSpeed = 0;
+  for (let i = 0; i < 240; i++) {
+    const s = stepManual2D(x, vx, z, vz, 1, 1, lim, PLAYER.speed, rates, dt);
+    ({ x, vx, z, vz } = s);
+    maxSpeed = Math.max(maxSpeed, Math.hypot(vx, vz));
+  }
+  assert.ok(maxSpeed <= PLAYER.speed + 1e-9, `diagonal speed ${maxSpeed.toFixed(2)} m/s never above ${PLAYER.speed}`);
+  assert.ok(Math.abs(Math.hypot(vx, vz) - PLAYER.speed) < 0.05, `diagonal reaches ${PLAYER.speed} m/s`);
+  assert.ok(Math.abs(x + 12 - z) < 0.02, 'same speed on both axes: the diagonal is 45 degrees');
+  // one axis alone: the same steps as stepManual
+  let a = { p: -10, v: 0 };
+  let bx = -10;
+  let bv = 0;
+  for (let i = 0; i < 90; i++) {
+    a = stepManual(a.p, a.v, 1, -20, 10, PLAYER.speed, rates, dt);
+    const s = stepManual2D(bx, bv, 0, 0, 1, 0, { xLo: -20, xHi: 10, zLo: -6, zHi: 6 }, PLAYER.speed, rates, dt);
+    bx = s.x;
+    bv = s.vx;
+    assert.equal(bx, a.p);
+    assert.equal(bv, a.v);
+  }
+});
+
+test('M2 facing: turns toward a far ball on the side, right around for a ball passed behind', () => {
+  assert.equal(faceTarget(0.3, 0.6, true, false, -1), 0, 'ball in front: face the net');
+  assert.equal(faceTarget(1.2, 1.8, true, false, -1), 0, 'short sideways move: shuffle facing the net');
+  assert.ok(Math.abs(faceTarget(1.2, 3.5, true, false, -1) - 1.2) < 1e-9, 'far ball on the side: run toward it');
+  assert.ok(Math.abs(faceTarget(1.55, 4, true, false, -1) - FACE.maxRun) < 1e-9, 'turn capped at 80 deg');
+  assert.ok(Math.abs(faceTarget(-2.8, 0.4, true, false, -1) + 2.8) < 1e-9, 'passed behind: turn around to face the ball');
+  assert.ok(Math.abs(faceTarget(2.8, 0.4, true, true, -1) - 2.8) < 1e-9, 'still facing the ball while swinging from behind');
+  assert.equal(faceTarget(-2.8, 0.4, false, false, -1), 0, 'ball flying away after the hit: face the net');
+  assert.equal(faceTarget(1.2, 4, true, true, -1), 0, 'swing: face the net');
+  assert.equal(faceTarget(3, 4, true, false, 0.2), 0, 'serve: face the net');
+  assert.equal(stepYaw(0, 3, 0.05), FACE.rate * 0.05, 'turn rate limits the turn');
+  assert.equal(stepYaw(0, 2.9, 1), 2.9, 'reaches the target');
+});
+
+test('M2 split step with stride feet: feet leave the floor, land wide, the body sinks and recovers', () => {
+  const drv = createStrideDriver();
+  let feet = drv.update({ t: 0, x: 0, z: 0, vx: 0, vz: 0 });
+  for (let i = 1; i <= 10; i++) feet = drv.update({ t: i * 0.016, x: 0, z: 0, vx: 0, vz: 0 });
+  const rest = poseFor({ ...base, t: 1, feet });
+  const air = poseFor({ ...base, t: 1, feet, hop: HOP_TIME / 2 });
+  const landed = poseFor({ ...base, t: 1, feet, land: HOP_LAND });
+  const ankleY = (p: ReturnType<typeof poseFor>): number => legPoints(p.legR, 1).ankle.y + p.rootY;
+  const gap = (p: ReturnType<typeof poseFor>): number => legGap(p.legR, p.legL).foot;
+  const airEnd = poseFor({ ...base, t: 1, feet, hop: HOP_TIME * 0.03 });
+  assert.ok(gap(air) > gap(rest) + 0.1, `feet spread in the air: ${gap(air).toFixed(2)} m vs ${gap(rest).toFixed(2)} m`);
+  assert.ok(gap(airEnd) > gap(rest) + 0.28, `feet at full spread before landing: ${gap(airEnd).toFixed(2)} m apart`);
+  assert.ok(ankleY(air) > ankleY(rest) + 0.03, 'feet off the floor in the air');
+  assert.ok(air.rootY > rest.rootY + 0.03, 'body off the floor in the air');
+  assert.ok(gap(landed) > gap(rest) + 0.2, `feet land wide: ${gap(landed).toFixed(2)} m apart`);
+  assert.ok(landed.rootY < rest.rootY - 0.06, `hips sink on the landing: ${(100 * (landed.rootY - rest.rootY)).toFixed(1)} cm`);
+  assert.ok(landed.legR.knee > rest.legR.knee + 0.15, 'knees bend on the landing');
+  assert.ok(Math.abs(ankleY(landed) - ankleY(rest)) < 0.02, 'feet stay on the floor on the landing');
+  assert.ok(HOP_WIDE > 0.1, 'wide landing');
+  const done = poseFor({ ...base, t: 1, feet, land: 0 });
+  assert.ok(Math.abs(done.rootY - rest.rootY) < 1e-9 && Math.abs(gap(done) - gap(rest)) < 1e-9, 'back to the ready stance');
+});
+
+test('M2 leg cross-fade: switching leg source blends from the old legs over 0.12 s', () => {
+  const FA: Frame = { hips: [0, 0.9, 0], rAnkle: [0.1, 0.2, 0.1], lAnkle: [-0.1, 0.2, -0.1], rWrist: [0.3, 1.2, 0.3] };
+  const FB: Frame = { hips: [0, 0.85, 0], rAnkle: [0.4, 0.2, 0.3], lAnkle: [-0.2, 0.2, -0.3], rWrist: [-0.3, 1.0, 0.1] };
+  const m = createLegMixer();
+  m.mix('clip', FA, 0.016);
+  const first = m.mix('stride', FB, 0.016);
+  assert.deepEqual(first.rAnkle, FA.rAnkle, 'the first stride frame still shows the clip legs');
+  assert.deepEqual(first.rWrist, FB.rWrist, 'arms and torso stay those of the new frame');
+  const mid = m.mix('stride', FB, 0.06);
+  const k = (mid.rAnkle![0] - FA.rAnkle![0]) / (FB.rAnkle![0] - FA.rAnkle![0]);
+  assert.ok(k > 0.05 && k < 0.95, `midway blend ${k.toFixed(2)}`);
+  let last = mid;
+  for (let i = 0; i < 10; i++) last = m.mix('stride', FB, 0.016);
+  assert.deepEqual(last.rAnkle, FB.rAnkle, 'after 0.12 s the new legs are fully in');
+  const mixed = mixLegs(FA, FB, 0.5);
+  assert.ok(Math.abs(mixed.hips![1] - 0.875) < 1e-9, 'hips follow the blend too');
+  m.reset();
+  assert.deepEqual(m.mix('clip', FA, 0.016), FA, 'after reset there is no stale blend');
 });

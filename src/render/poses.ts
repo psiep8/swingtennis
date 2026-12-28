@@ -3,8 +3,11 @@ import { PLAYER, SERVE } from '../config.ts';
 import { strokeSide, type StrokeName } from '../sim/stroke.ts';
 import {
   CROSS_STEP_SPEED,
+  HOP_CROUCH,
+  HOP_LAND,
   HOP_LIFT,
   HOP_TIME,
+  HOP_WIDE,
   aim,
   armPoint,
   clamp,
@@ -195,6 +198,10 @@ export function movePose(inp: AnimInput): Pose {
   let twist = 0.06 * Math.sin(inp.t * 2.6);
   let step = 0; // lateral phase of the steps (-1..1), drives the arms
   const lift = HOP_LIFT * wave; // M2: 3-5 cm off the floor
+  const landU = inp.land && inp.land > 0 ? clamp(inp.land / HOP_LAND, 0, 1) : 0; // wide landing after the hop
+  const landK = ease(landU);
+  const wide = inp.hop > 0 ? HOP_WIDE * ease(hopU) : HOP_WIDE * landK; // each foot moves out this far
+  const crouch = HOP_CROUCH * landK;
 
   if (along) {
     // Running forward or pedalling backwards: alternating stride, the recovery knee bends.
@@ -233,12 +240,19 @@ export function movePose(inp: AnimInput): Pose {
     twist = 0.06 * Math.sin(inp.t * 2.6) * (1 - k);
     step = sp * k;
   }
+  if (landK > 0) lean += 0.1 * landK;
   let rootY: number;
   const torso: Torso = { lean, twist, roll: torsoRoll };
   if (inp.feet) {
-    // M2 step engine: feet planted in the world, knees by two-bone IK; the hop lifts the whole body.
-    // The step lengths and the crouch on grass are already in the feet (stride.ts).
-    const st = strideLegs(inp.feet, torso, lift);
+    // M2 step engine: feet planted in the world, knees by two-bone IK. Split step: the hop lifts the whole body
+    // and the feet swing out in the air; they land wide apart, the hips sink on the landing (knees bend through
+    // the IK) and come back up while the feet return under the hips.
+    const feet = {
+      hipY: inp.feet.hipY - crouch,
+      r: { x: inp.feet.r.x, y: inp.feet.r.y, z: inp.feet.r.z + wide },
+      l: { x: inp.feet.l.x, y: inp.feet.l.y, z: inp.feet.l.z - wide },
+    };
+    const st = strideLegs(feet, torso, lift);
     legR = st.legR;
     legL = st.legL;
     rootY = st.rootY;
@@ -263,8 +277,8 @@ export function movePose(inp: AnimInput): Pose {
     torsoRoll,
     headPitch: -0.04,
     headYaw: 0,
-    armR: aim(1, { x: 0.62 - 0.06 * step, y: 1.42 + 0.04 * wave, z: 0.32 + 0.04 * step }, torso, rootY),
-    armL: aim(-1, { x: 0.3 + 0.1 * step, y: 1.05 + 0.05 * wave, z: -0.26 - 0.06 * step }, torso, rootY),
+    armR: aim(1, { x: 0.62 - 0.06 * step, y: 1.42 + 0.04 * wave - 0.06 * landK, z: 0.32 + 0.04 * step + 0.08 * landK }, torso, rootY),
+    armL: aim(-1, { x: 0.3 + 0.1 * step, y: 1.05 + 0.05 * wave - 0.06 * landK, z: -0.26 - 0.06 * step - 0.08 * landK }, torso, rootY),
     legR,
     legL,
   };

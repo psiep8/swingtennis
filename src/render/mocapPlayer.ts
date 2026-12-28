@@ -26,7 +26,7 @@ export type MocapRequest = {
   ball: { x: number; y: number; z: number };
 };
 // A1: `aim` è la mira di contatto in spazio personaggio (x avanti, y su, z destra, metri), tipo AimTarget di retarget.ts.
-export type MocapResult = { frame: Frame | null; blend: number; aim?: AimTarget; clip?: string };
+export type MocapResult = { frame: Frame | null; blend: number; aim?: AimTarget; clip?: string; prep?: boolean };
 export type MocapDriver = { update(req: MocapRequest): MocapResult };
 
 export async function loadStrokes(url: string): Promise<ClipSet | null> {
@@ -187,7 +187,7 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
         if (enterT < 0) enterT = r.t;
         exitT = -1;
         lastFrame = frame;
-        return { frame, blend: Math.min(Math.max((r.t - enterT) / MIX, 0), 1), aim, clip: mode === 'swing' || mode === 'prep' || mode === 'serve' ? clip : undefined };
+        return { frame, blend: Math.min(Math.max((r.t - enterT) / MIX, 0), 1), aim, clip: mode === 'swing' || mode === 'prep' || mode === 'serve' ? clip : undefined, prep: mode === 'prep' };
       }
       if (enterT >= 0 && exitT < 0) exitT = r.t;
       return { frame: null, blend: exitT >= 0 ? Math.min(Math.max((r.t - exitT) / MIX, 0), 1) : 1 };

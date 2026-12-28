@@ -84,6 +84,47 @@ export function stepManual(p: number, v: number, dir: -1 | 0 | 1, lo: number, hi
 }
 
 /**
+ * M2 manual keys on both axes with the footwork law of stepManual, plus a cap on the TOTAL speed: a diagonal
+ * run is no faster than a straight one (7 m/s, not 7 m/s on each axis = 9.9 m/s). One axis at a time this is
+ * exactly stepManual.
+ */
+export type PlanarStep = { x: number; vx: number; z: number; vz: number };
+export type Box = { xLo: number; xHi: number; zLo: number; zHi: number };
+export function stepManual2D(
+  x: number, vx: number, z: number, vz: number, dirX: -1 | 0 | 1, dirZ: -1 | 0 | 1, lim: Box, maxV: number, rates: MoveRates, dt: number,
+): PlanarStep {
+  const want = (p: number, dir: -1 | 0 | 1, lo: number, hi: number): number => (dir === 0 ? 0 : brakeSpeed((dir > 0 ? hi : lo) - p, maxV, rates.brake));
+  let wx = want(x, dirX, lim.xLo, lim.xHi);
+  let wz = want(z, dirZ, lim.zLo, lim.zHi);
+  const w = Math.hypot(wx, wz);
+  if (w > maxV) {
+    wx *= maxV / w;
+    wz *= maxV / w;
+  }
+  const one = (p: number, v: number, vDes: number, dir: -1 | 0 | 1, lo: number, hi: number): AxisStep => {
+    if (dir === 0) {
+      if (v === 0) return { p, v: 0 };
+      if ((p <= lo && v < 0) || (p >= hi && v > 0)) return { p: clamp(p, lo, hi), v: 0 };
+      const s = stepSpeed(p, v, 0, maxV, rates, dt);
+      const np = clamp(s.p, lo, hi);
+      return { p: np, v: np === s.p ? s.v : 0 };
+    }
+    const s = stepSpeed(p, v, vDes, maxV, rates, dt);
+    const aim = dir > 0 ? hi : lo;
+    if (Math.abs(aim - s.p) < 0.02 && Math.abs(s.v) < 0.8) return { p: aim, v: 0 };
+    return s;
+  };
+  const sx = one(x, vx, wx, dirX, lim.xLo, lim.xHi);
+  const sz = one(z, vz, wz, dirZ, lim.zLo, lim.zHi);
+  const sp = Math.hypot(sx.v, sz.v);
+  if (sp > maxV) {
+    const k = maxV / sp;
+    return { x: sx.p, vx: sx.v * k, z: sz.p, vz: sz.v * k };
+  }
+  return { x: sx.p, vx: sx.v, z: sz.p, vz: sz.v };
+}
+
+/**
  * M1 wide ball: wanted speed toward the hit spot `gap` metres ahead (gap > 0 = before the spot, gap < 0 = past it,
  * same direction of travel). The player comes in at `hit` m/s over the last `hold` metres before the spot, then
  * brakes at `brake` and stops hit^2 / (2 * brake) metres past it. Up to maxV before the hold zone.

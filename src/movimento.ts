@@ -13,7 +13,7 @@ import { createKeyboard } from './input/keyboard.ts';
 import { DT, SURFACES, stepWithNet, type Ball, type Vec3 } from './sim/ball.ts';
 import { solveShot } from './sim/shot.ts';
 import { keysRates } from './sim/autoMove.ts';
-import { stepManual } from './sim/footwork.ts';
+import { stepManual2D } from './sim/footwork.ts';
 import { chooseStroke, type StrokeName } from './sim/stroke.ts';
 import { inReach } from './sim/rules.ts';
 import type { SwingType } from './net/protocol.ts';
@@ -141,9 +141,11 @@ function dropBall(text: string): void {
 }
 
 /** Racket contact moment: the ball is in reach only while the swing is inside its contact window. */
-function tryContact(): void {
+function tryContact(back = false): void {
   if (feed !== 'throw') return;
-  if (!inReach(ball.p.x, ball.p.y, ball.p.z, px, PLAYER.contactX, pz)) {
+  const front = inReach(ball.p.x, ball.p.y, ball.p.z, px, PLAYER.contactX, pz);
+  const behind = back && inReach(ball.p.x, ball.p.y, ball.p.z, px, -PLAYER.contactX, pz);
+  if (!front && !behind) {
     swingHit = true;
     setStatus('Fuori portata');
     return;
@@ -151,7 +153,9 @@ function tryContact(): void {
   const target = { x: rnd(MACHINE.returnXMin, MACHINE.returnXMax), z: rnd(-MACHINE.returnZ, MACHINE.returnZ) };
   // Ball toward +x: −z spin is topspin.
   const spin: Vec3 = { x: 0, y: 0, z: -rnd(MACHINE.returnSpinMin, MACHINE.returnSpinMax) };
-  const v = aimed({ ...ball.p }, target, rnd(MACHINE.returnSpeedMin, MACHINE.returnSpeedMax), spin);
+  // Ball passed behind the player: turn around and throw it back as a lob (tweener / back lob).
+  const speed = behind && !front ? rnd(8.5, 10.5) : rnd(MACHINE.returnSpeedMin, MACHINE.returnSpeedMax);
+  const v = aimed({ ...ball.p }, target, speed, spin);
   swingHit = true;
   if (!v) {
     setStatus('Colpo fallito');
@@ -172,12 +176,15 @@ function stepSim(dt: number): void {
   // Same keyboard-only footwork law as the match (match.ts, stepMatch): start from rest, brake on release, turn.
   const rates = keysRates(surface, 1);
   const sp = spaceOf(surface);
-  const sz = stepManual(pz, vz, keys.move(), -sp.zLimit, sp.zLimit, PLAYER.speed, rates, dt);
-  pz = sz.p;
-  vz = sz.v;
-  const sx = stepManual(px, vx, keys.moveX(), sp.xMin, PLAYER.xMax, PLAYER.speed, rates, dt);
-  px = sx.p;
-  vx = sx.v;
+  // Diagonal runs are capped at the same total speed (7 m/s, not 7 m/s per axis).
+  const st = stepManual2D(
+    px, vx, pz, vz, keys.moveX(), keys.move(),
+    { xLo: sp.xMin, xHi: PLAYER.xMax, zLo: -sp.zLimit, zHi: sp.zLimit }, PLAYER.speed, rates, dt,
+  );
+  px = st.x;
+  vx = st.vx;
+  pz = st.z;
+  vz = st.vz;
 
   // Swing: starts on the released shot key, contact window from PLAYER.swing.
   const req = keys.consumeSwing();
@@ -192,7 +199,8 @@ function stepSim(dt: number): void {
     const sw = PLAYER.swing;
     if (!swingHit && feed === 'throw' && swingT >= sw.contactStart && swingT <= sw.contactEnd) {
       const reach = inReach(ball.p.x, ball.p.y, ball.p.z, px, PLAYER.contactX, pz);
-      if (reach) tryContact();
+      const back = !reach && bounces >= 1 && inReach(ball.p.x, ball.p.y, ball.p.z, px, -PLAYER.contactX, pz);
+      if (reach || back) tryContact(back);
       else if (swingT >= sw.contactSweet) {
         swingHit = true;
         setStatus('Fuori portata');

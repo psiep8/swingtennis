@@ -10,11 +10,12 @@
 // While a foot stays planted from one sample to the next, its horizontal world displacement is slip.
 // Out of play, after a jump of the body (new point, replay cut) and during a deliberate slide (F9, grass) the
 // feet are not tracked. Pure math on the render modules.
-import { BODY, HOP_TIME, ease, legPoints, rotTorso, type AnimInput, type Pose, type Vec3 } from './anim.ts';
+import { BODY, HOP_LAND, HOP_TIME, ease, legPoints, rotTorso, type AnimInput, type Pose, type Vec3 } from './anim.ts';
 import { movePose, poseFor } from './poses.ts';
 import { createStrideDriver, strideFrame } from './stride.ts';
 import { createRunDriver, RUN_MIN_SPEED, type RunDriver, type RunResult } from './mocapRun.ts';
 import { withLegs, type ClipSet, type Frame } from './mocapClips.ts';
+import { createLegMixer, createLocoTracker, faceTarget, stepYaw, yawed } from './bodyFrame.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { StrokeName } from '../sim/stroke.ts';
 
@@ -28,6 +29,8 @@ export type FootSample = {
   t: number; x: number; z: number; vx: number; vz: number; dt: number; play: boolean;
   swingT: number; serveT: number; stroke: StrokeName; ballY: number; ballZ: number; incoming: boolean;
   slide: boolean; slideDir: number; surface: SurfaceName; frame: Frame | null;
+  prep?: boolean; // the frame is the stroke preparation (ignored while running, as in player.ts)
+  ballRelX?: number; // ball.x - playerX in the player's canonical frame (for the turn toward the ball)
 };
 type Ankles = { r: Vec3; l: Vec3 };
 export type FootSource = 'pose' | 'blend' | 'mocap' | 'stroke';
@@ -61,7 +64,11 @@ export type FootWatcher = { tot: FootTotals; update(p: FootSample): void };
 export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: ClipSet; strokes: ClipSet; tol?: number }): FootWatcher {
   const run: RunDriver = createRunDriver(gait, strokes);
   const stride = createStrideDriver();
+  const loco = createLocoTracker();
+  const legMix = createLegMixer();
+  let yaw = 0;
   let hop = 0;
+  let land = 0;
   let prevIncoming = false;
   let prevSwingT = -1;
   let serveArmed = false;
@@ -87,9 +94,15 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
     update(p) {
       const dt = p.dt;
       // split-step hop and swing kind: same logic as player.ts
-      if (p.incoming && !prevIncoming) hop = HOP_TIME;
+      if (p.incoming && !prevIncoming) {
+        hop = HOP_TIME;
+        land = 0;
+      }
       prevIncoming = p.incoming;
+      const hopBefore = hop;
       hop = Math.max(0, hop - dt);
+      if (hopBefore > 0 && hop === 0) land = HOP_LAND;
+      else if (land > 0) land = Math.max(0, land - dt);
       if (p.serveT >= 0) serveArmed = true;
       if (p.swingT >= 0 && prevSwingT < 0) {
         swingKind = serveArmed ? 'serve' : 'rally';
@@ -100,10 +113,14 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
       const vx = p.vx;
       const vz = p.vz;
       const speed = Math.hypot(vx, vz);
-      const feet = stride.update({ t: p.t, x: p.x, z: p.z, vx, vz, grass: p.surface === 'grass' });
+      // facing toward the ball and body frame: same rules as player.ts
+      const ballAng = p.ballRelX !== undefined ? Math.atan2(p.ballZ, p.ballRelX) : 0;
+      yaw = stepYaw(yaw, faceTarget(ballAng, Math.abs(p.ballZ), p.incoming, p.swingT >= 0, p.serveT), dt);
+      const lf = loco.update(p.x, p.z, vx, vz, yaw, dt);
+      const feet = stride.update({ t: p.t, x: lf.x, z: lf.z, vx: lf.forward, vz: lf.right, grass: p.surface === 'grass' });
       const anim: AnimInput = {
-        t: p.t, vz, vx, feet, swingT: p.swingT, swingKind, swingSide: 1, stroke: p.stroke,
-        ballY: p.ballY, ballZ: p.ballZ, serveT: p.serveT, hop, mood: 'none', moodT: 0,
+        t: p.t, vz: lf.right, vx: lf.forward, feet, swingT: p.swingT, swingKind, swingSide: 1, stroke: p.stroke,
+        ballY: p.ballY, ballZ: p.ballZ, serveT: p.serveT, hop, land, mood: 'none', moodT: 0,
         slide: p.slide, slideDir: p.slideDir, surface: p.surface,
       };
       const pose = poseFor(anim);
@@ -111,20 +128,26 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
       let a = poseA;
       let src: FootSource = 'pose';
       let r: RunResult | null = null;
-      if (p.frame) {
-        let f = p.frame;
+      const frame = p.frame && !(p.prep && speed >= RUN_MIN_SPEED) ? p.frame : null;
+      if (frame) {
+        let f = frame;
         if (p.serveT < 0 && !p.slide && speed >= RUN_MIN_SPEED) {
-          r = run.update({ t: p.t, forward: vx, right: vz });
+          r = run.update({ t: p.t, forward: lf.forward, right: lf.right });
           const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.3);
-          if (u > 0) f = withLegs(f, r.moving && r.weight > 0.001 ? r.frame : strideFrame(movePose(anim)), u);
+          if (u > 0) {
+            const clipLegs = r.moving && r.weight > 0.001;
+            const legs = legMix.mix(clipLegs ? 'clip' : 'stride', clipLegs ? r.frame : strideFrame(movePose(anim)), dt);
+            f = withLegs(f, legs, u);
+          }
         }
         a = anklesOfFrame(f);
         src = 'stroke';
         runEnter = 0;
         runLeave = 0;
       } else {
+        legMix.reset();
         const free = p.swingT < 0 && p.serveT < 0 && hop <= 0 && !p.slide;
-        const rf = free ? run.update({ t: p.t, forward: vx, right: vz }) : null;
+        const rf = free ? run.update({ t: p.t, forward: lf.forward, right: lf.right }) : null;
         if (rf && rf.moving && rf.weight > 0.001) {
           runEnter = Math.min(1, runEnter + dt / MIX);
           runLeave = MIX;
@@ -142,8 +165,10 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
         } else runEnter = 0;
       }
 
-      // world foot positions (human faces +x: canonical x = world x, canonical z = world z)
-      const w: [number, number][] = [[p.x + a.l.x, p.z + a.l.z], [p.x + a.r.x, p.z + a.r.z]];
+      // world foot positions (canonical ankles rotated by the body yaw)
+      const wl = yawed(a.l, yaw);
+      const wr = yawed(a.r, yaw);
+      const w: [number, number][] = [[p.x + wl.x, p.z + wl.z], [p.x + wr.x, p.z + wr.z]];
       // out of play (serve stance, between points), a jump of the body (new point, replay cut) or a deliberate
       // slide on grass: the feet are not tracked, the next plant starts clean
       const jump = !hasPrev || dt <= 0 || dt > 0.1 || Math.hypot(p.x - prevX, p.z - prevZ) > 0.5;

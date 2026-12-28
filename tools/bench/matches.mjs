@@ -226,7 +226,7 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
       footW.update({
         t: s.t, x: s.playerX, z: s.playerZ, vx, vz, dt: 4 * DT, play: inPlay,
         swingT: s.swingT, serveT: s.phase === 'serve' && s.score.server === 0 ? s.serveT : -1, stroke: s.swingStroke,
-        ballY: s.ball.p.y, ballZ: s.ball.p.z - s.playerZ, incoming: inPlay && s.lastHitBy === 1 && s.ball.v.x < 0,
+        ballY: s.ball.p.y, ballZ: s.ball.p.z - s.playerZ, ballRelX: s.ball.p.x - s.playerX, prep: mr.prep === true, incoming: inPlay && s.lastHitBy === 1 && s.ball.v.x < 0,
         slide: s.auto.slideT > 0, slideDir: Math.sign(s.auto.slideV0) || (s.auto.vz >= 0 ? 1 : -1), surface: s.surface,
         frame: mr.frame,
       });
