@@ -1,0 +1,504 @@
+// Whole matches vs the AI, measured from the sim alone (MOVIMENTO-REALE.md §6 and Priorità table):
+// a bot plays player 0 either as a phone player (autopilot movement, swings with phone power/aim/timing-aim)
+// or as a keyboard player (no autopilot, hold-release with power and aim cursor). The far player is the normal AI.
+// Logs: rally length, metres run, balls reached, speed at -0.4 s / impact / +0.4 s, foot slip (gait coverage),
+// leg contacts from the run frames, net clearance, depth, spin and the shot-type breakdown.
+// Pure TS sim + pure clip math; no graphics, seeded RNG, the game itself is not changed.
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DT, netHeight } from '../../src/sim/ball.ts';
+import { COURT, NET_SPEC, PLAYER, SERVE, SHOT } from '../../src/config.ts';
+import { predictArrival } from '../../src/sim/ai.ts';
+import { newMatchState, stepMatch, drainMatchEvents } from '../../src/sim/match.ts';
+import { inReach, isInOpponentCourt } from '../../src/sim/rules.ts';
+import { newRng, next, range, gaussian } from '../../src/sim/rng.ts';
+import { createMocapDriver } from '../../src/render/mocapPlayer.ts';
+import { createRunDriver, gaitCoverage, RUN_MIN_SPEED } from '../../src/render/mocapRun.ts';
+import { LEG_CONTACT_M, legsOfFrame } from './probes.mjs';
+import { clamp, csvLine, pickHumanShot, round, share, summarize } from './stats.mjs';
+
+const CS = PLAYER.swing.contactSweet;
+const RPM = 60 / (2 * Math.PI);
+const HALF = COURT.length / 2;
+const RING = 512;
+const SPEED_HALF = 6; // +-6 steps = +-25 ms: speed over a 50 ms window
+const AFTER_STEPS = 96; // 0.4 s at 240 Hz
+const MAX_MATCH_S = 60 * 30;
+const ENTRY_X = PLAYER.x + PLAYER.contactX + PLAYER.reachX; // where the ball enters the racket box (keyboard timing)
+const SHOT_NAMES = ['serve', 'topspin', 'slice', 'flat', 'lob', 'drop'];
+
+const freshPoint = () => ({
+  hits: 0, rallyHits: 0, humanDist: 0, aiDist: 0, aiBalls: 0, aiAnswered: 0, aiRallyBalls: 0, aiRallyAnswered: 0,
+  winner: null, reason: null,
+});
+
+const emptyShotCounts = () => Object.fromEntries(SHOT_NAMES.map((n) => [n, 0]));
+
+/** Play one match: bot on player 0, AI on player 1. Returns the per-point rows, per-hit rows and match totals. */
+function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchIndex }) {
+  const s = newMatchState(seed, 'normal', setsToWin, surface, false);
+  const botRng = newRng((seed ^ 0x51ed270b) >>> 0);
+  const mocap = createMocapDriver(strokes);
+  const runDriver = createRunDriver(gait, strokes);
+
+  const points = [];
+  const hits = [];
+  const flights = new Map(); // ballId -> human groundstroke record in flight
+  const histX = new Float64Array(RING);
+  const histZ = new Float64Array(RING);
+  const pending = [];
+  let stepIdx = 0;
+  let point = freshPoint();
+  let pendingAi = false;
+  let aiWasRally = false;
+  let lastBounceId = s.bounceId;
+  let over = false;
+
+  // Totals of the match
+  const tot = {
+    steps: 0, simS: 0, incomplete: false, humanPoints: 0, aiPoints: 0,
+    shots: emptyShotCounts(), shotsHuman: emptyShotCounts(), shotsAi: emptyShotCounts(),
+    runM: 0, slipM: 0, slipW: 0, slipEvents: 0, slipMax: 0, slipActive: false,
+    legSamples: 0, contactEvents: 0, crossEvents: 0, minShin: Infinity, minFoot: Infinity,
+    clearsIn: [], clearsAll: [], depthsIn: [], spinTop: [], spinAll: [],
+  };
+
+  // Bot state for the current incoming ball
+  const st = {
+    ballId: -1, shot: 'topspin', power: 0.5, aimX: 0, aimY: 0, ax: 0, ay: 0, e: 0, holdS: 0,
+    tEntry: null, released: false, predAt: -1, predZ: null,
+  };
+  const keyboardPredict = () => {
+    const view = { isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces };
+    const entry = predictArrival(s.ball, view, NET_SPEC, 4, s.surface, 0, ENTRY_X, false);
+    st.tEntry = entry ? s.t + entry.t : null;
+    const plane = predictArrival(s.ball, view, NET_SPEC, 4, s.surface, 0, PLAYER.x + PLAYER.contactX, false);
+    st.predZ = plane ? plane.z : null;
+    st.predAt = s.t + 0.1;
+  };
+  const planBall = () => {
+    st.ballId = s.ballId;
+    st.shot = pickHumanShot(next(botRng));
+    st.power = range(botRng, 0.35, 0.9);
+    st.aimX = clamp(gaussian(botRng) * 0.5, -0.9, 0.9);
+    st.aimY = clamp(gaussian(botRng) * 0.45, -0.8, 0.8);
+    st.e = clamp(gaussian(botRng) * 0.022, -0.06, 0.06);
+    const u = next(botRng);
+    st.ax = u < 0.4 ? -1 : u < 0.6 ? 0 : 1;
+    const v = next(botRng);
+    st.ay = v < 0.4 ? -1 : v < 0.6 ? 0 : 1;
+    st.holdS = st.power * SHOT.power.chargeTime;
+    st.tEntry = null;
+    st.released = false;
+    st.predAt = -1;
+    st.predZ = null;
+    if (mode === 'keyboard') keyboardPredict();
+  };
+
+  const botInput = () => {
+    const sw = PLAYER.swing;
+    const input = { move: 0, moveX: 0, auto: mode === 'phone', swing: false };
+    if (s.phase === 'serve') {
+      if (s.score.server === 0 && s.serveT >= SERVE.sweet - DT * 0.5) {
+        input.swing = true;
+        input.swingLead = 0;
+        input.shot = 'topspin';
+        input.holdMs = 400;
+        if (mode === 'phone') {
+          input.power = 0.6;
+          input.swingAimX = 0;
+          input.swingAimY = 0;
+          input.swingTimingAim = true;
+        }
+      }
+      return input;
+    }
+    const incoming = (s.phase === 'rally' || s.phase === 'serveFlight') && s.lastHitBy === 1 && s.ball.v.x < 0;
+    if (!incoming) return input;
+    if (st.ballId !== s.ballId) planBall();
+    const canHit = s.bounces >= 1 || (!s.isServe && s.bounces === 0);
+    if (mode === 'phone') {
+      // Phone swings are judged at their peak: swing when the ball is in the racket box, with a small timing error.
+      if (s.swingT < 0 && canHit && inReach(s.ball.p.x, s.ball.p.y, s.ball.p.z, s.playerX, PLAYER.contactX, s.playerZ)) {
+        input.swing = true;
+        input.swingLead = clamp(CS + st.e, sw.contactStart, sw.contactEnd);
+        input.shot = st.shot;
+        input.power = st.power;
+        input.swingAimX = st.aimX;
+        input.swingAimY = st.aimY;
+        input.swingTimingAim = true;
+      }
+    } else if (!st.released && s.swingT < 0) {
+      // Keyboard: arrow keys move sideways toward the ball line (like a player at the baseline); the shot key is
+      // held (charging power, arrows steering the aim cursor) and released before the ball enters the box.
+      if (s.t >= st.predAt) keyboardPredict();
+      if (st.tEntry !== null) {
+        const tRel = st.tEntry - (CS + st.e);
+        if (s.t >= tRel - 1e-9) {
+          input.swing = true;
+          input.swingLead = 0;
+          input.holdMs = st.holdS * 1000;
+          input.shot = st.shot;
+          st.released = true;
+        } else if (s.t >= tRel - st.holdS - 1e-9) {
+          input.hold = true;
+          input.shot = st.shot;
+          input.aimX = st.ax;
+          input.aimY = st.ay;
+        }
+      }
+      if (!input.hold && !input.swing && st.predZ !== null) {
+        const dz = st.predZ - s.playerZ;
+        if (Math.abs(dz) > 0.12) input.move = dz > 0 ? 1 : -1;
+      }
+    }
+    return input;
+  };
+
+  const ringPut = (k, x, z) => {
+    histX[k % RING] = x;
+    histZ[k % RING] = z;
+  };
+  const speedAt = (k) => {
+    if (k - SPEED_HALF < 0 || k + SPEED_HALF > stepIdx) return null;
+    const dx = histX[(k + SPEED_HALF) % RING] - histX[(k - SPEED_HALF) % RING];
+    const dz = histZ[(k + SPEED_HALF) % RING] - histZ[(k - SPEED_HALF) % RING];
+    return Math.hypot(dx, dz) / (2 * SPEED_HALF * DT);
+  };
+
+  let mocapFrame = false;
+  let inContact = false;
+  let inCross = false;
+  const maxSteps = Math.round(MAX_MATCH_S / DT);
+
+  while (!over && stepIdx < maxSteps) {
+    const input = botInput();
+    const px0 = s.playerX;
+    const pz0 = s.playerZ;
+    const ax0 = s.ai.x;
+    const az0 = s.ai.z;
+    const b0 = { x: s.ball.p.x, y: s.ball.p.y, z: s.ball.p.z };
+    const playBefore = s.phase === 'serveFlight' || s.phase === 'rally';
+    stepMatch(s, input, DT);
+    stepIdx++;
+    ringPut(stepIdx, s.playerX, s.playerZ);
+    const phase = s.phase;
+    const inPlay = phase === 'serveFlight' || phase === 'rally';
+    const vx = (s.playerX - px0) / DT;
+    const vz = (s.playerZ - pz0) / DT;
+    const speed = Math.hypot(vx, vz);
+
+    if (playBefore) {
+      point.humanDist += Math.hypot(s.playerX - px0, s.playerZ - pz0);
+      point.aiDist += Math.hypot(s.ai.x - ax0, s.ai.z - az0);
+    }
+
+    // Net crossing of the ball during this step.
+    if (b0.x < 0 !== s.ball.p.x < 0 || (b0.x === 0 && s.ball.p.x !== 0)) {
+      const f = b0.x === s.ball.p.x ? 0 : -b0.x / (s.ball.p.x - b0.x);
+      const yc = b0.y + (s.ball.p.y - b0.y) * f;
+      const zc = b0.z + (s.ball.p.z - b0.z) * f;
+      const rec = flights.get(s.ballId);
+      if (rec && rec.netClear === null) rec.netClear = yc - netHeight(zc, NET_SPEC);
+    }
+    if (s.bounceId !== lastBounceId) {
+      lastBounceId = s.bounceId;
+      const rec = flights.get(s.ballId);
+      if (rec && rec.bounceX === null && s.lastHitBy === 0 && s.bounces === 1) {
+        rec.bounceX = s.bounceX;
+        rec.bounceZ = s.bounceZ;
+        rec.inCourt = isInOpponentCourt(0, s.bounceX, s.bounceZ);
+      }
+    }
+
+    // Foot slip: how far the captured gait cannot follow the run (2x capture speed cap, RUN_MAX_CADENCE in mocapRun).
+    if (playBefore && speed >= RUN_MIN_SPEED && s.auto.slideT <= 0) {
+      const cov = gaitCoverage(gait, vx, vz);
+      if (cov) {
+        const strokeLegs = mocapFrame && s.phase !== 'serve';
+        const w = strokeLegs ? Math.min(1, (speed - RUN_MIN_SPEED) / 0.9) : cov.weight;
+        if (w > 0) {
+          tot.runM += speed * DT;
+          const slipRate = Math.max(0, speed - cov.cover) * w;
+          if (slipRate > 1e-6) {
+            tot.slipM += slipRate * DT;
+            tot.slipW += w * DT;
+            tot.slipMax = Math.max(tot.slipMax, slipRate);
+            if (!tot.slipActive) {
+              tot.slipEvents++;
+              tot.slipActive = true;
+            }
+          } else {
+            tot.slipActive = false;
+          }
+        }
+      }
+    }
+
+    // 60 Hz sampling: mocap stroke state (legs keep running on stroke frames), run gait for leg contacts.
+    if (stepIdx % 4 === 0) {
+      const mr = mocap.update({
+        t: s.t, x: s.playerX, z: s.playerZ, facing: 1, backhand: 2,
+        swingT: s.swingT, serveT: s.phase === 'serve' && s.score.server === 0 ? s.serveT : -1,
+        incoming: inPlay && s.lastHitBy === 1 && s.ball.v.x < 0, stroke: s.swingStroke, ball: s.ball.p,
+      });
+      mocapFrame = mr.frame !== null;
+      if (inPlay && speed >= RUN_MIN_SPEED && s.auto.slideT <= 0) {
+        const rr = runDriver.update({ t: stepIdx * DT, forward: vx, right: vz });
+        if (rr.moving && rr.weight > 0.25) {
+          const legs = legsOfFrame(rr.frame);
+          tot.legSamples++;
+          tot.minShin = Math.min(tot.minShin, legs.shin);
+          tot.minFoot = Math.min(tot.minFoot, legs.foot);
+          if (legs.gap < LEG_CONTACT_M) {
+            if (!inContact) {
+              tot.contactEvents++;
+              inContact = true;
+            }
+          } else inContact = false;
+          if (legs.crossed) {
+            if (!inCross) {
+              tot.crossEvents++;
+              inCross = true;
+            }
+          } else inCross = false;
+        }
+      } else {
+        inContact = false;
+        inCross = false;
+      }
+    }
+
+    const events = drainMatchEvents(s);
+    for (const e of events) {
+      if (e.type === 'hit') {
+        const shot = e.serve ? 'serve' : e.by === 0 ? s.swingShot : s.aiShot;
+        tot.shots[shot] = (tot.shots[shot] ?? 0) + 1;
+        point.hits++;
+        if (!e.serve) point.rallyHits++;
+        if (e.by === 0) {
+          tot.shotsHuman[shot] = (tot.shotsHuman[shot] ?? 0) + 1;
+          if (pendingAi) {
+            point.aiAnswered++;
+            if (aiWasRally) point.aiRallyAnswered++;
+            pendingAi = false;
+          }
+          if (!e.serve) {
+            const rec = {
+              match: matchIndex, mode, surface, shot: s.swingShot, quality: round(e.quality, 3),
+              vBefore: null, vImpact: null, vAfter: null, spinRpm: -s.ball.w.z * RPM,
+              netClear: null, bounceX: null, bounceZ: null, inCourt: null,
+              impactStep: stepIdx,
+            };
+            hits.push(rec);
+            flights.set(s.ballId, rec);
+            pending.push({ at: stepIdx + SPEED_HALF, kind: 'impact', rec });
+            pending.push({ at: stepIdx + AFTER_STEPS + SPEED_HALF, kind: 'after', rec });
+          }
+        } else {
+          tot.shotsAi[shot] = (tot.shotsAi[shot] ?? 0) + 1;
+          point.aiBalls++;
+          pendingAi = true;
+          aiWasRally = !e.serve;
+          if (!e.serve) point.aiRallyBalls++;
+        }
+      } else if (e.type === 'point') {
+        point.winner = e.winner;
+        point.reason = e.reason;
+        if (e.winner === 0) tot.humanPoints++;
+        else tot.aiPoints++;
+        points.push(point);
+        point = freshPoint();
+        pendingAi = false;
+        flights.clear();
+      } else if (e.type === 'match') {
+        over = true;
+      }
+    }
+
+    while (pending.length > 0 && pending[0].at <= stepIdx) {
+      const p = pending.shift();
+      if (p.kind === 'impact') {
+        p.rec.vBefore = speedAt(p.rec.impactStep - AFTER_STEPS);
+        p.rec.vImpact = speedAt(p.rec.impactStep);
+      } else {
+        p.rec.vAfter = speedAt(p.rec.impactStep + AFTER_STEPS);
+      }
+    }
+  }
+
+  tot.steps = stepIdx;
+  tot.simS = stepIdx * DT;
+  tot.incomplete = !over;
+  // Hits too close to the end of the match: the player is standing still after the point is called.
+  for (const p of pending) {
+    if (p.kind === 'impact') {
+      p.rec.vBefore ??= 0;
+      p.rec.vImpact ??= 0;
+    } else p.rec.vAfter ??= 0;
+  }
+  for (const h of hits) {
+    if (h.vAfter === null) h.vAfter = 0;
+    if (h.inCourt && h.netClear !== null) tot.clearsIn.push(h.netClear);
+    if (h.netClear !== null) tot.clearsAll.push(h.netClear);
+    if (h.inCourt) tot.depthsIn.push(h.bounceX);
+    tot.spinAll.push(h.spinRpm);
+    if (h.shot === 'topspin') tot.spinTop.push(h.spinRpm);
+  }
+  return { points, hits, tot, surface, mode, seed };
+}
+
+/** Run `matchesPerMode` matches of each mode (spread over the surfaces) and summarize everything. */
+export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, gait, strokes, setsToWin = 1, log = () => {} }) {
+  const pointLines = [[
+    'match', 'mode', 'surface', 'point', 'winner', 'reason', 'hits_total', 'rally_hits', 'human_dist_m', 'ai_dist_m',
+    'ai_balls', 'ai_answered', 'ai_rally_balls', 'ai_rally_answered',
+  ].join(',')];
+  const hitLines = [[
+    'match', 'mode', 'surface', 'shot', 'quality', 'v_before_mps', 'v_impact_mps', 'v_after_mps', 'topspin_rpm',
+    'net_clear_m', 'bounce_x', 'bounce_z', 'in_court',
+  ].join(',')];
+  const summary = { matchesPerMode, seed, modes: {} };
+  let matchNo = 0;
+
+  for (const mode of modes) {
+    const t0 = Date.now();
+    const runs = [];
+    for (let i = 0; i < matchesPerMode; i++) {
+      const surface = surfaces[i % surfaces.length];
+      const mSeed = ((seed * 100003 + (mode === 'keyboard' ? 500000 : 0) + i * 101 + 3) >>> 0) || 1;
+      const res = simulateMatch({ mode, surface, seed: mSeed, setsToWin, gait, strokes, matchIndex: matchNo });
+      runs.push(res);
+      res.points.forEach((p, pi) => {
+        pointLines.push(csvLine([
+          matchNo, mode, surface, pi, p.winner, p.reason, p.hits, p.rallyHits, p.humanDist, p.aiDist,
+          p.aiBalls, p.aiAnswered, p.aiRallyBalls, p.aiRallyAnswered,
+        ]));
+      });
+      for (const h of res.hits) {
+        hitLines.push(csvLine([
+          matchNo, mode, surface, h.shot, h.quality, h.vBefore, h.vImpact, h.vAfter, h.spinRpm, h.netClear, h.bounceX, h.bounceZ,
+          h.inCourt === null ? '' : h.inCourt ? 1 : 0,
+        ]));
+      }
+      matchNo++;
+      if (matchesPerMode <= 4 || (i + 1) % 10 === 0 || i + 1 === matchesPerMode) {
+        log(`  ${mode}: partita ${i + 1}/${matchesPerMode} (${surface}) — ${(res.tot.simS).toFixed(0)} s simulate, ${res.points.length} punti`);
+      }
+    }
+
+    const allPoints = runs.flatMap((r) => r.points);
+    const allHits = runs.flatMap((r) => r.hits);
+    const sum = (f) => runs.reduce((a, r) => a + f(r.tot), 0);
+    const wide = allHits.filter((h) => h.vBefore !== null && h.vBefore >= 3.0);
+    const aiBalls = allPoints.reduce((a, p) => a + p.aiBalls, 0);
+    const aiAnswered = allPoints.reduce((a, p) => a + p.aiAnswered, 0);
+    const aiRallyBalls = allPoints.reduce((a, p) => a + p.aiRallyBalls, 0);
+    const aiRallyAnswered = allPoints.reduce((a, p) => a + p.aiRallyAnswered, 0);
+    const runM = sum((t) => t.runM);
+    const slipM = sum((t) => t.slipM);
+    const slipW = sum((t) => t.slipW);
+    const reasons = {};
+    for (const p of allPoints) reasons[p.reason] = (reasons[p.reason] ?? 0) + 1;
+    const shots = emptyShotCounts();
+    const shotsHuman = emptyShotCounts();
+    const shotsAi = emptyShotCounts();
+    for (const r of runs) {
+      for (const n of SHOT_NAMES) {
+        shots[n] += r.tot.shots[n];
+        shotsHuman[n] += r.tot.shotsHuman[n];
+        shotsAi[n] += r.tot.shotsAi[n];
+      }
+    }
+    const shotTotal = SHOT_NAMES.reduce((a, n) => a + shots[n], 0);
+    const shotTable = (counts, total) =>
+      Object.fromEntries(SHOT_NAMES.map((n) => [n, { n: counts[n], pct: share(counts[n], total) }]));
+    const clearsIn = runs.flatMap((r) => r.tot.clearsIn);
+    const clearsAll = runs.flatMap((r) => r.tot.clearsAll);
+    const depthsIn = runs.flatMap((r) => r.tot.depthsIn);
+    const spinTop = runs.flatMap((r) => r.tot.spinTop);
+    const spinAll = runs.flatMap((r) => r.tot.spinAll);
+    const inHits = allHits.filter((h) => h.inCourt === true);
+    const minShin = Math.min(...runs.map((r) => r.tot.minShin));
+    const minFoot = Math.min(...runs.map((r) => r.tot.minFoot));
+    const legSamples = sum((t) => t.legSamples);
+    const contactEvents = sum((t) => t.contactEvents);
+    const crossEvents = sum((t) => t.crossEvents);
+
+    // Per-surface slice of the same numbers (pooled summary above mixes all surfaces).
+    const bySurface = {};
+    for (const surface of surfaces) {
+      const rs = runs.filter((r) => r.surface === surface);
+      if (rs.length === 0) continue;
+      const pts = rs.flatMap((r) => r.points);
+      const hs = rs.flatMap((r) => r.hits);
+      const w = hs.filter((h) => h.vBefore !== null && h.vBefore >= 3.0);
+      bySurface[surface] = {
+        matches: rs.length,
+        points: pts.length,
+        rallyShots: summarize(pts.map((p) => p.rallyHits), 2),
+        humanDistMPerPoint: summarize(pts.map((p) => p.humanDist)),
+        reachedPct: share(pts.reduce((a, p) => a + p.aiAnswered, 0), pts.reduce((a, p) => a + p.aiBalls, 0)),
+        vImpactWideMps: summarize(w.map((h) => h.vImpact)),
+        incomplete: rs.filter((r) => r.tot.incomplete).length,
+      };
+    }
+
+    summary.modes[mode] = {
+      mode, matches: matchesPerMode, matchesComplete: runs.filter((r) => !r.tot.incomplete).length,
+      setsToWin, elapsedS: round((Date.now() - t0) / 1000, 1),
+      points: allPoints.length,
+      pointsWonPct: share(allPoints.filter((p) => p.winner === 0).length, allPoints.length),
+      pointReasons: reasons,
+      rallyHitsExclServe: summarize(allPoints.map((p) => p.rallyHits)),
+      hitsInclServe: summarize(allPoints.map((p) => p.hits)),
+      humanDistMPerPoint: summarize(allPoints.map((p) => p.humanDist)),
+      aiDistMPerPoint: summarize(allPoints.map((p) => p.aiDist)),
+      reachedPct: share(aiAnswered, aiBalls),
+      reachedRallyPct: share(aiRallyAnswered, aiRallyBalls),
+      aiBalls, aiAnswered, aiRallyBalls, aiRallyAnswered,
+      groundstrokes: {
+        n: allHits.length,
+        quality: summarize(allHits.map((h) => h.quality), 3),
+        vBeforeMps: summarize(allHits.map((h) => h.vBefore)),
+        vImpactMps: summarize(allHits.map((h) => h.vImpact)),
+        vAfterMps: summarize(allHits.map((h) => h.vAfter)),
+        wideN: wide.length, widePct: share(wide.length, allHits.length),
+        vImpactWideMps: summarize(wide.map((h) => h.vImpact)),
+        vBeforeWideMps: summarize(wide.map((h) => h.vBefore)),
+        vAfterWideMps: summarize(wide.map((h) => h.vAfter)),
+      },
+      footSlip: {
+        runM: round(runM, 1), slipM: round(slipM, 2), slipTimeWeightedS: round(slipW, 2),
+        slipEvents: sum((t) => t.slipEvents),
+        slipMeanMps: slipW > 0 ? round(slipM / slipW, 2) : 0,
+        slipMaxMps: round(Math.max(...runs.map((r) => r.tot.slipMax)), 2),
+        slipCmPerMetre: runM > 0 ? round((slipM / runM) * 100, 2) : 0,
+      },
+      legs: {
+        samples60Hz: legSamples, contactEvents, crossEvents,
+        contactsPer100m: runM > 0 ? round((100 * contactEvents) / runM, 2) : 0,
+        crossedPer100m: runM > 0 ? round((100 * crossEvents) / runM, 2) : 0,
+        minShinCm: Number.isFinite(minShin) ? round(minShin * 100, 1) : null,
+        minFootCm: Number.isFinite(minFoot) ? round(minFoot * 100, 1) : null,
+      },
+      netClearInM: summarize(clearsIn),
+      netClearAllM: summarize(clearsAll),
+      depth: { inShots: depthsIn.length, nearBaselinePct: share(depthsIn.filter((x) => x >= HALF - 3).length, depthsIn.length), bounceXM: summarize(depthsIn) },
+      spin: {
+        topspinShotsRpm: summarize(spinTop),
+        allRallyRpm: summarize(spinAll),
+        inHitsRpm: summarize(inHits.map((h) => h.spinRpm)),
+      },
+      shots: { total: shotTotal, byType: shotTable(shots, shotTotal) },
+      shotsHuman: shotTable(shotsHuman, SHOT_NAMES.reduce((a, n) => a + shotsHuman[n], 0)),
+      shotsAi: shotTable(shotsAi, SHOT_NAMES.reduce((a, n) => a + shotsAi[n], 0)),
+      bySurface,
+    };
+    log(`  ${mode}: ${matchesPerMode} partite, ${allPoints.length} punti in ${((Date.now() - t0) / 1000).toFixed(0)} s — raggiunte ${summary.modes[mode].reachedPct}% — colpi larghi ${wide.length} (${summary.modes[mode].groundstrokes.widePct}%)`);
+  }
+
+  writeFileSync(join(outDir, 'matches-points.csv'), pointLines.join('\n') + '\n');
+  writeFileSync(join(outDir, 'matches-hits.csv'), hitLines.join('\n') + '\n');
+  return summary;
+}

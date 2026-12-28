@@ -1,0 +1,167 @@
+// Turns the bench summary object into readable Markdown (tools/bench/summary.md). No dependencies.
+
+const f = (v, d = 2) => {
+  if (v == null || !Number.isFinite(v)) return '—';
+  return v.toFixed(d).replace('.', ',');
+};
+const p = (s, d = 2) => (s && s.n ? f(s.p50, d) : '—');
+const iqr = (s, d = 2) => (s && s.n ? `${f(s.p25, d)}–${f(s.p75, d)}` : '—');
+const pct = (v) => (v == null ? '—' : `${f(v, 1)}%`);
+const table = (head, rows) => ['| ' + head.join(' | ') + ' |', '| ' + head.map(() => '---').join(' | ') + ' |', ...rows.map((r) => '| ' + r.join(' | ') + ' |')].join('\n');
+
+export function renderReport(sum, meta = {}) {
+  const out = [];
+  out.push('# Banco colpi — riepilogo (M0)');
+  out.push('');
+  out.push(`Generato da \`tools/bench-shots.mjs\`${meta.date ? ` il ${meta.date}` : ''}. Seme ${sum.seed}; ${sum.shots.shotsPerSurface} colpi per superficie; ${sum.matches.matchesPerMode} partite per modalità.`);
+  out.push('Definizioni: velocità di uscita = velocità orizzontale della palla (come il numero in HUD); top = rotazione attorno all\'asse laterale in giri/min (positiva = top); altezza sopra la rete = quota della palla al passaggio su x = 0 meno l\'altezza del nastro in quel punto (solo palle che superano la rete); tempo avversario = secondi dal colpo all\'arrivo della palla al piano racchetta dell\'avversario dopo il rimbalzo; distanza avversario = scostamento laterale dal centro del fondo campo; «entro 3 m dal fondo» = rimbalzo a x ≥ 8,885 m fra i colpi dentro.');
+  out.push('');
+
+  // --- 21 balls
+  out.push('## Prova delle 21 palle (108 km/h, stesso angolo)');
+  out.push('');
+  const t21 = sum.probes.spinCarry21;
+  out.push(`Contatto a fondo campo (x = ${f(t21.contact.x, 3)} m, y = ${f(t21.contact.y, 2)} m), 30 m/s. Angolo scelto perché senza spin la palla cada a 23,2 m: **${f(t21.elevationDeg, 2)}°**.`);
+  out.push('');
+  out.push(table(['Spin (giri/min)', 'Tipo', 'Distanza (m)', 'Rimbalzo x (m)', 'Dentro'], t21.rows.map((r) => [r.spinRpm, r.kind, f(r.carryM, 2), f(r.bounceX, 2), r.inCourt ? 'sì' : 'no'])));
+  out.push('');
+  out.push(`Controlli: senza spin ${f(t21.checks.noSpinM, 2)} m; 3000 top **${f(t21.checks.top3000M, 2)} m**; 1000 slice ${f(t21.checks.slice1000M, 2)} m (${t21.checks.slice1000In ? 'dentro' : 'fuori'}).`);
+  out.push('');
+
+  // --- stroke clips
+  out.push('## Picchi delle clip dei colpi (`public/mocap/strokes.json`)');
+  out.push('');
+  out.push('Differenze fra fotogrammi consecutivi (50 fps), valore al punto medio; tempi in secondi dall\'impatto. Bacino = linea anche-anche, torace = linea spalle-spalle (piano orizzontale).');
+  out.push('');
+  out.push(table(
+    ['Clip', 'Bacino °/s @ s', 'Torace °/s @ s', 'Mano km/h @ s', 'Racchetta km/h @ s', 'Separazione max ° @ s', 'Ordine dei picchi'],
+    Object.entries(sum.probes.strokes).map(([name, c]) => [name, `${c.pelvisDegS} @ ${f(c.pelvisAtS, 2)}`, `${c.chestDegS} @ ${f(c.chestAtS, 2)}`, `${f(c.handKmh, 1)} @ ${f(c.handAtS, 2)}`, `${f(c.racketKmh, 1)} @ ${f(c.racketAtS, 2)}`, `${c.maxSeparationDeg} @ ${f(c.maxSeparationAtS, 2)}`, c.peakOrder]),
+  ));
+  out.push('');
+
+  // --- gait clips
+  out.push('## Andature mocap (`public/mocap/gait.json`): gambe e copertura');
+  out.push('');
+  out.push('Copertura = velocità massima che i piedi possono seguire (2× la velocità registrata, `RUN_MAX_CADENCE`). Contatto = distanza stinco-stinco o piede-piede sotto 5 cm; incrocio = caviglia sinistra oltre 5 cm a destra della destra.');
+  out.push('');
+  out.push(table(
+    ['Clip', 'Velocità (m/s)', 'Copertura (m/s)', 'Min stinco-stinco (cm)', 'Min piede-piede (cm)', 'Fotogrammi in contatto', 'Fotogrammi incrociati'],
+    Object.entries(sum.probes.gait).map(([name, g]) => [name, f(g.speed, 2), f(g.coverMps, 2), f(g.minShinCm, 1), f(g.minFootCm, 1), `${g.contactFrames}/${g.frames}`, `${g.crossedFrames}/${g.frames}`]),
+  ));
+  out.push('');
+
+  // --- shots
+  out.push('## Colpi di scambio (simulati, per superficie)');
+  out.push('');
+  out.push(`Miscela dei colpi del giocatore-bot: ${Object.entries(sum.shots.surfaces.hard.byShot).map(([k, v]) => `${k} ${pct(v.sharePct)}`).join(', ')}.`);
+  out.push('');
+  const shotRows = [];
+  for (const [name, s] of Object.entries(sum.shots.surfaces)) {
+    shotRows.push([
+      name, s.shots, pct(s.outcomes.inPct), pct(s.outcomes.netPct), pct(s.outcomes.longPct), pct(s.outcomes.widePct),
+      `${p(s.exitSpeedKmh, 1)} (${iqr(s.exitSpeedKmh, 1)})`, `${p(s.exitTopspinRpm, 0)} (${iqr(s.exitTopspinRpm, 0)})`,
+      `${p(s.netClearInM)} (${iqr(s.netClearInM)})`, p(s.flightS, 2), `${p(s.postBounceKmh, 1)} (${iqr(s.postBounceKmh, 1)})`,
+      `${p(s.tAvailS, 2)} (${iqr(s.tAvailS, 2)})`, p(s.oppDistM), pct(s.inNearBaselinePct),
+    ]);
+  }
+  out.push(table(
+    ['Superficie', 'Colpi', 'Dentro', 'Rete', 'Lungo', 'Largo', 'Velocità uscita km/h p50 (p25–p75)', 'Top giri/min p50 (p25–p75)', 'Sopra rete m p50 (p25–p75)', 'Volo s p50', 'Dopo rimbalzo km/h p50 (p25–p75)', 'Tempo avv. s p50 (p25–p75)', 'Dist. avv. m p50', 'Entro 3 m dal fondo'],
+    shotRows,
+  ));
+  out.push('');
+  out.push('### Per tipo di colpo');
+  out.push('');
+  const typeRows = [];
+  for (const [name, s] of Object.entries(sum.shots.surfaces)) {
+    for (const [type, b] of Object.entries(s.byShot)) {
+      if (b.n === 0) continue;
+      typeRows.push([name, type, b.n, pct(b.inPct), p(b.speedKmh, 1), p(b.topspinRpm, 0), p(b.netClearM), p(b.tAvailS, 2)]);
+    }
+  }
+  out.push(table(['Superficie', 'Colpo', 'n', 'Dentro', 'Velocità km/h p50', 'Top giri/min p50', 'Sopra rete m p50', 'Tempo avv. s p50'], typeRows));
+  out.push('');
+
+  // --- matches
+  out.push('## Partite intere contro l\'IA (difficoltà normal, 1 set)');
+  out.push('');
+  const mRows = [];
+  for (const [mode, m] of Object.entries(sum.matches.modes)) {
+    const gs = m.groundstrokes;
+    mRows.push([
+      mode === 'phone' ? 'Telefono (autopilota, colpo al picco)' : 'Tastiera (frecce laterali, tieni e rilascia)',
+      `${m.matchesComplete}/${m.matches}`, m.points, pct(m.pointsWonPct),
+      `${p(m.rallyHitsExclServe)} (${iqr(m.rallyHitsExclServe)})`, `${p(m.hitsInclServe)} (${iqr(m.hitsInclServe)})`,
+      `${p(m.humanDistMPerPoint)} (${iqr(m.humanDistMPerPoint)})`, `${p(m.aiDistMPerPoint)} (${iqr(m.aiDistMPerPoint)})`,
+      pct(m.reachedPct), pct(m.reachedRallyPct),
+    ]);
+  }
+  out.push(table(['Modalità', 'Partite', 'Punti', 'Punti vinti', 'Colpi scambio (senza servizio) p50 (p25–p75)', 'Colpi nel punto (con servizio) p50 (p25–p75)', 'Metri umano/punto p50 (p25–p75)', 'Metri IA/punto p50 (p25–p75)', 'Palle avversarie raggiunte', 'Raggiunte in scambio'], mRows));
+  out.push('');
+  const sRows = [];
+  for (const [mode, m] of Object.entries(sum.matches.modes)) {
+    const gs = m.groundstrokes;
+    sRows.push([
+      mode === 'phone' ? 'Telefono' : 'Tastiera',
+      `${p(gs.vBeforeMps)} / ${p(gs.vImpactMps)} / ${p(gs.vAfterMps)}`,
+      `${gs.wideN} (${pct(gs.widePct)})`,
+      `${p(gs.vImpactWideMps)} (${iqr(gs.vImpactWideMps)})`,
+      p(gs.quality, 2),
+    ]);
+  }
+  out.push(table(['Modalità', 'Velocità a −0,4 s / impatto / +0,4 s (m/s, p50)', 'Colpi larghi (≥ 3 m/s a −0,4 s)', 'Velocità all\'impatto nei colpi larghi m/s p50 (p25–p75)', 'Qualità p50'], sRows));
+  out.push('');
+  const fRows = [];
+  for (const [mode, m] of Object.entries(sum.matches.modes)) {
+    const fs = m.footSlip;
+    const lg = m.legs;
+    fRows.push([
+      mode === 'phone' ? 'Telefono' : 'Tastiera',
+      fs.runM, fs.slipM, f(fs.slipCmPerMetre, 2), (fs.runM > 0 ? f((100 * fs.slipM) / fs.runM, 1) : '0,0') + '%', f(fs.slipMeanMps, 2), f(fs.slipMaxMps, 2), fs.slipEvents,
+      lg.contactEvents, lg.crossEvents, f(lg.minShinCm, 1), lg.samples60Hz,
+    ]);
+  }
+  out.push(table(['Modalità', 'Metri corsi', 'Metri slittati (stima)', 'cm per metro corso', '% metri corsi', 'Slittamento medio m/s', 'Slittamento max m/s', 'Episodi', 'Contatti gambe', 'Incroci', 'Min stinco-stinco cm', 'Campioni gambe (60 Hz)'], fRows));
+  out.push('');
+  const bRows = [];
+  for (const [mode, m] of Object.entries(sum.matches.modes)) {
+    bRows.push([
+      mode === 'phone' ? 'Telefono' : 'Tastiera',
+      `${p(m.netClearInM)} (${iqr(m.netClearInM)})`, `${p(m.netClearAllM)} (${iqr(m.netClearAllM)})`,
+      pct(m.depth.nearBaselinePct), `${m.depth.inShots}`,
+      `${p(m.spin.topspinShotsRpm, 0)} (${iqr(m.spin.topspinShotsRpm, 0)})`, `${p(m.spin.allRallyRpm, 0)} (${iqr(m.spin.allRallyRpm, 0)})`,
+    ]);
+  }
+  out.push(table(['Modalità', 'Sopra rete, palle dentro m p50 (p25–p75)', 'Sopra rete, tutte le palle che passano m p50 (p25–p75)', 'Colpi dentro entro 3 m dal fondo', 'Colpi dentro', 'Top giri/min (colpi top) p50 (p25–p75)', 'Giri/min (tutti i colpi) p50 (p25–p75)'], bRows));
+  out.push('');
+  const cRows = [];
+  for (const [mode, m] of Object.entries(sum.matches.modes)) {
+    const h = m.shotsHuman;
+    const total = ['topspin', 'slice', 'flat', 'lob', 'drop', 'serve'].reduce((a, n) => a + h[n].n, 0);
+    cRows.push([
+      mode === 'phone' ? 'Telefono' : 'Tastiera', total,
+      ...['topspin', 'slice', 'flat', 'lob', 'drop', 'serve'].map((n) => `${h[n].n} (${pct(h[n].pct)})`),
+    ]);
+  }
+  out.push('Colpi del giocatore-bot (l\'avversario gioca quasi solo top e palloncini):');
+  out.push('');
+  out.push(table(['Modalità', 'Colpi totali', 'Top', 'Taglio', 'Piatto', 'Palloncino', 'Smorzata', 'Servizio'], cRows));
+  out.push('');
+  out.push('### Per superficie');
+  out.push('');
+  const psRows = [];
+  for (const [mode, m] of Object.entries(sum.matches.modes)) {
+    for (const [surf, b] of Object.entries(m.bySurface)) {
+      psRows.push([mode === 'phone' ? 'Telefono' : 'Tastiera', surf, b.matches, b.points, p(b.rallyShots), pct(b.reachedPct), p(b.humanDistMPerPoint), p(b.vImpactWideMps)]);
+    }
+  }
+  out.push(table(['Modalità', 'Superficie', 'Partite', 'Punti', 'Colpi scambio p50', 'Raggiunte', 'Metri umano/punto p50', 'Impatto colpi larghi m/s p50'], psRows));
+  out.push('');
+  out.push('## File');
+  out.push('');
+  out.push('- `shots-<superficie>.csv`: un riga per colpo (10.000 per superficie).');
+  out.push('- `matches-points.csv`: una riga per punto (tutte le partite).');
+  out.push('- `matches-hits.csv`: una riga per colpo di scambio del giocatore-bot.');
+  out.push('- `summary.json`: tutti i numeri di questo riepilogo, in forma leggibile da programma.');
+  out.push('');
+  return out.join('\n');
+}

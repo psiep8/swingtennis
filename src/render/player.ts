@@ -36,7 +36,7 @@ export type PlayerInput = {
   surface?: SurfaceName; // F9: court surface (grass = low stance, small steps)
 };
 
-export type PlayerView = { update(input: PlayerInput): void; readonly root: THREE.Group; readonly stroke: StrokeName };
+export type PlayerView = { update(input: PlayerInput): void; readonly root: THREE.Group; readonly hands: THREE.Object3D; readonly stroke: StrokeName };
 
 export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): Promise<PlayerView> {
   // Mocap strokes in the match; ?pose=vecchie (no mocapUrl) keeps the old three-point poses.
@@ -66,6 +66,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
 
   return {
     root: human.root,
+    hands: human.hands.root,
     get stroke() {
       return stroke;
     },

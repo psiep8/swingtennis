@@ -16,6 +16,7 @@ import { createBallView } from './render/ball.ts';
 import { createContactShadows } from './render/contactShadow.ts';
 import { boardRows } from './render/clubBoard.ts';
 import { createPlayerView } from './render/player.ts';
+import { createDebugView } from './render/debugView.ts';
 import { PLAYER_RACKET_ID, RACKETS } from './render/racket.ts';
 import { dressAudience, type StadiumView } from './render/stadium.ts';
 import type { EventMood } from './render/crowdReaction.ts';
@@ -197,8 +198,8 @@ let phoneNeed: PhoneNeed = [false, false]; // phone slots the running match wait
 let pauseKey = ''; // last phone-pause screen shown (missing slots + mode): rebuilt only when it changes
 
 // ---- Camera views (far / medium / close / POV) and slow-motion replays ----
-const REPLAY_SPEED = 0.35; // slow motion: recorded time advances at 35%
-const REPLAY_SPEED_NET = 0.26; // a point lost on the net body plays slower: longer look at the pocket in the mesh
+const REPLAY_SPEED = 0.25; // slow motion (MOVIMENTO-REALE.md M0): recorded time advances at 25%
+const REPLAY_SPEED_NET = 0.19; // a point lost on the net body plays slower: longer look at the pocket in the mesh
 const REC_N = 1200; // history ring: 5 s at 240 Hz
 const REC_WINDOW = 380; // replay window: about 1.6 s of play before the point call
 const REC_TAIL = 130; // steps recorded after the point call: the replay shows the net pocket and the bounce after the contact
@@ -287,6 +288,9 @@ let replayTail = 0; // steps still to record before the pending replay starts
 let lastLiveNet = 0; // last net contact already played live (match.netPing.id)
 let lastReplayNet = 0; // last net contact already played in the slow-motion replay
 let lastReplayHit = 0; // last racket hit (r.hitN) already shown with its felt burst in the replay
+// P6 debug view (key G or ?debug=1): skeleton, footprints, speeds and swing peaks. It only reads the rig.
+const debug = createDebugView();
+if (query.get('debug') === '1') debug.toggle();
 function startReplay(shot?: ReplayShot, speed = REPLAY_SPEED): void {
   if (histN < 30) return;
   const to = histN;
@@ -348,6 +352,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyC') setCamMode(CAMERA_MODES[(CAMERA_MODES.indexOf(camMode) + 1) % CAMERA_MODES.length]!);
   else if (e.code === 'Digit0' || e.code === 'KeyT') setRegia('tv');
   else if (e.code === 'KeyH') showUi = !showUi; // show or hide bar, hints, clock and phone panel while playing
+  else if (e.code === 'KeyG') debug.toggle(); // P6 debug view (skeleton, footprints, speeds, peaks)
   else if (e.code === 'KeyR') {
     if (replay) stopReplay();
     else startReplay();
@@ -597,7 +602,7 @@ applySurfaceWear();
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, keys,
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, keys, debug,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView, felt,
     nature: natureView, // dev probes: setPattern(seed) / setWear(w) on the ground materials
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing; opts: F7 power, calibrated
@@ -763,10 +768,12 @@ stage.renderer.setAnimationLoop(() => {
 
   const events: MatchEvent[] = drainMatchEvents(match);
   let cheer: { level: 0 | 1 | 2; strength: number; mood: EventMood } | null = null; // one cheer per batch: game/set/match replaces the point cheer
+  let dbgHit: { by: number; t: number; stroke: string } | null = null; // last live hit, for the debug peak table
   for (const e of events) {
     if (e.type === 'hit') {
       rallyHits++;
       liveHits++;
+      if (!replay) dbgHit = { by: e.by, t: match.t, stroke: e.serve ? 'serve' : e.by === 0 ? match.swingStroke : match.aiStroke };
       const shot = e.serve ? 'serve' : e.by === 0 ? match.swingShot : twoPlayer ? match.aiShot : 'topspin';
       audio.hit(shot, e.label, e.by === 0 || twoPlayer);
       // Tappa 3: light impact shake on the TV camera (it decays by itself in a fraction of a second).
@@ -840,6 +847,9 @@ stage.renderer.setAnimationLoop(() => {
   const tiredMood = (stamina: number, base: Mood): Mood =>
     (match.phase === 'dead' || match.phase === 'serve') && stamina < STAMINA.tiredAt && base !== 'celebrate' ? 'tired' : base;
 
+  // Time and ball shown this frame (interpolated live state or replay state), for the debug view.
+  let dbgT = match.t;
+  let dbgBall = { x: ball.p.x, y: ball.p.y, z: ball.p.z };
   // F4: the aimed-target mark lives only on the live court, only while charging, and not on Hard.
   aimMark.visible = false;
   if (replay) {
@@ -856,6 +866,8 @@ stage.renderer.setAnimationLoop(() => {
     const rt = L(r0.t, r1.t);
     const rbxO = rbx + netView.ballOffsetX(rby, rbz); // the ball presses into the net pocket
     const rBall = { x: rbxO, y: rby, z: rbz };
+    dbgT = rt;
+    dbgBall = rBall;
     stadiumView?.update(frameDt, rBall); // the front rows watch the recorded ball in replays
     const rPlay = r0.inPlay === 1;
     // Visible spin: the recorded w, stepped with the slow-motion dt so the seam turns slowly in the replay.
@@ -890,6 +902,8 @@ stage.renderer.setAnimationLoop(() => {
     const bx = pb.p.x + (ball.p.x - pb.p.x) * alpha;
     const by = pb.p.y + (ball.p.y - pb.p.y) * alpha;
     const bz = pb.p.z + (ball.p.z - pb.p.z) * alpha;
+    dbgT = match.t;
+    dbgBall = { x: bx, y: by, z: bz };
     const bxO = bx + netView.ballOffsetX(by, bz); // the ball presses into the net pocket
     stadiumView?.update(frameDt, { x: bxO, y: by, z: bz });
     ballView.update(bxO, by, bz, ball.w, frameDt);
@@ -1015,4 +1029,11 @@ stage.renderer.setAnimationLoop(() => {
   if (!menuView.open) netView.update(slowDt, stage.camera);
   felt.update(slowDt, stage.renderer.domElement.height);
   post.render();
+  // P6 debug overlay: on top of the rendered frame, after every view has posed the character rigs.
+  if (debug.visible) {
+    debug.update({
+      camera: stage.camera, w: window.innerWidth, h: window.innerHeight, live: !replay, t: dbgT,
+      speed: replay ? replay.speed : 1, phase: match.phase, players: [playerView, aiView], ball: dbgBall, hit: dbgHit,
+    });
+  }
 });

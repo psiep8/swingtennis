@@ -56,3 +56,165 @@ Misure reali fatte nel browser dopo le correzioni della tappa 0. Servono come te
 - Qualità bassa e media a vista su tutte le superfici; viste Vicina e POV; primi piani.
 - Schermo 4K, TV vera, telefono vero (in questa fase si gioca con PC/TV e tastiera).
 - Memoria GPU reale e tempo di compilazione degli shader.
+
+---
+
+# Fase M0 — Movimento reale: numeri di partenza (28/12/2026)
+
+Numeri misurati con il banco `tools/bench-shots.mjs` (fase M0 di `docs/MOVIMENTO-REALE.md`). Sono il termine di confronto delle fasi successive: descrivono il gioco così com'è, **senza modifiche alla fisica né al feel**.
+
+## Come si riproduce
+
+- Comando: `node --experimental-strip-types tools/bench-shots.mjs --out=docs/bench` (seme 1; 10.000 colpi per superficie; 60 partite per modalità, 1 set, difficoltà normal). Durata 301,7 s su questo computer (Node v24.18.0).
+- File prodotti in `docs/bench/`: `shots-hard.csv`, `shots-clay.csv`, `shots-grass.csv`, `shots-indoor.csv` (una riga per colpo), `matches-points.csv` (una riga per punto), `matches-hits.csv` (una riga per colpo di scambio del giocatore-bot), `summary.json`, `summary.md` (riepilogo leggibile). Prova rapida: `--shots=200 --matches=2` in circa 10 s.
+- Il banco importa i moduli puri del gioco (`src/sim/ball.ts`, `shot.ts`, `match.ts`, `src/render/mocapClips.ts`, `mocapRun.ts`, `mocapPlayer.ts`) senza browser. I codici sono in `tools/bench/` (`stats.mjs`, `probes.mjs`, `shots.mjs`, `matches.mjs`, `report.mjs`).
+- Modifiche M0 al gioco: replay automatico a **×0,25** (×0,19 sui punti persi sulla rete) e **vista di debug** (tasto `G` o `?debug=1`). Nient'altro: la fisica, i colpi, l'IA e il feel sono quelli di prima.
+
+## Definizioni
+
+- **Velocità di uscita**: velocità orizzontale della pallina subito dopo il colpo (la stessa del numero in HUD), km/h.
+- **Top**: rotazione attorno all'asse laterale in giri/min (positiva = top, negativa = taglio).
+- **Altezza sopra la rete**: quota del centro della pallina al passaggio su x = 0 meno l'altezza del nastro in quel punto; conteggiata solo per le palle che superano la rete.
+- **Tempo avversario**: secondi dal colpo all'arrivo della pallina (dopo il rimbalzo) al piano racchetta dell'avversario (x = 11,8 m). «—» se la pallina non ci arriva (smorzate che rimbalzano due volte prima, pallonetti ecc.).
+- **Distanza avversario**: scostamento laterale |z| del rimbalzo dal centro del fondo campo.
+- **Entro 3 m dal fondo**: colpi dentro con rimbalzo a x ≥ 8,885 m (3 m prima della linea di fondo, x = 11,885 m).
+- **Colpi di scambio (banco)**: 10.000 per superficie con contatto variabile (x da −10 a −1 m, y 0,45–1,65 m, z ±3,5 m), potenza 0,1–1, tempo (errore sul momento ideale ±0,95), bersaglio (profondità 7,2–10,4 m, laterale fin dentro le righe di singolo, con errore). Miscela dei tipi del bot: top 51,2%, taglio 25,3%, piatto 17,5%, palloncino 3,1%, smorzata 3,0%.
+- **Partite**: 60 partite per modalità (15 per superficie) contro l'IA del gioco a difficoltà normal. Bot **telefono**: usa l'autopilota (si muove da solo, come col telefono) e colpisce al picco con errore di tempo ±0,022 s. Bot **tastiera**: si muove di lato con le frecce (7 m/s, nessun autopilota) e tiene premuto il tasto per 0,8 × potenza, rilasciandolo prima dell'ingresso della palla nella finestra di contatto.
+- **Colpi larghi**: colpi di scambio con almeno 3 m/s a −0,4 s dall'impatto. La velocità all'impatto è la media su 0,05 s centrata sull'impatto.
+- **Palle avversarie raggiunte**: palle dell'IA arrivate in campo e giocabili (esclusi gli ace) su cui il bot ha effettivamente colpito. «In scambio»: solo quelle dopo la risposta alla battuta.
+- **Slittamento (stima)**: per ogni passo di simulazione in gioco, metri corsi dal giocatore oltre quanto i piedi possano coprire con l'andatura mocap scelta per quella direzione (copertura = 2 × velocità della clip, `RUN_MAX_CADENCE`). È una stima dal movimento del simulatore (posizione e andatura), non un contatto piede-suolo misurato nel rendering. Episodi = tratti contigui con slittamento > 0,25 m/s.
+- **Contatti gambe**: campionamento a 60 Hz dei frame di corsa mocap effettivamente usati dal personaggio (peso > 0,25): distanza minima fra stinchi e fra piedi (sotto 5 cm = contatto) e incrocio delle caviglie. In modalità tastiera il campione è 0: a 7 m/s laterali il peso dell'andatura mocap è 0 (fade a 2,6 × velocità camminata) e il personaggio passa ai passi procedurali.
+- **Picchi delle clip**: differenze finite fra fotogrammi consecutivi (50 fps), valore al punto medio; tempi in secondi dall'impatto.
+
+## Prova delle 21 palle (108 km/h, stesso angolo)
+
+Contatto a fondo campo (x = −11,885 m, y = 1,00 m), 30 m/s. Angolo scelto perché senza spin la palla cada a 23,2 m: **7,61°**.
+
+| Spin (giri/min) | Tipo | Distanza (m) | Rimbalzo x (m) | Dentro |
+| ---: | --- | ---: | ---: | --- |
+| −1000 | taglio | 27,79 | 15,90 | no |
+| −800 | taglio | 26,91 | 15,02 | no |
+| −600 | taglio | 26,09 | 14,20 | no |
+| −400 | taglio | 25,10 | 13,21 | no |
+| −200 | taglio | 24,17 | 12,28 | no |
+| 0 | piatto | 23,22 | 11,33 | sì |
+| 200 | top | 22,25 | 10,36 | sì |
+| 400 | top | 21,51 | 9,63 | sì |
+| 600 | top | 20,85 | 8,96 | sì |
+| 800 | top | 20,34 | 8,46 | sì |
+| 1000 | top | 19,84 | 7,95 | sì |
+| 1200 | top | 19,41 | 7,52 | sì |
+| 1400 | top | 19,06 | 7,18 | sì |
+| 1600 | top | 18,71 | 6,83 | sì |
+| 1800 | top | 18,45 | 6,57 | sì |
+| 2000 | top | 18,19 | 6,30 | sì |
+| 2200 | top | 17,92 | 6,04 | sì |
+| 2400 | top | 17,75 | 5,86 | sì |
+| 2600 | top | 17,57 | 5,68 | sì |
+| 2800 | top | 17,39 | 5,50 | sì |
+| 3000 | top | 17,21 | 5,33 | sì |
+
+Controlli: senza spin 23,22 m; 3000 top **17,21 m**; 1000 taglio 27,79 m (fuori, x 15,90).
+
+## Picchi delle clip dei colpi (`public/mocap/strokes.json`)
+
+Bacino = linea anche-anche, torace = linea spalle-spalle (piano orizzontale).
+
+| Clip | Bacino °/s @ s | Torace °/s @ s | Mano km/h @ s | Racchetta km/h @ s | Ordine dei picchi (dal più presto) |
+| --- | --- | --- | --- | --- | --- |
+| forehand | 202 @ −0,01 | 451 @ −0,03 | 22,0 @ −0,01 | 53,4 @ +0,05 | torace, bacino, mano, racchetta |
+| backhand1 | 334 @ −0,05 | 406 @ −0,03 | 20,2 @ −0,01 | 53,1 @ +0,03 | bacino, torace, mano, racchetta |
+| backhand2 | 371 @ −0,09 | 727 @ −0,03 | 18,5 @ −0,05 | 73,6 @ −0,01 | bacino, mano, torace, racchetta |
+| serve | 249 @ −0,03 | 987 @ +0,01 | 24,4 @ +0,17 | 66,8 @ +0,07 | bacino, torace, racchetta, mano |
+| smash | 193 @ +0,09 | 451 @ +0,17 | 20,7 @ −0,01 | 70,8 @ +0,03 | mano, racchetta, bacino, torace |
+| volleyFh | 137 @ +0,19 | 278 @ +0,13 | 17,1 @ −0,01 | 54,6 @ +0,03 | mano, racchetta, torace, bacino |
+| volleyBh | 114 @ +0,27 | 238 @ −0,07 | 20,0 @ −0,01 | 48,9 @ +0,03 | torace, mano, racchetta, bacino |
+
+## Andature mocap (`public/mocap/gait.json`): gambe e copertura
+
+Copertura = velocità massima che i piedi possono seguire (2 × velocità registrata). Contatto = distanza stinco-stinco o piede-piede sotto 5 cm; incrocio = caviglia sinistra oltre 5 cm a destra della destra.
+
+| Clip | Velocità (m/s) | Copertura (m/s) | Min stinco-stinco (cm) | Min piede-piede (cm) | Fotogrammi in contatto | Fotogrammi incrociati |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| walkBack | 0,58 | 1,16 | 20,4 | 16,6 | 0/60 | 0/60 |
+| jogBack | 1,06 | 2,12 | 19,0 | 17,7 | 0/34 | 0/34 |
+| walkRight / walkLeft | 0,51 | 1,02 | 19,2 | 17,8 | 0/59 | 0/59 |
+| jogLeft / jogRight | 1,52 | 3,04 | 24,8 | 26,4 | 0/38 | 0/38 |
+| jogFwd | 5,70 | 11,40 | 22,2 | 43,6 | 0/47 | 0/47 |
+| sprintFwd | 8,60 | 17,20 | 21,0 | 48,5 | 0/34 | 1/34 |
+| walkFwd | 0,96 | 1,92 | 18,8 | 30,4 | 0/68 | 0/68 |
+| idle | 0,00 | 0,00 | 55,6 | 65,5 | 0/126 | 0/126 |
+
+Nessuna clip pura ha contatti fra le gambe; l'unico incrocio è un fotogramma di `sprintFwd` (caviglia sinistra oltre la destra).
+
+## Colpi di scambio simulati (10.000 per superficie)
+
+| Superficie | Dentro | Rete | Lungo | Largo | Velocità uscita km/h p50 (p25–p75) | Top giri/min p50 (p25–p75) | Sopra rete m p50 (p25–p75) | Volo s p50 | Dopo rimbalzo km/h p50 (p25–p75) | Tempo avv. s p50 (p25–p75) | Dist. avv. m p50 | Entro 3 m dal fondo |
+| --- | ---: | ---: | ---: | ---: | --- | --- | --- | ---: | --- | --- | ---: | ---: |
+| hard | 90,0% | 0,4% | 7,3% | 1,5% | 84,5 (73,8–96,1) | 2483 (−1623–2483) | 0,67 (0,30–1,04) | 0,82 | 47,7 (37,9–54,1) | 1,02 (0,86–1,25) | 1,60 | 59,5% |
+| clay | 89,5% | 0,6% | 7,5% | 1,6% | 84,3 (73,8–96,1) | 2483 (−1623–2483) | 0,67 (0,31–1,04) | 0,82 | 47,3 (34,4–53,7) | 1,03 (0,86–1,25) | 1,60 | 59,0% |
+| grass | 89,8% | 0,3% | 7,3% | 1,7% | 84,5 (73,9–96,5) | 2483 (−1623–2483) | 0,66 (0,28–1,03) | 0,82 | 48,5 (39,9–55,0) | 1,02 (0,85–1,23) | 1,66 | 58,6% |
+| indoor | 90,0% | 0,6% | 7,1% | 1,7% | 84,3 (74,0–96,0) | 2483 (−1623–2483) | 0,67 (0,30–1,03) | 0,82 | 48,0 (38,3–54,4) | 1,02 (0,86–1,24) | 1,66 | 59,1% |
+
+Per tipo (tutte le superfici insieme, dentro %): top 92,7–93,2%, taglio 86,5–88,0%, piatto 81,7–83,1%, palloncino 97,1–99,0%, smorzata 95,3–96,3%. Velocità p50: top ~89,5, taglio ~72, piatto ~97, palloncino ~28, smorzata ~40 km/h. Giri/min p50: top 2483, taglio −1623, piatto 573, palloncino 1146, smorzata −1146.
+
+## Partite intere contro l'IA (60 per modalità, difficoltà normal, 1 set)
+
+| Modalità | Punti | Punti vinti | Colpi scambio p50 (p25–p75) | Colpi nel punto p50 (p25–p75) | Metri umano/punto p50 (p25–p75) | Metri IA/punto p50 (p25–p75) | Palle avversarie raggiunte | Raggiunte in scambio |
+| --- | ---: | ---: | --- | --- | --- | --- | ---: | ---: |
+| Telefono (autopilota, colpo al picco) | 2640 | 65,9% | 3,00 (2,00–5,00) | 4,00 (3,00–6,00) | 9,74 (6,70–14,47) | 12,18 (8,21–14,59) | 76,9% (5203/6768) | 75,1% (4146/5517) |
+| Tastiera (frecce laterali, tieni e rilascia) | 4193 | 50,3% | 2,00 (1,00–3,00) | 3,00 (2,00–4,00) | 2,39 (1,46–4,00) | 10,05 (6,72–12,96) | 64,1% (5008/7813) | 54,2% (3090/5698) |
+
+| Modalità | Velocità a −0,4 s / impatto / +0,4 s (m/s, p50) | Colpi larghi (≥ 3 m/s a −0,4 s) | Velocità all'impatto nei colpi larghi m/s p50 (p25–p75) | Qualità p50 |
+| --- | --- | --- | --- | ---: |
+| Telefono | 2,10 / 0,94 / 4,09 | 2093 (40,2%) | 3,00 (1,09–3,64) | 0,67 |
+| Tastiera | 0,00 / 0,00 / 0,00 | 7 (0,1%) | 0,00 (0,00–0,00) | 0,77 |
+
+| Modalità | Metri corsi | Metri slittati (stima) | cm per metro corso | Slittamento medio m/s | Slittamento max m/s | Episodi | Contatti gambe | Incroci | Min stinco-stinco cm | Campioni gambe (60 Hz) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Telefono | 25.899 | 4.766 | 18,4 | 1,52 | 7,45 | 12.812 | 0 | 20 | 19,0 | 462.740 |
+| Tastiera | 3.657 | 2.069 | 56,6 | 3,96 | 3,96 | 60 | 0 | 0 | — | 0 |
+
+| Modalità | Sopra rete, palle dentro m p50 (p25–p75) | Colpi dentro entro 3 m dal fondo | Colpi dentro | Top giri/min (colpi top) p50 | Giri/min (tutti i colpi) p50 (p25–p75) |
+| --- | --- | ---: | ---: | ---: | --- |
+| Telefono | 0,76 (0,50–1,02) | 53,9% | 4142 | 2483 | 2483 (−1146–2483) |
+| Tastiera | 0,72 (0,43–1,06) | 53,8% | 3976 | 2483 | 2483 (−1146–2483) |
+
+Colpi del giocatore-bot (l'avversario gioca quasi solo top e palloncini): telefono 6699 colpi — top 40,2%, taglio 19,3%, piatto 13,3%, palloncino 2,4%, smorzata 2,4%, servizio 22,3%; tastiera 7263 colpi — top 36,0%, taglio 16,8%, piatto 11,9%, palloncino 2,0%, smorzata 2,3%, servizio 31,0%.
+
+Per superficie (telefono): raggiunte hard 82,3%, clay 75,9%, grass 71,0%, indoor 80,9%; impatto nei colpi larghi p50 2,40 / 1,63 / 3,96 / 2,44 m/s. (Tastiera): raggiunte 64,5% / 65,2% / 62,2% / 64,1%; impatto larghi 0,00 m/s (7 colpi in tutto).
+
+## Vista di debug e replay a 0,25×
+
+- **Replay**: `REPLAY_SPEED = 0,25` in `src/main.ts` (×0,19 sui punti persi sulla rete, `REPLAY_SPEED_NET = 0,19`); il banner e il pannello di debug mostrano «REPLAY ×0,25». Il resto del replay è invariato (finestra, inquadrature, interruzione con un colpo).
+- **Vista di debug** (tasto `G`, oppure `?debug=1`; in sviluppo `window.debug` con `toggle` e `stats`): `src/render/debugView.ts` (canvas e stato: impronte, campioni, picchi), `src/render/debugMath.ts` (matematica pura: appoggi, passo, falcata, velocità angolari/lineari, picchi del colpo), `src/render/debugDraw.ts` (scheletro, mappa, pannello), `src/render/debugGraph.ts` (grafico dei picchi), `src/render/debugTheme.ts` (colori, etichette, helper). Mostra:
+  - scheletro sovrapposto ai due personaggi (ossa del rig, racchetta in bianco fino alla punta);
+  - mappa del campo con le impronte: ellissi piene = appoggi (piede sinistro chiaro, destro pieno), puntini = piede basso che striscia (trascinamento oltre 10 cm), linea sottile = sequenza dei passi;
+  - pannello **DIAGNOSTICA**: velocità del giocatore (spostamento nella finestra di gioco), ultimo passo (piede opposto), ultima falcata (stesso piede), numero di appoggi, fase, posizione della palla;
+  - pannello **PICCHI DEL COLPO**: finestra di 1,6 s con curve di anche e torace (°/s) e mano e racchetta (m/s, in legenda in km/h), linea tratteggiata all'impatto, pallini sui picchi dell'ultimo colpo, e la tabella dell'ultimo colpo con valori, tempi rispetto all'impatto e ordine dei picchi (0,35 s dopo l'impatto).
+  - Durante il replay i dati sono ricalcolati dal replay stesso (allo ×0,25); a ogni nuovo punto o salto di tempo i campioni ripartono da zero.
+- **Verifiche viste** (Edge headless, 1280 × 720, `?avvio=1&debug=1&qualita=bassa&set=1`, 28/12): scheletro, impronte, grafico e tabella del servizio (anche 610 °/s @ +0,09 s, torace 1081 °/s @ +0,10 s, mano 59 km/h @ +0,09 s, racchetta 113 km/h @ +0,07 s, ordine racchetta→anche→mano→torace); `G` spegne e riaccende la vista; banner e pannello dicono REPLAY ×0,25; nessun errore in console. In modalità `?debug=1` la tavola è in alto a sinistra (sotto il punteggio), i pannelli a destra della mappa, senza coprire il riquadro del telefono.
+- I picchi del servizio in partita sono quelli della posa in gioco (mocap + fusione con la posa procedurale), non della clip pura della tabella sopra: per questo l'ordine può differire.
+
+## Confronto con i riferimenti [C] di `docs/MOVIMENTO-REALE.md`
+
+| Grandezza | Riferimento [C] | Base M0 |
+| --- | --- | --- |
+| Impatto nei colpi larghi, telefono | 0,3–0,8 m/s | 3,00 m/s (p25–p75 1,09–3,64) |
+| Impatto nei colpi larghi, tastiera | 0–0,2 m/s | 0,00 m/s |
+| Sopra la rete (palle dentro) | 1,13–1,24 m | 0,76 m |
+| Colpi dentro entro 3 m dal fondo | 70–71% | 53,9% |
+| Top p50 | ~1800 giri/min | 2483 giri/min |
+| 3000 giri top a 108 km/h | 17,2 m | 17,21 m |
+| Slittamento piedi | sopra ~3 m/s | 18,4% dei metri corsi, 1,52 m/s medi (telefono); 56,6%, 3,96 m/s (tastiera) |
+| Contatti gambe | da misurare | 0 contatti; 20 incroci su 462.740 campioni |
+| Scambi p50 | 4,5–4,9 colpi (Australian Open 2017) | 3,00 (telefono), 2,00 (tastiera) |
+
+Questi scostamenti sono il punto di partenza delle fasi successive (M1+): non sono stati corretti in M0.
+
+## Non verificato in M0
+
+- Vista di debug e replay guardati solo in Edge headless a 1280 × 720 (qualità bassa): non a 60 Hz reali con telefono, TV o schermo intero.
+- Le impronte usano le ossa delle dita dei piedi (`LeftToeBase`, `RightToeBase`) sotto 7,5 cm: la soglia non è stata tarata su tutti i tipi di corridore (solo su questo rig). Con la corsa manuale veloce (7 m/s, passi procedurali) le dita restano basse: compaiono soprattutto impronte di trascinamento e passo/falcata possono saltare gli appoggi intermedi.
+- Lo slittamento è una stima dalla copertura delle andature, non una misura del piede sul terreno renderizzato; i contatti gambe vengono dai frame di andatura mocap (peso > 0,25), non dai frame di colpo.
+- Il banco misura il simulatore senza rendering né audio; non include il telefono vero né la latenza di rete.
