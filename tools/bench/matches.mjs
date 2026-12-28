@@ -14,8 +14,6 @@ import { newMatchState, stepMatch, drainMatchEvents } from '../../src/sim/match.
 import { inReach, isInOpponentCourt } from '../../src/sim/rules.ts';
 import { newRng, next, range, gaussian } from '../../src/sim/rng.ts';
 import { createMocapDriver } from '../../src/render/mocapPlayer.ts';
-import { createRunDriver, RUN_MIN_SPEED } from '../../src/render/mocapRun.ts';
-import { LEG_CONTACT_M, legsOfFrame } from './probes.mjs';
 import { createFootWatcher } from '../../src/render/footSlip.ts';
 import { clamp, csvLine, pickHumanShot, round, share, summarize } from './stats.mjs';
 
@@ -41,7 +39,6 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
   const s = newMatchState(seed, 'normal', setsToWin, surface, false);
   const botRng = newRng((seed ^ 0x51ed270b) >>> 0);
   const mocap = createMocapDriver(strokes);
-  const runDriver = createRunDriver(gait, strokes);
   const footW = createFootWatcher({ gait, strokes }); // M2: real planted-foot slip of the displayed legs
 
   const points = [];
@@ -62,7 +59,6 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
     steps: 0, simS: 0, incomplete: false, humanPoints: 0, aiPoints: 0,
     shots: emptyShotCounts(), shotsHuman: emptyShotCounts(), shotsAi: emptyShotCounts(),
     foot: null,
-    legSamples: 0, contactEvents: 0, crossEvents: 0, minShin: Infinity, minFoot: Infinity,
     clearsIn: [], clearsAll: [], depthsIn: [], spinTop: [], spinAll: [],
   };
 
@@ -170,8 +166,6 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
   };
 
   let mocapFrame = false;
-  let inContact = false;
-  let inCross = false;
   const maxSteps = Math.round(MAX_MATCH_S / DT);
 
   while (!over && stepIdx < maxSteps) {
@@ -230,30 +224,6 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
         slide: s.auto.slideT > 0, slideDir: Math.sign(s.auto.slideV0) || (s.auto.vz >= 0 ? 1 : -1), surface: s.surface,
         frame: mr.frame,
       });
-      if (inPlay && speed >= RUN_MIN_SPEED && s.auto.slideT <= 0) {
-        const rr = runDriver.update({ t: stepIdx * DT, forward: vx, right: vz });
-        if (rr.moving && rr.weight > 0.25) {
-          const legs = legsOfFrame(rr.frame);
-          tot.legSamples++;
-          tot.minShin = Math.min(tot.minShin, legs.shin);
-          tot.minFoot = Math.min(tot.minFoot, legs.foot);
-          if (legs.gap < LEG_CONTACT_M) {
-            if (!inContact) {
-              tot.contactEvents++;
-              inContact = true;
-            }
-          } else inContact = false;
-          if (legs.crossed) {
-            if (!inCross) {
-              tot.crossEvents++;
-              inCross = true;
-            }
-          } else inCross = false;
-        }
-      } else {
-        inContact = false;
-        inCross = false;
-      }
     }
 
     const events = drainMatchEvents(s);
@@ -412,11 +382,11 @@ export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, 
     const spinTop = runs.flatMap((r) => r.tot.spinTop);
     const spinAll = runs.flatMap((r) => r.tot.spinAll);
     const inHits = allHits.filter((h) => h.inCourt === true);
-    const minShin = Math.min(...runs.map((r) => r.tot.minShin));
-    const minFoot = Math.min(...runs.map((r) => r.tot.minFoot));
-    const legSamples = sum((t) => t.legSamples);
-    const contactEvents = sum((t) => t.contactEvents);
-    const crossEvents = sum((t) => t.crossEvents);
+    const minShin = Math.min(...runs.map((r) => r.tot.foot.minShin));
+    const minFoot = Math.min(...runs.map((r) => r.tot.foot.minFoot));
+    const legSamples = sum((t) => t.foot.legSamples);
+    const contactEvents = sum((t) => t.foot.legContacts);
+    const crossEvents = sum((t) => t.foot.legCrosses);
 
     // Per-surface slice of the same numbers (pooled summary above mixes all surfaces).
     const bySurface = {};

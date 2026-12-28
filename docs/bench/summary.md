@@ -112,12 +112,12 @@ Miscela dei colpi del giocatore-bot: topspin 51,2%, slice 25,3%, flat 17,5%, lob
 | Telefono | 1,22 / 0,19 / 3,76 | 854 (20,9%) | 2,76 (2,34–3,41) | 0,67 |
 | Tastiera | 1,03 / 0,00 / 0,00 | 70 (2,9%) | 0,02 (0,00–0,23) | 0,69 |
 
-Slittamento del piede piantato (M2, misura reale): i piedi mostrati a schermo (gambe dei colpi mocap, gambe mocap della corsa, gambe procedurali del motore di passi, con le stesse regole di player.ts: corpo girato verso la palla, preparazione del colpo ignorata mentre si corre, gambe del colpo con la dissolvenza di 0,12 s fra clip e passi) sono seguiti nello spazio del campo a 60 Hz. Un piede è piantato quando la caviglia sta entro 2 cm dalla caviglia più bassa; se resta piantato tra due campioni, lo spostamento orizzontale è slittamento. «Passi oltre 1 cm» = appoggi con più di 1 cm di slittamento totale; «campioni piantati in movimento» = campioni piantati con il piede che scorre oltre 5 cm/s. Non sono contati i tratti in scivolata (posa forzata) né i salti di reset (palla fuori gioco, salti di tempo). Le gambe mocap sono misurate nelle coordinate della clip (il retargeter riscala le proporzioni del personaggio: non modellato); la dissolvenza di 0,12 s fra corsa e posa del colpo e quella fra corsa e passo (fuori dai colpi) non sono modellate; le gambe della clip del colpo in piedi sono misurate come sono (il loro piccolo movimento a bassa velocità entra nel conto). M2 (28/12/2026): i piedi piantati stanno fissi nello spazio del campo anche quando il corpo si gira verso la palla (passi di perno, un piede alla volta); il largo atterraggio dello split step resta largo e rientra solo con passi veri; la presa del piede dipende dalla superficie (FOOT_SLIP in config.ts: presa in m/s²: terra 6, erba 10, cemento 14, indoor 15; scivolamento per m/s² oltre la presa: terra 0,13, erba 0,02, cemento 0,005, indoor 0,004), quindi la terra scivola molto più delle altre superfici e alza polvere. Lo slittamento per superficie è nella tabella «Per superficie» (cm per metro e cm per appoggio: la terra è la più scivolosa in entrambe le modalità per appoggio; per metro, in tastiera, sta in testa erba perché si muove più piano, con passi più corti).
+Slittamento del piede piantato (M2, misura reale): i piedi mostrati a schermo (gambe dei colpi mocap, gambe mocap della corsa, gambe procedurali del motore di passi, con le stesse regole di player.ts: corpo girato verso la palla, preparazione del colpo ignorata mentre si corre, gambe del colpo con la dissolvenza di 0,12 s fra clip e passi) sono seguiti nello spazio del campo a 60 Hz. Un piede è piantato quando la caviglia sta entro 2 cm dalla caviglia più bassa; se resta piantato tra due campioni, lo spostamento orizzontale è slittamento. «Passi oltre 1 cm» = appoggi con più di 1 cm di slittamento totale; «campioni piantati in movimento» = campioni piantati con il piede che scorre oltre 5 cm/s. Non sono contati i tratti in scivolata (posa forzata) né i salti di reset (palla fuori gioco, salti di tempo). Le gambe mocap sono misurate nelle coordinate della clip (il retargeter riscala le proporzioni del personaggio: non modellato); la dissolvenza di 0,12 s fra corsa e posa del colpo e quella fra corsa e passo (fuori dai colpi) non sono modellate; le gambe della clip del colpo in piedi sono misurate come sono (il loro piccolo movimento a bassa velocità entra nel conto). Contatti gambe / incroci / minima distanza stinco-stinco: misurati sulle gambe mostrate (frameLegGap sul fotogramma disegnato: gambe della clip del colpo, gambe procedurali del motore di passi, incrocio fra le due fonti), a 60 Hz, in gioco, fuori da scivolate e salti; contatto = distanza sotto 5 cm, incrocio = caviglia sinistra oltre 5 cm a destra della destra. M2 (28/12/2026): i piedi piantati stanno fissi nello spazio del campo anche quando il corpo si gira verso la palla (passi di perno, un piede alla volta); il largo atterraggio dello split step resta largo e rientra solo con passi veri; la presa del piede dipende dalla superficie (FOOT_SLIP in config.ts: presa in m/s²: terra 6, erba 10, cemento 14, indoor 15; scivolamento per m/s² oltre la presa: terra 0,13, erba 0,02, cemento 0,005, indoor 0,004), quindi la terra scivola molto più delle altre superfici e alza polvere. Lo slittamento per superficie è nella tabella «Per superficie» (cm per metro e cm per appoggio: la terra è la più scivolosa in entrambe le modalità per appoggio; per metro, in tastiera, sta in testa erba perché si muove più piano, con passi più corti).
 
 | Modalità | Metri corsi | Metri slittati | cm per metro corso | Appoggi (piedi piantati) | Slittamento per appoggio medio cm | Slittamento max per appoggio cm | Passi oltre 1 cm | Campioni piantati in movimento | Contatti gambe | Incroci | Min stinco-stinco cm | Campioni gambe (60 Hz) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | 21536,6 | 5595,27 | 25,98 | 46197 | 11,18 | 262,8 | 32045 (69,4%) | 53,0% | 0 | 0 | 21,0 | 110393 |
-| Tastiera | 11674,7 | 5143,63 | 44,06 | 38365 | 12,04 | 179,6 | 32345 (84,3%) | 47,7% | 0 | 0 | 24,8 | 58178 |
+| Telefono | 21536,6 | 4823,54 | 22,40 | 59386 | 7,96 | 244,3 | 38803 (65,3%) | 29,8% | 12351 | 10715 | 0,3 | 738266 |
+| Tastiera | 11674,7 | 3877,70 | 33,21 | 40117 | 7,60 | 187,2 | 29968 (74,7%) | 38,3% | 1758 | 5497 | 1,1 | 694087 |
 
 | Modalità | Sopra rete, palle dentro m p50 (p25–p75) | Sopra rete, tutte le palle che passano m p50 (p25–p75) | Colpi dentro entro 3 m dal fondo | Colpi dentro | Top giri/min (colpi top) p50 (p25–p75) | Giri/min (tutti i colpi) p50 (p25–p75) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -135,14 +135,14 @@ Colpi del giocatore-bot (l'avversario gioca quasi solo top e palloncini):
 
 | Modalità | Superficie | Partite | Punti | Colpi scambio p50 | Raggiunte | Metri umano/punto p50 | Impatto colpi larghi m/s p50 | Slittamento piedi cm/m | Slittamento per appoggio cm |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | hard | 15 | 662 | 3,00 | 76,8% | 8,48 | 2,79 | 23.29 | 10.6 |
-| Telefono | clay | 15 | 421 | 2,00 | 84,1% | 6,93 | 1,18 | 36.83 | 13.9 |
-| Telefono | grass | 15 | 514 | 2,00 | 78,5% | 8,18 | 2,77 | 26.81 | 10.8 |
-| Telefono | indoor | 15 | 671 | 3,00 | 75,7% | 7,87 | 2,77 | 23.84 | 10.7 |
-| Tastiera | hard | 15 | 918 | 2,00 | 58,7% | 3,30 | 0,01 | 41.48 | 12.2 |
-| Tastiera | clay | 15 | 715 | 1,00 | 35,6% | 3,08 | 1,12 | 46.31 | 12.8 |
-| Tastiera | grass | 15 | 652 | 1,00 | 36,5% | 2,20 | 0,66 | 49.96 | 10.7 |
-| Tastiera | indoor | 15 | 890 | 2,00 | 57,8% | 3,13 | 0,01 | 42.92 | 12.2 |
+| Telefono | hard | 15 | 662 | 3,00 | 76,8% | 8,48 | 2,79 | 19.91 | 7.5 |
+| Telefono | clay | 15 | 421 | 2,00 | 84,1% | 6,93 | 1,18 | 37.60 | 12.2 |
+| Telefono | grass | 15 | 514 | 2,00 | 78,5% | 8,18 | 2,77 | 21.44 | 7.2 |
+| Telefono | indoor | 15 | 671 | 3,00 | 75,7% | 7,87 | 2,77 | 19.57 | 7.2 |
+| Tastiera | hard | 15 | 918 | 2,00 | 58,7% | 3,30 | 0,01 | 28.86 | 7.3 |
+| Tastiera | clay | 15 | 715 | 1,00 | 35,6% | 3,08 | 1,12 | 43.94 | 9.9 |
+| Tastiera | grass | 15 | 652 | 1,00 | 36,5% | 2,20 | 0,66 | 37.83 | 6.2 |
+| Tastiera | indoor | 15 | 890 | 2,00 | 57,8% | 3,13 | 0,01 | 29.63 | 7.4 |
 
 ## File
 

@@ -99,6 +99,7 @@ export function createStrideDriver(): StrideDriver {
   let started = false;
   let resting = true;
   let lastStart = 1; // right foot steps first when moving forward/back from rest
+  let afterSplit = false; // the split-step landing just happened: the first step comes from the opposite leg
   let wasLand = false;
   let hipY = BODY.hipY - 0.03;
 
@@ -130,6 +131,7 @@ export function createStrideDriver(): StrideDriver {
         started = true;
         resting = true;
         lastStart = 1;
+        afterSplit = false;
         wasLand = false; // a hitch during the wide landing must not wipe the wide stance
       }
       // split step: in the hop (hop > 0) both feet are in the air and swing out wide with the body; on touchdown
@@ -154,6 +156,7 @@ export function createStrideDriver(): StrideDriver {
         }
         st[0] = st[1] = 0;
         resting = true;
+        afterSplit = true; // first step after the split-step landing: opposite leg (MOVIMENTO-REALE.md 2.1)
       }
       wasLand = landNow;
       // body acceleration this frame: drives the surface slip of the planted feet
@@ -217,10 +220,12 @@ export function createStrideDriver(): StrideDriver {
         }
       } else {
         if (resting) {
-          // start of a movement: the first step is from the lead leg for a lateral run, right leg otherwise
+          // start of a movement: after a split-step landing the first step is from the leg opposite to the lateral
+          // direction (cross-over step: running right the left leg goes first); otherwise the lead leg leads.
           resting = false;
           st[0] = st[1] = 0;
-          if (Math.abs(dirz) > 0.3) lastStart = dirz > 0 ? 1 : 0;
+          if (Math.abs(dirz) > 0.3) lastStart = (dirz > 0) !== afterSplit ? 1 : 0;
+          afterSplit = false;
           // the lead foot is already in mid-swing: it lands first, the other foot lifts right after it lands
           phase = mod1((lastStart === 1 ? 0 : 0.5) + stance + 0.45 * (1 - stance));
         } else {

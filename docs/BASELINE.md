@@ -582,3 +582,53 @@ Domanda: dopo il fix della dissolvenza (commit `ea7fea6`), la caviglia resta sop
 - **Entrata nella clip di preparazione da fermo** (3 giri, velocità 0, dopo l'atterraggio dello split step, 21–27 righe): caviglia più bassa 0,136 / 0,146 / 0,141 m; punta 0,025–0,033 m; nessuna riga sotto 0,114 m. Uscita dalla preparazione: 0,129–0,148 m.
 - **Conclusione**: la dissolvenza in entrata mescola correttamente e la caviglia resta sopra il campo come nell'uscita; nessuna correzione necessaria. Codice invariato (solo questo documento).
 - **Cosa non è stato verificato**: il colpo in corsa con una palla vera da colpire (nel banco il colpo parte con la palla lontana: stessa clip del colpo, stesse gambe di corsa, stessa dissolvenza); preparazione e colpo in corsa con il tasto (la pressione del tasto frena il giocatore: velocità 3,15 m/s, non 6–7); TV vera e telefono vero; qualità ultra e viste diverse da lontana; il movimento continuo (giudizio su numeri, non su un video riprodotto); fotogrammi tra una lettura e l'altra (~2–10 ms di gioco tra le letture).
+
+# Fase M2 — chiusura: primo passo con la gamba opposta dopo lo split step, banco rigenerato (28/12/2026)
+
+Domanda: chiudere la fase M2 «Movimento reale»: il primo passo dopo lo split step parte con la gamba opposta alla direzione (`MOVIMENTO-REALE.md` §2.1), rigenerare il banco dello slittamento, riportare i numeri nuovi e verificare a 0,25× in qualità alta e vista lontana con test e build. La simulazione non è cambiata.
+
+## Cosa è cambiato
+
+- **`src/render/stride.ts`**: nuovo stato `afterSplit` (vero sull'atterraggio dello split step, falso al primo passo e su un salto di posizione). All'avvio del movimento: `if (Math.abs(dirz) > 0.3) lastStart = (dirz > 0) !== afterSplit ? 1 : 0; afterSplit = false;`. Dopo lo split step, muovendosi verso +z (destra) parte il piede sinistro, verso −z parte il destro; avanti e indietro: piede destro. Senza split step la regola resta quella di prima (dirz > 0 → piede destro).
+- **Test**: in `tests/m2.test.ts` nuovo test «split step: the first step after the landing is from the leg opposite to the lateral direction» (sollevamento e appoggio del primo piede: destra → sinistro, sinistra → destro; senza split step la regola vecchia; avanti → destro). 318 test su 318 passano; typecheck e build puliti.
+- **Misura delle gambe nel banco** (`src/render/footSlip.ts`, `tools/bench/matches.mjs`, `tools/bench/report.mjs`): il banco misurava i contatti e gli incroci delle gambe solo sui fotogrammi mocap di corsa, che non esistono più (0 campioni, «—»). Ora calcola il divario fra le gambe del fotogramma **mostrato** (`frameLegGap` di `legs.ts`: gambe della clip del colpo, gambe procedurali del motore di passi, incrocio fra le due fonti), a 60 Hz, in gioco, fuori da scivolate e salti. Nuovi campi: campioni gambe, contatti (distanza sotto 5 cm), incroci (caviglia sinistra oltre 5 cm a destra della destra), minima distanza stinco-stinco e piede-piede. Frase di descrizione del riepilogo aggiornata.
+
+## Banco dello slittamento (stessi parametri: `node --experimental-strip-types tools/bench-shots.mjs --out=docs/bench`, seme 1, 10000 colpi per superficie, 60 partite per modalità, ~250 s)
+
+File `shots-*.csv`, `matches-points.csv`, `matches-hits.csv` identici a prima (simulazione invariata); rigenerati `summary.md` e `summary.json`.
+
+| Voce (60 partite per modalità) | Telefono prima | Telefono dopo | Tastiera prima | Tastiera dopo |
+| --- | --- | --- | --- | --- |
+| Slittamento cm per metro corso | 25,98 | 22,40 | 44,06 | 33,21 |
+| Slittamento per appoggio medio (cm) | 11,18 | 7,96 | 12,04 | 7,60 |
+| Passi oltre 1 cm | 69,4% | 65,3% | 84,3% | 74,7% |
+| Campioni piantati in movimento | 53,0% | 29,8% | 47,7% | 38,3% |
+| Appoggi (piedi piantati) | 46.197 | 59.386 | 38.365 | 40.117 |
+| Metri corsi | 21.536,6 | 21.536,6 | 11.674,7 | 11.674,7 |
+| Palle avversarie raggiunte | 77,8% | 77,8% | 50,9% | 50,9% |
+| Raggiunte in scambio | 75,5% | 75,5% | 45,9% | 45,7% |
+
+Per superficie (slittamento cm/m; per appoggio cm):
+
+| Modalità | Superficie | Prima | Dopo | Prima per appoggio | Dopo per appoggio |
+| --- | --- | --- | --- | --- | --- |
+| Telefono | hard | 23,29 | 19,91 | — | 7,5 |
+| Telefono | clay | 36,83 | 37,60 | — | 12,2 |
+| Telefono | grass | 26,81 | 21,44 | — | 7,2 |
+| Telefono | indoor | 23,84 | 19,57 | — | 7,2 |
+| Tastiera | hard | 41,48 | 28,86 | — | 7,3 |
+| Tastiera | clay | 46,31 | 43,94 | — | 9,9 |
+| Tastiera | grass | 49,96 | 37,83 | — | 6,2 |
+| Tastiera | indoor | 42,92 | 29,63 | — | 7,4 |
+
+Gambe mostrate (misura nuova, stessa rigenerazione): Telefono 738.266 campioni, contatti 12.351, incroci 10.715, minima stinco-stinco 0,3 cm; Tastiera 694.087 campioni, contatti 1.758, incroci 5.497, minima stinco-stinco 1,1 cm. I contatti e gli incroci non sono zero: le cause trovate (non corrette in questo turno, problema aperto) sono (1) le clip mocap dei colpi stesse, dove le caviglie sono incrociate (forehand 16 fotogrammi, backhand1 17, serve 45; minima stinco-stinco 13,8 cm nel serve) e `keepFeetApart` di `legs.ts` non è chiamato da nessun file di `src/`; (2) la dissolvenza delle gambe (`legMix`, 0,12 s) fra clip del colpo e gambe di passo, che passa per piedi vicini (fino a 0 cm).
+
+## Verifica a 0,25× in qualità alta e vista lontana (Edge headless, CDP, 1280×720, 0,25×, terra, qualità alta, vista lontana, servizio tenuto 1,5 s)
+
+Split step ricavato dal registro (bacino oltre 0,995 m in volo, poi sotto 0,90 m all'atterraggio); attesa 0,2 s dall'atterraggio; poi ArrowRight e ArrowLeft alternati per 0,85 s; registro delle ossa del giocatore (`Hips`, `LeftFoot`, `RightFoot`, in mondo) a ogni fotogramma. 2 tentativi completi con registro (7.021 righe, 2 mosse) più un terzo parziale.
+
+- **Tentativo 1, verso destra (+z)** (mossa a t 2,88 s, centro 1,60 m): prima del via piedi larghi a z 1,26 (sinistro) e 1,97 (destro), cioè −0,34 e +0,37 m dal corpo. Al via si muove per primo il **piede sinistro** (z 1,26 → 1,49 → 1,52 → 1,55 → … in 3–6 letture); il destro resta a 1,99 fino a +0,23 s, quando parte anche lui (2,03 → 2,12 → …). Bacino 0,93 → minimo 0,67 m a +0,61 s (affondo della corsa).
+- **Tentativo 2, verso sinistra (−z)** (mossa a t 8,42 s, centro −1,60 m): piedi larghi a −1,94 (sinistro) e −1,24 (destro) (−0,34 e +0,36 m). Al via parte per primo il **piede destro** (z −1,25 → −1,50 in 2 letture, poi −1,53 → −1,70); il sinistro resta a −1,95 fino a +0,24 s, quando parte anche lui (−2,09 → …).
+- **Un salto nel primo fotogramma del passo** (preesistente): il primo piede passa da fermo a metà dello slancio in un fotogramma (0,23–0,25 m: la fase di partenza mette il piede guida già a metà oscillazione, 45%). Non corretto in questo turno; a 0,25× si vede come un passo molto rapido.
+- **Scatti** (ritaglio 360×420 a ×2, a 0,09 e 0,24 s dal via, visti): giocatore di spalle in corsa laterale, gambe divaricate, nuvola di polvere; nessun incrocio visibile nel ritaglio.
+- **Cosa non è stato verificato**: TV vera e telefono vero; qualità ultra e viste diverse da lontana; il movimento continuo (giudizio su numeri e fotogrammi, non su un video riprodotto); fotogrammi tra una lettura e l'altra (~2–10 ms di gioco); la causa dei contatti e incroci delle gambe mostrate (misurati, non corretti); il salto del primo fotogramma del passo (misurato, non corretto).

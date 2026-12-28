@@ -320,6 +320,54 @@ test('M2 wide landing survives a long frame (hitch): the feet stay wide and stil
   assert.ok(Math.abs(f.r.z - f.l.z - 2 * STRIDE.width) < 0.02, 'feet home after the hitch');
 });
 
+test('M2 split step: the first step after the landing is from the leg opposite to the lateral direction', () => {
+  const dt = 1 / 60;
+  // which foot (0 = left, 1 = right) leaves and touches the floor first once the run starts
+  const firstStep = (vx: number, vz: number, split: boolean): { lift: number; plant: number } => {
+    const drv = createStrideDriver();
+    let t = 0;
+    let x = 0;
+    let z = 0;
+    let f = drv.update({ t, x, z, vx: 0, vz: 0 });
+    for (let i = 0; i < 10; i++) f = drv.update({ t: (t += dt), x, z, vx: 0, vz: 0 });
+    if (split) {
+      for (let i = 0; i < 9; i++) f = drv.update({ t: (t += dt), x, z, vx: 0, vz: 0, hop: HOP_TIME * (1 - (i + 1) / 10) });
+      f = drv.update({ t: (t += dt), x, z, vx: 0, vz: 0, land: HOP_LAND });
+      for (let i = 0; i < 12; i++) f = drv.update({ t: (t += dt), x, z, vx: 0, vz: 0, land: Math.max(0, HOP_LAND - (i + 1) * dt) });
+    }
+    let lift = -1;
+    let plant = -1;
+    const air = [false, false];
+    for (let i = 0; i < 30 && (lift < 0 || plant < 0); i++) {
+      x += vx * dt;
+      z += vz * dt;
+      f = drv.update({ t: (t += dt), x, z, vx, vz });
+      const up = [f.l.y - ANKLE_FLOOR > 0.01, f.r.y - ANKLE_FLOOR > 0.01];
+      for (let k = 0; k < 2; k++) {
+        if (up[k] && !air[k] && lift < 0) lift = k;
+        if (!up[k] && air[k] && plant < 0) plant = k;
+        air[k] = up[k]!;
+      }
+    }
+    return { lift, plant };
+  };
+  const show = (s: { lift: number; plant: number }): string => `${s.lift === 0 ? 'left' : 'right'} lifts first, ${s.plant === 0 ? 'left' : 'right'} lands first`;
+  // moving toward +z (right): the left leg steps first (cross-over); toward -z: the right leg
+  const right = firstStep(0, 4, true);
+  assert.equal(right.lift, 0, `run right after the split step: left leg first (${show(right)})`);
+  assert.equal(right.plant, 0, `run right after the split step: left foot lands first (${show(right)})`);
+  const left = firstStep(0, -4, true);
+  assert.equal(left.lift, 1, `run left after the split step: right leg first (${show(left)})`);
+  assert.equal(left.plant, 1, `run left after the split step: right foot lands first (${show(left)})`);
+  // without a split step the lead leg still starts (unchanged): right for +z, left for -z; forward: right
+  const plainRight = firstStep(0, 4, false);
+  assert.equal(plainRight.lift, 1, `run right from standing: right leg first (${show(plainRight)})`);
+  const plainLeft = firstStep(0, -4, false);
+  assert.equal(plainLeft.lift, 0, `run left from standing: left leg first (${show(plainLeft)})`);
+  const fwd = firstStep(4, 0, true);
+  assert.equal(fwd.lift, 1, `run forward after the split step: right leg first (${show(fwd)})`);
+});
+
 test('M2 fast turn in place: pivot steps one foot at a time, planted feet stay put, unsettled until home', () => {
   const drv = createStrideDriver();
   const dt = 1 / 60;

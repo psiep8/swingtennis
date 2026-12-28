@@ -15,6 +15,7 @@ import { movePose, poseFor } from './poses.ts';
 import { createStrideDriver, strideFrame } from './stride.ts';
 import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver, type RunResult } from './mocapRun.ts';
 import { withLegs, type ClipSet, type Frame } from './mocapClips.ts';
+import { frameLegGap, MIN_GAP } from './legs.ts';
 import { bodyVel, createLegMixer, faceTarget, stepYaw, yawed } from './bodyFrame.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { StrokeName } from '../sim/stroke.ts';
@@ -37,6 +38,8 @@ export type FootSource = 'pose' | 'blend' | 'mocap' | 'stroke';
 export type FootTotals = {
   samples: number; runM: number; slipM: number; stances: number; stanceSlipSum: number; stanceSlipMax: number;
   stepsOver1cm: number; downSamples: number; slipSamples: number;
+  // leg clearance of the displayed legs (frameLegGap on the frame shown: clip, stride-frame or blended legs)
+  legSamples: number; legContacts: number; legCrosses: number; minShin: number; minFoot: number;
   src: Record<FootSource, { slip: number; down: number; st: number }>;
 };
 
@@ -80,12 +83,15 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
   let prevZ = 0;
   let hasPrev = false;
   const down = [false, false];
+  let inContact = false;
+  let inCross = false;
   const at: [number, number][] = [[0, 0], [0, 0]]; // last world position while planted (left, right)
   const lows: number[] = []; // recent lowest-ankle heights: the floor reference follows the current gait
   const stance = [0, 0]; // slip collected in the current stance (m)
   const tot: FootTotals = {
     samples: 0, runM: 0, slipM: 0, stances: 0, stanceSlipSum: 0, stanceSlipMax: 0, stepsOver1cm: 0,
     downSamples: 0, slipSamples: 0,
+    legSamples: 0, legContacts: 0, legCrosses: 0, minShin: Infinity, minFoot: Infinity,
     src: { pose: { slip: 0, down: 0, st: 0 }, blend: { slip: 0, down: 0, st: 0 }, mocap: { slip: 0, down: 0, st: 0 }, stroke: { slip: 0, down: 0, st: 0 } },
   };
 
@@ -129,6 +135,7 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
       const poseA = anklesOfPose(pose);
       let a = poseA;
       let src: FootSource = 'pose';
+      let legF: Frame | null = null; // displayed legs as a frame, for the leg clearance
       let r: RunResult | null = null;
       const frame = p.frame && !(p.prep && speed >= RUN_MIN_SPEED) ? p.frame : null;
       if (frame) {
@@ -153,6 +160,7 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
           legMix.reset();
         }
         a = anklesOfFrame(f);
+        legF = f;
         src = 'stroke';
         runEnter = 0;
         runLeave = 0;
@@ -166,6 +174,7 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
           const w = rf.weight * ease(runEnter);
           lastRunA = anklesOfFrame(rf.frame);
           a = lerpAnkles(poseA, lastRunA, w);
+          if (w > 0.995) legF = rf.frame;
           src = w > 0.995 ? 'mocap' : 'blend';
         } else if (runLeave > 0 && lastRunA) {
           // player.ts fades the procedural pose back over the last mocap frame after the clip stops
@@ -174,7 +183,10 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
           runEnter = 0;
           a = lerpAnkles(lastRunA, poseA, b);
           src = 'blend';
-        } else runEnter = 0;
+        } else {
+          runEnter = 0;
+          legF = strideFrame(pose);
+        }
       }
 
       // world foot positions (canonical ankles rotated by the body yaw)
@@ -221,6 +233,28 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
         }
         down[i] = dn[i]!;
         at[i] = w[i]!;
+      }
+      // leg clearance of the legs shown (shin-shin, foot-foot, crossing): only in play, not on resets/slides
+      if (live && legF) {
+        const lg = frameLegGap(legF);
+        tot.legSamples++;
+        tot.minShin = Math.min(tot.minShin, lg.shin);
+        tot.minFoot = Math.min(tot.minFoot, lg.foot);
+        if (lg.gap < MIN_GAP) {
+          if (!inContact) {
+            tot.legContacts++;
+            inContact = true;
+          }
+        } else inContact = false;
+        if (lg.crossed) {
+          if (!inCross) {
+            tot.legCrosses++;
+            inCross = true;
+          }
+        } else inCross = false;
+      } else {
+        inContact = false;
+        inCross = false;
       }
       if (live && hasPrev) tot.runM += Math.hypot(p.x - prevX, p.z - prevZ);
       prevX = p.x;
