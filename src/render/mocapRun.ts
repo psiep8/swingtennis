@@ -25,13 +25,15 @@ export function cadenceWeight(speed: number, ns: number): number {
   return cad >= RUN_MIN_CADENCE && cad <= RUN_MAX_CADENCE ? 1 : 0;
 }
 
-/** Clip for one cardinal direction: the jog clip of that direction (jogLeft/Right are mirrored from the
- *  right ones). The backpedal clip is not used (M2 real measure: 7-10 cm of slip per stance): the procedural
- *  stride does the backpedal. */
+/** Clip for one cardinal direction: only the forward jog clip is used. The backpedal clip slides 7-10 cm per
+ *  stance (M2 real measure). The side clips (jogRight/jogLeft, mirrored) are no longer used either: their capture
+ *  is a hopping shuffle (0.24 s of flight in a 0.76 s cycle, toes 7-10 cm above the floor) and the retargeter added
+ *  its ankle rise on top of the clip's own hips: in the game the toes reached 10-17 cm and the body bounced
+ *  0.94-1.11 m every step (M2 check at 0.25x, quality alta, vista lontana: it reads as a hop). Backpedal and side
+ *  runs use the procedural stride steps (1.5-2.7 cm of slip per stance against 4.7-5.5 cm of the side clips). */
 function pickClip(set: ClipSet, dir: Dir): string {
-  if (dir === 'back') return '';
-  const name = dir === 'fwd' ? 'jogFwd' : `jog${dir === 'right' ? 'Right' : 'Left'}`;
-  return set.clips[name] ? name : '';
+  if (dir !== 'fwd') return '';
+  return set.clips.jogFwd ? 'jogFwd' : '';
 }
 
 /** Two nearest cardinal gait clips for a movement direction and speed (m/s, player's frame); null under RUN_MIN_SPEED. */
@@ -46,7 +48,7 @@ export function gaitBlend(set: ClipSet, forward: number, right: number): GaitBle
   const na = pickClip(set, DIRS[sector]!);
   let nb = pickClip(set, DIRS[(sector + 1) % 4]!);
   const ca = set.clips[na];
-  // a missing neighbour clip (backpedal) only matters inside the blend: a pure cardinal run uses its own clip
+  // a missing neighbour clip (backpedal, side clips) only matters inside the blend: a pure cardinal run uses its own clip
   if (u < 1e-4) nb = na;
   const cb = set.clips[nb];
   if (!ca || !cb) return null;
