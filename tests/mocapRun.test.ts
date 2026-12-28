@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { Quaternion, Vector3 } from 'three';
 import type { ClipSet } from '../src/render/mocapClips.ts';
 import { cadenceWeight, clipFor, createRunDriver, RUN_MAX_CADENCE, RUN_MIN_CADENCE, RUN_MIN_SPEED, runSector } from '../src/render/mocapRun.ts';
 
@@ -59,4 +60,22 @@ test('mocap run: runSector names the two nearest cardinal directions around the 
   assert.ok(Math.abs(diag.speed - Math.hypot(3, 3)) < 1e-9);
   assert.equal(clipFor(diag.na), '');
   assert.equal(clipFor(diag.nb), '');
+});
+
+test('run cross-fade: the blend really mixes the rotations (THREE slerpQuaternions aliases its target)', () => {
+  // three r188: slerpQuaternions(qa, qb, t) = this.copy(qa).slerp(qb, t). With qb === this it returns qa: the blend
+  // kept every bone at the old rotation while only the hips position lerped. In the 0.12 s fade back to the run pose
+  // (a stroke/prep/serve clip ends at 6-7 m/s) the old legs came down with the hips and the feet sank below the court.
+  const a = new Quaternion();
+  const b = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.8);
+  const aliased = b.clone();
+  aliased.slerpQuaternions(a, aliased, 0.5);
+  assert.ok(aliased.angleTo(a) < 1e-9, 'aliased call: stays on the saved rotation');
+  const target = b.clone();
+  const mid = a.clone().copy(a).slerp(target, 0.5);
+  assert.ok(Math.abs(mid.angleTo(a) - 0.4) < 1e-6 && Math.abs(mid.angleTo(b) - 0.4) < 1e-6, 'copy + slerp: halfway rotation');
+  const src = readFileSync('src/render/human.ts', 'utf8');
+  assert.ok(src.includes('target.copy(b.quaternion);') && src.includes('b.quaternion.copy(s.q).slerp(target, u);'), 'human.ts blendFrom: bones slerp from the saved to the target');
+  assert.ok(src.includes('racketObj.quaternion.copy(oldRacketQ).slerp(target, u);'), 'human.ts blendFrom: the racket blends too');
+  assert.ok(!src.includes('slerpQuaternions(s.q, b.quaternion') && !src.includes('slerpQuaternions(oldRacketQ, racketObj.quaternion'), 'no in-place slerpQuaternions');
 });

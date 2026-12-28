@@ -160,15 +160,20 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
     oldRacketP.copy(racketObj.position);
     oldRacketQ.copy(racketObj.quaternion);
   };
+  // Target of the bone before the blend: slerpQuaternions(qa, qb, t) does this.copy(qa).slerp(qb, t), so the target
+  // must be a copy when this is the target too (blending s.q toward b.quaternion in place kept the saved rotation).
   const blendFrom = (u: number): void => {
+    const target = new THREE.Quaternion();
     for (const b of rigBones) {
       const s = saved.get(b);
       if (!s) continue;
-      b.quaternion.slerpQuaternions(s.q, b.quaternion, u);
+      target.copy(b.quaternion);
+      b.quaternion.copy(s.q).slerp(target, u);
       b.position.lerpVectors(s.p, b.position, u);
     }
     racketObj.position.lerpVectors(oldRacketP, racketObj.position, u);
-    racketObj.quaternion.slerpQuaternions(oldRacketQ, racketObj.quaternion, u);
+    target.copy(racketObj.quaternion);
+    racketObj.quaternion.copy(oldRacketQ).slerp(target, u);
   };
 
   // Aim canonical character metres -> model space (unità modello).
