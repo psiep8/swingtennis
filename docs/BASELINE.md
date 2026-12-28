@@ -299,3 +299,56 @@ Per superficie (telefono), M0 → M1:
 - TV e telefono veri, latenza di rete, sensori: il banco misura il simulatore senza rendering né audio.
 - Il banco non distingue l'impatto del bot (che scatta quando la palla entra nel riquadro della racchetta) dal contatto vero della racchetta; i numeri valgono per questo banco.
 - Lo slittamento dei piedi resta una stima dalle andature (come in M0), non è ancora il blocco del piede (fase M2).
+
+  ---
+
+# Fase M2 — Piedi che non slittano e non si intrecciano (28/12/2026)
+
+Fase M2 di `docs/MOVIMENTO-REALE.md` (priorità P2). Banco completo rifatto (`node --experimental-strip-types tools/bench-shots.mjs --out=docs/bench`, 407,1 s su questo computer). M2 tocca solo animazione e banco, non la simulazione: `matches-points.csv`, `matches-hits.csv` e `shots-*.csv` sono identici a M1; cambiano solo `summary.json`/`summary.md` (slittamento, gambe, copertura delle andature). I 297 test esistenti non sono stati toccati; 6 test nuovi in `tests/m2.test.ts` (303 in tutto).
+
+## Cosa è cambiato
+
+- **Split step** (`src/render/anim.ts`, `src/render/poses.ts`): `HOP_TIME` da 0,24 a **0,15 s** e nuova costante `HOP_LIFT` = 0,04 m (4 cm, dentro i 3–5 cm di §2.1). Parte all'impatto avversario (quando `incoming` diventa vero, come prima), alza il corpo di 4 cm e allarga i piedi in atterraggio (±0,1 rad di roll); tolto il piegamento extra delle ginocchia in volo, che abbassava il bacino.
+- **Andature procedurali** (`src/render/poses.ts`): sopra i 4 m/s laterali (dove prima c'erano passi incrociati in avanti) c'è un passo laterale più largo e veloce, con i piedi mai incrociati; lo sprint in avanti sopra il 70% della velocità massima (4,55 m/s) ha falcata più lunga, frequenza più alta, ginocchio più alto e busto più inclinato.
+- **Anti-intreccio** (nuovo `src/render/legs.ts`; `legGap`/`spreadLegs` in `anim.ts`; `frameLegGap`/`keepFeetApart` in `legs.ts`): misura della distanza stinco-stinco e piede-piede (soglia 5 cm, come il banco) e dell'incrocio delle caviglie. Sull'andatura procedurale, se i piedi scendono sotto 6 cm o si incrociano, `spreadLegs` sposta l'appoggio (roll esterno delle due gambe) finché restano distanti e nell'ordine giusto. Sui frame mocap fusi (direzione + velocità) `keepFeetApart` sposta caviglia e punta di quel tanto che basta.
+- **Andatura mocap entro la copertura** (`src/render/mocapRun.ts`, `src/render/player.ts`): `RUN_MAX_CADENCE` da 2 a **1,3** (§2.5: cambio clip prima di superare 1,3× la velocità registrata); l'andatura procedurale subentra esattamente dove i piedi mocap non coprono più la velocità (peso del mocap da 1 a 0 fra 1,0× e 1,3×; prima restava sopra 0 fino a 2,6× mentre la clip andava al massimo a 2× → slittamento). Anche dentro il colpo le gambe di corsa sono usate solo con il peso dell'andatura (`withLegs` × `r.weight`).
+- **Banco** (`tools/bench/matches.mjs`, `tools/bench/probes.mjs`, `tools/bench/report.mjs`): la stima di slittamento usa lo stesso peso del gioco (anche dentro il colpo); la copertura delle andature è `RUN_MAX_CADENCE` × velocità registrata.
+
+## Parametri (`src/render/anim.ts`, `src/render/mocapRun.ts`)
+
+| Parametro | M1 | M2 | Riferimento |
+| --- | ---: | ---: | --- |
+| Durata split step (`HOP_TIME`) | 0,24 s | 0,15 s | §2.1: circa 0,15 s |
+| Altezza split step (`HOP_LIFT`) | ~9 cm | 4 cm | §2.1: 3–5 cm |
+| Cadenza massima clip mocap (`RUN_MAX_CADENCE`) | 2× | 1,3× | §2.5: cambio clip prima di 1,3× |
+| Copertura jog laterale (jogLeft/Right, 1,52 m/s) | 3,04 m/s | 1,98 m/s | — |
+| Copertura jogFwd / sprintFwd | 11,4 / 17,2 m/s | 7,41 / 11,18 m/s | — |
+| Distanza minima fra le gambe (guardia) | — | 5 cm (+1 cm di margine) | §2.5 / P2 |
+
+## Numeri: M1 → M2 (banco completo, 60 partite per modalità, seme 1)
+
+| Grandezza | M1 | M2 |
+| --- | ---: | ---: |
+| Slittamento piedi, telefono (stima): cm per metro corso | 14,48 | **0** |
+| Metri slittati / episodi (telefono) | 2.810,6 m / 12.803 | **0 m / 0** |
+| Slittamento medio / max m/s (telefono) | 1,35 / 6,84 | **0 / 0** |
+| Metri corsi con andatura mocap (telefono) | 19.409,9 | 4.744,2 |
+| Slittamento piedi, tastiera: cm per metro corso | 56,57 | **0** |
+| Contatti gambe / incroci (telefono) | 0 / 0 | 0 / 0 |
+| Min stinco-stinco / piede-piede (telefono) | 18,7 / 16,6 cm | 18,7 / 16,6 cm |
+| Campioni gambe a 60 Hz (telefono / tastiera) | 336.406 / 0 | 150.224 / 0 |
+
+Le partite sono identiche a M1 (2268 punti telefono, 71,6% vinti, raggiunte 77,8%, impatto larghi p50 2,76 m/s; tastiera 3330 punti, 66,8% raggiunte): l'animazione non entra nella simulazione.
+
+- **Fatto quando**: slittamento sotto 1 cm → **0 cm per metro** nella stima del banco (prima 14,48 cm/m): la clip mocap non viene mai riprodotta oltre la propria copertura, quindi nel tratto mocap i piedi restano fermi come nella ripresa; sopra la copertura si usa l'andatura procedurale (shuffle laterale largo fino a 4 m/s, poi shuffle più veloce non incrociato; corsa e sprint in avanti). Contatti tra gambe ridotti almeno del 90% rispetto alla prima misura → **0 contatti e 0 incroci** (M0: 0 contatti, 20 incroci; −100%).
+- I metri corsi con andatura mocap scendono da 19.410 a 4.744 perché il mocap ora si usa solo dove copre (laterale fino a 1,98 m/s, camminata indietro fino a 1,38, jog indietro fino a 1,38, avanti fino a 7,41).
+
+## Non fatto o non verificato in M2
+
+- **Inertialization**: non fatta. Le dissolvenze fra pose restano lineari (`mixFrames`, `ease`).
+- **Blocco del piede con IK nel rig three.js**: non fatto. Lo slittamento è tolto alla radice (mocap mai oltre la copertura, poi andatura procedurale) e l'anti-intreccio sposta caviglia e punta nei frame, ma l'IK a due ossa sullo scheletro three.js e la misura diretta del piede piantato nel rendering (impronte) non ci sono.
+- **Andature laterali e sprint da 100STYLE** (§4): non importate (servono download, verifica della licenza e rigenerazione di `gait.json`); le andature nuove sono procedurali.
+- **Primo passo dalla gamba opposta dopo l'atterraggio** (§2.1): non implementato; l'atterraggio largo sì.
+- **Split step sopra le clip mocap**: quando arriva la palla il salto usa la posa procedurale (come prima); non c'è salto sommato alla clip mocap.
+- **Giudizio visivo a 0,25×** (split step, shuffle, sprint, incroci, passaggio mocap → procedurale): da fare nel browser; verificato solo con test e banco in Node.
+- TV e telefono veri, latenza: non verificati.

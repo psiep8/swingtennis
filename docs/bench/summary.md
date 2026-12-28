@@ -49,19 +49,19 @@ Differenze fra fotogrammi consecutivi (50 fps), valore al punto medio; tempi in 
 
 ## Andature mocap (`public/mocap/gait.json`): gambe e copertura
 
-Copertura = velocità massima che i piedi possono seguire (2× la velocità registrata, `RUN_MAX_CADENCE`). Contatto = distanza stinco-stinco o piede-piede sotto 5 cm; incrocio = caviglia sinistra oltre 5 cm a destra della destra.
+Copertura = velocità massima che i piedi possono seguire (`RUN_MAX_CADENCE` × la velocità registrata; M2: 1,3×). Contatto = distanza stinco-stinco o piede-piede sotto 5 cm; incrocio = caviglia sinistra oltre 5 cm a destra della destra.
 
 | Clip | Velocità (m/s) | Copertura (m/s) | Min stinco-stinco (cm) | Min piede-piede (cm) | Fotogrammi in contatto | Fotogrammi incrociati |
 | --- | --- | --- | --- | --- | --- | --- |
-| walkBack | 0,58 | 1,16 | 20,4 | 16,6 | 0/60 | 0/60 |
-| jogBack | 1,06 | 2,12 | 19,0 | 17,7 | 0/34 | 0/34 |
-| walkRight | 0,51 | 1,02 | 19,2 | 17,8 | 0/59 | 0/59 |
-| walkLeft | 0,51 | 1,02 | 19,2 | 17,8 | 0/59 | 0/59 |
-| jogLeft | 1,52 | 3,04 | 24,8 | 26,4 | 0/38 | 0/38 |
-| jogRight | 1,52 | 3,04 | 24,8 | 26,4 | 0/38 | 0/38 |
-| jogFwd | 5,70 | 11,40 | 22,2 | 43,6 | 0/47 | 0/47 |
-| sprintFwd | 8,60 | 17,20 | 21,0 | 48,5 | 0/34 | 1/34 |
-| walkFwd | 0,96 | 1,92 | 18,8 | 30,4 | 0/68 | 0/68 |
+| walkBack | 0,58 | 0,75 | 20,4 | 16,6 | 0/60 | 0/60 |
+| jogBack | 1,06 | 1,38 | 19,0 | 17,7 | 0/34 | 0/34 |
+| walkRight | 0,51 | 0,66 | 19,2 | 17,8 | 0/59 | 0/59 |
+| walkLeft | 0,51 | 0,66 | 19,2 | 17,8 | 0/59 | 0/59 |
+| jogLeft | 1,52 | 1,98 | 24,8 | 26,4 | 0/38 | 0/38 |
+| jogRight | 1,52 | 1,98 | 24,8 | 26,4 | 0/38 | 0/38 |
+| jogFwd | 5,70 | 7,41 | 22,2 | 43,6 | 0/47 | 0/47 |
+| sprintFwd | 8,60 | 11,18 | 21,0 | 48,5 | 0/34 | 1/34 |
+| walkFwd | 0,96 | 1,25 | 18,8 | 30,4 | 0/68 | 0/68 |
 | idle | 0,00 | 0,00 | 55,6 | 65,5 | 0/126 | 0/126 |
 
 ## Colpi di scambio (simulati, per superficie)
@@ -114,8 +114,8 @@ Miscela dei colpi del giocatore-bot: topspin 51,2%, slice 25,3%, flat 17,5%, lob
 
 | Modalità | Metri corsi | Metri slittati (stima) | cm per metro corso | % metri corsi | Slittamento medio m/s | Slittamento max m/s | Episodi | Contatti gambe | Incroci | Min stinco-stinco cm | Campioni gambe (60 Hz) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | 19409.9 | 2810.61 | 14,48 | 14,5% | 1,35 | 6,84 | 12803 | 0 | 0 | 18,7 | 336406 |
-| Tastiera | 2471.9 | 1398.39 | 56,57 | 56,6% | 3,96 | 3,96 | 60 | 0 | 0 | — | 0 |
+| Telefono | 4744.2 | 0 | 0,00 | 0,0% | 0,00 | 0,00 | 0 | 0 | 0 | 18,7 | 150224 |
+| Tastiera | 0 | 0 | 0,00 | 0,0% | 0,00 | 0,00 | 0 | 0 | 0 | — | 0 |
 
 | Modalità | Sopra rete, palle dentro m p50 (p25–p75) | Sopra rete, tutte le palle che passano m p50 (p25–p75) | Colpi dentro entro 3 m dal fondo | Colpi dentro | Top giri/min (colpi top) p50 (p25–p75) | Giri/min (tutti i colpi) p50 (p25–p75) |
 | --- | --- | --- | --- | --- | --- | --- |

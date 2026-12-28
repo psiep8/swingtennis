@@ -5,6 +5,7 @@
 // Pure math on the real ball sim and the clip files; no graphics, no changes to the game.
 import { BALL_RADIUS, SURFACES, step, DT } from '../../src/sim/ball.ts';
 import { COURT } from '../../src/config.ts';
+import { RUN_MAX_CADENCE } from '../../src/render/mocapRun.ts';
 import { round, summarize } from './stats.mjs';
 
 const RPM = (2 * Math.PI) / 60;
@@ -227,7 +228,7 @@ export function gaitClips(gait) {
     }
     out[name] = {
       speed: clip.speed ?? 0,
-      coverMps: round((clip.speed ?? 0) * 2, 2),
+      coverMps: round((clip.speed ?? 0) * RUN_MAX_CADENCE, 2),
       frames: clip.frames.length,
       minShinCm: round(minShin * 100, 1),
       minFootCm: round(minFoot * 100, 1),

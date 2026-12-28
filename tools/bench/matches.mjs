@@ -211,12 +211,13 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
       }
     }
 
-    // Foot slip: how far the captured gait cannot follow the run (2x capture speed cap, RUN_MAX_CADENCE in mocapRun).
+    // Foot slip: how far the captured gait cannot follow the run (RUN_MAX_CADENCE x capture speed, mocapRun.ts).
+    // M2: the run legs (also inside strokes) are used only with the gait weight, so beyond the cover they fade out.
     if (playBefore && speed >= RUN_MIN_SPEED && s.auto.slideT <= 0) {
       const cov = gaitCoverage(gait, vx, vz);
       if (cov) {
         const strokeLegs = mocapFrame && s.phase !== 'serve';
-        const w = strokeLegs ? Math.min(1, (speed - RUN_MIN_SPEED) / 0.9) : cov.weight;
+        const w = cov.weight * (strokeLegs ? Math.min(1, (speed - RUN_MIN_SPEED) / 0.9) : 1);
         if (w > 0) {
           tot.runM += speed * DT;
           const slipRate = Math.max(0, speed - cov.cover) * w;

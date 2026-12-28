@@ -3,6 +3,7 @@ import { PLAYER, SERVE } from '../config.ts';
 import { strokeSide, type StrokeName } from '../sim/stroke.ts';
 import {
   CROSS_STEP_SPEED,
+  HOP_LIFT,
   HOP_TIME,
   aim,
   armPoint,
@@ -13,6 +14,7 @@ import {
   lerp,
   lerp3,
   mixPose,
+  spreadLegs,
   type AnimInput,
   type ArmPose,
   type LegPose,
@@ -168,8 +170,8 @@ function servePose(inp: AnimInput): Pose {
 }
 
 /**
- * Idle ready stance and locomotion: side steps under 4 m/s, cross steps above it,
- * forward run toward the net (vx > 0), back pedal (vx < 0) and the split-step hop.
+ * Idle ready stance and locomotion: side shuffle under 4 m/s, a faster wider shuffle above it (feet never cross),
+ * sprint toward the net (vx > 0), back pedal (vx < 0) and the split-step hop (takeoff, flight, wide landing).
  */
 function movePose(inp: AnimInput): Pose {
   const vz = inp.vz;
@@ -191,17 +193,18 @@ function movePose(inp: AnimInput): Pose {
   let torsoRoll = 0;
   let twist = 0.06 * Math.sin(inp.t * 2.6);
   let step = 0; // lateral phase of the steps (-1..1), drives the arms
-  const lift = 0.09 * wave;
+  const lift = HOP_LIFT * wave; // M2: 3-5 cm off the floor
 
   if (along) {
     // Running forward or pedalling backwards: alternating stride, the recovery knee bends.
     const k = kx;
-    const ph = inp.t * (7 + 4 * k) * dirX;
+    const sprint = dirX > 0 ? Math.max(0, (k - 0.7) / 0.3) : 0; // M2 true sprint above 4.5 m/s: longer, faster, lower
+    const ph = inp.t * (7 + 4 * k + 2.5 * sprint) * dirX;
     const sp = Math.sin(ph);
-    const stride = (dirX > 0 ? 0.55 : 0.36) * small; // shorter stride going backwards, smaller on grass
-    legR = { hip: 0.3 + stride * sp * k, roll: 0, knee: 0.55 + (0.14 + 0.6 * Math.max(0, -sp)) * k };
-    legL = { hip: 0.3 - stride * sp * k, roll: 0, knee: 0.55 + (0.14 + 0.6 * Math.max(0, sp)) * k };
-    lean += (dirX > 0 ? 0.16 : 0.02) * k;
+    const stride = (dirX > 0 ? 0.55 + 0.2 * sprint : 0.36) * small; // shorter stride going backwards, smaller on grass
+    legR = { hip: 0.3 + stride * sp * k, roll: 0, knee: 0.55 + (0.14 + (0.6 + 0.3 * sprint) * Math.max(0, -sp)) * k };
+    legL = { hip: 0.3 - stride * sp * k, roll: 0, knee: 0.55 + (0.14 + (0.6 + 0.3 * sprint) * Math.max(0, sp)) * k };
+    lean += (dirX > 0 ? 0.16 + 0.08 * sprint : 0.02) * k;
     twist = 0;
     step = 0.8 * sp * k;
   } else {
@@ -209,21 +212,22 @@ function movePose(inp: AnimInput): Pose {
     const ph = inp.t * (6.5 + 4 * k);
     const sp = Math.sin(ph);
     const cross = lateral && Math.abs(vz) > CROSS_STEP_SPEED;
-    // Side steps: small steps under 4 m/s. Above it the trailing leg crosses in front with a wider reach.
+    // Side shuffle: small steps under 4 m/s; above, wider and faster. The legs stay on their own side
+    // (anti-crossing guard below) so the feet never intertwine.
     const spread = (cross ? 0.34 : 0.16) * k * small;
-    const alt = (cross ? 0.24 : 0.2) * k * small;
-    const crossHip = cross ? 0.2 * dirZ * k * small : 0;
+    const alt = (cross ? 0.12 : 0.2) * k * small;
+    const lead = cross ? 0.25 * dirZ * k * small : 0;
     legR = {
-      hip: 0.3 + crossHip * Math.max(0, sp),
+      hip: 0.3 + lead * Math.max(0, sp),
       roll: -dirZ * (spread + alt * sp) - 0.1 * wave,
-      knee: 0.55 + k * (0.1 + (cross ? 0.25 : 0.2) * Math.max(0, sp)) + 0.2 * wave,
+      knee: 0.55 + k * (0.1 + (cross ? 0.32 : 0.2) * Math.max(0, sp)),
     };
     legL = {
-      hip: 0.3 + crossHip * Math.max(0, -sp),
+      hip: 0.3 + lead * Math.max(0, -sp),
       roll: -dirZ * (spread - alt * sp) + 0.1 * wave,
-      knee: 0.55 + k * (0.1 + (cross ? 0.25 : 0.2) * Math.max(0, -sp)) + 0.2 * wave,
+      knee: 0.55 + k * (0.1 + (cross ? 0.32 : 0.2) * Math.max(0, -sp)),
     };
-    lean += 0.06 * k;
+    lean += 0.06 * k + 0.04 * k * (cross ? 1 : 0);
     torsoRoll = dirZ * (0.1 + (cross ? 0.04 : 0)) * k;
     twist = 0.06 * Math.sin(inp.t * 2.6) * (1 - k);
     step = sp * k;
@@ -234,6 +238,10 @@ function movePose(inp: AnimInput): Pose {
     legL = { ...legL, hip: legL.hip + 0.12, knee: legL.knee + 0.28 };
     lean += 0.06;
   }
+  // M2 anti-crossing guard: if shins or feet would touch or cross, move the support aside.
+  const sep = spreadLegs(legR, legL);
+  legR = sep.legR;
+  legL = sep.legL;
   const rootY = groundOffset(legR, legL, lift);
   const torso: Torso = { lean, twist, roll: torsoRoll };
   const pose: Pose = {

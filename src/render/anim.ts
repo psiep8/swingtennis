@@ -3,14 +3,16 @@
 import { PLAYER } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { StrokeName } from '../sim/stroke.ts';
+import { segGap } from './legs.ts';
 
 export type Vec3 = { x: number; y: number; z: number };
 // Measurements of the realistic 1.80 m human rig (see human.ts), so the IK reaches real joints.
 export const BODY = { hipY: 0.984, shoulderUp: 0.413, shoulderZ: 0.212 };
 export const ARM = { upper: 0.252, lower: 0.256, racket: 0.42 }; // elbow to racket sweet spot = lower + racket
 export const LEG = { thigh: 0.381, shin: 0.392, hipZ: 0.096 };
-export const HOP_TIME = 0.24; // split-step hop (s)
-export const CROSS_STEP_SPEED = 4; // m/s: above this lateral speed the side steps become cross steps
+export const HOP_TIME = 0.15; // split-step hop (s): takeoff and landing (MOVIMENTO-REALE.md 2.1)
+export const HOP_LIFT = 0.04; // m: split-step height (feet off the floor, 3-5 cm)
+export const CROSS_STEP_SPEED = 4; // m/s: above this lateral speed the shuffle gets wider and faster
 
 export type ArmPose = { yaw: number; tilt: number; elbow: number };
 export type LegPose = { hip: number; roll: number; knee: number };
@@ -164,6 +166,43 @@ const legDrop = (l: LegPose): number => LEG.thigh * Math.cos(l.hip) + LEG.shin *
 /** Body height so that the lowest foot touches the ground (+ an optional hop). */
 export function groundOffset(r: LegPose, l: LegPose, extra = 0): number {
   return Math.min(legDrop(r), legDrop(l)) - (LEG.thigh + LEG.shin) + extra;
+}
+
+/** Knee and ankle of one leg in the upright feet frame (+x forward, +y up, +z right), same angles as human.ts. */
+export function legPoints(leg: LegPose, side: 1 | -1): { knee: Vec3; ankle: Vec3 } {
+  const dir = (a: number): Vec3 => ({ x: Math.sin(a), y: -Math.cos(a) * Math.cos(leg.roll), z: -Math.cos(a) * Math.sin(leg.roll) });
+  const d1 = dir(leg.hip);
+  const d2 = dir(leg.hip - leg.knee);
+  const knee = { x: LEG.thigh * d1.x, y: BODY.hipY + LEG.thigh * d1.y, z: side * LEG.hipZ + LEG.thigh * d1.z };
+  return { knee, ankle: { x: knee.x + LEG.shin * d2.x, y: knee.y + LEG.shin * d2.y, z: knee.z + LEG.shin * d2.z } };
+}
+
+/** Clearance between the legs of a pose: shin-to-shin and foot (ankle) gap (m) and crossed feet. */
+export function legGap(legR: LegPose, legL: LegPose): { shin: number; foot: number; gap: number; crossed: boolean } {
+  const R = legPoints(legR, 1);
+  const L = legPoints(legL, -1);
+  const shin = segGap([L.knee.x, L.knee.y, L.knee.z], [L.ankle.x, L.ankle.y, L.ankle.z], [R.knee.x, R.knee.y, R.knee.z], [R.ankle.x, R.ankle.y, R.ankle.z]);
+  const foot = Math.hypot(L.ankle.x - R.ankle.x, L.ankle.y - R.ankle.y, L.ankle.z - R.ankle.z);
+  return { shin, foot, gap: Math.min(shin, foot), crossed: L.ankle.z - R.ankle.z > 0.05 };
+}
+
+/**
+ * M2 anti-crossing control: if the feet would touch (gap < minGap) or cross, move the support: roll both legs
+ * outward until the feet stay at least minGap + 1 cm apart with the left foot on the left.
+ */
+export function spreadLegs(legR: LegPose, legL: LegPose, minGap = 0.06): { legR: LegPose; legL: LegPose } {
+  let r = legR;
+  let l = legL;
+  for (let i = 0; i < 6; i++) {
+    const g = legGap(r, l);
+    if (g.gap >= minGap && !g.crossed) break;
+    const zR = legPoints(r, 1).ankle.z;
+    const zL = legPoints(l, -1).ankle.z;
+    const d = Math.max(0.02, minGap + 0.01 - (zR - zL)) / (2 * (LEG.thigh + LEG.shin));
+    r = { ...r, roll: r.roll - d };
+    l = { ...l, roll: l.roll + d };
+  }
+  return { legR: r, legL: l };
 }
 
 export function mixPose(a: Pose, b: Pose, u: number): Pose {

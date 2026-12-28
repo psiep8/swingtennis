@@ -1,11 +1,14 @@
 // M4 run: mocap gait clips (gait.json) blended by direction, phase driven by distance travelled
-// (MOVIMENTI-E-STADI.md 1.7). Pure frame math, no three.js.
+// (MOVIMENTI-E-STADI.md 1.7). M2 (MOVIMENTO-REALE.md 2.5): a clip never plays faster than RUN_MAX_CADENCE (1.3x)
+// its captured speed; above that the procedural gait of poses.ts takes over, so the captured feet never slide.
+// Pure frame math, no three.js.
 import { clipSeconds, mixFrames, sampleClip, sampleStroke, withArms, type ClipSet, type Frame } from './mocapClips.ts';
+import { keepFeetApart } from './legs.ts';
 
 export const RUN_MIN_SPEED = 0.3; // below this (m/s) the character stays in the ready stance
-export const RUN_MAX_CADENCE = 2; // fastest playback of a clip relative to its captured speed
-const FADE_OUT = 2.6; // cadence where the procedural step takes over completely
-const FADE_SPAN = 0.6; // cadence span of that crossfade
+export const RUN_MAX_CADENCE = 1.3; // fastest playback of a clip relative to its captured speed (M2: 2 -> 1.3, doc 2.5)
+const FADE_OUT = RUN_MAX_CADENCE; // cadence where the procedural gait takes over completely (feet cannot follow faster)
+const FADE_SPAN = 0.3; // cadence span of that crossfade (from the capture speed to FADE_OUT)
 
 type Dir = 'fwd' | 'right' | 'back' | 'left';
 const DIRS: Dir[] = ['fwd', 'right', 'back', 'left']; // counter-clockwise from forward; +z (right) at +90 degrees
@@ -79,8 +82,8 @@ export function createRunDriver(gait: ClipSet, strokes: ClipSet): RunDriver {
       phase = (phase + (used * dt) / (ns * (da + (db - da) * u))) % 1;
       const fa = sampleClip(gait, na, phase * da, true);
       const fb = u > 1e-4 ? sampleClip(gait, nb, phase * db, true) : fa;
-      const frame = withArms(mixFrames(fa, fb, u), ready);
-      // Faster than the clip can run: hand over to the procedural cross steps (weight fades to 0 at FADE_OUT).
+      const frame = keepFeetApart(withArms(mixFrames(fa, fb, u), ready)); // M2: no crossing/touching feet
+      // Faster than the clip can cover: the procedural gait takes over (weight fades to 0 at FADE_OUT).
       const weight = Math.min(1, Math.max(0, (FADE_OUT * ns - speed) / (FADE_SPAN * ns)));
       return { frame, weight, moving: true };
     },

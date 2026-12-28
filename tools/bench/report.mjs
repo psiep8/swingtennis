@@ -42,7 +42,7 @@ export function renderReport(sum, meta = {}) {
   // --- gait clips
   out.push('## Andature mocap (`public/mocap/gait.json`): gambe e copertura');
   out.push('');
-  out.push('Copertura = velocità massima che i piedi possono seguire (2× la velocità registrata, `RUN_MAX_CADENCE`). Contatto = distanza stinco-stinco o piede-piede sotto 5 cm; incrocio = caviglia sinistra oltre 5 cm a destra della destra.');
+  out.push('Copertura = velocità massima che i piedi possono seguire (`RUN_MAX_CADENCE` × la velocità registrata; M2: 1,3×). Contatto = distanza stinco-stinco o piede-piede sotto 5 cm; incrocio = caviglia sinistra oltre 5 cm a destra della destra.');
   out.push('');
   out.push(table(
     ['Clip', 'Velocità (m/s)', 'Copertura (m/s)', 'Min stinco-stinco (cm)', 'Min piede-piede (cm)', 'Fotogrammi in contatto', 'Fotogrammi incrociati'],

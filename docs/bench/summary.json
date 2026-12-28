@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-28T10:58:20.735Z",
+  "generatedAt": "2026-12-28T11:42:28.088Z",
   "node": "v24.18.0",
-  "elapsedS": 270.2,
+  "elapsedS": 407.1,
   "seed": 1,
   "probes": {
     "spinCarry21": {
@@ -294,7 +294,7 @@
     "gait": {
       "walkBack": {
         "speed": 0.58,
-        "coverMps": 1.16,
+        "coverMps": 0.75,
         "frames": 60,
         "minShinCm": 20.4,
         "minFootCm": 16.6,
@@ -303,7 +303,7 @@
       },
       "jogBack": {
         "speed": 1.06,
-        "coverMps": 2.12,
+        "coverMps": 1.38,
         "frames": 34,
         "minShinCm": 19,
         "minFootCm": 17.7,
@@ -312,7 +312,7 @@
       },
       "walkRight": {
         "speed": 0.51,
-        "coverMps": 1.02,
+        "coverMps": 0.66,
         "frames": 59,
         "minShinCm": 19.2,
         "minFootCm": 17.8,
@@ -321,7 +321,7 @@
       },
       "walkLeft": {
         "speed": 0.51,
-        "coverMps": 1.02,
+        "coverMps": 0.66,
         "frames": 59,
         "minShinCm": 19.2,
         "minFootCm": 17.8,
@@ -330,7 +330,7 @@
       },
       "jogLeft": {
         "speed": 1.52,
-        "coverMps": 3.04,
+        "coverMps": 1.98,
         "frames": 38,
         "minShinCm": 24.8,
         "minFootCm": 26.4,
@@ -339,7 +339,7 @@
       },
       "jogRight": {
         "speed": 1.52,
-        "coverMps": 3.04,
+        "coverMps": 1.98,
         "frames": 38,
         "minShinCm": 24.8,
         "minFootCm": 26.4,
@@ -348,7 +348,7 @@
       },
       "jogFwd": {
         "speed": 5.7,
-        "coverMps": 11.4,
+        "coverMps": 7.41,
         "frames": 47,
         "minShinCm": 22.2,
         "minFootCm": 43.6,
@@ -357,7 +357,7 @@
       },
       "sprintFwd": {
         "speed": 8.6,
-        "coverMps": 17.2,
+        "coverMps": 11.18,
         "frames": 34,
         "minShinCm": 21,
         "minFootCm": 48.5,
@@ -366,7 +366,7 @@
       },
       "walkFwd": {
         "speed": 0.96,
-        "coverMps": 1.92,
+        "coverMps": 1.25,
         "frames": 68,
         "minShinCm": 18.8,
         "minFootCm": 30.4,
@@ -392,7 +392,7 @@
         "surface": "hard",
         "shots": 10000,
         "csv": "shots-hard.csv",
-        "elapsedS": 40.5,
+        "elapsedS": 61,
         "outcomes": {
           "in": 8996,
           "net": 36,
@@ -732,7 +732,7 @@
         "surface": "clay",
         "shots": 10000,
         "csv": "shots-clay.csv",
-        "elapsedS": 40.4,
+        "elapsedS": 62,
         "outcomes": {
           "in": 8946,
           "net": 56,
@@ -1072,7 +1072,7 @@
         "surface": "grass",
         "shots": 10000,
         "csv": "shots-grass.csv",
-        "elapsedS": 39.6,
+        "elapsedS": 62.9,
         "outcomes": {
           "in": 8983,
           "net": 34,
@@ -1412,7 +1412,7 @@
         "surface": "indoor",
         "shots": 10000,
         "csv": "shots-indoor.csv",
-        "elapsedS": 38.7,
+        "elapsedS": 59.3,
         "outcomes": {
           "in": 9003,
           "net": 57,
@@ -1759,7 +1759,7 @@
         "matches": 60,
         "matchesComplete": 60,
         "setsToWin": 1,
-        "elapsedS": 52,
+        "elapsedS": 73.6,
         "points": 2268,
         "pointsWonPct": 71.6,
         "pointReasons": {
@@ -1889,16 +1889,16 @@
           }
         },
         "footSlip": {
-          "runM": 19409.9,
-          "slipM": 2810.61,
-          "slipTimeWeightedS": 2086.89,
-          "slipEvents": 12803,
-          "slipMeanMps": 1.35,
-          "slipMaxMps": 6.84,
-          "slipCmPerMetre": 14.48
+          "runM": 4744.2,
+          "slipM": 0,
+          "slipTimeWeightedS": 0,
+          "slipEvents": 0,
+          "slipMeanMps": 0,
+          "slipMaxMps": 0,
+          "slipCmPerMetre": 0
         },
         "legs": {
-          "samples60Hz": 336406,
+          "samples60Hz": 150224,
           "contactEvents": 0,
           "crossEvents": 0,
           "contactsPer100m": 0,
@@ -2205,7 +2205,7 @@
         "matches": 60,
         "matchesComplete": 60,
         "setsToWin": 1,
-        "elapsedS": 58.8,
+        "elapsedS": 88.1,
         "points": 3330,
         "pointsWonPct": 58.9,
         "pointReasons": {
@@ -2335,13 +2335,13 @@
           }
         },
         "footSlip": {
-          "runM": 2471.9,
-          "slipM": 1398.39,
-          "slipTimeWeightedS": 353.13,
-          "slipEvents": 60,
-          "slipMeanMps": 3.96,
-          "slipMaxMps": 3.96,
-          "slipCmPerMetre": 56.57
+          "runM": 0,
+          "slipM": 0,
+          "slipTimeWeightedS": 0,
+          "slipEvents": 0,
+          "slipMeanMps": 0,
+          "slipMaxMps": 0,
+          "slipCmPerMetre": 0
         },
         "legs": {
           "samples60Hz": 0,

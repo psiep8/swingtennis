@@ -145,7 +145,8 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         if (run && inp.serveT < 0 && !inp.slide && speed >= RUN_MIN_SPEED) {
           const r = run.update({ t: inp.t, forward: vx * opts.facing, right: vz * opts.facing });
           const fromContact = inp.swingT < 0 ? Infinity : Math.abs(inp.swingT - PLAYER.swing.contactSweet);
-          const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.9) * Math.max(0, Math.min(1, (fromContact - 0.08) / 0.2));
+          // M2: the run legs are used only as far as the captured gait covers the speed (r.weight, mocapRun.ts).
+          const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.9) * Math.max(0, Math.min(1, (fromContact - 0.08) / 0.2)) * r.weight;
           if (r.moving) frame = withLegs(frame, r.frame, u);
         }
         human.applyFrame(frame, m.blend, { aim: m.aim, grip: clipGrip });
