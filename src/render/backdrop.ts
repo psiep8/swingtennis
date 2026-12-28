@@ -165,7 +165,10 @@ type GroveSpot = { x: number; z: number; h: number; yaw: number };
  * placed on `spots` as one InstancedMesh per part, with its own photo materials (bark, leaf cards), natural colours.
  * `spread` widens or narrows the crown (firs are narrow, broadleaves wide).
  */
-function grove(parent: THREE.Group, gltf: G, name: string, spots: GroveSpot[], spread: number): void {
+function grove(
+  parent: THREE.Group, gltf: G, name: string, spots: GroveSpot[], spread: number,
+  leafLook: { lift?: number; tint?: [number, number, number] } = {},
+): void {
   if (!gltf || spots.length === 0) return;
   gltf.scene.updateMatrixWorld(true);
   const raw: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }[] = [];
@@ -212,8 +215,10 @@ function grove(parent: THREE.Group, gltf: G, name: string, spots: GroveSpot[], s
       im.setMatrixAt(i, M);
       // Photo colours kept, a little brighter and greener on the leaves: the island-tree leaf cards are dark and at
       // midday read almost black without this lift (the clay trees get the same from the warm low sun).
-      const t = leaf ? 1.16 + 0.26 * ((i * 5 + k) % 7) / 7 : 0.94 + 0.12 * ((i * 5 + k) % 7) / 7;
-      if (leaf) im.setColorAt(i, C.setRGB(t * 0.9, t * 1.1, t * 0.76));
+      const lift = leafLook.lift ?? 1.16;
+      const tint = leafLook.tint ?? [0.9, 1.1, 0.76];
+      const t = leaf ? lift + 0.26 * ((i * 5 + k) % 7) / 7 : 0.94 + 0.12 * ((i * 5 + k) % 7) / 7;
+      if (leaf) im.setColorAt(i, C.setRGB(t * tint[0], t * tint[1], t * tint[2]));
       else im.setColorAt(i, C.setRGB(t, t, t));
     });
     im.instanceMatrix.needsUpdate = true;
@@ -255,7 +260,7 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     }
     group.add(groundDisc(0x1e3a32, 420, -0.15));
     // Footprint of the city block model at 50 m height: the scale keeps every block inside 44 m,
-    // so the ring (r 104..136 m) stays clear of the bowl (back wall ~35 m) and of the replay orbit (r 66 m).
+    // so the ring (r 104..136 m) stays clear of the bowl (back wall ~35 m) and of the replay orbit (r 86 m, Tappa 12).
     const probe = boxOf(hazeCopy(city, 50, 0x7c90bc, 1, true) ?? new THREE.Group()).size;
     const dim = Math.max(probe.x, probe.z);
     for (let i = 0; i < 14; i++) {
@@ -265,6 +270,19 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
       const s = Math.min(0.9, 44 / (dim * (h / 50)));
       addAt(group, hazeCopy(city, h, 0x7c90bc, 1, true), Math.cos(a) * r, 0, Math.sin(a) * r, a + Math.PI / 2 + (rnd() - 0.5) * 0.3, s, 1, s);
     }
+    // Tappa 12: four real Poly Haven trees (the light scans, 35-53k triangles each) frame the club house forecourt,
+    // standing in the dusk with subdued, less green photo colours (floodlights on, environment 0.16).
+    const nat = (f: string) => loader.loadAsync(`${base}models/nature/${f}`).catch(() => null);
+    const [olive, t01] = await Promise.all([nat('olive-tree-lo.glb'), nat('tree-01-lo.glb')]);
+    const dusk = { lift: 0.92, tint: [0.95, 1.0, 0.86] as [number, number, number] };
+    grove(group, olive, 'olive', [
+      { x: 58.5, z: -42.3, h: 7.4, yaw: 0.6 },
+      { x: 62.5, z: -8.5, h: 7.0, yaw: 2.1 },
+    ], 1.15, dusk);
+    grove(group, t01, 'tree01', [
+      { x: 67.5, z: -42.5, h: 8.0, yaw: 3.4 },
+      { x: 70.5, z: -8.0, h: 8.4, yaw: 4.8 },
+    ], 1.0, dusk);
   } else if (surface === 'clay') {
     // Circolo dei Pini (Tappa 5, owner's photos 01-02): the club sits on a green terrace above the sea. The sea
     // (sea.ts) wraps the terrace for 360 degrees, with white sailing boats and far hazy headlands; behind the near
@@ -339,20 +357,21 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     };
     plant(43, 38, 28, 5.6, 8.6, 0.2);
     plant(56, 50, 14, 4.8, 7.2, 0.1);
-    // A few lone field trees out in the parkland (150-330 m): only the light tree-01 / olive scans (35-53k triangles
-    // each, the other trees are up to 102k: thirty extra trees cost 2.4 M triangles and halved the frame rate).
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.35 + (rnd() - 0.5) * 0.3;
-      const r = 165 + rnd() * 150;
+    // A few lone field trees out in the parkland (175-285 m). Tappa 12: three olive trees only (the lightest scan,
+    // 35k triangles: eight mixed trees cost 352k and read as tiny specks from the stands); the frame budget went to
+    // the 55 fps of the high tier.
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.55 + (rnd() - 0.5) * 0.3;
+      const r = 175 + rnd() * 110;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
       if (nearVillage(x, z, 2.5)) continue;
-      const kind = i % 2 === 0 ? 'olive' : 't01';
-      spots[kind].push({ x, z, h: 6.6 + rnd() * 2.2, yaw: rnd() * Math.PI * 2 });
+      spots.olive.push({ x, z, h: 6.6 + rnd() * 2.2, yaw: rnd() * Math.PI * 2 });
     }
-    // A garden tree in front of every fifth cottage (olive or tree-01: the light scans) and one in the churchyard.
+    // A garden tree in front of every fifteenth cottage (three trees: olive or tree-01) and one in the churchyard.
+    // Tappa 12: was every fifth cottage (nine trees, 387k triangles).
     VILLAGE_HOUSES.forEach((h, i) => {
-      if (i % 5 !== 0) return;
+      if (i % 15 !== 0) return;
       const lx = (i % 10 === 0 ? 1 : -1) * (h.w / 2 + 2.6);
       const lz = h.d / 2 + 3.6;
       const x = h.x + Math.cos(h.yaw) * lx + Math.sin(h.yaw) * lz;

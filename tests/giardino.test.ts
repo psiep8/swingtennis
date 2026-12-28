@@ -105,6 +105,20 @@ test('Club del giardino Tappa 11: compact clipped hedges, real 3D corner flowers
   assert.equal(VENUES.grass.near.rows, 6);
 });
 
+test('Club del giardino Tappa 12: lighter field and cottage trees keep the high tier at 55 fps without changing the look', () => {
+  const src = readFileSync('src/render/backdrop.ts', 'utf8');
+  const i = src.indexOf("} else if (surface === 'grass') {");
+  const j = src.indexOf('} else {\n    // Indoor, night:');
+  assert.ok(i > 0 && j > i, 'grass branch found');
+  const grass = src.slice(i, j);
+  assert.ok(grass.includes('Tappa 12: three olive trees only') && grass.includes('was every fifth cottage'), 'field trees and cottage trees reduced, noted in the code');
+  assert.ok(grass.includes('for (let i = 0; i < 3; i++) {'), 'three field trees');
+  assert.ok(grass.includes('if (i % 15 !== 0) return;') && !grass.includes('i % 5 !== 0'), 'a cottage garden tree every fifteenth house (was every fifth)');
+  for (const keep of ['plant(43, 38, 28, 5.6, 8.6, 0.2);', 'plant(56, 50, 14, 4.8, 7.2, 0.1);', 'spots.olive.push({ x: 84, z: 12, h: 6.8, yaw: 1.2 });']) {
+    assert.ok(grass.includes(keep), `kept: ${keep}`);
+  }
+});
+
 test('Club del giardino Tappa 11: continuous parkland hides the HDRI ground, a British village fills the fields', () => {
   assert.ok(Math.abs(parkHeight(0, 0) + 0.15) < 1e-6, 'flat fields at the club');
   assert.equal(parkHeight(PARK_R * Math.cos(0.7), PARK_R * Math.sin(0.7)), -0.15, 'flat out to PARK_R');

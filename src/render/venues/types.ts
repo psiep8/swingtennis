@@ -67,7 +67,8 @@ export type VenueSpec = {
   // 'floodlights' | 'scoreboard' | 'screen' | 'skyline' | 'arcade' | 'trees' | 'umbrellas' | 'clubhouse' | 'hedges' | 'manualboard'
   // | 'palace' (hall + closed roof with trusses) | 'cubescreen' | 'ledring' | 'tunnel'
   // | 'pines' (real CC0 pine trees with shadows) | 'mediterranean' (cypresses, fan palms, flowering oleanders)
-  // | 'tilehouse' (club house with terracotta tile roof)
+  // | 'tilehouse' (club house with terracotta tile roof) | 'hardclub' (Grande catino: photo club house, paved
+  // forecourt, lamps and 3D hedges behind the far stand, hardClub.ts)
   landmarks: string[];
   style: Style;
   overview?: { r: number; y: number; a?: [number, number] }; // replay 'venue' orbit: radius, height and start/end angle for big bowls

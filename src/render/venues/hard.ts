@@ -1,7 +1,8 @@
 // Cemento — "Grande catino": the oval continuous bowl takes the place of the octagonal ring.
 // Three steep high rings on the far end and on both long sides, a single low ring behind the cameras,
-// a cantilever roof over the left long side only, four floodlight towers, a big screen, the city skyline
-// and an evening look with the floodlights on.
+// a cantilever roof over the left long side only, four floodlight towers, a big screen, the city skyline,
+// a photo-textured club house with paved forecourt and 3D hedges behind the far stand (Tappa 12) and an evening
+// look with the floodlights on.
 import type { VenueSpec } from './types.ts';
 
 export const HARD: VenueSpec = {
@@ -12,7 +13,7 @@ export const HARD: VenueSpec = {
   left: { rows: 12, tiers: 3, rise: 0.55, roof: 'cantilever' },
   right: { rows: 12, tiers: 3, rise: 0.55, roof: 'none' },
   wall: { height: 0.9, material: '#1f417e' },
-  landmarks: ['floodlights', 'screen', 'skyline'],
+  landmarks: ['floodlights', 'screen', 'skyline', 'hardclub'],
   style: {
     concrete: 0xb6c0ca,
     rail: 0xc2ccd7,
@@ -31,6 +32,7 @@ export const HARD: VenueSpec = {
       camera2: true,
     },
   },
-  // Replay orbit over the low near end (angles 159..203 deg): the tall rings wrap the far half, the roof shows on the left.
-  overview: { r: 66, y: 34, a: [-3.5, -2.75] },
+  // Replay orbit over the low near end (angles 207..156 deg): Tappa 12 opens it (r 86, y 40) so the whole bowl,
+  // the full big screen and the new club house above the far stand stay in frame.
+  overview: { r: 86, y: 40, a: [-3.62, -2.72] },
 };

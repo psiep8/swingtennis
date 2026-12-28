@@ -1,7 +1,8 @@
 // Venue dressing around the court: the parametric bowl of stands (bowl.ts, one builder for every venue)
 // plus the landmark pieces the venue description asks for: scoreboard, big screen, floodlight towers,
 // brick arcade, garden and umbrellas (Arena antica), club house, hedges and manual board (Club del giardino),
-// hall with closed roof, cube screen, LED ring and lit tunnel (Palazzetto notturno).
+// photo club house with forecourt and 3D hedges (Grande catino), hall with closed roof, cube screen, LED ring and
+// lit tunnel (Palazzetto notturno).
 // The bowl returns the spectator slots for the audience (stadium.ts).
 import * as THREE from 'three';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
@@ -18,6 +19,7 @@ import { addPines } from './pines.ts';
 import { addOlives } from './olives.ts';
 import { addMediterranean } from './mediterranean.ts';
 import { addTileHouse } from './tilehouse.ts';
+import { addCatinoClub } from './hardClub.ts';
 import { addFlipBoard } from './flipboard.ts';
 import { addPalace } from './palace.ts';
 import { addCubeScreen, addLedRing, addTunnel } from './palaceGear.ts';
@@ -130,6 +132,8 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   if (lm.includes('clubhouse')) await addClubhouse(court, base);
   if (lm.includes('hedges')) await addHedges(court, base);
   if (lm.includes('hedges')) await addCornerFlowers(court, base, pbr); // corner flower beds (Tappa 11)
+  // Grande catino (cemento): photo-textured club house, paved forecourt, lamps and 3D hedges behind the far stand.
+  if (lm.includes('hardclub')) await addCatinoClub(court, base, pbr);
   if (lm.includes('manualboard')) addFlipBoard(court, bowl.outer.x + 1.3, bowl.wallTop + 0.55, -5.6, -Math.PI / 2);
   // Palazzetto notturno (indoor): hall with closed roof and trusses, cube screen, LED ring, lit tunnel.
   if (lm.includes('palace')) addPalace(court, spec, { outerOff: bowl.outerOff, wallTop: bowl.wallTop, outer: bowl.outer });

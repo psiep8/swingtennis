@@ -1,5 +1,7 @@
-// Clipped hedges of the four open corners of the Club del giardino (erba): 3D photo-real foliage (Tappa 9, parte 2;
-// Tappa 11: more compact, irregular clipped shape with a fine leafy fringe instead of big protruding twigs).
+// Clipped hedges: the four open corners of the Club del giardino (erba) and, from Tappa 12, the parterre beds in
+// front of the Grande catino club house (cemento, hardClub.ts) through the shared buildHedgeBlocks().
+// 3D photo-real foliage (Tappa 9, parte 2; Tappa 11: more compact, irregular clipped shape with a fine leafy
+// fringe instead of big protruding twigs).
 // Core: the corner masses as rounded, slightly lumpy boxes (same places and sizes as before) wrapped in a foliage
 // photo tile (textures/hedgeleaf-{color,normal}.webp), made with real photo leaves of Poly Haven "Shrub 04" (CC0).
 // The surface bulges in and out a few centimetres with smooth 3D noise and the top line rises and falls a little,
@@ -18,7 +20,7 @@ const HEDGE_TILE = 1.15; // metres covered by one foliage photo tile
 const SPRAYS = 4; // 2 x 2 cells in the spray atlas
 const CORE_RADIUS = 0.36; // rounded edge of the clipped blocks (m)
 
-type Block = { x: number; z: number; w: number; d: number; h: number };
+export type HedgeBlock = { x: number; z: number; w: number; d: number; h: number };
 /** A placed sprig: position, growth direction (leaning out), height (m) and sideways widening. */
 type Sprig = { x: number; y: number; z: number; dx: number; dy: number; dz: number; s: number; wide: number };
 
@@ -84,7 +86,7 @@ function sprigGeometry(cell: number): THREE.BufferGeometry {
 }
 
 /** True when the point (x, z) lies under another block that is at least as tall as `self` (so a sprig there is hidden). */
-function covered(blocks: Block[], self: Block, x: number, z: number): boolean {
+function covered(blocks: HedgeBlock[], self: HedgeBlock, x: number, z: number): boolean {
   for (const o of blocks) {
     if (o === self || o.h < self.h - 0.05) continue;
     if (Math.abs(x - o.x) < o.w / 2 - 0.2 && Math.abs(z - o.z) < o.d / 2 - 0.2) return true;
@@ -97,7 +99,7 @@ function covered(blocks: Block[], self: Block, x: number, z: number): boolean {
  * starts 15-18 cm INSIDE the foliage surface and is shorter than before (32-48 cm instead of 60-84 cm), so only a
  * fine irregular fringe of leaves shows out of the clipped hedge (about 15-25 cm, was up to 55 cm).
  */
-function placeBlock(blocks: Block[], b: Block, rnd: () => number, out: Sprig[]): void {
+function placeBlock(blocks: HedgeBlock[], b: HedgeBlock, rnd: () => number, out: Sprig[]): void {
   const stepT = 0.56;
   const nx = Math.max(2, Math.round((b.w - 0.9) / stepT) + 1);
   const nz = Math.max(2, Math.round((b.d - 0.9) / stepT) + 1);
@@ -135,29 +137,20 @@ function placeBlock(blocks: Block[], b: Block, rnd: () => number, out: Sprig[]):
   }
 }
 
-/** Add the four corner hedges of the Club del giardino to `court` (photo foliage core + instanced 3D sprigs). */
-export async function addHedges(court: THREE.Group, base: string): Promise<void> {
-  const hx = INNERS.rectangle.x; // Club del giardino front wall line (A6)
-  const hz = INNERS.rectangle.z;
-  const g = RECT_GAP;
-  // Per corner, in the quadrant (sx, sz): [|x| centre, |z| centre, size along x, size along z, height].
-  // The three blocks overlap a little so each corner is one continuous clipped hedge, the corner block tallest.
-  const local: [number, number, number, number, number][] = [
-    [hx - g / 2 + 0.4, hz + 3.65, 4.5, 6.0, 2.45], // beside the long-side stand end
-    [hx + 3.25, hz - g / 2 + 0.4, 5.5, 4.5, 2.45], // beside the end stand
-    [hx + 2.65, hz + 2.825, 4.7, 4.95, 2.8], // the open corner itself
-  ];
-  const blocks: Block[] = [];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const [lx, lz, w, d, h] of local) blocks.push({ x: sx * lx, z: sz * lz, w, d, h });
-
+/**
+ * Build a group of clipped 3D hedges from arbitrary blocks: photo foliage core (lumpy rounded boxes wrapped in the
+ * leaf photo tile) plus the instanced fine-leaf sprig fringe. Shared by the Club del giardino corners (addHedges)
+ * and the Grande catino club house (hardClub.ts, Tappa 12).
+ */
+export async function buildHedgeBlocks(blocks: HedgeBlock[], base: string, name: string, seed = 9173): Promise<THREE.Group> {
   const [leafMap, leafNormal, sprayMap] = await Promise.all([
     loadTex(`${base}textures/hedgeleaf-color.webp`, true),
     loadTex(`${base}textures/hedgeleaf-normal.webp`, false),
     loadTex(`${base}textures/hedgespray-color.webp`, true),
   ]);
   const group = new THREE.Group();
-  group.name = 'club-hedges';
-  const rnd = seeded(9173);
+  group.name = name;
+  const rnd = seeded(seed);
 
   // ---- Core: rounded, lumpy clipped blocks with the foliage photo tile (UVs in metres by box projection). ----
   const parts: THREE.BufferGeometry[] = [];
@@ -206,7 +199,7 @@ export async function addHedges(court: THREE.Group, base: string): Promise<void>
     });
     if (leafNormal) mat.normalScale.set(1.05, 1.05);
     const mesh = new THREE.Mesh(core, mat);
-    mesh.name = 'club-hedges-core';
+    mesh.name = `${name}-core`;
     mesh.receiveShadow = true;
     group.add(mesh);
   }
@@ -252,10 +245,27 @@ export async function addHedges(court: THREE.Group, base: string): Promise<void>
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.castShadow = false;
       im.receiveShadow = true;
-      im.name = `club-hedges-sprigs-${vi}`;
+      im.name = `${name}-sprigs-${vi}`;
       im.computeBoundingSphere();
       group.add(im);
     });
   }
-  court.add(group);
+  return group;
+}
+
+/** Add the four corner hedges of the Club del giardino to `court` (photo foliage core + instanced 3D sprigs). */
+export async function addHedges(court: THREE.Group, base: string): Promise<void> {
+  const hx = INNERS.rectangle.x; // Club del giardino front wall line (A6)
+  const hz = INNERS.rectangle.z;
+  const g = RECT_GAP;
+  // Per corner, in the quadrant (sx, sz): [|x| centre, |z| centre, size along x, size along z, height].
+  // The three blocks overlap a little so each corner is one continuous clipped hedge, the corner block tallest.
+  const local: [number, number, number, number, number][] = [
+    [hx - g / 2 + 0.4, hz + 3.65, 4.5, 6.0, 2.45], // beside the long-side stand end
+    [hx + 3.25, hz - g / 2 + 0.4, 5.5, 4.5, 2.45], // beside the end stand
+    [hx + 2.65, hz + 2.825, 4.7, 4.95, 2.8], // the open corner itself
+  ];
+  const blocks: HedgeBlock[] = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const [lx, lz, w, d, h] of local) blocks.push({ x: sx * lx, z: sz * lz, w, d, h });
+  court.add(await buildHedgeBlocks(blocks, base, 'club-hedges', 9173));
 }
