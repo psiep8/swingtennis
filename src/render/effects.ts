@@ -7,6 +7,7 @@
 // F9: slides trail dust (slideDust each frame) and leave dragged skid streaks on the floor (slideMark).
 import * as THREE from 'three';
 import type { SurfaceName } from '../sim/ball.ts';
+import { createFootDust } from './footDust.ts';
 
 export type EffectsInput = {
   x: number;
@@ -195,6 +196,9 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
   pMesh.instanceMatrix.needsUpdate = true;
   for (let i = 0; i < MAX_P; i++) pMesh.setColorAt(i, white);
   scene.add(pMesh);
+  // M2 (28/12): slip dust on clay is a soft powder cloud (footDust.ts) so it reads on TV; the bounce grains above
+  // stay as they are.
+  const footDust = surface === 'clay' ? createFootDust(scene) : null;
   let pNext = 0;
   let pColorDirty = false;
   let mColorDirty = false;
@@ -335,12 +339,16 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
     const k = Math.min(1, dt * 60);
     const j = () => rnd(-1, 1);
     if (surface === 'clay') {
-      // Small grainy dust kicked up at the feet (not a big soft cloud): lighter and slower than a bounce.
-      if (k > 0.4 && Math.random() < 0.45 * k) {
+      // Pale powder cloud hugging the ground (footDust: soft puffs that grow to ~0.5 m and drift opposite the
+      // slide), plus a few distinct grains of clay kicked out from the feet (grainTexture).
+      footDust?.emit(x, z, dir, k);
+      const crumbs = (k > 0.2 ? 1 : 0) + (k > 0.6 && Math.random() < 0.5 ? 1 : 0);
+      for (let i = 0; i < crumbs; i++) {
+        if (Math.random() > 0.75 * k) continue;
         emit({
-          x: x + j() * 0.1, y: 0.04 + rnd(0, 0.05), z: z + j() * 0.1,
-          vx: j() * 0.45, vy: rnd(0.25, 0.85), vz: -dir * rnd(0.3, 1.1) + j() * 0.35,
-          life: rnd(0.4, 0.8), s0: rnd(0.04, 0.06), s1: rnd(0.09, 0.15), g: -0.6, drag: 2.0,
+          x: x + j() * 0.1, y: 0.04 + rnd(0, 0.06), z: z + j() * 0.1,
+          vx: j() * 0.5, vy: rnd(0.3, 0.95), vz: -dir * rnd(0.4, 1.2) + j() * 0.35,
+          life: rnd(0.45, 0.8), s0: rnd(0.05, 0.07), s1: rnd(0.11, 0.17), g: -0.6, drag: 2.0,
           r: rnd(0.95, 1.0), gcol: rnd(0.54, 0.64), b: rnd(0.34, 0.44),
         });
       }
@@ -535,6 +543,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
       mMesh.instanceColor.needsUpdate = true;
       mColorDirty = false;
     }
+    footDust?.update(dt, camera);
   };
 
   return {

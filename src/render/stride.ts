@@ -71,7 +71,10 @@ export type StrideInput = {
 };
 /** Surface slip of this frame: metres dragged, world position of the dragging foot, unit drag direction. */
 export type StrideSlip = { m: number; x: number; z: number; ux: number; uz: number };
-export type StrideFeet = { r: Vec3; l: Vec3; hipY: number; slip?: StrideSlip | null };
+export type StrideFeet = {
+  r: Vec3; l: Vec3; hipY: number; slip?: StrideSlip | null;
+  settled: boolean; // feet on the floor at home, no step, hop or landing in progress
+};
 export type StrideDriver = { update(r: StrideInput): StrideFeet };
 
 const ease = (u: number): number => u * u * (3 - 2 * u);
@@ -101,8 +104,12 @@ export function createStrideDriver(): StrideDriver {
 
   return {
     update(r) {
-      const dt = prevT >= 0 ? r.t - prevT : 0;
-      const jump = !started || dt <= 0 || dt > 0.2 || Math.hypot(r.x - prevX, r.z - prevZ) > 0.8;
+      const dtRaw = prevT >= 0 ? r.t - prevT : 0;
+      // A repeated timestamp (slow-motion frames with no sim step: dt = 0) is just a redraw; a long frame (hitch,
+      // slow device) advances the landing and the steps by at most 0.1 s: neither may teleport the feet home.
+      // Only a time rewind, the first frame or a real jump on the court resets the stance.
+      const jump = !started || dtRaw < 0 || Math.hypot(r.x - prevX, r.z - prevZ) > 0.8;
+      const dt = Math.min(Math.max(dtRaw, 0), 0.1);
       const yaw = r.yaw ?? 0;
       const c = Math.cos(yaw); // body forward in the world
       const s = Math.sin(yaw); // body right in the world
@@ -123,6 +130,7 @@ export function createStrideDriver(): StrideDriver {
         started = true;
         resting = true;
         lastStart = 1;
+        wasLand = false; // a hitch during the wide landing must not wipe the wide stance
       }
       // split step: in the hop (hop > 0) both feet are in the air and swing out wide with the body; on touchdown
       // (land > 0) the feet are planted wide apart and stay there. The adjusting steps below (real steps, one foot
@@ -306,13 +314,21 @@ export function createStrideDriver(): StrideDriver {
         hy = Math.min(hy, a.y + Math.sqrt(Math.max(0.0004, L * L - d * d)));
       });
       hipY = Math.max(hy - (r.grass ? 0.06 : 0), BODY.hipY - 0.3);
-      return { r: at[1]!, l: at[0]!, hipY, slip };
+      // settled: standing still, feet on the floor at home and no step running (so a mocap stance can take over)
+      let settled = false;
+      if (slow && hopT <= 0 && !landNow && st[0]! === 0 && st[1]! === 0) {
+        settled = [0, 1].every((i) => {
+          const h = home(i);
+          return Math.hypot(wx[i]! - h[0], wz[i]! - h[1]) <= STRIDE.home;
+        });
+      }
+      return { r: at[1]!, l: at[0]!, hipY, slip, settled };
     },
   };
 }
 
 /** Legs from stride feet: 2-bone IK with the torso rotation, and the body drop (rootY) for the pose. */
-export function strideLegs(feet: StrideFeet, torso: Torso, extraLift = 0): { legR: LegPose; legL: LegPose; rootY: number } {
+export function strideLegs(feet: { r: Vec3; l: Vec3; hipY: number }, torso: Torso, extraLift = 0): { legR: LegPose; legL: LegPose; rootY: number } {
   const rootY = feet.hipY + extraLift - BODY.hipY;
   const hy = BODY.hipY + rootY;
   const solve = (a: Vec3, side: 1 | -1): LegPose => {

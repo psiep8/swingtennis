@@ -53,7 +53,7 @@ export function mixLegs(a: Frame, b: Frame, u: number): Frame {
 }
 
 export const LEG_MIX = 0.12; // s: cross-fade between two leg sources (mocap gait clip <-> procedural stride)
-export type LegMixer = { mix(key: string | null, legs: Frame, dt: number): Frame; reset(): void };
+export type LegMixer = { mix(key: string | null, legs: Frame, dt: number): Frame; reset(): void; readonly w: number };
 
 /** Cross-fade between leg sources: when `key` (the source name) changes, blend from the last frame of the old
  *  source to the new one over LEG_MIX. reset() forgets the old source (outside the stroke branch). */
@@ -62,12 +62,17 @@ export function createLegMixer(): LegMixer {
   let last: Frame | null = null;
   let prev: Frame | null = null;
   let t = LEG_MIX;
+  let w = 1; // 0..1 weight of the current source: rises over LEG_MIX when the source changes
   return {
+    get w() {
+      return w;
+    },
     reset() {
       lastKey = null;
       last = null;
       prev = null;
       t = LEG_MIX;
+      w = 1;
     },
     mix(key, legs, dt) {
       if (key !== lastKey) {
@@ -76,7 +81,8 @@ export function createLegMixer(): LegMixer {
         lastKey = key;
       } else if (t < LEG_MIX) t += dt;
       last = legs;
-      if (prev && t < LEG_MIX) return mixLegs(prev, legs, ease(t / LEG_MIX));
+      w = prev && t < LEG_MIX ? ease(t / LEG_MIX) : 1;
+      if (w < 1) return mixLegs(prev!, legs, w);
       prev = null;
       return legs;
     },

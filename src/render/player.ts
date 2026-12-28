@@ -9,13 +9,18 @@ import { HOP_LAND, HOP_TIME, ease, type Mood } from './anim.ts';
 import { movePose, poseFor } from './poses.ts';
 import { createHuman } from './human.ts';
 import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
-import { createRunDriver, RUN_MIN_SPEED, type RunDriver } from './mocapRun.ts';
-import { createStrideDriver, strideFrame } from './stride.ts';
+import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver } from './mocapRun.ts';
+import { ANKLE_FLOOR, createStrideDriver, strideFrame } from './stride.ts';
 import { withLegs } from './mocapClips.ts';
 import { bodyVel, createLegMixer, faceTarget, stepYaw } from './bodyFrame.ts';
 import { gripFor, type GripName } from './grip.ts';
 
 const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
+const CLIP_ANKLE = 0.08; // standing ankle height the retargeter assumes for the mocap clips (m)
+/** Root-height calibration of the legs under a mocap frame: clip ankles (0.08 m) for clip legs, the floor height of
+ *  the stride for stride legs, blended during the cross-fade (w = LegMixer.w). */
+const legRest = (cur: 'clip' | 'stride', w: number): number =>
+  cur === 'stride' ? CLIP_ANKLE + (ANKLE_FLOOR - CLIP_ANKLE) * w : ANKLE_FLOOR + (CLIP_ANKLE - ANKLE_FLOOR) * w;
 export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2; mocapUrl?: string; gaitUrl?: string; tint?: number };
 
 /** What the view needs from the sim / presentation each frame. */
@@ -136,7 +141,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       const relZ = (inp.ball.z - inp.z) * fx;
       const ballAng = Math.atan2(relZ, relX);
       const yawNew = stepYaw(yaw, faceTarget(ballAng, Math.abs(relZ), inp.incoming, inp.swingT >= 0, inp.serveT), dt);
-      turnRate = dt > 0 ? Math.abs(yawNew - yaw) / dt : 0;
+      if (dt > 0) turnRate = Math.abs(yawNew - yaw) / dt; // a repeated timestamp (slow motion) keeps the last rate
       yaw = yawNew;
       // M2: canonical world coordinates (forward = facing x world x, right = facing x world z)
       const wx = nowX * fx;
@@ -190,19 +195,36 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         // Still moving while preparing or finishing the stroke: the legs keep running (never during the serve,
         // and only planted around contact), otherwise the character slides over the court in a frozen stance.
         let frame = mv.frame;
-        if (run && inp.serveT < 0 && !inp.slide && speed >= RUN_MIN_SPEED) {
-          const r = run.update({ t: inp.t, forward: bv.forward, right: bv.right, turn: turnRate });
-          // M2: while moving, the stroke legs come from the same source as the free run (mocap clip in its band,
-          // procedural stride otherwise), with a short cross-fade when the source changes
-          const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.3);
-          if (u > 0) {
-            const clipLegs = r.moving && r.weight > 0.001;
-            const legs = legMix.mix(clipLegs ? 'clip' : 'stride', clipLegs ? r.frame : strideFrame(movePose(anim)), dt);
-            frame = withLegs(frame, legs, u);
+        let rest = CLIP_ANKLE;
+        if (inp.serveT < 0 && !inp.slide) {
+          if (run && speed >= RUN_MIN_SPEED) {
+            const r = run.update({ t: inp.t, forward: bv.forward, right: bv.right, turn: turnRate });
+            // M2: while moving, the stroke legs come from the same source as the free run (mocap clip in its band,
+            // procedural stride otherwise), with a short cross-fade when the source changes
+            const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.3);
+            if (u > 0) {
+              const clipLegs = r.moving && r.weight > 0.001;
+              const key = clipLegs ? 'clip' : 'stride';
+              const legs = legMix.mix(key, clipLegs ? r.frame : strideFrame(movePose(anim)), dt);
+              frame = withLegs(frame, legs, u);
+              rest = legRest(key, legMix.w);
+            }
+          } else if (speed < RUN_MIN_SPEED) {
+            // Standing still with a mocap stroke frame (prep, swing): the clip stance takes the legs only when the
+            // stride feet are home and the body is not turning fast. After the wide split-step landing and while
+            // the body turns around (ball passed behind) the stride legs stay: real recovery steps and pivot steps
+            // planted in the world, then a short cross-fade to the clip stance.
+            const busy = !feet.settled || turnRate > RUN_TURN_LO;
+            const key = busy ? 'stride' : 'clip';
+            const legs = legMix.mix(key, busy ? strideFrame(movePose(anim)) : mv.frame, dt);
+            frame = withLegs(frame, legs, 1);
+            rest = legRest(key, legMix.w);
           }
+        } else {
+          legMix.reset();
         }
         if (poseFade < MIX) poseFade = Math.min(MIX, poseFade + dt);
-        human.applyFrame(frame, Math.min(mv.blend, ease(poseFade / MIX)), { aim: mv.aim, grip: clipGrip });
+        human.applyFrame(frame, Math.min(mv.blend, ease(poseFade / MIX)), { aim: mv.aim, grip: clipGrip, ankleRest: rest });
         runEnter = 0;
         runLeave = 0;
       } else {

@@ -13,7 +13,7 @@
 import { BODY, HOP_LAND, HOP_TIME, ease, legPoints, rotTorso, type AnimInput, type Pose, type Vec3 } from './anim.ts';
 import { movePose, poseFor } from './poses.ts';
 import { createStrideDriver, strideFrame } from './stride.ts';
-import { createRunDriver, RUN_MIN_SPEED, type RunDriver, type RunResult } from './mocapRun.ts';
+import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver, type RunResult } from './mocapRun.ts';
 import { withLegs, type ClipSet, type Frame } from './mocapClips.ts';
 import { bodyVel, createLegMixer, faceTarget, stepYaw, yawed } from './bodyFrame.ts';
 import type { SurfaceName } from '../sim/ball.ts';
@@ -116,7 +116,7 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
       // facing toward the ball and body frame: same rules as player.ts
       const ballAng = p.ballRelX !== undefined ? Math.atan2(p.ballZ, p.ballRelX) : 0;
       const yawNew = stepYaw(yaw, faceTarget(ballAng, Math.abs(p.ballZ), p.incoming, p.swingT >= 0, p.serveT), dt);
-      turnRate = dt > 0 ? Math.abs(yawNew - yaw) / dt : 0;
+      if (dt > 0) turnRate = Math.abs(yawNew - yaw) / dt; // same rule as player.ts
       yaw = yawNew;
       const bv = bodyVel(vx, vz, yaw);
       const feet = stride.update({ t: p.t, x: p.x, z: p.z, vx, vz, yaw, surface: p.surface, grass: p.surface === 'grass', hop, land });
@@ -133,14 +133,24 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
       const frame = p.frame && !(p.prep && speed >= RUN_MIN_SPEED) ? p.frame : null;
       if (frame) {
         let f = frame;
-        if (p.serveT < 0 && !p.slide && speed >= RUN_MIN_SPEED) {
-          r = run.update({ t: p.t, forward: bv.forward, right: bv.right, turn: turnRate });
-          const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.3);
-          if (u > 0) {
-            const clipLegs = r.moving && r.weight > 0.001;
-            const legs = legMix.mix(clipLegs ? 'clip' : 'stride', clipLegs ? r.frame : strideFrame(movePose(anim)), dt);
-            f = withLegs(f, legs, u);
+        if (p.serveT < 0 && !p.slide) {
+          if (speed >= RUN_MIN_SPEED) {
+            r = run.update({ t: p.t, forward: bv.forward, right: bv.right, turn: turnRate });
+            const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.3);
+            if (u > 0) {
+              const clipLegs = r.moving && r.weight > 0.001;
+              const legs = legMix.mix(clipLegs ? 'clip' : 'stride', clipLegs ? r.frame : strideFrame(movePose(anim)), dt);
+              f = withLegs(f, legs, u);
+            }
+          } else {
+            // same rule as player.ts: the clip stance takes the legs only when the stride is settled and the body
+            // is not turning fast (recovery steps after the wide landing and pivot steps stay stride legs)
+            const busy = !feet.settled || turnRate > RUN_TURN_LO;
+            const legs = legMix.mix(busy ? 'stride' : 'clip', busy ? strideFrame(movePose(anim)) : frame, dt);
+            f = withLegs(f, legs, 1);
           }
+        } else {
+          legMix.reset();
         }
         a = anklesOfFrame(f);
         src = 'stroke';

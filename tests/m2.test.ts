@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { ClipSet, Frame } from '../src/render/mocapClips.ts';
 import { HOP_LAND, HOP_LIFT, HOP_TIME, HOP_WIDE, legGap, legPoints, spreadLegs, type AnimInput } from '../src/render/anim.ts';
-import { FACE, createLegMixer, faceTarget, mixLegs, stepYaw } from '../src/render/bodyFrame.ts';
+import { FACE, createLegMixer, faceTarget, mixLegs, stepYaw, yawed } from '../src/render/bodyFrame.ts';
 import { stepManual, stepManual2D, type Box } from '../src/sim/footwork.ts';
 import { keysRates } from '../src/sim/autoMove.ts';
 import { FOOT_SLIP, PLAYER } from '../src/config.ts';
@@ -12,7 +12,8 @@ import { backLostX } from '../src/sim/rules.ts';
 import { poseFor } from '../src/render/poses.ts';
 import { createRunDriver } from '../src/render/mocapRun.ts';
 import { createFootWatcher } from '../src/render/footSlip.ts';
-import { createStrideDriver, ANKLE_FLOOR } from '../src/render/stride.ts';
+import { createStrideDriver, ANKLE_FLOOR, STRIDE, strideFrame } from '../src/render/stride.ts';
+import { FOOT_DUST, slidePuff } from '../src/render/footDust.ts';
 import { frameLegGap, keepFeetApart, MIN_GAP } from '../src/render/legs.ts';
 
 const load = (f: string): ClipSet => JSON.parse(readFileSync(new URL(`../public/mocap/${f}`, import.meta.url), 'utf8')) as ClipSet;
@@ -241,6 +242,141 @@ test('M2 split step with stride feet: feet leave the floor, land wide and stay w
   assert.ok(Math.abs(feet.r.z - feet.l.z - restGap) < home - restGap, `back home with steps: ${(feet.r.z - feet.l.z).toFixed(2)} m apart`);
   assert.ok(Math.abs(feet.r.z - 0.21) < 0.02 && Math.abs(feet.l.z + 0.21) < 0.02, 'feet beside the body again');
   assert.ok(heldWide > wide - 0.01, 'the wide stance holds during the landing');
+});
+
+test('M2 wide landing: feet hold wide, then come home with real steps and only then report settled', () => {
+  const drv = createStrideDriver();
+  const dt = 0.016;
+  let t = 0;
+  let f = drv.update({ t, x: 0, z: 0, vx: 0, vz: 0 });
+  for (let i = 0; i < 10; i++) f = drv.update({ t: (t += dt), x: 0, z: 0, vx: 0, vz: 0 });
+  assert.equal(f.settled, true, 'standing at rest: settled');
+  // hop: the stride spreads the feet in the air
+  for (let i = 0; i < 9; i++) f = drv.update({ t: (t += dt), x: 0, z: 0, vx: 0, vz: 0, hop: HOP_TIME * (1 - (i + 1) / 10) });
+  assert.equal(f.settled, false, 'hop: not settled');
+  f = drv.update({ t: (t += dt), x: 0, z: 0, vx: 0, vz: 0, land: HOP_LAND });
+  assert.equal(f.settled, false, 'wide landing: not settled');
+  const wide = [f.l.z, f.r.z];
+  assert.ok(wide[1]! - wide[0]! > 0.6, `landed wide: ${(wide[1]! - wide[0]!).toFixed(2)} m apart`);
+  // landing timer: feet planted wide; then recovery: one foot at a time in the air, a planted foot never moves
+  let steps = 0;
+  let air = [false, false];
+  let lifted = false;
+  let downMoved = 0;
+  let prev = [f.l.z, f.r.z];
+  for (let i = 0; i < 120 && !f.settled; i++) {
+    const land = Math.max(0, HOP_LAND - (i + 1) * dt);
+    f = drv.update({ t: (t += dt), x: 0, z: 0, vx: 0, vz: 0, land });
+    const up = [f.l.y - ANKLE_FLOOR > 0.005, f.r.y - ANKLE_FLOOR > 0.005];
+    const zs = [f.l.z, f.r.z];
+    for (let k = 0; k < 2; k++) {
+      if (air[k] && !up[k]) steps++;
+      if (f.l.y - ANKLE_FLOOR < 0.02 && !up[0] && k === 0) downMoved += Math.abs(zs[0]! - prev[0]!);
+      if (f.r.y - ANKLE_FLOOR < 0.02 && !up[1] && k === 1) downMoved += Math.abs(zs[1]! - prev[1]!);
+    }
+    if (land > 0) {
+      assert.ok(Math.abs(zs[0]! - wide[0]!) < 1e-9 && Math.abs(zs[1]! - wide[1]!) < 1e-9, 'wide stance holds during the landing');
+    } else {
+      assert.ok(!(up[0] && up[1]), 'one foot at a time (real steps, no jump)');
+      if (up[0] || up[1]) lifted = true;
+    }
+    air = up;
+    prev = [zs[0]!, zs[1]!];
+  }
+  assert.ok(lifted, 'the feet lift for the recovery steps');
+  assert.equal(steps, 2, `one recovery step per foot (${steps})`);
+  assert.ok(downMoved < 0.02, `planted foot does not slide while coming home (${(100 * downMoved).toFixed(1)} cm)`);
+  assert.equal(f.settled, true, 'settled only when the feet are home again');
+  assert.ok(Math.abs(f.r.z - STRIDE.width) < 0.01 && Math.abs(f.l.z + STRIDE.width) < 0.01, 'feet beside the body again');
+});
+
+test('M2 wide landing survives a long frame (hitch): the feet stay wide and still step home', () => {
+  const drv = createStrideDriver();
+  let t = 0;
+  let f = drv.update({ t, x: 0, z: 0, vx: 0, vz: 0 });
+  for (let i = 0; i < 9; i++) f = drv.update({ t: (t += 0.016), x: 0, z: 0, vx: 0, vz: 0, hop: HOP_TIME * (1 - (i + 1) / 10) });
+  f = drv.update({ t: (t += 0.016), x: 0, z: 0, vx: 0, vz: 0, land: HOP_LAND });
+  const wide = f.r.z - f.l.z;
+  // slow-motion redraw with no sim step (same timestamp): feet stay wide, nothing resets
+  const zl = f.l.z, zr = f.r.z;
+  f = drv.update({ t, x: 0, z: 0, vx: 0, vz: 0, land: HOP_LAND });
+  assert.ok(Math.abs(f.l.z - zl) < 1e-12 && Math.abs(f.r.z - zr) < 1e-12, 'a repeated timestamp keeps the feet put');
+  assert.equal(f.settled, false, 'repeated timestamp: not settled');
+  // long frame in the middle of the landing (slow device, screenshot stall): 0.25 s
+  t += 0.25;
+  f = drv.update({ t, x: 0, z: 0, vx: 0, vz: 0, land: 0.1 });
+  assert.ok(f.r.z - f.l.z > wide - 0.02, `still wide after the hitch: ${(f.r.z - f.l.z).toFixed(2)} m`);
+  assert.equal(f.settled, false, 'hitch: not settled');
+  for (let i = 0; i < 60 && !f.settled; i++) {
+    // every third frame repeats the timestamp (like slow motion with no sim step)
+    const nt = i % 3 === 2 ? t : (t += 0.016);
+    f = drv.update({ t: nt, x: 0, z: 0, vx: 0, vz: 0, land: Math.max(0, 0.1 - (i + 1) * 0.016) });
+  }
+  assert.equal(f.settled, true, 'home again after the recovery steps');
+  assert.ok(Math.abs(f.r.z - f.l.z - 2 * STRIDE.width) < 0.02, 'feet home after the hitch');
+});
+
+test('M2 fast turn in place: pivot steps one foot at a time, planted feet stay put, unsettled until home', () => {
+  const drv = createStrideDriver();
+  const dt = 1 / 60;
+  let t = 0;
+  const yaw0 = (170 * Math.PI) / 180;
+  let f = drv.update({ t, x: 0, z: 0, vx: 0, vz: 0, yaw: yaw0 });
+  for (let i = 0; i < 12; i++) f = drv.update({ t: (t += dt), x: 0, z: 0, vx: 0, vz: 0, yaw: yaw0 });
+  assert.equal(f.settled, true, 'standing facing back: settled');
+  let bothAir = 0;
+  let liftedFrames = 0;
+  let downMoved = 0;
+  let prevW = [yawed(f.l, yaw0), yawed(f.r, yaw0)];
+  let prevDown = [true, true];
+  const TURN = 0.33; // s to turn back to the net (170 deg at 9 rad/s, same as FACE.rate)
+  for (let i = 0; i < 72; i++) {
+    const yaw = yaw0 * (1 - Math.min(1, ((i + 1) * dt) / TURN));
+    f = drv.update({ t: (t += dt), x: 0, z: 0, vx: 0, vz: 0, yaw });
+    const cur = [f.l, f.r];
+    const up = cur.map((a) => a.y - ANKLE_FLOOR > 0.005);
+    const w = [yawed(cur[0]!, yaw), yawed(cur[1]!, yaw)];
+    if (up[0] && up[1]) bothAir++;
+    if (up[0] || up[1]) liftedFrames++;
+    for (let k = 0; k < 2; k++) {
+      const down = cur[k]!.y - ANKLE_FLOOR < 0.02;
+      if (down && prevDown[k]) downMoved += Math.hypot(w[k]!.x - prevW[k]!.x, w[k]!.z - prevW[k]!.z);
+      prevDown[k] = down!;
+    }
+    prevW = [w[0]!, w[1]!];
+  }
+  assert.equal(bothAir, 0, 'pivot steps: never both feet in the air');
+  assert.ok(liftedFrames >= 8, `feet leave the floor for the pivot steps (${liftedFrames} frames)`);
+  assert.ok(downMoved < 0.1, `planted feet stay put in the world (${(100 * downMoved).toFixed(1)} cm)`);
+  assert.equal(f.settled, true, 'settled again once the feet are home');
+  assert.ok(Math.abs(f.r.z - STRIDE.width) < 0.02 && Math.abs(f.l.z + STRIDE.width) < 0.02, 'feet beside the body facing the net');
+});
+
+test('M2 mood after a lost point: the slump takes the upper body, the legs keep the stride feet (no feet snapping together)', () => {
+  const drv = createStrideDriver();
+  let t = 0;
+  let feets = drv.update({ t, x: 0, z: 0, vx: 0, vz: 0 });
+  for (let i = 0; i < 10; i++) feets = drv.update({ t: (t += 0.016), x: 0, z: 0, vx: 0, vz: 0 });
+  const down = poseFor({ ...base, t: 1, feet: feets, mood: 'down', moodT: 1 });
+  assert.ok(down.torsoLean > 0.25 && down.headPitch < -0.2, 'slumped with head down');
+  const fr = strideFrame(down);
+  const strideGap = Math.hypot(fr.rAnkle[0] - fr.lAnkle[0], fr.rAnkle[2] - fr.lAnkle[2]);
+  assert.ok(strideGap > 2 * STRIDE.width * 0.9, `feet stay at the stride stance: ${strideGap.toFixed(2)} m apart`);
+  // without stride feet (pure mood pose) the legs are the old mood legs, narrower (hip width)
+  const old = strideFrame(poseFor({ ...base, t: 1, mood: 'down', moodT: 1 }));
+  const oldGap = Math.hypot(old.rAnkle[0] - old.lAnkle[0], old.rAnkle[2] - old.lAnkle[2]);
+  assert.ok(oldGap < 0.3 && strideGap > oldGap + 0.1, `stride feet wider than the old mood stance (${oldGap.toFixed(2)} m)`);
+});
+
+test('M2 clay slip dust: puffs are big enough to read on TV and drift opposite the slide', () => {
+  const mid = (): number => 0.5;
+  const a = slidePuff(1, mid);
+  const b = slidePuff(-1, mid);
+  assert.ok(FOOT_DUST.s1[0] >= 0.4, `a puff grows to at least ${FOOT_DUST.s1[0]} m (${Math.round(FOOT_DUST.s1[0] * 134)} px on TV)`);
+  assert.ok(FOOT_DUST.rate >= 1, 'at least one puff per game frame at full slip');
+  assert.ok(a.s1 > a.s0 && a.life >= 0.4 && a.life <= 1, `puff life ${a.life.toFixed(2)} s, size ${a.s0.toFixed(2)} -> ${a.s1.toFixed(2)} m`);
+  assert.ok(a.vz < 0 && b.vz > 0, 'the dust drifts opposite the slide direction');
+  assert.ok(a.vy > 0 && a.s1 >= FOOT_DUST.s0[0], 'the powder rises and spreads');
 });
 
 test('M2 pivot: when the body turns toward the ball the planted feet stay put (pivot steps, no rotating feet)', () => {

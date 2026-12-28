@@ -10,7 +10,7 @@ import { createRetargeter, type AimTarget } from './retarget.ts';
 import type { Frame } from './mocapClips.ts';
 
 export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string; tint?: number };
-export type FrameOptions = { grip?: GripName; aim?: AimTarget };
+export type FrameOptions = { grip?: GripName; aim?: AimTarget; ankleRest?: number };
 export type Human = {
   root: THREE.Group;
   /** pose procedurali (senza mocap); grip = impugnatura della mano destra. */
@@ -178,15 +178,15 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
     const t = toM(new THREE.Vector3(aim.target[0], aim.target[1], aim.target[2])).multiplyScalar(1 / scale);
     return { target: [t.x, t.y, t.z], w: aim.w, twoHand: aim.twoHand };
   };
-  function setFrame(frame: Frame, grip: GripName = 'continental', aim?: AimTarget): void {
-    rig.apply(frame, { travel: false, aim: modelAim(aim) });
+  function setFrame(frame: Frame, grip: GripName = 'continental', aim?: AimTarget, ankleRest?: number): void {
+    rig.apply(frame, { travel: false, aim: modelAim(aim), ankleRest });
     hands.setGrip(grip);
     hands.setPose('R', 'grip');
     hands.setPose('L', aim?.twoHand ? 'grip' : 'open');
   }
   function applyFrame(frame: Frame, blend = 1, opts: FrameOptions = {}): void {
     if (blend < 1) capture();
-    setFrame(frame, opts.grip, opts.aim);
+    setFrame(frame, opts.grip, opts.aim, opts.ankleRest);
     if (blend < 1) blendFrom(blend);
   }
 
@@ -277,7 +277,7 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
       capture(); // previous on-screen skeleton
       setPose(pose, opts.grip); // procedural target
       capture(); // cross-fade from the procedural pose toward the mocap frame
-      setFrame(frame, opts.grip, opts.aim);
+      setFrame(frame, opts.grip, opts.aim, opts.ankleRest);
       blendFrom(u);
     },
   };

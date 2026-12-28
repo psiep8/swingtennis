@@ -376,5 +376,17 @@ export function poseFor(inp: AnimInput): Pose {
   if (inp.serveT >= 0) return servePose(inp);
   const base = movePose(inp);
   if (inp.mood === 'none') return base;
-  return mixPose(base, moodPose(inp), ease(inp.moodT / 0.2));
+  const pose = mixPose(base, moodPose(inp), ease(inp.moodT / 0.2));
+  if (inp.feet) {
+    // M2: the mood takes over the upper body (head, torso, arms); the legs stay on the step engine, so the feet
+    // stay planted in the world and pivot with real steps (e.g. turning back to the net after a lost point).
+    const st = strideLegs(
+      { hipY: inp.feet.hipY, r: inp.feet.r, l: inp.feet.l },
+      { lean: pose.torsoLean, twist: pose.torsoTwist, roll: pose.torsoRoll },
+    );
+    pose.legR = st.legR;
+    pose.legL = st.legL;
+    pose.rootY = st.rootY;
+  }
+  return pose;
 }
