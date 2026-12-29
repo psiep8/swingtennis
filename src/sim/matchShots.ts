@@ -4,7 +4,7 @@ import { AI, COURT, PLAYER, REAL, SERVE, SHOT, SHOT_TABLE } from '../config.ts';
 import { racketImpact } from './impact.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { gaussian, range } from './rng.ts';
-import { solveShot } from './shot.ts';
+import { predictBounce, solveShot } from './shot.ts';
 import { drainSwing, errorMul } from './stamina.ts';
 import { dirOf, serveGeometry, type Quality } from './rules.ts';
 import { serveAimTarget, type ServeType } from './serve.ts';
@@ -73,6 +73,35 @@ function launch(s: MatchState, contact: Vec3, target: { x: number; z: number }, 
 }
 
 /**
+ * M6 fix: launch a Real serve. The arc must pass clean above the tape by REAL.serveClear and land inside the
+ * service box (REAL.serveMaxLand from the net). The solver picks the lowest clean arc that reaches the target and
+ * never a shorter landing than the clean minimum; if that arc lands too deep (and the target itself was inside) the
+ * speed is lowered by REAL.serveSlow steps, never raised: the speed never exceeds the declared §5.3 value and the
+ * ball never touches the cord. A target beyond the line, or a landing that is out by at most one bounce sampling step
+ * (the bounce is read once per DT step), stays a long fault at its own speed.
+ */
+const BOUNCE_STEP = 0.24; // m: landing spot jump between two DT samples at Real serve speed
+function launchRealServe(s: MatchState, contact: Vec3, target: { x: number; z: number }, speed: number, spin: Vec3): boolean {
+  let sp = speed;
+  let last: Vec3 | null = null;
+  for (let i = 0; i < 24; i++) {
+    const v = solveShot({ contact, target, speed: sp, spin, surface: s.surface, minClear: REAL.serveClear });
+    const b = v ? predictBounce(contact, v, spin, s.surface) : null;
+    if (v && b) {
+      last = v;
+      const land = Math.abs(b.x);
+      const want = Math.abs(target.x);
+      if (land <= REAL.serveMaxLand || land - want <= BOUNCE_STEP || want > REAL.serveMaxLand) break;
+    }
+    sp *= REAL.serveSlow;
+  }
+  if (!last) return false;
+  s.ball = { p: { ...contact }, v: last, w: { ...spin } };
+  s.prev = cloneBall(s.ball);
+  return true;
+}
+
+/**
  * M5: launch the serve. qTime (0..1) is the precision: it sets speed, spin and landing error around the target.
  * type chooses the serve physics (flat, slice, kick). The target comes from the aim cursor (aimX / aimY) inside the
  * diagonal service box, unless `opts.target` is given (AI) or `opts.contact` (the ball position at the toss contact).
@@ -89,7 +118,8 @@ export function launchServe(
   const second = s.serveNumber === 2;
   const q = clamp(qTime, 0, 1);
   const err = (1 - q) * (second ? 1 - SERVE.secondSafety : 1);
-  const aim = opts.target ?? serveAimTarget(opts.aimX ?? s.aimX, opts.aimY ?? s.aimY, geo.boxZSign, dir);
+  const aim =
+    opts.target ?? serveAimTarget(opts.aimX ?? s.aimX, opts.aimY ?? s.aimY, geo.boxZSign, dir, s.real ? REAL.box : SERVE.box);
   // Landing delta grows as the precision falls: asked point + gaussian error (small base scatter + (1 - q) * error).
   const depth = aim.x * dir + gaussian(s.rng) * (SERVE.baseErrorX + SERVE.errorX * err);
   const z = aim.z + gaussian(s.rng) * (SERVE.baseErrorZ + SERVE.errorZ * err);
@@ -110,7 +140,9 @@ export function launchServe(
     z: -dir * spinZ,
   };
   const contact = opts.contact ?? { x: (server === 0 ? PLAYER.x : AI_X) + dir * 0.3, y: SERVE.hitHeight, z: geo.serverZ };
-  if (!launch(s, { ...contact }, target, speed, spin)) return false;
+  // M6 fix: Real serves go through the clearance-aware launch (no ×1.12 retry, never above the nominal speed).
+  const launched = rk ? launchRealServe(s, { ...contact }, target, speed, spin) : launch(s, { ...contact }, target, speed, spin);
+  if (!launched) return false;
   s.serveType = type;
   s.bounces = 0;
   s.isServe = true;

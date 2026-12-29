@@ -1228,7 +1228,7 @@ stage.renderer.setAnimationLoop(() => {
     const humanServing = !menuView.open && match.phase === 'serve' && match.score.server === 0;
     const showAim = difficulty !== 'hard' && !menuView.open && (humanServing || (match.holding && (match.phase === 'serveFlight' || match.phase === 'rally')));
     if (showAim) {
-      const tg = humanServing ? serveAimPoint(match.aimX, match.aimY, 0, match.serveSide) : aimTarget(match.aimX, match.aimY, match.holdShot);
+      const tg = humanServing ? serveAimPoint(match.aimX, match.aimY, 0, match.serveSide, match.real) : aimTarget(match.aimX, match.aimY, match.holdShot);
       aimMark.position.x = tg.x;
       aimMark.position.z = tg.z;
       aimMark.visible = true;

@@ -1,7 +1,7 @@
 // Full tennis match: serve, faults, lets, rally, points, games, sets, tie-break and an AI opponent.
 // Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
 import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
-import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE, SHOT, STAMINA, boundsFor, spaceOf } from '../config.ts';
+import { AI, FEED, MATCH, NET_SPEC, PLAYER, REAL, SERVE, SHOT, STAMINA, boundsFor, spaceOf } from '../config.ts';
 import { gaussian, newRng, next, range } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { backLostX, dirOf, hitQuality, inBackReach, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
@@ -345,7 +345,10 @@ function stepServeAi(s: MatchState, dt: number): void {
         const dir = dirOf(1);
         const geo = serveGeometry(1, s.serveSide);
         const second = s.serveNumber === 2;
-        const depth = range(s.rng, SERVE.targetXMin, SERVE.targetXMax - (second ? 1.0 : 0));
+        // M6 fix: in Real mode the AI serves deep (REAL.box: near the service line) so the fast ball clears the tape.
+        const depth = s.real
+          ? range(s.rng, REAL.box.minDepth, REAL.box.maxDepth - (second ? 0.4 : 0))
+          : range(s.rng, SERVE.targetXMin, SERVE.targetXMax - (second ? 1.0 : 0));
         const zSpread = range(s.rng, -SERVE.aimZSpread, SERVE.aimZSpread) * (second ? 0.6 : 1);
         const target = { x: dir * depth, z: geo.boxZSign * (SERVE.aimZ + zSpread) };
         const type = (['flat', 'slice', 'kick'] as const)[s.ballId % 3]!; // flat, slice, kick in turn (no extra RNG)

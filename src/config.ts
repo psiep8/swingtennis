@@ -268,6 +268,13 @@ export const REAL = {
     slice: { speed: 46.4, spinY: 215, spinZ: 60 },
     kick: { speed: 40.6, spinY: 60, spinZ: 335 },
   },
+  // M6 fix: a Real serve must pass clean above the net tape, and at 187 km/h that is only possible deep. The Real
+  // target box sits near the service line (same sides as SERVE.box). serveClear is the minimum air between the ball
+  // surface and the tape at the crossing: the serve solver never launches an arc below it (so no cord, no let).
+  box: { depth: 5.95, depthRange: 0.35, side: 2.05, sideRange: 1.6, minDepth: 5.3, maxDepth: 6.3, minSide: 0.35, maxSide: 3.75 },
+  serveClear: 0.015, // m: minimum air (ball surface to tape) at the net crossing
+  serveMaxLand: 6.38, // m from the net: if the clean arc lands deeper, lower the speed by serveSlow (never raise it)
+  serveSlow: 0.97, // speed factor per try when the clean serve would land too deep
   secondServeSpeed: 0.95, // fraction of the first-serve speed on a second serve
   rallyTopspin: 283, // rad/s (≈ 2700 rpm) on topspin and kick drives
   rallyFlat: 60,

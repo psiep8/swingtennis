@@ -2,7 +2,7 @@
 // Pure TS, no DOM. Used by match.ts (serve phase), matchShots.ts (launch), the HUD (bar zones and cursor) and the
 // mocap driver (toss clip timing). Times are seconds from the toss trigger (the key / click). */
 import { BALL_RADIUS, type Vec3 } from './ball.ts';
-import { PLAYER, SERVE } from '../config.ts';
+import { PLAYER, REAL, SERVE } from '../config.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { dirOf, serveGeometry } from './rules.ts';
 import type { Player } from './scoring.ts';
@@ -60,17 +60,22 @@ export function serveTypeOf(shot: SwingType): ServeType {
 export const SERVE_TYPE_LABEL: Record<ServeType, string> = { flat: 'Piatto', slice: 'Slice', kick: 'Kick' };
 
 /** Where the aim cursor (aimX side, aimY depth; -1..1) puts the serve inside the diagonal service box (world x, z). */
-export function serveAimTarget(aimX: number, aimY: number, boxZSign: 1 | -1, dir: 1 | -1): { x: number; z: number } {
-  const B = SERVE.box;
+/** Serve target box: depth from the net at aimY 0 ± depthRange, side from the centre line at aimX 0 ± sideRange. */
+export type ServeBox = {
+  depth: number; depthRange: number; side: number; sideRange: number; minDepth: number; maxDepth: number; minSide: number; maxSide: number;
+};
+
+export function serveAimTarget(aimX: number, aimY: number, boxZSign: 1 | -1, dir: 1 | -1, box: ServeBox = SERVE.box): { x: number; z: number } {
+  const B = box;
   const depth = clamp(B.depth + clamp(aimY, -1, 1) * B.depthRange, B.minDepth, B.maxDepth);
   const side = clamp(B.side + clamp(aimX, -1, 1) * B.sideRange, B.minSide, B.maxSide);
   return { x: dir * depth, z: boxZSign * side };
 }
 
-/** World point of the current serve aim of `server` (for the yellow ring on the court). */
-export function serveAimPoint(aimX: number, aimY: number, server: Player, side: 0 | 1): { x: number; z: number } {
+/** World point of the current serve aim of `server` (for the yellow ring on the court). Real mode uses REAL.box. */
+export function serveAimPoint(aimX: number, aimY: number, server: Player, side: 0 | 1, real = false): { x: number; z: number } {
   const geo = serveGeometry(server, side);
-  return serveAimTarget(aimX, aimY, geo.boxZSign, dirOf(server));
+  return serveAimTarget(aimX, aimY, geo.boxZSign, dirOf(server), real ? REAL.box : SERVE.box);
 }
 
 export type ServeBall = { p: Vec3; v: Vec3 };
