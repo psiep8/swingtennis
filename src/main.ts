@@ -10,7 +10,6 @@ import { MatchRewindBuffer } from './sim/matchRewind.ts';
 import type { MatchEvent, MatchInput, NetPing } from './sim/matchTypes.ts';
 import { aimTarget } from './sim/matchShots.ts';
 import { serveAimPoint } from './sim/serve.ts';
-import { isRealMode } from './sim/impact.ts';
 import { AI_X, type Difficulty } from './sim/ai.ts';
 import { createStage, type Stage } from './render/scene.ts';
 import { createPost } from './render/post.ts';
@@ -89,7 +88,7 @@ try {
 const post = createPost(stage);
 const base = import.meta.env.BASE_URL;
 const query = new URLSearchParams(location.search);
-// Start choices from the address: ?giocatori=2, ?difficolta=easy|normal|hard, ?superficie=terra|erba|indoor|outdoor,
+// Start choices from the address: ?giocatori=2, ?difficolta=easy|normal|hard, ?modalita=reale, ?superficie=terra|erba|indoor|outdoor,
 // ?qualita=bassa|media|alta|ultra (quality "auto" = picked from the first seconds of frame time; ultra only by hand). The TV menu can change them.
 const startChoices = choicesFromQuery(location.search);
 const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.quality;
@@ -509,8 +508,8 @@ if (!query.get('vista') && !query.get('regia') && tvPin === null) applyView(uiSe
 let difficulty: Difficulty = startChoices.difficulty;
 // Match format: best of three sets (first to 2 sets), like the real tour; ?set=1 plays a single set.
 const setsToWin = query.get('set') === '1' ? 1 : 2;
-// M6: Real mode (?modalita=reale): pro reference speeds and spin, racket impact; default Arcade.
-const realMode = isRealMode(query.get('modalita'));
+// M6: Real mode (?modalita=reale or the TV menu row «Modalità»): pro reference speeds and spin, racket impact; default Arcade.
+let realMode = startChoices.real;
 const match = newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer);
 match.real = realMode;
 // Backhand animation hands: ?rovescio=1|2 (default two hands).
@@ -619,13 +618,14 @@ const PAUSE_LINE = { text: PAUSE_TEXT, tone: 'none' } as const;
 
 /** Choices the game is playing with right now (quality may also change with the Q key or the button). */
 function currentChoices(): MenuChoices {
-  return { players: twoPlayer ? 2 : 1, difficulty, surface, quality: quality.auto ? 'auto' : quality.current };
+  return { players: twoPlayer ? 2 : 1, difficulty, real: realMode, surface, quality: quality.auto ? 'auto' : quality.current };
 }
 
 /** Start or restart a match in place with these choices (same court). */
 function resetMatch(c: MenuChoices): void {
   twoPlayer = c.players === 2;
   difficulty = c.difficulty;
+  realMode = c.real; // M6: the mode comes from the menu choices and stays the same on Rigioca
   if (c.quality === 'auto') quality.autoPick();
   else quality.set(c.quality);
   hud.setMode(twoPlayer);

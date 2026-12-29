@@ -1,14 +1,16 @@
-// Pure model of the TV menu: choices (players, difficulty, surface, quality), rows, key navigation and the
+// Pure model of the TV menu: choices (players, difficulty, mode, surface, quality), rows, key navigation and the
 // address used to reload the game on another court. No DOM: the screen part lives in menuView.ts.
 import type { SurfaceName } from '../sim/ball.ts';
 import { isDifficulty, type Difficulty } from '../sim/ai.ts';
+import { isRealMode } from '../sim/impact.ts';
 import { AI } from '../config.ts';
 import { QUALITY_TIERS, isQuality, type QualityTier } from '../render/quality.ts';
 import type { MenuKey } from '../net/protocol.ts';
 
 export type MenuQuality = 'auto' | QualityTier;
 // 27/12: the giant "readable" ball (12 cm) and its menu row are gone; the game always plays with the real ball.
-export type MenuChoices = { players: 1 | 2; difficulty: Difficulty; surface: SurfaceName; quality: MenuQuality };
+// M6: real = modalità Reale (velocità e spin pro, impatto racchetta); false = Arcade.
+export type MenuChoices = { players: 1 | 2; difficulty: Difficulty; real: boolean; surface: SurfaceName; quality: MenuQuality };
 export type MenuScreen = 'setup' | 'over' | 'pause' | 'paused' | 'settings' | 'controls';
 export type MenuCommand = 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | null;
 export type MenuViewId = 'lontana' | 'media' | 'vicina' | 'pov' | 'tv';
@@ -16,7 +18,7 @@ export type MenuSettings = { volume: number; view: MenuViewId };
 export type MenuBack = 'paused' | 'settings' | 'controls';
 
 export type MenuRow =
-  | { kind: 'option'; id: 'players' | 'difficulty' | 'surface' | 'quality' | 'volume' | 'view'; label: string; value: string; disabled: boolean }
+  | { kind: 'option'; id: 'players' | 'difficulty' | 'mode' | 'surface' | 'quality' | 'volume' | 'view'; label: string; value: string; disabled: boolean }
   | { kind: 'action'; id: 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | 'settings' | 'controls' | 'back' | 'abandon'; label: string };
 
 export type MenuState = {
@@ -107,13 +109,14 @@ export function qualityFromParam(raw: string): MenuQuality {
   return isQuality(q) ? q : 'auto';
 }
 
-/** Initial choices from the address: ?giocatori=2&difficolta=easy|normal|hard&superficie=...&qualita=... */
+/** Initial choices from the address: ?giocatori=2&difficolta=easy|normal|hard&modalita=reale&superficie=...&qualita=... */
 export function choicesFromQuery(search: string): MenuChoices {
   const q = new URLSearchParams(search);
   const d = q.get('difficolta') ?? '';
   return {
     players: q.get('giocatori') === '2' ? 2 : 1,
     difficulty: isDifficulty(d) ? d : AI.defaultDifficulty,
+    real: isRealMode(q.get('modalita')),
     surface: surfaceFromParam(q.get('superficie') ?? ''),
     quality: qualityFromParam(q.get('qualita') ?? ''),
   };
@@ -130,6 +133,8 @@ export function menuUrl(c: MenuChoices, search: string): string {
   else q.delete('giocatori');
   if (c.difficulty !== AI.defaultDifficulty) q.set('difficolta', c.difficulty);
   else q.delete('difficolta');
+  if (c.real) q.set('modalita', 'reale');
+  else q.delete('modalita');
   if (c.surface !== 'hard') q.set('superficie', c.surface);
   else q.delete('superficie');
   if (c.quality !== 'auto') q.set('qualita', c.quality);
@@ -179,6 +184,7 @@ export function menuRows(m: MenuState): MenuRow[] {
   return [
     { kind: 'option', id: 'players', label: 'Giocatori', value: two ? '2 giocatori' : '1 giocatore', disabled: false },
     { kind: 'option', id: 'difficulty', label: 'Difficoltà', value: two ? 'Non serve' : DIFF_LABEL[c.difficulty], disabled: two },
+    { kind: 'option', id: 'mode', label: 'Modalità', value: c.real ? 'Reale' : 'Arcade', disabled: false },
     { kind: 'option', id: 'surface', label: 'Superficie', value: SURFACES.find((s) => s.id === c.surface)!.label, disabled: false },
     { kind: 'option', id: 'quality', label: 'Qualità', value: QUALITY_LABEL[c.quality], disabled: false },
     { kind: 'action', id: 'character', label: 'Personaggio' }, // F10: opens the character creator
@@ -326,6 +332,7 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
     const dir = key === 'left' ? -1 : 1;
     if (cur.id === 'players') choices.players = choices.players === 1 ? 2 : 1;
     else if (cur.id === 'difficulty') choices.difficulty = cycle(DIFF_ORDER, choices.difficulty, dir);
+    else if (cur.id === 'mode') choices.real = !choices.real; // two values: left or right both switch
     else if (cur.id === 'surface') choices.surface = cycle(SURFACES.map((s) => s.id), choices.surface, dir);
     else if (cur.id === 'quality') choices.quality = cycle(QUALITY_ORDER, choices.quality, dir);
     else if (cur.id === 'volume') settings.volume = clampVolume(settings.volume + dir * 10);

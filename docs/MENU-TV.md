@@ -13,6 +13,7 @@ Mentre il menu è aperto la partita sta ferma (il campo resta visibile dietro), 
 | --- | --- | --- |
 | Giocatori | 1 giocatore · 2 giocatori | Con 2 giocatori il Posto 2 è un secondo telefono (vedi `docs/DUE-GIOCATORI.md`). |
 | Difficoltà | Facile · Normale · Difficile | Solo partita a 1 giocatore: con 2 giocatori la voce è spenta e mostra «Non serve». |
+| Modalità | Arcade · Reale | «Reale» usa velocità e spin pro e l'impatto racchetta (`docs/MOVIMENTO-REALE.md` §5.3–5.4). Si tiene anche con «Rigioca» e «Cambia impostazioni». |
 | Superficie | Cemento · Terra · Erba · Indoor | Cambiando campo la pagina si ricarica (il campo si costruisce all'avvio) e salta il menu. |
 | Qualità | Auto · Bassa · Media · Alta | «Auto» rimisura i primi fotogrammi e sceglie da solo. |
 | Inizia a giocare | — | Avvia la partita. |
@@ -31,7 +32,7 @@ Il riquadro del QR resta **sopra** il menu: si può inquadrare il codice (o riap
 
 - A 1 giocatore il titolo è «Hai vinto!» se vince il giocatore, altrimenti «Ha vinto AVVERSARIO».
 - A 2 giocatori è «Ha vinto <nome>» (con `?nomi=` i nomi scelti).
-- **Rigioca** rifà la partita con le stesse scelte, senza ricaricare.
+- **Rigioca** rifà la partita con le stesse scelte, senza ricaricare (anche la modalità Reale).
 - **Cambia impostazioni** riapre il menu all'avvio con le scelte attuali (es. si può passare a 2 giocatori o cambiare difficoltà).
 - Il menu compare circa 5 secondi dopo il punto finale: prima si vedono la festa e il replay al rallentatore.
 
@@ -42,7 +43,7 @@ Se un telefono che serve alla partita si scollega o non risponde, sulla TV compa
 ## Indirizzo e parametri
 
 - `?avvio=1` salta il menu all'avvio e va dritto in partita (è quello che il menu scrive nell'indirizzo quando si cambia superficie). Togliendolo e ricaricando, il menu torna.
-- Le scelte del menu sono gli stessi parametri di sempre: `?giocatori=2`, `?difficolta=easy|normal|hard`, `?superficie=terra|erba|indoor|outdoor`, `?qualita=bassa|media|alta`. I valori predefiniti non vengono scritti nell'indirizzo; gli altri parametri (`?nomi=`, `?stadio=0`, `?vista=`, …) restano.
+- Le scelte del menu sono gli stessi parametri di sempre: `?giocatori=2`, `?difficolta=easy|normal|hard`, `?modalita=reale`, `?superficie=terra|erba|indoor|outdoor`, `?qualita=bassa|media|alta`. I valori predefiniti non vengono scritti nell'indirizzo; gli altri parametri (`?nomi=`, `?stadio=0`, `?vista=`, …) restano.
 - Il menu scrive nell'indirizzo solo quando cambia il campo; cambiare qualità o difficoltà nello stesso campo non ricarica e non cambia l'indirizzo.
 
 ## File
