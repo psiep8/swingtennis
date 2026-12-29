@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beatsOf, CHECK_RALLY, runCheckRally } from '../src/sim/checkRally.ts';
+import { beatsOf, CHECK_RALLY, RALLY_BEATS, runCheckRally } from '../src/sim/checkRally.ts';
 
 test('M7 scambio di collaudo: the scripted rally plays to the end with every beat', () => {
-  const { trace, peakSpeed } = runCheckRally();
+  const { trace, peakSpeed, beats, ok } = runCheckRally('scambio');
+  assert.equal(ok, true, 'every beat of the scambio point holds');
   assert.ok(trace.point, 'the point must end');
   assert.equal(trace.point.winner, 0, 'the scripted player wins the point');
   assert.equal(trace.point.reason, 'winner');
@@ -14,8 +15,8 @@ test('M7 scambio di collaudo: the scripted rally plays to the end with every bea
   const serve = trace.hits[0]!;
   assert.equal(serve.by, 0);
   assert.ok(serve.serve && serve.kmh > 70 && serve.kmh < 78 && serve.quality > 0.85, `serve ${serve.kmh} km/h q ${serve.quality}`);
-  const beats = beatsOf(trace, peakSpeed);
-  for (const [name, b] of Object.entries(beats)) assert.equal(b.ok, true, `beat ${name}: ${JSON.stringify(b)}`);
+  assert.deepEqual(beats, beatsOf(trace, peakSpeed));
+  for (const name of RALLY_BEATS.scambio) assert.equal(beats[name].ok, true, `beat ${name}: ${JSON.stringify(beats[name])}`);
   // The beats with their numbers.
   assert.equal(beats.fondo.humanFromX, -12.35, 'human groundstroke from the baseline');
   assert.ok(beats.fondo.aiFromX >= 9, 'AI groundstroke from the baseline');
@@ -46,4 +47,34 @@ test('M7 scambio di collaudo: same rally every time, beats follow the trace', ()
   // A call (fault / let) breaks the clean point.
   const dirty = { ...a.trace, calls: ['let'] };
   assert.equal(beatsOf(dirty, a.peakSpeed).vincente.ok, false);
+});
+
+test('M7 scambio di collaudo: il passante con i piedi piantati vince il punto', () => {
+  const { trace, peakSpeed, beats, ok } = runCheckRally('passante');
+  assert.equal(ok, true, 'beats of the passante point');
+  assert.ok(trace.point, 'the point must end');
+  assert.equal(trace.point.winner, 0);
+  assert.equal(trace.point.reason, 'winner');
+  assert.equal(trace.calls.length, 0, 'clean point: no faults or lets');
+  assert.equal(trace.hits.length, 7, '4 human swings (serve + 3) and 3 AI swings');
+  assert.deepEqual(trace.hits.filter((h) => h.by === 0).map((h) => h.shot), ['serve', 'lob', 'topspin', 'topspin']);
+  // LOB: the AI runs back under it; then it comes forward and is at the net when the pass leaves the racket.
+  const lob = trace.hits[2]!;
+  const aiBack = trace.hits[3]!;
+  assert.equal(aiBack.by, 1);
+  assert.ok(aiBack.ax - lob.ax >= 5 && aiBack.ax >= 9, `AI backpedal ${aiBack.ax - lob.ax} m`);
+  const pass = trace.hits[trace.hits.length - 1]!;
+  assert.equal(pass.by, 0);
+  assert.equal(pass.shot, 'topspin');
+  assert.ok(pass.bouncesBefore >= 1, 'groundstroke after the bounce');
+  assert.ok(pass.px <= -12, `from the baseline (${pass.px} m)`);
+  assert.ok(pass.speed <= 0.1, `planted feet: speed ${pass.speed} m/s`);
+  assert.ok(pass.kmh >= 100 && pass.kmh <= 112, `pass ${pass.kmh} km/h`);
+  assert.ok(pass.ax <= 3 && pass.tactic === 'approach', `AI coming to the net (${pass.ax} m, ${pass.tactic})`);
+  assert.equal(beats.passante.ok, true);
+  assert.equal(beats.passante.calls, 0);
+  assert.equal(beats.fondo.ok, true, 'the baseline exchange is there too');
+  assert.ok(peakSpeed < 6.5, `never leaves the baseline (peak ${peakSpeed} m/s)`);
+  // The long rally ends with a volley from the net, so its passante beat is off there.
+  assert.equal(runCheckRally('scambio').beats.passante.ok, false);
 });

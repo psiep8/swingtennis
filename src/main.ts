@@ -92,8 +92,10 @@ const query = new URLSearchParams(location.search);
 // Start choices from the address: ?giocatori=2, ?difficolta=easy|normal|hard, ?modalita=reale, ?superficie=terra|erba|indoor|outdoor,
 // ?qualita=bassa|media|alta|ultra (quality "auto" = picked from the first seconds of frame time; ultra only by hand). The TV menu can change them.
 const startChoices = choicesFromQuery(location.search);
-// M7 «scambio di collaudo» (?collaudo=1, dev): the fixed scripted rally plays itself, Arcade, difficulty normal.
-const collaudo = query.get('collaudo') === '1' ? createCheckRally() : null;
+// M7 «scambio di collaudo» (?collaudo=1 for «scambio», ?collaudo=passante; dev): the fixed scripted point plays
+// itself, Arcade, difficulty normal.
+const collaudoKind = query.get('collaudo') === 'passante' ? 'passante' : query.get('collaudo') === '1' ? 'scambio' : null;
+const collaudo = collaudoKind ? createCheckRally(collaudoKind) : null;
 if (collaudo) {
   startChoices.players = 1;
   startChoices.difficulty = CHECK_RALLY.difficulty;

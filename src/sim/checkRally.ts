@@ -1,7 +1,10 @@
-// M7 «scambio di collaudo» (MOVIMENTO-REALE.md, Priorità e §7): a fixed scripted rally of the near player (autopilot
-// movement, swings at the sweet moment) against the real AI. It walks through: baseline rally, lob with the AI running
-// back, running drop volley, the AI sprinting forward for a low volley, and the final volley winner from the net.
-// Pure TS, fixed seed: the same rally every time. Used by tests/m7.test.ts and by the dev address ?collaudo=1
+// M7 «scambio di collaudo» (MOVIMENTO-REALE.md, Priorità e §7): fixed scripted points of the near player (autopilot
+// movement, swings at the sweet moment) against the real AI, with a fixed seed. Two points:
+//  - «scambio» (11 hits): baseline rally, lob with the AI running back, running drop volley, the AI sprinting forward
+//    for a low ball, the final volley winner from the net;
+//  - «passante» (7 hits): the same opening, then a topspin passing shot from the baseline with planted feet, past the
+//    AI at the net.
+// Pure TS: the same rally every time. Used by tests/m7.test.ts and by the dev address ?collaudo=1 or ?collaudo=passante
 // (in the browser slow the page clock to watch it at 0.25x).
 import { DT } from './ball.ts';
 import { PLAYER, SERVE } from '../config.ts';
@@ -11,6 +14,9 @@ import type { MatchInput } from './matchTypes.ts';
 import type { SwingType } from '../net/protocol.ts';
 
 export const CHECK_RALLY = { seed: 7, surface: 'hard', difficulty: 'normal', real: false } as const;
+export type CheckRallyKind = 'scambio' | 'passante';
+/** The scripted points of the collaudo, in order. */
+export const CHECK_RALLIES: readonly CheckRallyKind[] = ['scambio', 'passante'];
 
 type Plan = { shot: SwingType; power: number; aimX: number; aimY: number };
 const LOB: Plan = { shot: 'lob', power: 0.6, aimX: 0, aimY: 0.1 }; // pallonetto
@@ -33,11 +39,18 @@ export type CheckRallyBeats = {
   corsaAlNetto: { ok: boolean; runM: number; peakSpeed: number };
   sprintAffondo: { ok: boolean; runM: number; height: number };
   vincente: { ok: boolean; kmh: number; px: number; calls: number };
+  passante: { ok: boolean; kmh: number; speed: number; px: number; aiX: number; calls: number };
+};
+/** The beats each scripted point must show. */
+export const RALLY_BEATS: Record<CheckRallyKind, (keyof CheckRallyBeats)[]> = {
+  scambio: ['fondo', 'pallonetto', 'voléeSmorzata', 'corsaAlNetto', 'sprintAffondo', 'vincente'],
+  passante: ['fondo', 'passante'],
 };
 export type CheckRallyDriver = { trace: CheckRallyTrace; input(s: MatchState): MatchInput };
 
 /** The scripted near player: one input per sim step. The rally is the first point only. */
-export function createCheckRally(): CheckRallyDriver {
+export function createCheckRally(kind: CheckRallyKind = 'scambio'): CheckRallyDriver {
+  const pass = kind === 'passante';
   const trace: CheckRallyTrace = { hits: [], calls: [], point: null };
   let hn = 0; // swings issued by the scripted player (serve included)
   let curBall = -1;
@@ -70,7 +83,8 @@ export function createCheckRally(): CheckRallyDriver {
       if ((s.phase === 'rally' || s.phase === 'serveFlight') && s.lastHitBy === 1 && s.ball.v.x < 0) {
         if (curBall !== s.ballId) {
           curBall = s.ballId;
-          if (netRun && !dropped && s.playerX < -3.5) {
+          if (pass) plan = hn === 1 ? LOB : DEEP; // passante: lob once, then the deep topspin pass from the baseline
+          else if (netRun && !dropped && s.playerX < -3.5) {
             plan = DROP;
             dropped = true;
           } else if (hn === 1) plan = LOB;
@@ -99,10 +113,12 @@ export function createCheckRally(): CheckRallyDriver {
   };
 }
 
-/** Play the scripted rally in a fresh match and return its trace and the player's top speed (m/s). */
-export function runCheckRally(): { trace: CheckRallyTrace; peakSpeed: number } {
+/** Play one scripted point in a fresh match: trace, the player's top speed (m/s), beats, and whether its beats hold. */
+export function runCheckRally(kind: CheckRallyKind = 'scambio'): {
+  kind: CheckRallyKind; trace: CheckRallyTrace; peakSpeed: number; beats: CheckRallyBeats; ok: boolean;
+} {
   const s = newMatchState(CHECK_RALLY.seed, CHECK_RALLY.difficulty, 1, CHECK_RALLY.surface, false, CHECK_RALLY.real);
-  const d = createCheckRally();
+  const d = createCheckRally(kind);
   let peak = 0;
   for (let k = 0; k < Math.round(60 / DT) && !d.trace.point; k++) {
     const inp = d.input(s);
@@ -124,7 +140,8 @@ export function runCheckRally(): { trace: CheckRallyTrace; peakSpeed: number } {
       else if (e.type === 'point') d.trace.point = { winner: e.winner, reason: e.reason, t: s.t };
     }
   }
-  return { trace: d.trace, peakSpeed: peak };
+  const beats = beatsOf(d.trace, peak);
+  return { kind, trace: d.trace, peakSpeed: peak, beats, ok: RALLY_BEATS[kind].every((k) => beats[k].ok) };
 }
 
 /** The collaudo beats of the rally (MOVIMENTO-REALE.md, Priorità): each one is checked on the trace. */
@@ -186,5 +203,14 @@ export function beatsOf(trace: CheckRallyTrace, peakSpeed: number): CheckRallyBe
       && trace.point?.winner === 0 && trace.point.reason === 'winner' && trace.calls.length === 0,
     kmh: lastHuman?.kmh ?? 0, px: lastHuman?.px ?? 0, calls: trace.calls.length,
   };
-  return { fondo, pallonetto, voléeSmorzata: smorz, corsaAlNetto, sprintAffondo: sprint, vincente };
+  // 7. Passante con i piedi piantati: the last hit is a human groundstroke from the baseline with planted feet
+  //    (speed <= 0.5 m/s), the AI is at the net (<= 4.5 m), and the ball passes it and wins the point.
+  const passante = {
+    ok: !!lastHuman && lastHuman === h[h.length - 1] && lastHuman.bouncesBefore >= 1 && lastHuman.px <= -10
+      && lastHuman.speed <= 0.5 && lastHuman.kmh >= 90 && lastHuman.ax <= 4.5
+      && trace.point?.winner === 0 && trace.point.reason === 'winner' && trace.calls.length === 0,
+    kmh: lastHuman?.kmh ?? 0, speed: lastHuman?.speed ?? 99, px: lastHuman?.px ?? 0, aiX: lastHuman?.ax ?? 99,
+    calls: trace.calls.length,
+  };
+  return { fondo, pallonetto, voléeSmorzata: smorz, corsaAlNetto, sprintAffondo: sprint, vincente, passante };
 }
