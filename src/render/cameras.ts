@@ -90,14 +90,10 @@ const ease = (cur: number, target: number, tau: number, dt: number): number =>
   tau <= 0 ? target : dt <= 0 ? cur : cur + (target - cur) * (1 - Math.exp(-dt / tau));
 
 /**
- * Live TV camera rig: three shots of a real tennis broadcast, moved softly and cut hard.
- *  - 'alta' (main camera): high, fixed behind the near baseline on the centre line; it only pans a little toward the
- *    ball and zooms with the lens (field of view), never moves its position;
- *  - 'bassa' (low side camera): 1.00 m high beside the net, waiting with the server before the serve;
- *  - 'spalla' (low shoulder): behind the near player, head to feet, so he reads large during the rally.
- * Moves are damped with a time constant (same at any frame rate); bassa uses a critically damped spring so its pan
- * eases in and out (28/12); `cut()` is a hard cut (the next update jumps straight to the new shot, no swoop);
- * `kick()` adds a light impact shake on top.
+ * Live TV camera rig: three shots of a real tennis broadcast, moved softly and cut hard. 'alta': high, fixed behind
+ * the near baseline, only panning a little and zooming; 'bassa': 1.00 m beside the net, waiting with the server;
+ * 'spalla': behind the near player, head to feet. Damped moves (bassa: critically damped spring, 28/12), `cut()` is a
+ * hard cut, `kick()` adds a light impact shake.
  */
 export class TvCamera {
   shot: TvShot = 'alta';
@@ -218,10 +214,10 @@ export class TvCamera {
 
 // ---- Slow-motion replay shots ----
 export type ReplayShot = 'venue' | 'contatto' | 'contatto2' | 'semivicino' | 'court' | 'spalla' | 'gradoni';
-// 'contatto' / 'contatto2' (27/12): phantom cameras close to the ball (about 1.0 m, 34-36° lenses) from two sides: seam
-// rolling with the spin, felt fur at the racket contact, net pocket on points lost on the net (both stay on the +x side of
-// the net so the mesh never hides the ball). 'semivicino' (27/12): about 2.4 m away, 30° lens, slightly above: ball,
-// racket and a slice of court.
+// 'contatto' / 'contatto2' (27/12): ~1.0 m from the ball (34-36°), two sides on the +x half (the net mesh never hides it):
+// seam, felt, net pocket. 'semivicino' (27/12): 2.4 m, 30°, slightly above: ball, racket, a slice of court.
+// 'spalla' (29/12): the whole near player, head to feet, from behind his right shoulder; it rides with him, so the
+// first step and the turnaround stay in frame (it used to chase the ball and cut the feet).
 export const REPLAY_SHOTS: ReplayShot[] = ['contatto', 'contatto2', 'semivicino', 'venue', 'court', 'spalla', 'gradoni'];
 export const REPLAY_LABEL: Record<ReplayShot, string> = {
   venue: 'Venue dall’alto',
@@ -229,15 +225,17 @@ export const REPLAY_LABEL: Record<ReplayShot, string> = {
   contatto2: 'Primo piano palla 2',
   semivicino: 'Mezzo primo piano',
   court: 'Campo dal lato rete',
-  spalla: 'Bassa dietro il giocatore',
+  spalla: 'Dietro il giocatore',
   gradoni: 'Dagli spalti',
 };
 
 export type ReplayOverview = { r: number; y: number; a?: [number, number] }; // orbit radius, height and angle sweep of the 'venue' shot
 
 /** Cinematic camera for a replay frame. `u` goes from 0 (start) to 1 (end) of the replay. */
-export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayShot, at: CameraTarget, u: number, overview?: ReplayOverview): void {
-  const fov = shot === 'contatto' ? 34 : shot === 'contatto2' ? 36 : shot === 'semivicino' ? 30 : 44;
+export function applyReplayCamera(
+  camera: THREE.PerspectiveCamera, shot: ReplayShot, at: CameraTarget, u: number, overview?: ReplayOverview, surface: SurfaceName = 'hard',
+): void {
+  const fov = shot === 'contatto' ? 34 : shot === 'contatto2' ? 36 : shot === 'semivicino' ? 30 : shot === 'spalla' ? 42 : 44;
   if (camera.fov !== fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -252,8 +250,7 @@ export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayS
       break;
     }
     case 'contatto2': {
-      // Close on the ball from the -z side, a little lower, on the same side of the net: net pocket in profile, ball
-      // resting on the mesh.
+      // Close on the ball from the -z side, a little lower, same side of the net: net pocket in profile, ball on the mesh.
       const bx = Math.max(-10.6, Math.min(10.6, at.ball.x));
       const by = Math.max(0.25, at.ball.y);
       camera.position.set(bx + 0.22, by + 0.16, at.ball.z - 0.9 - u * 0.1);
@@ -282,9 +279,14 @@ export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayS
       break;
     }
     case 'spalla': {
-      // Low behind the player's shoulder, following the ball down the court.
-      camera.position.set(at.playerX - 2.4, 1.35, at.playerZ + 1.7);
-      camera.lookAt(at.ball.x * 0.75, Math.max(0.6, at.ball.y), at.ball.z * 0.8);
+      // Whole near player from behind his right shoulder: rides with him and aims at his body, so head, feet and the
+      // turning legs stay in frame (first step, turn to the net). In front of the tarpaulins when he backs up to them.
+      const room = Math.max(0.4, at.playerX + COURT.length / 2 + COURT.runBack[surface] - COURT.tarpGap - 0.3);
+      const d = Math.min(4.3, room), sq = 4.3 - d;
+      const tz = COURT.doublesWidth / 2 + COURT.runSide[surface] - COURT.tarpGap - 0.3;
+      const z = Math.max(-tz, Math.min(tz, at.playerZ + 1.2 + sq * 0.5));
+      camera.position.set(at.playerX - d, 2.15 + sq * 0.3, z);
+      camera.lookAt(at.playerX + 0.1, 0.95, at.playerZ);
       break;
     }
     case 'gradoni': {

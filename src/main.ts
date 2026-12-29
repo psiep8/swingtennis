@@ -1069,7 +1069,10 @@ stage.renderer.setAnimationLoop(() => {
     applyRecordedLegs(rt); // the legs shown in the replay are the live game's legs
     contactShadows.update(L(r0.px, r1.px), L(r0.pz, r1.pz), L(r0.ax, r1.ax), L(r0.az, r1.az));
     const u = (replay.cursor - replay.from) / Math.max(1, replay.to - 1 - replay.from);
-    applyReplayCamera(stage.camera, replay.shot, { playerX: L(r0.px, r1.px), playerZ: L(r0.pz, r1.pz), ball: rBall }, Math.max(0, Math.min(1, u)), venueFor(surface).overview);
+    applyReplayCamera(
+      stage.camera, replay.shot, { playerX: L(r0.px, r1.px), playerZ: L(r0.pz, r1.pz), ball: rBall }, Math.max(0, Math.min(1, u)),
+      venueFor(surface).overview, surface,
+    );
   } else {
     // ---- Live frame: render between the previous and current sim state ----
     const alpha = acc / DT;
