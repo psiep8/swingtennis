@@ -274,8 +274,8 @@ Sguardo sulla palla fino al contatto; mano libera sul cuore della racchetta nell
 
 | Fonte | Cosa dà | Licenza e limiti |
 |---|---|---|
-| Tennis-MoCap (già in uso; [descrizione](https://github.com/Skchan021101/tennis-analyzer)) | 17 giocatori, 6 colpi | CC BY-SA 3.0. **Controllare se ci sono esecuzioni migliori delle 7 scelte** |
-| MvST (citato nella stessa pagina) | diritti e rovesci di 8 giocatori | indicato MIT; verificare all'origine |
+| [Tennis-MoCap](https://github.com/jdpulgarin/Tennis-MoCap) (già in uso; descrizione in [tennis-analyzer](https://github.com/Skchan021101/tennis-analyzer)) | 16 giocatori con file (17 etichettati; di `sgomez` non c'è nessun file), 6 colpi, 100 BVH a 100 Hz, senza racchetta | **CC BY-SA 3.0** (README e `Copyright.md` del repo; citare Pulgarin-Giraldo et al. 2017). Controllo delle 7 scelte fatto il 29/12: alternative con ordine dei picchi più pulito per diritto, servizio, smash e volée (numeri in `docs/BASELINE.md`, fase M5) |
+| MvST ([DatasetMvST](https://github.com/iasror/DatasetMvST), citato nella stessa pagina) | diritti e rovesci di 8 giocatori (scheletri MediaPipe da video) | tennis-analyzer lo dà «MIT», ma è il codice: **i dati sono CC BY-NC 4.0** (solo ricerca non commerciale). **Non usare nel gioco** |
 | [THETIS](https://github.com/THETIS-dataset/dataset) | 12 colpi, 55 persone | nessun file di licenza, uso di ricerca: **non usare** |
 | [Vid2Player3D](https://github.com/nv-tlabs/vid2player3d) | ricerca, tennis fisico da video TV | modelli non distribuiti per licenza, dipende da SMPL: **solo da leggere** |
 | [Pose2Sim](https://pypi.org/project/pose2sim/) / [FreeMoCap](https://pypi.org/project/freemocap) | mocap con 2 o più telefoni | strumenti open source (controllare le licenze anche dei modelli usati) |
@@ -284,12 +284,12 @@ Sguardo sulla palla fino al contatto; mano libera sul cuore della racchetta nell
 
 | Fonte | Cosa dà | Licenza |
 |---|---|---|
-| [100STYLE](https://ianxmason.github.io/100style) | camminata e corsa avanti, indietro e **di lato**, attese e transizioni, BVH a 60 fps | CC BY 4.0 secondo i crediti del video; verificare sulla pagina di download |
+| [100STYLE](https://ianxmason.github.io/100style) | camminata e corsa avanti, indietro e **di lato**, attese e transizioni, BVH a 60 fps | **CC BY 4.0** confermata sulla pagina; BVH scaricabili (cartelle per stile, set intero, Zenodo 8127870). Già nei crediti per camminata e corsetta indietro e laterale |
 | [CMU Motion Capture](https://data.4tu.nl/datasets/0448aab2-3332-449f-a8e2-d208cb58c7df) | oltre duemila movimenti vari | uso commerciale consentito, ma vietato rivendere i dati, anche convertiti: leggere il testo prima di metterli in un repo pubblico |
 
-Prima prova per P2: le corse laterali di 100STYLE (una sola persona, stile «Neutral») al posto di `jogLeft` e `jogRight`.
+Le corse laterali di 100STYLE non servono più: dalla fase M2 la corsa laterale in gioco usa i passi procedurali (`src/render/stride.ts`), non la clip `jogLeft`/`jogRight` (commit `3b49d40`).
 
-**La strada migliore per i passi specifici del tennis: registrarli.** Un amico che gioca, 2–3 telefoni fissi, 60 fps o più, un'ora. Serve il suo consenso scritto a usare i movimenti.
+**La strada migliore per i passi specifici del tennis: registrarli.** Un amico che gioca, 2–3 telefoni fissi, 60 fps o più, un'ora. Serve il suo consenso scritto a usare i movimenti. Foglio pratico (attrezzatura, inquadrature, registro, modello di consenso): **`docs/RIPRESE-M5.md`**.
 
 Lista di ripresa (5 ripetizioni, destra e sinistra):
 1. attesa e split step;
