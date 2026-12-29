@@ -8,6 +8,13 @@ const p = (s, d = 2) => (s && s.n ? f(s.p50, d) : '—');
 const iqr = (s, d = 2) => (s && s.n ? `${f(s.p25, d)}–${f(s.p75, d)}` : '—');
 const pct = (v) => (v == null ? '—' : `${f(v, 1)}%`);
 const table = (head, rows) => ['| ' + head.join(' | ') + ' |', '| ' + head.map(() => '---').join(' | ') + ' |', ...rows.map((r) => '| ' + r.join(' | ') + ' |')].join('\n');
+// M7: mode names can carry the '-real' suffix (M6 Real mode).
+const modeBase = (m) => (m.endsWith('-real') ? m.slice(0, -5) : m);
+const modeShort = (m) => (modeBase(m) === 'phone' ? 'Telefono' : 'Tastiera') + (m.endsWith('-real') ? ' Reale' : '');
+const modeLabel = (m) => {
+  const b = modeBase(m) === 'phone' ? 'Telefono (autopilota, colpo al picco)' : 'Tastiera (frecce laterali, tieni e rilascia)';
+  return m.endsWith('-real') ? b.replace(')', ', Reale)') : b;
+};
 
 export function renderReport(sum, meta = {}) {
   const out = [];
@@ -88,7 +95,7 @@ export function renderReport(sum, meta = {}) {
   for (const [mode, m] of Object.entries(sum.matches.modes)) {
     const gs = m.groundstrokes;
     mRows.push([
-      mode === 'phone' ? 'Telefono (autopilota, colpo al picco)' : 'Tastiera (frecce laterali, tieni e rilascia)',
+      modeLabel(mode),
       `${m.matchesComplete}/${m.matches}`, m.points, pct(m.pointsWonPct),
       `${p(m.rallyHitsExclServe)} (${iqr(m.rallyHitsExclServe)})`, `${p(m.hitsInclServe)} (${iqr(m.hitsInclServe)})`,
       `${p(m.humanDistMPerPoint)} (${iqr(m.humanDistMPerPoint)})`, `${p(m.aiDistMPerPoint)} (${iqr(m.aiDistMPerPoint)})`,
@@ -101,7 +108,7 @@ export function renderReport(sum, meta = {}) {
   for (const [mode, m] of Object.entries(sum.matches.modes)) {
     const gs = m.groundstrokes;
     sRows.push([
-      mode === 'phone' ? 'Telefono' : 'Tastiera',
+      modeShort(mode),
       `${p(gs.vBeforeMps)} / ${p(gs.vImpactMps)} / ${p(gs.vAfterMps)}`,
       `${gs.wideN} (${pct(gs.widePct)})`,
       `${p(gs.vImpactWideMps)} (${iqr(gs.vImpactWideMps)})`,
@@ -117,7 +124,7 @@ export function renderReport(sum, meta = {}) {
     const fs = m.footSlip;
     const lg = m.legs;
     fRows.push([
-      mode === 'phone' ? 'Telefono' : 'Tastiera',
+      modeShort(mode),
       f(fs.runM, 1), f(fs.slipM, 2), f(fs.slipCmPerMetre, 2),
       fs.plantedStances, f(fs.stanceSlipMeanCm, 2), f(fs.stanceSlipMaxCm, 1), `${fs.stepsOver1cm} (${pct(fs.stepsOver1cmPct)})`, pct(fs.plantedMovingPct),
       lg.contactEvents, lg.crossEvents, f(lg.minShinCm, 1), lg.samples60Hz,
@@ -128,7 +135,7 @@ export function renderReport(sum, meta = {}) {
   const bRows = [];
   for (const [mode, m] of Object.entries(sum.matches.modes)) {
     bRows.push([
-      mode === 'phone' ? 'Telefono' : 'Tastiera',
+      modeShort(mode),
       `${p(m.netClearInM)} (${iqr(m.netClearInM)})`, `${p(m.netClearAllM)} (${iqr(m.netClearAllM)})`,
       pct(m.depth.nearBaselinePct), `${m.depth.inShots}`,
       `${p(m.spin.topspinShotsRpm, 0)} (${iqr(m.spin.topspinShotsRpm, 0)})`, `${p(m.spin.allRallyRpm, 0)} (${iqr(m.spin.allRallyRpm, 0)})`,
@@ -141,7 +148,7 @@ export function renderReport(sum, meta = {}) {
     const h = m.shotsHuman;
     const total = ['topspin', 'slice', 'flat', 'lob', 'drop', 'serve'].reduce((a, n) => a + h[n].n, 0);
     cRows.push([
-      mode === 'phone' ? 'Telefono' : 'Tastiera', total,
+      modeShort(mode), total,
       ...['topspin', 'slice', 'flat', 'lob', 'drop', 'serve'].map((n) => `${h[n].n} (${pct(h[n].pct)})`),
     ]);
   }
@@ -154,7 +161,7 @@ export function renderReport(sum, meta = {}) {
   const psRows = [];
   for (const [mode, m] of Object.entries(sum.matches.modes)) {
     for (const [surf, b] of Object.entries(m.bySurface)) {
-      psRows.push([mode === 'phone' ? 'Telefono' : 'Tastiera', surf, b.matches, b.points, p(b.rallyShots), pct(b.reachedPct), p(b.humanDistMPerPoint), p(b.vImpactWideMps), b.footSlipCmPerMetre != null ? b.footSlipCmPerMetre.toFixed(2) : '—', b.stanceSlipMeanCm != null ? b.stanceSlipMeanCm.toFixed(1) : '—']);
+      psRows.push([modeShort(mode), surf, b.matches, b.points, p(b.rallyShots), pct(b.reachedPct), p(b.humanDistMPerPoint), p(b.vImpactWideMps), b.footSlipCmPerMetre != null ? b.footSlipCmPerMetre.toFixed(2) : '—', b.stanceSlipMeanCm != null ? b.stanceSlipMeanCm.toFixed(1) : '—']);
     }
   }
   out.push(table(['Modalità', 'Superficie', 'Partite', 'Punti', 'Colpi scambio p50', 'Raggiunte', 'Metri umano/punto p50', 'Impatto colpi larghi m/s p50', 'Slittamento piedi cm/m', 'Slittamento per appoggio cm'], psRows));

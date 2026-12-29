@@ -10,6 +10,7 @@ import { MatchRewindBuffer } from './sim/matchRewind.ts';
 import type { MatchEvent, MatchInput, NetPing } from './sim/matchTypes.ts';
 import { aimTarget } from './sim/matchShots.ts';
 import { serveAimPoint } from './sim/serve.ts';
+import { CHECK_RALLY, createCheckRally } from './sim/checkRally.ts';
 import { AI_X, type Difficulty } from './sim/ai.ts';
 import { createStage, type Stage } from './render/scene.ts';
 import { createPost } from './render/post.ts';
@@ -91,6 +92,13 @@ const query = new URLSearchParams(location.search);
 // Start choices from the address: ?giocatori=2, ?difficolta=easy|normal|hard, ?modalita=reale, ?superficie=terra|erba|indoor|outdoor,
 // ?qualita=bassa|media|alta|ultra (quality "auto" = picked from the first seconds of frame time; ultra only by hand). The TV menu can change them.
 const startChoices = choicesFromQuery(location.search);
+// M7 «scambio di collaudo» (?collaudo=1, dev): the fixed scripted rally plays itself, Arcade, difficulty normal.
+const collaudo = query.get('collaudo') === '1' ? createCheckRally() : null;
+if (collaudo) {
+  startChoices.players = 1;
+  startChoices.difficulty = CHECK_RALLY.difficulty;
+  startChoices.real = CHECK_RALLY.real;
+}
 const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.quality;
 const ballRadius = RENDER.ballRealRadius; // the real 6.7 cm ball (27/12: the giant 12 cm "readable" ball was removed from the menu)
 const surface: SurfaceName = startChoices.surface;
@@ -512,6 +520,8 @@ const setsToWin = query.get('set') === '1' ? 1 : 2;
 let realMode = startChoices.real;
 const match = newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer);
 match.real = realMode;
+// M7 collaudo (?collaudo=1): fixed seed, so the scripted rally is the same every time.
+if (collaudo) Object.assign(match, newMatchState(CHECK_RALLY.seed, difficulty, setsToWin, surface, twoPlayer, realMode));
 // Backhand animation hands: ?rovescio=1|2 (default two hands).
 match.backhand = query.get('rovescio') === '1' ? 1 : 2;
 const rewind = new MatchRewindBuffer();
@@ -783,6 +793,7 @@ if (query.get('avvio') !== '1') menuView.openSetup(startChoices);
 // dragged clay / fresh lawn. Before this call the clay kept the full-strength photo relief and occlusion until the
 // first point was played: the first point looked stained and bumpy, then it flattened out at the second.
 applySurfaceWear();
+if (collaudo && menuView.open) menuView.close(); // M7 collaudo (?collaudo=1): no setup menu, the scripted rally starts at once
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
@@ -944,6 +955,7 @@ stage.renderer.setAnimationLoop(() => {
         swingTimingAim: pendingSwing ? pendingTimingAim : false,
         toss: tossNow,
       };
+      if (collaudo) Object.assign(input, collaudo.input(match)); // M7 collaudo: scripted near player
       if (twoPlayer) {
         input.p2 = {
           swing: pendingSwing2, swingLead: pendingLead2, shot: pendingShot2, power: pendingPower2,

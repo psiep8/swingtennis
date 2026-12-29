@@ -1,0 +1,1789 @@
+{
+  "generatedAt": "2026-12-29T21:01:11.784Z",
+  "seed": 7,
+  "matchesPerCell": 3,
+  "elapsedS": 96.6,
+  "grid": {
+    "surfaces": [
+      "hard",
+      "clay",
+      "grass",
+      "indoor"
+    ],
+    "modes": [
+      "phone",
+      "keyboard",
+      "phone-real",
+      "keyboard-real"
+    ],
+    "difficulties": [
+      "easy",
+      "normal",
+      "hard"
+    ]
+  },
+  "all": {
+    "matches": 144,
+    "complete": 144,
+    "incomplete": 0,
+    "points": 6582,
+    "hits": 20673,
+    "hitsPerPoint": 3.14,
+    "pointsWonPct": 52.4,
+    "reasons": {
+      "ace": 1291,
+      "doubleFault": 27,
+      "winner": 4361,
+      "out": 903,
+      "net": 0
+    },
+    "reasonsPct": {
+      "ace": 19.6,
+      "doubleFault": 0.4,
+      "winner": 66.3,
+      "out": 13.7,
+      "net": 0
+    },
+    "rallyHits": {
+      "n": 6582,
+      "mean": 2.07,
+      "p5": 0,
+      "p25": 1,
+      "p50": 1,
+      "p75": 2,
+      "p95": 7,
+      "max": 38
+    },
+    "simS": 50471,
+    "maxMatchS": 1093,
+    "violations": {
+      "nonFinite": 0,
+      "escaped": 0,
+      "longPoints": 0,
+      "serveStuck": 0,
+      "otherReason": 0,
+      "incomplete": 0
+    },
+    "maxLiveS": 50.9,
+    "maxServeS": 2.83,
+    "maxAbsX": 21.35,
+    "maxAbsZ": 9.52,
+    "maxY": 23.18
+  },
+  "byMode": {
+    "phone": {
+      "matches": 36,
+      "complete": 36,
+      "incomplete": 0,
+      "points": 1531,
+      "hits": 7376,
+      "hitsPerPoint": 4.82,
+      "pointsWonPct": 64.7,
+      "reasons": {
+        "ace": 103,
+        "doubleFault": 0,
+        "winner": 1094,
+        "out": 334,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 6.7,
+        "doubleFault": 0,
+        "winner": 71.5,
+        "out": 21.8,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 1531,
+        "mean": 3.79,
+        "p5": 0,
+        "p25": 1,
+        "p50": 2,
+        "p75": 4,
+        "p95": 12,
+        "max": 38
+      },
+      "simS": 15548,
+      "maxMatchS": 1093,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 50.9,
+      "maxServeS": 2.83,
+      "maxAbsX": 21.35,
+      "maxAbsZ": 9.52,
+      "maxY": 13.13
+    },
+    "keyboard": {
+      "matches": 36,
+      "complete": 36,
+      "incomplete": 0,
+      "points": 1724,
+      "hits": 4470,
+      "hitsPerPoint": 2.59,
+      "pointsWonPct": 42.6,
+      "reasons": {
+        "ace": 321,
+        "doubleFault": 0,
+        "winner": 1182,
+        "out": 221,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 18.6,
+        "doubleFault": 0,
+        "winner": 68.6,
+        "out": 12.8,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 1724,
+        "mean": 1.56,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 4,
+        "max": 12
+      },
+      "simS": 12289,
+      "maxMatchS": 636,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 16.67,
+      "maxServeS": 2.83,
+      "maxAbsX": 19.33,
+      "maxAbsZ": 8.89,
+      "maxY": 15.64
+    },
+    "phone-real": {
+      "matches": 36,
+      "complete": 36,
+      "incomplete": 0,
+      "points": 1621,
+      "hits": 5159,
+      "hitsPerPoint": 3.18,
+      "pointsWonPct": 56.6,
+      "reasons": {
+        "ace": 258,
+        "doubleFault": 7,
+        "winner": 1134,
+        "out": 222,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 15.9,
+        "doubleFault": 0.4,
+        "winner": 70,
+        "out": 13.7,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 1621,
+        "mean": 2.06,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 7,
+        "max": 22
+      },
+      "simS": 12261,
+      "maxMatchS": 783,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 23.42,
+      "maxServeS": 2.83,
+      "maxAbsX": 17.88,
+      "maxAbsZ": 7.86,
+      "maxY": 23.18
+    },
+    "keyboard-real": {
+      "matches": 36,
+      "complete": 36,
+      "incomplete": 0,
+      "points": 1706,
+      "hits": 3668,
+      "hitsPerPoint": 2.15,
+      "pointsWonPct": 47.2,
+      "reasons": {
+        "ace": 609,
+        "doubleFault": 20,
+        "winner": 951,
+        "out": 126,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 35.7,
+        "doubleFault": 1.2,
+        "winner": 55.7,
+        "out": 7.4,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 1706,
+        "mean": 1.04,
+        "p5": 0,
+        "p25": 0,
+        "p50": 1,
+        "p75": 2,
+        "p95": 3,
+        "max": 9
+      },
+      "simS": 10373,
+      "maxMatchS": 475,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 9.75,
+      "maxServeS": 2.83,
+      "maxAbsX": 19.85,
+      "maxAbsZ": 8.12,
+      "maxY": 21.95
+    }
+  },
+  "byDifficulty": {
+    "easy": {
+      "matches": 48,
+      "complete": 48,
+      "incomplete": 0,
+      "points": 1931,
+      "hits": 4430,
+      "hitsPerPoint": 2.29,
+      "pointsWonPct": 68.5,
+      "reasons": {
+        "ace": 666,
+        "doubleFault": 18,
+        "winner": 1059,
+        "out": 188,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 34.5,
+        "doubleFault": 0.9,
+        "winner": 54.8,
+        "out": 9.7,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 1931,
+        "mean": 1.19,
+        "p5": 0,
+        "p25": 0,
+        "p50": 1,
+        "p75": 2,
+        "p95": 3,
+        "max": 11
+      },
+      "simS": 13824,
+      "maxMatchS": 636,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 15.68,
+      "maxServeS": 2.83,
+      "maxAbsX": 21.35,
+      "maxAbsZ": 8.89,
+      "maxY": 19.99
+    },
+    "normal": {
+      "matches": 48,
+      "complete": 48,
+      "incomplete": 0,
+      "points": 2373,
+      "hits": 7511,
+      "hitsPerPoint": 3.17,
+      "pointsWonPct": 51.2,
+      "reasons": {
+        "ace": 352,
+        "doubleFault": 5,
+        "winner": 1684,
+        "out": 332,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 14.8,
+        "doubleFault": 0.2,
+        "winner": 71,
+        "out": 14,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 2373,
+        "mean": 2.1,
+        "p5": 0,
+        "p25": 1,
+        "p50": 2,
+        "p75": 2,
+        "p95": 6,
+        "max": 28
+      },
+      "simS": 17969,
+      "maxMatchS": 783,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 35.79,
+      "maxServeS": 2.53,
+      "maxAbsX": 17.88,
+      "maxAbsZ": 9.52,
+      "maxY": 21.8
+    },
+    "hard": {
+      "matches": 48,
+      "complete": 48,
+      "incomplete": 0,
+      "points": 2278,
+      "hits": 8732,
+      "hitsPerPoint": 3.83,
+      "pointsWonPct": 39.9,
+      "reasons": {
+        "ace": 273,
+        "doubleFault": 4,
+        "winner": 1618,
+        "out": 383,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 12,
+        "doubleFault": 0.2,
+        "winner": 71,
+        "out": 16.8,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 2278,
+        "mean": 2.79,
+        "p5": 0,
+        "p25": 1,
+        "p50": 2,
+        "p75": 3,
+        "p95": 10,
+        "max": 38
+      },
+      "simS": 18679,
+      "maxMatchS": 1093,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 50.9,
+      "maxServeS": 2.33,
+      "maxAbsX": 19.85,
+      "maxAbsZ": 8.59,
+      "maxY": 23.18
+    }
+  },
+  "bySurface": {
+    "hard": {
+      "matches": 36,
+      "complete": 36,
+      "incomplete": 0,
+      "points": 1673,
+      "hits": 5793,
+      "hitsPerPoint": 3.46,
+      "pointsWonPct": 50.3,
+      "reasons": {
+        "ace": 269,
+        "doubleFault": 6,
+        "winner": 1123,
+        "out": 275,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 16.1,
+        "doubleFault": 0.4,
+        "winner": 67.1,
+        "out": 16.4,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 1673,
+        "mean": 2.39,
+        "p5": 0,
+        "p25": 1,
+        "p50": 2,
+        "p75": 3,
+        "p95": 8,
+        "max": 38
+      },
+      "simS": 13428,
+      "maxMatchS": 853,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 50.9,
+      "maxServeS": 2.83,
+      "maxAbsX": 21.35,
+      "maxAbsZ": 9.52,
+      "maxY": 22.01
+    },
+    "clay": {
+      "matches": 36,
+      "complete": 36,
+      "incomplete": 0,
+      "points": 1592,
+      "hits": 4519,
+      "hitsPerPoint": 2.84,
+      "pointsWonPct": 56,
+      "reasons": {
+        "ace": 339,
+        "doubleFault": 8,
+        "winner": 1031,
+        "out": 214,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 21.3,
+        "doubleFault": 0.5,
+        "winner": 64.8,
+        "out": 13.4,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 1592,
+        "mean": 1.77,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 5,
+        "max": 28
+      },
+      "simS": 11702,
+      "maxMatchS": 646,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 35.56,
+      "maxServeS": 2.83,
+      "maxAbsX": 17.72,
+      "maxAbsZ": 7.55,
+      "maxY": 23.18
+    },
+    "grass": {
+      "matches": 36,
+      "complete": 36,
+      "incomplete": 0,
+      "points": 1693,
+      "hits": 4662,
+      "hitsPerPoint": 2.75,
+      "pointsWonPct": 53.3,
+      "reasons": {
+        "ace": 452,
+        "doubleFault": 7,
+        "winner": 1049,
+        "out": 185,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 26.7,
+        "doubleFault": 0.4,
+        "winner": 62,
+        "out": 10.9,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 1693,
+        "mean": 1.67,
+        "p5": 0,
+        "p25": 0,
+        "p50": 1,
+        "p75": 2,
+        "p95": 5,
+        "max": 18
+      },
+      "simS": 12189,
+      "maxMatchS": 757,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 23.71,
+      "maxServeS": 2.83,
+      "maxAbsX": 19.65,
+      "maxAbsZ": 8.34,
+      "maxY": 19.33
+    },
+    "indoor": {
+      "matches": 36,
+      "complete": 36,
+      "incomplete": 0,
+      "points": 1624,
+      "hits": 5699,
+      "hitsPerPoint": 3.51,
+      "pointsWonPct": 50.1,
+      "reasons": {
+        "ace": 231,
+        "doubleFault": 6,
+        "winner": 1158,
+        "out": 229,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 14.2,
+        "doubleFault": 0.4,
+        "winner": 71.3,
+        "out": 14.1,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 1624,
+        "mean": 2.44,
+        "p5": 0,
+        "p25": 1,
+        "p50": 2,
+        "p75": 3,
+        "p95": 8,
+        "max": 34
+      },
+      "simS": 13153,
+      "maxMatchS": 1093,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 42.59,
+      "maxServeS": 2.83,
+      "maxAbsX": 19.85,
+      "maxAbsZ": 8.64,
+      "maxY": 20.04
+    }
+  },
+  "byModeDifficulty": {
+    "phone|easy": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 351,
+      "hits": 1118,
+      "hitsPerPoint": 3.19,
+      "pointsWonPct": 84.6,
+      "reasons": {
+        "ace": 39,
+        "doubleFault": 0,
+        "winner": 260,
+        "out": 52,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 11.1,
+        "doubleFault": 0,
+        "winner": 74.1,
+        "out": 14.8,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 351,
+        "mean": 2.13,
+        "p5": 0,
+        "p25": 1,
+        "p50": 2,
+        "p75": 3,
+        "p95": 5,
+        "max": 11
+      },
+      "simS": 3076,
+      "maxMatchS": 322,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 15.68,
+      "maxServeS": 2.83,
+      "maxAbsX": 21.35,
+      "maxAbsZ": 7.3,
+      "maxY": 12.28
+    },
+    "phone|normal": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 458,
+      "hits": 2204,
+      "hitsPerPoint": 4.81,
+      "pointsWonPct": 70.1,
+      "reasons": {
+        "ace": 29,
+        "doubleFault": 0,
+        "winner": 337,
+        "out": 92,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 6.3,
+        "doubleFault": 0,
+        "winner": 73.6,
+        "out": 20.1,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 458,
+        "mean": 3.79,
+        "p5": 0,
+        "p25": 2,
+        "p50": 3,
+        "p75": 4,
+        "p95": 11,
+        "max": 28
+      },
+      "simS": 4630,
+      "maxMatchS": 654,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 35.79,
+      "maxServeS": 2.53,
+      "maxAbsX": 16.94,
+      "maxAbsZ": 9.52,
+      "maxY": 11.87
+    },
+    "phone|hard": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 722,
+      "hits": 4054,
+      "hitsPerPoint": 5.61,
+      "pointsWonPct": 51.5,
+      "reasons": {
+        "ace": 35,
+        "doubleFault": 0,
+        "winner": 497,
+        "out": 190,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 4.8,
+        "doubleFault": 0,
+        "winner": 68.8,
+        "out": 26.3,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 722,
+        "mean": 4.6,
+        "p5": 1,
+        "p25": 1,
+        "p50": 3,
+        "p75": 5,
+        "p95": 14.95,
+        "max": 38
+      },
+      "simS": 7843,
+      "maxMatchS": 1093,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 50.9,
+      "maxServeS": 2.33,
+      "maxAbsX": 19.65,
+      "maxAbsZ": 8.14,
+      "maxY": 13.13
+    },
+    "keyboard|easy": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 658,
+      "hits": 1564,
+      "hitsPerPoint": 2.38,
+      "pointsWonPct": 54.1,
+      "reasons": {
+        "ace": 137,
+        "doubleFault": 0,
+        "winner": 432,
+        "out": 89,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 20.8,
+        "doubleFault": 0,
+        "winner": 65.7,
+        "out": 13.5,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 658,
+        "mean": 1.33,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 3,
+        "max": 6
+      },
+      "simS": 4767,
+      "maxMatchS": 636,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 10.89,
+      "maxServeS": 2.83,
+      "maxAbsX": 19.33,
+      "maxAbsZ": 8.89,
+      "maxY": 12.22
+    },
+    "keyboard|normal": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 632,
+      "hits": 1704,
+      "hitsPerPoint": 2.7,
+      "pointsWonPct": 40.8,
+      "reasons": {
+        "ace": 111,
+        "doubleFault": 0,
+        "winner": 436,
+        "out": 85,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 17.6,
+        "doubleFault": 0,
+        "winner": 69,
+        "out": 13.4,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 632,
+        "mean": 1.67,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 4,
+        "max": 11
+      },
+      "simS": 4513,
+      "maxMatchS": 601,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 14.58,
+      "maxServeS": 2.53,
+      "maxAbsX": 15.26,
+      "maxAbsZ": 7.46,
+      "maxY": 15.64
+    },
+    "keyboard|hard": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 434,
+      "hits": 1202,
+      "hitsPerPoint": 2.77,
+      "pointsWonPct": 27.6,
+      "reasons": {
+        "ace": 73,
+        "doubleFault": 0,
+        "winner": 314,
+        "out": 47,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 16.8,
+        "doubleFault": 0,
+        "winner": 72.4,
+        "out": 10.8,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 434,
+        "mean": 1.75,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 4,
+        "max": 12
+      },
+      "simS": 3010,
+      "maxMatchS": 334,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 16.67,
+      "maxServeS": 2.33,
+      "maxAbsX": 14.6,
+      "maxAbsZ": 8.59,
+      "maxY": 11.88
+    },
+    "phone-real|easy": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 344,
+      "hits": 768,
+      "hitsPerPoint": 2.23,
+      "pointsWonPct": 85.2,
+      "reasons": {
+        "ace": 145,
+        "doubleFault": 3,
+        "winner": 168,
+        "out": 28,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 42.2,
+        "doubleFault": 0.9,
+        "winner": 48.8,
+        "out": 8.1,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 344,
+        "mean": 1.03,
+        "p5": 0,
+        "p25": 0,
+        "p50": 1,
+        "p75": 2,
+        "p95": 3,
+        "max": 9
+      },
+      "simS": 2458,
+      "maxMatchS": 237,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 10.64,
+      "maxServeS": 2.83,
+      "maxAbsX": 15.98,
+      "maxAbsZ": 7.14,
+      "maxY": 18.66
+    },
+    "phone-real|normal": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 651,
+      "hits": 2145,
+      "hitsPerPoint": 3.29,
+      "pointsWonPct": 56.2,
+      "reasons": {
+        "ace": 61,
+        "doubleFault": 3,
+        "winner": 498,
+        "out": 89,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 9.4,
+        "doubleFault": 0.5,
+        "winner": 76.5,
+        "out": 13.7,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 651,
+        "mean": 2.19,
+        "p5": 0,
+        "p25": 1,
+        "p50": 2,
+        "p75": 2,
+        "p95": 7,
+        "max": 19
+      },
+      "simS": 4936,
+      "maxMatchS": 783,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 21.32,
+      "maxServeS": 2.53,
+      "maxAbsX": 17.88,
+      "maxAbsZ": 7.86,
+      "maxY": 19.45
+    },
+    "phone-real|hard": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 626,
+      "hits": 2246,
+      "hitsPerPoint": 3.59,
+      "pointsWonPct": 41.4,
+      "reasons": {
+        "ace": 52,
+        "doubleFault": 1,
+        "winner": 468,
+        "out": 105,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 8.3,
+        "doubleFault": 0.2,
+        "winner": 74.8,
+        "out": 16.8,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 626,
+        "mean": 2.5,
+        "p5": 0,
+        "p25": 1,
+        "p50": 2,
+        "p75": 3,
+        "p95": 8,
+        "max": 22
+      },
+      "simS": 4867,
+      "maxMatchS": 757,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 23.42,
+      "maxServeS": 2.33,
+      "maxAbsX": 16.99,
+      "maxAbsZ": 6.96,
+      "maxY": 23.18
+    },
+    "keyboard-real|easy": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 578,
+      "hits": 980,
+      "hitsPerPoint": 1.7,
+      "pointsWonPct": 65.1,
+      "reasons": {
+        "ace": 345,
+        "doubleFault": 15,
+        "winner": 199,
+        "out": 19,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 59.7,
+        "doubleFault": 2.6,
+        "winner": 34.4,
+        "out": 3.3,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 578,
+        "mean": 0.54,
+        "p5": 0,
+        "p25": 0,
+        "p50": 0,
+        "p75": 1,
+        "p95": 2,
+        "max": 5
+      },
+      "simS": 3524,
+      "maxMatchS": 405,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 6.87,
+      "maxServeS": 2.83,
+      "maxAbsX": 14.6,
+      "maxAbsZ": 7.43,
+      "maxY": 19.99
+    },
+    "keyboard-real|normal": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 632,
+      "hits": 1458,
+      "hitsPerPoint": 2.31,
+      "pointsWonPct": 42.9,
+      "reasons": {
+        "ace": 151,
+        "doubleFault": 2,
+        "winner": 413,
+        "out": 66,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 23.9,
+        "doubleFault": 0.3,
+        "winner": 65.3,
+        "out": 10.4,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 632,
+        "mean": 1.21,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 3,
+        "max": 6
+      },
+      "simS": 3891,
+      "maxMatchS": 475,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 7.43,
+      "maxServeS": 2.53,
+      "maxAbsX": 14.6,
+      "maxAbsZ": 8.12,
+      "maxY": 21.8
+    },
+    "keyboard-real|hard": {
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 496,
+      "hits": 1230,
+      "hitsPerPoint": 2.48,
+      "pointsWonPct": 32.1,
+      "reasons": {
+        "ace": 113,
+        "doubleFault": 3,
+        "winner": 339,
+        "out": 41,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 22.8,
+        "doubleFault": 0.6,
+        "winner": 68.3,
+        "out": 8.3,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 496,
+        "mean": 1.42,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 4,
+        "max": 9
+      },
+      "simS": 2959,
+      "maxMatchS": 364,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 9.75,
+      "maxServeS": 2.33,
+      "maxAbsX": 19.85,
+      "maxAbsZ": 6.65,
+      "maxY": 21.95
+    }
+  },
+  "cells": [
+    {
+      "mode": "phone",
+      "difficulty": "easy",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 351,
+      "hits": 1118,
+      "hitsPerPoint": 3.19,
+      "pointsWonPct": 84.6,
+      "reasons": {
+        "ace": 39,
+        "doubleFault": 0,
+        "winner": 260,
+        "out": 52,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 11.1,
+        "doubleFault": 0,
+        "winner": 74.1,
+        "out": 14.8,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 351,
+        "mean": 2.13,
+        "p5": 0,
+        "p25": 1,
+        "p50": 2,
+        "p75": 3,
+        "p95": 5,
+        "max": 11
+      },
+      "simS": 3076,
+      "maxMatchS": 322,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 15.68,
+      "maxServeS": 2.83,
+      "maxAbsX": 21.35,
+      "maxAbsZ": 7.3,
+      "maxY": 12.28
+    },
+    {
+      "mode": "phone",
+      "difficulty": "normal",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 458,
+      "hits": 2204,
+      "hitsPerPoint": 4.81,
+      "pointsWonPct": 70.1,
+      "reasons": {
+        "ace": 29,
+        "doubleFault": 0,
+        "winner": 337,
+        "out": 92,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 6.3,
+        "doubleFault": 0,
+        "winner": 73.6,
+        "out": 20.1,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 458,
+        "mean": 3.79,
+        "p5": 0,
+        "p25": 2,
+        "p50": 3,
+        "p75": 4,
+        "p95": 11,
+        "max": 28
+      },
+      "simS": 4630,
+      "maxMatchS": 654,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 35.79,
+      "maxServeS": 2.53,
+      "maxAbsX": 16.94,
+      "maxAbsZ": 9.52,
+      "maxY": 11.87
+    },
+    {
+      "mode": "phone",
+      "difficulty": "hard",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 722,
+      "hits": 4054,
+      "hitsPerPoint": 5.61,
+      "pointsWonPct": 51.5,
+      "reasons": {
+        "ace": 35,
+        "doubleFault": 0,
+        "winner": 497,
+        "out": 190,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 4.8,
+        "doubleFault": 0,
+        "winner": 68.8,
+        "out": 26.3,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 722,
+        "mean": 4.6,
+        "p5": 1,
+        "p25": 1,
+        "p50": 3,
+        "p75": 5,
+        "p95": 14.95,
+        "max": 38
+      },
+      "simS": 7843,
+      "maxMatchS": 1093,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 50.9,
+      "maxServeS": 2.33,
+      "maxAbsX": 19.65,
+      "maxAbsZ": 8.14,
+      "maxY": 13.13
+    },
+    {
+      "mode": "keyboard",
+      "difficulty": "easy",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 658,
+      "hits": 1564,
+      "hitsPerPoint": 2.38,
+      "pointsWonPct": 54.1,
+      "reasons": {
+        "ace": 137,
+        "doubleFault": 0,
+        "winner": 432,
+        "out": 89,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 20.8,
+        "doubleFault": 0,
+        "winner": 65.7,
+        "out": 13.5,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 658,
+        "mean": 1.33,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 3,
+        "max": 6
+      },
+      "simS": 4767,
+      "maxMatchS": 636,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 10.89,
+      "maxServeS": 2.83,
+      "maxAbsX": 19.33,
+      "maxAbsZ": 8.89,
+      "maxY": 12.22
+    },
+    {
+      "mode": "keyboard",
+      "difficulty": "normal",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 632,
+      "hits": 1704,
+      "hitsPerPoint": 2.7,
+      "pointsWonPct": 40.8,
+      "reasons": {
+        "ace": 111,
+        "doubleFault": 0,
+        "winner": 436,
+        "out": 85,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 17.6,
+        "doubleFault": 0,
+        "winner": 69,
+        "out": 13.4,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 632,
+        "mean": 1.67,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 4,
+        "max": 11
+      },
+      "simS": 4513,
+      "maxMatchS": 601,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 14.58,
+      "maxServeS": 2.53,
+      "maxAbsX": 15.26,
+      "maxAbsZ": 7.46,
+      "maxY": 15.64
+    },
+    {
+      "mode": "keyboard",
+      "difficulty": "hard",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 434,
+      "hits": 1202,
+      "hitsPerPoint": 2.77,
+      "pointsWonPct": 27.6,
+      "reasons": {
+        "ace": 73,
+        "doubleFault": 0,
+        "winner": 314,
+        "out": 47,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 16.8,
+        "doubleFault": 0,
+        "winner": 72.4,
+        "out": 10.8,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 434,
+        "mean": 1.75,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 4,
+        "max": 12
+      },
+      "simS": 3010,
+      "maxMatchS": 334,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 16.67,
+      "maxServeS": 2.33,
+      "maxAbsX": 14.6,
+      "maxAbsZ": 8.59,
+      "maxY": 11.88
+    },
+    {
+      "mode": "phone-real",
+      "difficulty": "easy",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 344,
+      "hits": 768,
+      "hitsPerPoint": 2.23,
+      "pointsWonPct": 85.2,
+      "reasons": {
+        "ace": 145,
+        "doubleFault": 3,
+        "winner": 168,
+        "out": 28,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 42.2,
+        "doubleFault": 0.9,
+        "winner": 48.8,
+        "out": 8.1,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 344,
+        "mean": 1.03,
+        "p5": 0,
+        "p25": 0,
+        "p50": 1,
+        "p75": 2,
+        "p95": 3,
+        "max": 9
+      },
+      "simS": 2458,
+      "maxMatchS": 237,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 10.64,
+      "maxServeS": 2.83,
+      "maxAbsX": 15.98,
+      "maxAbsZ": 7.14,
+      "maxY": 18.66
+    },
+    {
+      "mode": "phone-real",
+      "difficulty": "normal",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 651,
+      "hits": 2145,
+      "hitsPerPoint": 3.29,
+      "pointsWonPct": 56.2,
+      "reasons": {
+        "ace": 61,
+        "doubleFault": 3,
+        "winner": 498,
+        "out": 89,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 9.4,
+        "doubleFault": 0.5,
+        "winner": 76.5,
+        "out": 13.7,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 651,
+        "mean": 2.19,
+        "p5": 0,
+        "p25": 1,
+        "p50": 2,
+        "p75": 2,
+        "p95": 7,
+        "max": 19
+      },
+      "simS": 4936,
+      "maxMatchS": 783,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 21.32,
+      "maxServeS": 2.53,
+      "maxAbsX": 17.88,
+      "maxAbsZ": 7.86,
+      "maxY": 19.45
+    },
+    {
+      "mode": "phone-real",
+      "difficulty": "hard",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 626,
+      "hits": 2246,
+      "hitsPerPoint": 3.59,
+      "pointsWonPct": 41.4,
+      "reasons": {
+        "ace": 52,
+        "doubleFault": 1,
+        "winner": 468,
+        "out": 105,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 8.3,
+        "doubleFault": 0.2,
+        "winner": 74.8,
+        "out": 16.8,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 626,
+        "mean": 2.5,
+        "p5": 0,
+        "p25": 1,
+        "p50": 2,
+        "p75": 3,
+        "p95": 8,
+        "max": 22
+      },
+      "simS": 4867,
+      "maxMatchS": 757,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 23.42,
+      "maxServeS": 2.33,
+      "maxAbsX": 16.99,
+      "maxAbsZ": 6.96,
+      "maxY": 23.18
+    },
+    {
+      "mode": "keyboard-real",
+      "difficulty": "easy",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 578,
+      "hits": 980,
+      "hitsPerPoint": 1.7,
+      "pointsWonPct": 65.1,
+      "reasons": {
+        "ace": 345,
+        "doubleFault": 15,
+        "winner": 199,
+        "out": 19,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 59.7,
+        "doubleFault": 2.6,
+        "winner": 34.4,
+        "out": 3.3,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 578,
+        "mean": 0.54,
+        "p5": 0,
+        "p25": 0,
+        "p50": 0,
+        "p75": 1,
+        "p95": 2,
+        "max": 5
+      },
+      "simS": 3524,
+      "maxMatchS": 405,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 6.87,
+      "maxServeS": 2.83,
+      "maxAbsX": 14.6,
+      "maxAbsZ": 7.43,
+      "maxY": 19.99
+    },
+    {
+      "mode": "keyboard-real",
+      "difficulty": "normal",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 632,
+      "hits": 1458,
+      "hitsPerPoint": 2.31,
+      "pointsWonPct": 42.9,
+      "reasons": {
+        "ace": 151,
+        "doubleFault": 2,
+        "winner": 413,
+        "out": 66,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 23.9,
+        "doubleFault": 0.3,
+        "winner": 65.3,
+        "out": 10.4,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 632,
+        "mean": 1.21,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 3,
+        "max": 6
+      },
+      "simS": 3891,
+      "maxMatchS": 475,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 7.43,
+      "maxServeS": 2.53,
+      "maxAbsX": 14.6,
+      "maxAbsZ": 8.12,
+      "maxY": 21.8
+    },
+    {
+      "mode": "keyboard-real",
+      "difficulty": "hard",
+      "matches": 12,
+      "complete": 12,
+      "incomplete": 0,
+      "points": 496,
+      "hits": 1230,
+      "hitsPerPoint": 2.48,
+      "pointsWonPct": 32.1,
+      "reasons": {
+        "ace": 113,
+        "doubleFault": 3,
+        "winner": 339,
+        "out": 41,
+        "net": 0
+      },
+      "reasonsPct": {
+        "ace": 22.8,
+        "doubleFault": 0.6,
+        "winner": 68.3,
+        "out": 8.3,
+        "net": 0
+      },
+      "rallyHits": {
+        "n": 496,
+        "mean": 1.42,
+        "p5": 0,
+        "p25": 1,
+        "p50": 1,
+        "p75": 2,
+        "p95": 4,
+        "max": 9
+      },
+      "simS": 2959,
+      "maxMatchS": 364,
+      "violations": {
+        "nonFinite": 0,
+        "escaped": 0,
+        "longPoints": 0,
+        "serveStuck": 0,
+        "otherReason": 0,
+        "incomplete": 0
+      },
+      "maxLiveS": 9.75,
+      "maxServeS": 2.33,
+      "maxAbsX": 19.85,
+      "maxAbsZ": 6.65,
+      "maxY": 21.95
+    }
+  ],
+  "ok": true,
+  "points": 6582
+}

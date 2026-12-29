@@ -85,16 +85,16 @@ function flyShot(s, surface) {
   return r;
 }
 
-/** Run the shot bench: shotsPerSurface solved shots on each surface, CSV files in outDir, percentile summary back. */
-export function runShots({ surfaces, shotsPerSurface, outDir, seed = 1, log = () => {} }) {
+/** Run the shot bench: shotsPerSurface solved shots on each surface, CSV files in outDir, percentile summary back. real = M6 Real mode. */
+export function runShots({ surfaces, shotsPerSurface, outDir, seed = 1, real = false, log = () => {} }) {
   const SW = PLAYER.swing;
   const DEV_SPAN = SW.contactSweet - SW.contactStart;
-  const summary = { shotsPerSurface, seed, surfaces: {} };
+  const summary = { shotsPerSurface, seed, real, surfaces: {} };
 
   surfaces.forEach((surface, si) => {
     const t0 = Date.now();
     const rng = newRng(seed * 1009 + si * 7919 + 17);
-    const s = newMatchState(1, 'normal', 1, surface, false);
+    const s = newMatchState(1, 'normal', 1, surface, false, real);
     const vals = { speed: [], spin: [], side: [], clear: [], clearIn: [], flight: [], post: [], tAvail: [], oppDist: [], q: [] };
     const outcomes = { in: 0, net: 0, long: 0, wide: 0, nolaunch: 0, other: 0 };
     const byShot = {};

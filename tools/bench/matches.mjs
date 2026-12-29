@@ -1,6 +1,9 @@
 // Whole matches vs the AI, measured from the sim alone (MOVIMENTO-REALE.md §6 and Priorità table):
 // a bot plays player 0 either as a phone player (autopilot movement, swings with phone power/aim/timing-aim)
 // or as a keyboard player (no autopilot, hold-release with power and aim cursor). The far player is the normal AI.
+// Mode names: 'phone' | 'keyboard' plus the suffix '-real' for M6 Real mode (pro speeds and racket impact).
+// M7: the soak reuses simulateMatch with light = true (no leg watcher) and reads tot.checks (finite numbers, ball
+// inside sane bounds, longest live point and serve, valid point reasons).
 // Logs: rally length, metres run, balls reached, speed at -0.4 s / impact / +0.4 s, real foot slip (planted feet
 // tracked in world space at 60 Hz, see src/render/footSlip.ts), leg contacts from the run frames, net clearance, depth,
 // spin and the shot-type breakdown.
@@ -9,6 +12,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DT, netHeight } from '../../src/sim/ball.ts';
 import { COURT, NET_SPEC, PLAYER, SERVE, SHOT } from '../../src/config.ts';
+import { SERVE_T } from '../../src/sim/serve.ts';
 import { predictArrival } from '../../src/sim/ai.ts';
 import { newMatchState, stepMatch, drainMatchEvents } from '../../src/sim/match.ts';
 import { inReach, isInOpponentCourt } from '../../src/sim/rules.ts';
@@ -33,13 +37,18 @@ const freshPoint = () => ({
 });
 
 const emptyShotCounts = () => Object.fromEntries(SHOT_NAMES.map((n) => [n, 0]));
+const POINT_REASONS = new Set(['ace', 'winner', 'out', 'net', 'doubleFault']);
+const freshChecks = () => ({
+  nonFinite: 0, escaped: 0, longPoints: 0, serveStuck: 0, otherReason: 0,
+  maxLiveS: 0, maxServeS: 0, maxAbsX: 0, maxAbsZ: 0, maxY: 0,
+});
 
 /** Play one match: bot on player 0, AI on player 1. Returns the per-point rows, per-hit rows and match totals. */
-function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchIndex }) {
-  const s = newMatchState(seed, 'normal', setsToWin, surface, false);
+export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchIndex, real = false, difficulty = 'normal', light = false }) {
+  const s = newMatchState(seed, difficulty, setsToWin, surface, false, real);
   const botRng = newRng((seed ^ 0x51ed270b) >>> 0);
-  const mocap = createMocapDriver(strokes);
-  const footW = createFootWatcher({ gait, strokes }); // M2: real planted-foot slip of the displayed legs
+  const mocap = light ? null : createMocapDriver(strokes);
+  const footW = light ? null : createFootWatcher({ gait, strokes }); // M2: real planted-foot slip of the displayed legs
 
   const points = [];
   const hits = [];
@@ -58,7 +67,7 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
   const tot = {
     steps: 0, simS: 0, incomplete: false, humanPoints: 0, aiPoints: 0,
     shots: emptyShotCounts(), shotsHuman: emptyShotCounts(), shotsAi: emptyShotCounts(),
-    foot: null,
+    foot: null, checks: freshChecks(),
     clearsIn: [], clearsAll: [], depthsIn: [], spinTop: [], spinAll: [],
   };
 
@@ -98,17 +107,26 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
     const sw = PLAYER.swing;
     const input = { move: 0, moveX: 0, auto: mode === 'phone', swing: false };
     if (s.phase === 'serve') {
-      if (s.score.server === 0 && s.serveT >= SERVE.sweet - DT * 0.5) {
-        input.swing = true;
-        input.swingLead = 0;
-        input.shot = 'topspin';
-        input.holdMs = 400;
-        if (mode === 'phone') {
+      if (s.score.server !== 0) return input;
+      if (mode === 'phone') {
+        if (s.serveT >= SERVE.sweet - DT * 0.5) {
+          input.swing = true;
+          input.swingLead = 0;
+          input.shot = 'topspin';
+          input.holdMs = 400;
           input.power = 0.6;
           input.swingAimX = 0;
           input.swingAimY = 0;
           input.swingTimingAim = true;
         }
+      } else if (s.serveStage === 'bounce') {
+        // M5 serve: keyboard toss (E), then the serve key pressed on the sweet moment of the toss.
+        input.toss = true;
+      } else if (s.serveToss >= SERVE_T.swingStart - DT * 0.5) {
+        input.swing = true;
+        input.swingLead = 0;
+        input.shot = 'topspin';
+        input.holdMs = 300;
       }
       return input;
     }
@@ -167,6 +185,8 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
 
   let mocapFrame = false;
   const maxSteps = Math.round(MAX_MATCH_S / DT);
+  let liveSteps = 0;
+  let serveSteps = 0;
 
   while (!over && stepIdx < maxSteps) {
     const input = botInput();
@@ -176,6 +196,7 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
     const az0 = s.ai.z;
     const b0 = { x: s.ball.p.x, y: s.ball.p.y, z: s.ball.p.z };
     const playBefore = s.phase === 'serveFlight' || s.phase === 'rally';
+    const serveBefore = s.phase === 'serve';
     stepMatch(s, input, DT);
     stepIdx++;
     ringPut(stepIdx, s.playerX, s.playerZ);
@@ -184,6 +205,29 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
     const vx = (s.playerX - px0) / DT;
     const vz = (s.playerZ - pz0) / DT;
     const speed = Math.hypot(vx, vz);
+
+    // M7 soak invariants: finite numbers, bounded live ball, live point and serve clocks.
+    const ck = tot.checks;
+    if (!Number.isFinite(s.t + s.ball.p.x + s.ball.p.y + s.ball.p.z + s.ball.v.x + s.ball.v.y + s.ball.v.z
+      + s.ball.w.x + s.ball.w.y + s.ball.w.z + s.playerX + s.playerZ + s.ai.x + s.ai.z + s.ai.vx + s.ai.vz)) {
+      ck.nonFinite++;
+      break;
+    }
+    if (serveBefore) serveSteps++;
+    if ((serveBefore && phase !== 'serve') || phase === 'over') {
+      if (serveSteps * DT > ck.maxServeS) ck.maxServeS = serveSteps * DT;
+      if (serveSteps * DT > 20) ck.serveStuck++; // a serve that never leaves the hand
+      serveSteps = 0;
+    }
+    if (inPlay) {
+      liveSteps++;
+      const abx = Math.abs(s.ball.p.x);
+      const abz = Math.abs(s.ball.p.z);
+      if (abx > ck.maxAbsX) ck.maxAbsX = abx;
+      if (abz > ck.maxAbsZ) ck.maxAbsZ = abz;
+      if (s.ball.p.y > ck.maxY) ck.maxY = s.ball.p.y;
+      if (abx > 45 || abz > 25 || s.ball.p.y > 25 || s.ball.p.y < -1) ck.escaped++;
+    } else if (phase === 'serve') liveSteps = 0; // the point event is drained below, after the phase became dead: keep the count
 
     if (playBefore) {
       point.humanDist += Math.hypot(s.playerX - px0, s.playerZ - pz0);
@@ -209,7 +253,7 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
     }
 
     // 60 Hz sampling: mocap stroke state (legs keep running on stroke frames), run gait for leg contacts.
-    if (stepIdx % 4 === 0) {
+    if (!light && stepIdx % 4 === 0) {
       const mr = mocap.update({
         t: s.t, x: s.playerX, z: s.playerZ, facing: 1, backhand: 2,
         swingT: s.swingT, serveT: s.phase === 'serve' && s.score.server === 0 ? s.serveT : -1,
@@ -262,6 +306,10 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
       } else if (e.type === 'point') {
         point.winner = e.winner;
         point.reason = e.reason;
+        if (!POINT_REASONS.has(e.reason)) ck.otherReason++;
+        if (liveSteps * DT > ck.maxLiveS) ck.maxLiveS = liveSteps * DT;
+        if (liveSteps * DT > 120) ck.longPoints++; // over two minutes of live ball in one point
+        liveSteps = 0;
         if (e.winner === 0) tot.humanPoints++;
         else tot.aiPoints++;
         points.push(point);
@@ -287,6 +335,8 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
   tot.steps = stepIdx;
   tot.simS = stepIdx * DT;
   tot.incomplete = !over;
+  if (serveSteps * DT > tot.checks.maxServeS) tot.checks.maxServeS = serveSteps * DT;
+  if (serveSteps * DT > 20) tot.checks.serveStuck++;
   // Hits too close to the end of the match: the player is standing still after the point is called.
   for (const p of pending) {
     if (p.kind === 'impact') {
@@ -302,12 +352,12 @@ function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchInd
     tot.spinAll.push(h.spinRpm);
     if (h.shot === 'topspin') tot.spinTop.push(h.spinRpm);
   }
-  tot.foot = footW.tot;
+  tot.foot = footW ? footW.tot : null;
   return { points, hits, tot, surface, mode, seed };
 }
 
 /** Run `matchesPerMode` matches of each mode (spread over the surfaces) and summarize everything. */
-export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, gait, strokes, setsToWin = 1, log = () => {} }) {
+export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, gait, strokes, setsToWin = 1, difficulty = 'normal', log = () => {} }) {
   const pointLines = [[
     'match', 'mode', 'surface', 'point', 'winner', 'reason', 'hits_total', 'rally_hits', 'human_dist_m', 'ai_dist_m',
     'ai_balls', 'ai_answered', 'ai_rally_balls', 'ai_rally_answered',
@@ -319,29 +369,31 @@ export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, 
   const summary = { matchesPerMode, seed, modes: {} };
   let matchNo = 0;
 
-  for (const mode of modes) {
+  for (const modeName of modes) {
+    const real = modeName.endsWith('-real');
+    const mode = real ? modeName.slice(0, -5) : modeName;
     const t0 = Date.now();
     const runs = [];
     for (let i = 0; i < matchesPerMode; i++) {
       const surface = surfaces[i % surfaces.length];
       const mSeed = ((seed * 100003 + (mode === 'keyboard' ? 500000 : 0) + i * 101 + 3) >>> 0) || 1;
-      const res = simulateMatch({ mode, surface, seed: mSeed, setsToWin, gait, strokes, matchIndex: matchNo });
+      const res = simulateMatch({ mode, surface, seed: mSeed, setsToWin, gait, strokes, matchIndex: matchNo, real, difficulty });
       runs.push(res);
       res.points.forEach((p, pi) => {
         pointLines.push(csvLine([
-          matchNo, mode, surface, pi, p.winner, p.reason, p.hits, p.rallyHits, p.humanDist, p.aiDist,
+          matchNo, modeName, surface, pi, p.winner, p.reason, p.hits, p.rallyHits, p.humanDist, p.aiDist,
           p.aiBalls, p.aiAnswered, p.aiRallyBalls, p.aiRallyAnswered,
         ]));
       });
       for (const h of res.hits) {
         hitLines.push(csvLine([
-          matchNo, mode, surface, h.shot, h.quality, h.vBefore, h.vImpact, h.vAfter, h.spinRpm, h.netClear, h.bounceX, h.bounceZ,
+          matchNo, modeName, surface, h.shot, h.quality, h.vBefore, h.vImpact, h.vAfter, h.spinRpm, h.netClear, h.bounceX, h.bounceZ,
           h.inCourt === null ? '' : h.inCourt ? 1 : 0,
         ]));
       }
       matchNo++;
       if (matchesPerMode <= 4 || (i + 1) % 10 === 0 || i + 1 === matchesPerMode) {
-        log(`  ${mode}: partita ${i + 1}/${matchesPerMode} (${surface}) — ${(res.tot.simS).toFixed(0)} s simulate, ${res.points.length} punti`);
+        log(`  ${modeName}: partita ${i + 1}/${matchesPerMode} (${surface}) — ${(res.tot.simS).toFixed(0)} s simulate, ${res.points.length} punti`);
       }
     }
 
@@ -416,9 +468,19 @@ export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, 
       };
     }
 
-    summary.modes[mode] = {
-      mode, matches: matchesPerMode, matchesComplete: runs.filter((r) => !r.tot.incomplete).length,
-      setsToWin, elapsedS: round((Date.now() - t0) / 1000, 1),
+    // M7 soak invariants summed over the runs of this mode.
+    const checks = {
+      nonFinite: sum((t) => t.checks.nonFinite), escaped: sum((t) => t.checks.escaped),
+      longPoints: sum((t) => t.checks.longPoints), serveStuck: sum((t) => t.checks.serveStuck), otherReason: sum((t) => t.checks.otherReason),
+      maxLiveS: round(Math.max(0, ...runs.map((r) => r.tot.checks.maxLiveS)), 2),
+      maxServeS: round(Math.max(0, ...runs.map((r) => r.tot.checks.maxServeS)), 2),
+      maxAbsX: round(Math.max(0, ...runs.map((r) => r.tot.checks.maxAbsX)), 2),
+      maxAbsZ: round(Math.max(0, ...runs.map((r) => r.tot.checks.maxAbsZ)), 2),
+      maxY: round(Math.max(0, ...runs.map((r) => r.tot.checks.maxY)), 2),
+    };
+    summary.modes[modeName] = {
+      mode: modeName, real, difficulty, matches: matchesPerMode, matchesComplete: runs.filter((r) => !r.tot.incomplete).length,
+      setsToWin, elapsedS: round((Date.now() - t0) / 1000, 1), checks,
       points: allPoints.length,
       pointsWonPct: share(allPoints.filter((p) => p.winner === 0).length, allPoints.length),
       pointReasons: reasons,
@@ -472,7 +534,7 @@ export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, 
       shotsAi: shotTable(shotsAi, SHOT_NAMES.reduce((a, n) => a + shotsAi[n], 0)),
       bySurface,
     };
-    log(`  ${mode}: ${matchesPerMode} partite, ${allPoints.length} punti in ${((Date.now() - t0) / 1000).toFixed(0)} s — raggiunte ${summary.modes[mode].reachedPct}% — colpi larghi ${wide.length} (${summary.modes[mode].groundstrokes.widePct}%)`);
+    log(`  ${modeName}: ${matchesPerMode} partite, ${allPoints.length} punti in ${((Date.now() - t0) / 1000).toFixed(0)} s — raggiunte ${summary.modes[modeName].reachedPct}% — colpi larghi ${wide.length} (${summary.modes[modeName].groundstrokes.widePct}%)`);
   }
 
   writeFileSync(join(outDir, 'matches-points.csv'), pointLines.join('\n') + '\n');
