@@ -11,6 +11,7 @@ import { createHuman } from './human.ts';
 import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
 import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver } from './mocapRun.ts';
 import { createStrideDriver, strideFrame, urgencyOf } from './stride.ts';
+import { keepFeetApart } from './legs.ts';
 import { withLegs } from './mocapClips.ts';
 import { bodyVel, CLIP_ANKLE, createLegMixer, faceTarget, legAnkleRest, stepYaw } from './bodyFrame.ts';
 import { gripFor, type GripName } from './grip.ts';
@@ -220,6 +221,8 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         } else {
           legMix.reset();
         }
+        // M4: the legs shown (clip stance, stride legs, their blends) never touch or cross: feet moved apart
+        frame = keepFeetApart(frame);
         if (poseFade < MIX) poseFade = Math.min(MIX, poseFade + dt);
         human.applyFrame(frame, Math.min(mv.blend, ease(poseFade / MIX)), { aim: mv.aim, grip: clipGrip, ankleRest: rest });
         runEnter = 0;

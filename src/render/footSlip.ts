@@ -15,7 +15,7 @@ import { movePose, poseFor } from './poses.ts';
 import { createStrideDriver, strideFrame, urgencyOf } from './stride.ts';
 import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver, type RunResult } from './mocapRun.ts';
 import { withLegs, type ClipSet, type Frame } from './mocapClips.ts';
-import { frameLegGap, MIN_GAP } from './legs.ts';
+import { frameLegGap, keepFeetApart, MIN_GAP } from './legs.ts';
 import { bodyVel, createLegMixer, faceTarget, stepYaw, yawed } from './bodyFrame.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { StrokeName } from '../sim/stroke.ts';
@@ -161,6 +161,7 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
         } else {
           legMix.reset();
         }
+        f = keepFeetApart(f); // same guard as player.ts: the legs shown never touch or cross
         a = anklesOfFrame(f);
         legF = f;
         src = 'stroke';

@@ -60,16 +60,20 @@ export function frameLegGap(f: Frame): LegGap {
 }
 
 /**
- * M2 anti-crossing guard: when shins or feet touch (gap < MIN_GAP) or the feet cross, move the support: shift
- * both feet apart along z (ankle and toe, knees stay) until the gap is MIN_GAP + 1 cm and the left foot is left.
- * The rig retargeter only copies bone directions, so moving the ankle is a new shin direction (leg IK on the rig).
+ * M2/M4 anti-crossing guard: when shins or feet touch (gap < MIN_GAP) or the feet cross, move the support:
+ * shift both feet apart along z (ankle and toe, knees stay) until the gap is MIN_GAP + 1 cm and the left foot is
+ * at least MIN_GAP + 1 cm on its own side of the right one. The shift goes smoothly to zero as the legs
+ * separate (no jump on the frames next to the threshold). The rig retargeter only copies bone directions, so
+ * moving the ankle is a new shin direction (leg IK on the rig).
  */
 export function keepFeetApart(f: Frame): Frame {
   let out = f;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     const g = frameLegGap(out);
-    if (g.gap >= MIN_GAP && !g.crossed) break;
-    const dz = Math.max(0.01, MIN_GAP + 0.01 - (out.rAnkle[2] - out.lAnkle[2]));
+    const bySide = MIN_GAP + 0.01 - (out.rAnkle[2] - out.lAnkle[2]); // z order: left ankle on its own side
+    const byGap = 2 * Math.max(0, MIN_GAP + 0.01 - g.gap); // shins/feet clearance
+    const dz = Math.min(0.12, Math.max(bySide, byGap));
+    if (dz <= 5e-4) break;
     const next: Frame = { ...out };
     const half = dz / 2;
     next.lAnkle = [out.lAnkle[0], out.lAnkle[1], out.lAnkle[2] - half];

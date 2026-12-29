@@ -655,3 +655,65 @@ Domanda: `MOVIMENTO-REALE.md` §7 P3: «Prima del primo passo: ginocchia da circ
 - **Banco ridotto** (`--shots=50 --matches=2`, stessi semi del banco ridotto M2): righe dei colpi identiche; partite e palle raggiunte identiche (Telefono 79,5%, Tastiera 45,9%): il tempo per raggiungere la palla non cambia (0 s, dentro i 0,05 s chiesti). Slittamento del piede mostrato: Telefono 22,22 → 21,90 cm/m (per appoggio 7,82 → 7,70; piantati in movimento 28,4% =), Tastiera 33,57 → 33,33 cm/m (8,05 → 7,96; 41,1% =): non peggiora. Contatti / incroci: Telefono 359 → 357 / 290 → 289; Tastiera 52 → 51 / 162 → 204.
 - **Verifica a 0,25× in qualità alta e vista lontana** (Edge headless, CDP, 1280×720, 0,25×, terra, qualità alta, vista lontana, servizio tenuto 1,5 s; registro delle ossa del giocatore a ogni fotogramma): 1 tentativo completo con registro (mossa verso destra a t 2,88 s; il secondo servizio non è tornato e lo script si è fermato lì). Prima del via: bacino 0,749 contro 0,966 in piedi (giù 22 cm) con i piedi ancora larghi (±0,34/0,37 m dal corpo, il rientro appena iniziato). Al via: il piede sinistro parte per primo (z 1,27 → 1,50 → 1,63 → … → 1,81 in 0,1 s, passo di 0,55 m), il destro resta piantato (z 1,99) e scivola di 8 cm sulla terra durante la spinta (slittamento della superficie già del M2: presa 6 m/s² contro 20 m/s² di partenza). Bacino: 0,749 → 0,701 al primo passo (il punto più basso, la spinta) → 0,968 a +0,3 s (+27 cm). Ritagli 360×420 ×2 a 0,09 e 0,24 s dal via (visti): a 0,09 s il giocatore è basso, gambe piegate e unite; a 0,24 s è già in corsa, gambe divaricate, polvere.
 - **Cosa non è stato verificato**: in browser la direzione sinistra (solo test), TV vera e telefono vero, qualità ultra e viste diverse da lontana, il movimento continuo (giudizio su numeri e fotogrammi, non su un video riprodotto), il secondo tentativo del registro (servizio non tornato), il salto del primo fotogramma del passo (preesistente: il primo piede va da fermo a metà slancio in un fotogramma, ora 0,23 m dal via), la scelta dei passi (§2.3) e gli appoggi (§2.4) della fase M3: non iniziati. La percentuale di palle raggiunte con l'urgenza reale in partita (banco ridotto, non il banco completo).
+
+# Fase M4 — primo passo dopo lo split senza salto, gambe mostrate che non si toccano (29/12/2026)
+
+Domanda: il primo passo dopo lo split step parte con un salto (0,23–0,25 m in un fotogramma a 240 Hz, misurato il 28/12): farlo partire dal piede piantato e ricontrollare a 0,25×; ridurre i contatti e gli incroci delle gambe mostrate dal banco; rigenerare il banco completo. La simulazione non è cambiata: i contatti e gli incroci sono nelle gambe disegnate.
+
+## Cosa è cambiato
+
+- **`src/render/stride.ts`**: (1) partenza del passo senza salto: la fase di slancio parte da `startQ = stance >= 0.5 ? stance : stance + 0.45 * (1 - stance)` invece che da metà slancio (il piede parte piantato e accelera); (2) camminata laterale con tetto: `cross = |mz|`, `room = (W - STRIDE.edge) / cross` (`STRIDE.edge` 0.12), `step = min(lead + trail, min(lead + boost, room) + room, 2 * room)`: un piede non arriva oltre il centro del corpo; un passo tagliato ha un ciclo più lungo (`strideLen = max(step / stanceRaw, speed / STRIDE.cadence, 0.2)`, `STRIDE.cadence` 3.2 = 6,4 passi/s, sotto il limite di 6,5 del test) invece di un frullio di passettini; (3) primo passo incrociato dopo lo split con spinta in più non tagliata: `crossLead = LOAD.lead * CROSS_LEAD * (0.5 + 0.5 * loadUrg)`, `CROSS_LEAD` 0.35; (4) `ahead` 1 oltre 0.5 di laterale; (5) sollevamento del piede con 10% di rampa a inizio e fine slancio (`ease(min(1, sw / 0.1)) * min(1, (1 - sw) / 0.1)`); (6) la spinta del primo passo decade con `pushing / LOAD.push`, come in M3.
+- **`src/render/legs.ts`**: `keepFeetApart` continua: fino a 8 giri, allarga i piedi in z finché la distanza fra stinchi o piedi e l'ordine in z delle caviglie non arrivano a `MIN_GAP + 1 cm` (spostamento massimo 12 cm per giro, si ferma sotto 0,5 mm): nessun salto nei fotogrammi vicini alla soglia.
+- **`src/render/player.ts`**: `keepFeetApart` sul fotogramma delle gambe mostrate (`frame = keepFeetApart(frame)` dopo la fusione `legMix`, ramo del colpo). **`src/render/footSlip.ts`**: la stessa guardia sul ramo del colpo, così il watcher misura quello che si vede.
+- **Test**: nessun test indebolito o tolto; 324 su 324 passano (3 nuovi dell'altra sessione sul menu), typecheck e build puliti.
+
+## Banco completo (stessi parametri: `node --experimental-strip-types tools/bench-shots.mjs --out=docs/bench`, seme 1, 10000 colpi per superficie, 60 partite per modalità)
+
+Rigenerati `summary.md` e `summary.json` (29/12/2026 00:39 UTC, 2041 s); `shots-*.csv`, `matches-points.csv`, `matches-hits.csv` identici (simulazione invariata); campioni gambe 738.266 (telefono) e 694.087 (tastiera) come prima.
+
+| Voce | Telefono prima | Telefono ora | Tastiera prima | Tastiera ora |
+| --- | ---: | ---: | ---: | ---: |
+| Contatti gambe | 12.351 | **2.325** | 1.758 | **1.539** |
+| Contatti per 100 m corsi | 57,35 | **10,80** | 15,06 | **13,18** |
+| Incroci | 10.715 | **1.413** | 5.497 | **4.467** |
+| Incroci per 100 m corsi | 49,75 | **6,56** | 47,08 | **38,26** |
+| Min stinco-stinco (cm) | 0,3 | **3,4** | 1,1 | **4,6** |
+| Min piede-piede (cm) | 0 | 0 | 0 | 0 |
+| Slittamento piede piantato (cm/m) | 22,40 | **17,79** | 33,21 | **29,27** |
+| Metri slittati | 4.823,5 | 3.831,1 | 3.877,7 | 3.417,5 |
+| Appoggi; per appoggio medio (cm) | 59.386; 7,96 | 64.116; 5,92 | 40.117; 7,60 | 42.437; 6,21 |
+| Per appoggio massimo (cm) | 244,3 | 178,7 | 187,2 | 152,7 |
+| Passi oltre 1 cm | 38.803 (65,3%) | 24.527 (38,3%) | 29.968 (74,7%) | 22.342 (52,6%) |
+| Campioni piantati in movimento | 29,8% | 26,5% | 38,3% | 40,4% |
+| Metri corsi | 21.536,6 | 21.536,6 | 11.674,7 | 11.674,7 |
+| Punti; vinti; palle raggiunte | 2268; 71,6%; 77,8% | 2268; 71,6%; 77,8% | 3175; 39,0%; 50,9% | 3175; 39,0%; 50,9% |
+
+Slittamento per superficie (cm/m / cm per appoggio), dalla tabella «Per superficie» di `docs/bench/summary.md`:
+
+| Modalità | Superficie | Prima | Ora | Prima per appoggio | Ora per appoggio |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Telefono | hard | 19,91 | 16,47 | 7,5 | 5,7 |
+| Telefono | clay | 37,60 | 27,63 | 12,2 | 8,2 |
+| Telefono | grass | 21,44 | 16,09 | 7,2 | 5,4 |
+| Telefono | indoor | 19,57 | 16,41 | 7,2 | 5,5 |
+| Tastiera | hard | 28,86 | 27,20 | 7,3 | 6,4 |
+| Tastiera | clay | 43,94 | 31,78 | 9,9 | 5,9 |
+| Tastiera | grass | 37,83 | 31,94 | 6,2 | 5,2 |
+| Tastiera | indoor | 29,63 | 28,86 | 7,4 | 6,8 |
+
+- **Cosa dice il banco**:
+  - Contatti giù dell'81% (telefono: 12.351 → 2.325) e del 12% (tastiera: 1.758 → 1.539); incroci giù dell'87% (10.715 → 1.413) e del 19% (5.497 → 4.467). La minima distanza stinco-stinco sale da 0,3 a 3,4 cm (telefono) e da 1,1 a 4,6 cm (tastiera). Punti, vinti e palle raggiunte identici: il tempo per arrivare alla palla non cambia.
+  - Anche lo slittamento scende (telefono 22,40 → 17,79 cm/m, −21%; tastiera 33,21 → 29,27): gli appoggi sono di più (64.116 contro 59.386) e più corti (passi laterali tagliati dal tetto), lo slittamento per appoggio 7,96 → 5,92 cm, il massimo 244,3 → 178,7 cm. In tastiera i «campioni piantati in movimento» salgono un po' (38,3% → 40,4%).
+  - **Residuo (misurato, non corretto)**: contatti e incroci non sono zero. La guardia lavora sul fotogramma (6 cm fra i piedi e ordine in z); il retargeter riscala le proporzioni del personaggio, quindi sulle ossa mostrate la distanza si riduce (minimo piede-piede 0). I casi visti a 0,25× sono: il primo passo dopo lo split quando la mossa parte mentre il piede in ritardo sta facendo il passo di rientro (si incrociano; piedi a 0,9–2,5 cm, stinchi ≥ 9 cm), la girata di ritorno a rete a palla morta (perno) e, in tastiera, la corsa solo laterale a 6,5–7 m/s (banco in tastiera; cadenza ferma a 3,2 cicli/s = 6,4 passi/s per il limite del test), dove i piedi passano vicini.
+
+## Verifica a 0,25× (Edge headless, CDP, 1280×720, terra, qualità alta, vista lontana, senza telefono)
+
+Edge headless con GPU (senza `--use-angle=swiftshader`: 35 fps; con SwiftShader 0,7 fps, inutilizzabile). Servizio tenuto 1,5 s, ritorno dell'AI, split step, ArrowRight 0,2 s dopo l'atterraggio per 0,85 s; registro delle ossa del giocatore (`Hips`, `LeftFoot`, `RightFoot`, `LeftLeg`, `RightLeg`, `LeftToeBase`, `RightToeBase`, in mondo) a ogni fotogramma.
+
+- **Dal vivo** (~21 fps, 45 ms di gioco per riga; 3 punti con split e corsa verso destra): salto dello split 0,966 → 1,009 m (+4 cm), atterraggio e carica 0,712–0,772 m, piedi larghi ±0,34/0,38 m. Con ArrowRight parte per primo il **piede sinistro** (gamba opposta alla direzione, regola M2): z da −1,94 a −1,82 → −1,43 → … in 0,1 s; il destro resta piantato e poi corre in avanti. Min stinco-stinco 7,0–8,9 cm; nessuna riga in contatto (sotto 5 cm); righe incrociate: 1 al primo passo di un punto (sinistro +0,08, destro +0,03) e 3 nella girata di ritorno a rete a palla morta (sinistro −0,20, destro −0,30/−0,34).
+- **Replay a 0,25×** (misurato 0,250×: 2,10–2,12 s di gioco in 8,38–8,47 s reali; 2 replay completi con registro):
+  - Primo passo: parte il piede sinistro; z (canoniche) da −0,34: −0,31 → −0,26 → −0,14 → −0,06 → +0,01 → +0,05 → +0,08, cioè 2,3 → 5,0 → 9,9 → 7,8 → 5,4 → 3,6 → 2,1 → 0,8 m/s ogni ~11 ms di gioco: il passo (0,42 m) parte da zero e accelera; sparito il salto di 0,23–0,25 m in un fotogramma. Sonda diretta a 240 Hz: primo fotogramma 0,000–0,012 m.
+  - Gambe mostrate nel replay: prima prova minima stinco-stinco 9,2 cm, piede-piede 2,1 cm, 6 righe in contatto, 1 incrociata; seconda 9,1 cm, 0,9 cm, 3 righe in contatto, 2 incrociate. In entrambe è il primo passo: il piede destro in ritardo fa un passo di rientro (z da +0,35 a +0,04) mentre il sinistro atterra a +0,10: i piedi si incrociano (0,9–2,5 cm), gli stinchi restano sopra 9 cm.
+  - Il replay ricalcola le gambe dai dati registrati e non riparte da uno stato pulito (in un replay il piede destro all'inizio sta a 0,17 m da casa; in un altro all'inizio compare la posa pronta della clip): in un punto dal vivo il piede destro corre in fuori (+0,39 → +0,51 → +0,73) mentre il replay lo riporta in dentro. Quindi i numeri del replay sulle gambe sono indicativi; il riferimento sono le righe dal vivo.
+- **Immagini** (2 ritagli 420×460 ingranditi ×2, dal vivo, visti): al salto dello split i piedi sono larghi in aria; ~0,3 s dopo l'atterraggio con ArrowRight i piedi sono vicini sotto il corpo, nessun incrocio visibile (il punto finisce subito dopo, la palla passa). Il dettaglio è piccolo (giocatore ~120 px nel ritaglio).
+- **Cosa non è stato verificato**: la direzione sinistra in browser (solo test); TV vera e telefono vero; qualità ultra e viste diverse da lontana; il movimento continuo (giudizio su numeri e fotogrammi, non su un video riprodotto); i fotogrammi a 240 Hz fra una riga del registro e l'altra (~45 ms dal vivo, ~11 ms nel replay); il replay che non riparte da uno stato pulito (aperto: le gambe del replay non sono quelle del gioco); il residuo di contatti e incroci (misurato, non corretto); l'effetto visivo della guardia negli altri casi (lo spostamento di 6 cm sul fotogramma si riduce sulle ossa mostrate).

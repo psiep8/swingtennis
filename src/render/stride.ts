@@ -34,6 +34,8 @@ export const STRIDE = {
   homeTime: 0.16, // s: duration of an adjusting step (also a pivot step while the body turns)
   homeLift: 0.03, // m: ankle lift of an adjusting step
   reach: 0.97, // share of the leg length used (the knee never locks)
+  edge: 0.12, // m: side steps: the nearest a foot comes to the centre line (feet never cross, not even the centre)
+  cadence: 3.2, // cycles/s: longest cadence of the capped side steps (shorter swings, human cadence)
 };
 
 /**
@@ -50,6 +52,9 @@ export const LOAD = {
   push: 0.18, // s: the hips come back up and the first step stays long over this time
   lead: 0.20, // m: extra lead of the first (long) step at full push
 };
+
+/** Share of LOAD.lead added to the cross-over first step after the split-step landing (at a calm ball). */
+const CROSS_LEAD = 0.35;
 
 /** Urgency of the next move from the ball distance (m): 0 = ball close (short move), 1 = ball 5.3 m or more away. */
 export const urgencyOf = (dist: number): number => Math.min(1, Math.max(0, (dist - 0.8) / 4.5));
@@ -125,6 +130,7 @@ export function createStrideDriver(): StrideDriver {
   let loadDrop = 0; // m: hip sink now
   let holdT = 0; // s: time spent in the loaded stance (0 = no loaded stance)
   let pushing = 0; // s left of the push-off after the loaded stance (hips rise, first step long)
+  let crossFoot = -1; // foot (0 left, 1 right) of the cross-over first step after the split-step landing, -1 = none
   let wasLand = false;
   let hipY = BODY.hipY - 0.03;
 
@@ -210,18 +216,9 @@ export function createStrideDriver(): StrideDriver {
       const speed = Math.hypot(r.vx, r.vz);
       const dirx = speed > 1e-6 ? r.vx / speed : 0;
       const dirz = speed > 1e-6 ? r.vz / speed : 0;
+      // movement direction in the body frame (the legs are drawn in the body frame: +z is the body's right)
+      const mz = -dirx * s + dirz * c;
       const small = r.grass ? 0.8 : 1; // F9: smaller steps on grass
-      const lead = Math.min(STRIDE.maxLead, STRIDE.lead + STRIDE.leadK * speed) * small;
-      const trail = Math.min(STRIDE.maxTrail, STRIDE.trail + STRIDE.trailK * speed) * small;
-      const stance = Math.max(STRIDE.minStance, STRIDE.stance - STRIDE.stanceK * speed);
-      const step = lead + trail;
-      const strideLen = step / stance; // metres per full cycle (two steps)
-      const lift = STRIDE.lift + (STRIDE.liftK * Math.min(speed, 6.5)) / 6.5;
-      // share of the swing after which the foot waits on its landing spot (fixed in the world): as early as
-      // possible, but the overshoot beyond the landing offset stays at most 7 cm so the leg can always reach it
-      const ahead = Math.max(0.8, 1 - 0.07 / Math.max(0.1, (1 - stance) * strideLen));
-      const slow = speed < STRIDE.minSpeed;
-
       // M3 loaded stance and push: the hips sink while the feet stay planted, then come back up with the first step
       if (pushing > 0) {
         pushing = Math.max(0, pushing - dt);
@@ -240,6 +237,27 @@ export function createStrideDriver(): StrideDriver {
       }
       // the first step after the loaded stance is longer (scaled with the urgency), fading over the push
       const boost = pushing > 0 ? LOAD.lead * (0.5 + 0.5 * loadUrg) * (pushing / LOAD.push) : 0;
+      // the cross-over first step after the split step has its own extra lead (held for the whole step: the
+      // urgency of the ball makes it longer, up to 7 cm)
+      const crossLead = LOAD.lead * CROSS_LEAD * (0.5 + 0.5 * loadUrg);
+      const lead = Math.min(STRIDE.maxLead, STRIDE.lead + STRIDE.leadK * speed) * small;
+      const trail = Math.min(STRIDE.maxTrail, STRIDE.trail + STRIDE.trailK * speed) * small;
+      const stanceRaw = Math.max(STRIDE.minStance, STRIDE.stance - STRIDE.stanceK * speed);
+      // M4 side shuffle (MOVIMENTO-REALE.md 2.3): sideways, the lead and the travel while the foot is planted lie
+      // on the body's side axis: they are capped to the room left beside the centre line, so a foot never reaches
+      // the other side of the body (edge: the nearest a foot comes to the centre line). A capped step gets a
+      // longer cycle (at most cadence cycles/s) instead of a flutter: short quick side steps, feet on their side.
+      const cross = Math.abs(mz); // 0 = along the facing, 1 = pure sideways
+      const room = cross > 0.05 ? Math.max(0.02, (W - STRIDE.edge) / cross) : Infinity;
+      const step = Math.min(lead + trail, Math.min(lead + boost, room) + room, 2 * room);
+      const strideLen = Math.max(step / stanceRaw, speed / STRIDE.cadence, 0.2); // metres per full cycle (two steps)
+      const stance = step / strideLen;
+      const lift = STRIDE.lift + (STRIDE.liftK * Math.min(speed, 6.5)) / 6.5;
+      // share of the swing after which the foot waits on its landing spot (fixed in the world): as early as
+      // possible, but the overshoot beyond the landing offset stays at most 7 cm so the leg can always reach it
+      // (sideways the foot reaches its spot only at the touchdown: no early arrival over the centre line)
+      const ahead = cross > 0.5 ? 1 : Math.max(0.8, 1 - 0.07 / Math.max(0.1, (1 - stance) * strideLen));
+      const slow = speed < STRIDE.minSpeed;
 
       if (slow) {
         // slow or stopped: feet stay where they are; one at a time, a foot too far from home takes a small step
@@ -284,9 +302,16 @@ export function createStrideDriver(): StrideDriver {
             holdT = 0;
           }
           if (Math.abs(dirz) > 0.3) lastStart = (dirz > 0) !== afterSplit ? 1 : 0;
+          // after the split step the first step is a cross-over step (the opposite leg lands ahead toward the
+          // travel side: MOVIMENTO-REALE.md 2.1): it is the one step that is not capped to its own side
+          if (afterSplit) crossFoot = lastStart;
           afterSplit = false;
-          // the lead foot is already in mid-swing: it lands first, the other foot lifts right after it lands
-          phase = mod1((lastStart === 1 ? 0 : 0.5) + stance + 0.45 * (1 - stance));
+          // the lead foot starts its swing from where it is planted (no jump on the first frame): it lands
+          // first, the other foot lifts right after it lands. Only a run that starts at once at high speed (the
+          // two feet a half cycle apart would put the other foot ahead of the lead: stance < 0.5) keeps the old
+          // lead-start so the lead foot still lands first.
+          const startQ = stance >= 0.5 ? stance : stance + 0.45 * (1 - stance);
+          phase = mod1((lastStart === 1 ? 0 : 0.5) + startQ);
         } else {
           const dphi = (speed * dt) / strideLen;
           const old = phase;
@@ -305,8 +330,11 @@ export function createStrideDriver(): StrideDriver {
               const cz = r.z - r.vz * dt * frac;
               // ahead along the movement, and always on the foot's own side of the turned body (z = right):
               // feet never cross, forward, backward or sideways
-              const px = cx + dirx * (lead + boost) - s * side * W;
-              const pz = cz + dirz * (lead + boost) + c * side * W;
+              // the cross-over first step after the split step lands ahead toward the travel side (uncapped)
+              const L = i === crossFoot ? lead + crossLead : Math.min(lead + boost, room);
+              if (i === crossFoot) crossFoot = -1;
+              const px = cx + dirx * L - s * side * W;
+              const pz = cz + dirz * L + c * side * W;
               wx[i] = px;
               wz[i] = pz;
             }
@@ -347,8 +375,10 @@ export function createStrideDriver(): StrideDriver {
             const sw = (q - stance) / (1 - stance);
             const tRem = ((1 - q) * strideLen) / speed;
             // landing spot relative to the body at the landing time: ahead along the movement, on its own side
-            const relLandX = dirx * (lead + boost) - s * side * W;
-            const relLandZ = dirz * (lead + boost) + c * side * W;
+            // (the cross-over first step after the split step is the one exception: it lands across the centre)
+            const L = i === crossFoot ? lead + crossLead : Math.min(lead + boost, room);
+            const relLandX = dirx * L - s * side * W;
+            const relLandZ = dirz * L + c * side * W;
             // world-space landing point: the foot reaches it before the end of the swing (swingAhead) and then
             // waits for the body to pass over it, so it touches down with no horizontal speed (no skid on landing)
             const lx = r.x + r.vx * tRem + relLandX;
@@ -356,7 +386,8 @@ export function createStrideDriver(): StrideDriver {
             const ex = ease(Math.min(1, sw / ahead));
             fx = wx[i]! + (lx - wx[i]!) * ex;
             fz = wz[i]! + (lz - wz[i]!) * ex;
-            fy = lift * Math.sin(Math.PI * sw);
+            // the foot clears the floor at once, carries, and comes down over the last tenth of the swing
+            fy = lift * ease(Math.min(1, sw / 0.1)) * Math.min(1, (1 - sw) / 0.1);
           }
         } else if (st[i]! > 0) {
           // the foot leaves the floor at once and lands cleanly (no scuff at the two ends of the step)

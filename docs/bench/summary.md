@@ -1,6 +1,6 @@
 # Banco colpi — riepilogo (M0)
 
-Generato da `tools/bench-shots.mjs` il 2026-12-28. Seme 1; 10000 colpi per superficie; 60 partite per modalità.
+Generato da `tools/bench-shots.mjs` il 2026-12-29. Seme 1; 10000 colpi per superficie; 60 partite per modalità.
 Definizioni: velocità di uscita = velocità orizzontale della palla (come il numero in HUD); top = rotazione attorno all'asse laterale in giri/min (positiva = top); altezza sopra la rete = quota della palla al passaggio su x = 0 meno l'altezza del nastro in quel punto (solo palle che superano la rete); tempo avversario = secondi dal colpo all'arrivo della palla al piano racchetta dell'avversario dopo il rimbalzo; distanza avversario = scostamento laterale dal centro del fondo campo; «entro 3 m dal fondo» = rimbalzo a x ≥ 8,885 m fra i colpi dentro.
 
 ## Prova delle 21 palle (108 km/h, stesso angolo)
@@ -116,8 +116,8 @@ Slittamento del piede piantato (M2, misura reale): i piedi mostrati a schermo (g
 
 | Modalità | Metri corsi | Metri slittati | cm per metro corso | Appoggi (piedi piantati) | Slittamento per appoggio medio cm | Slittamento max per appoggio cm | Passi oltre 1 cm | Campioni piantati in movimento | Contatti gambe | Incroci | Min stinco-stinco cm | Campioni gambe (60 Hz) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | 21536,6 | 4823,54 | 22,40 | 59386 | 7,96 | 244,3 | 38803 (65,3%) | 29,8% | 12351 | 10715 | 0,3 | 738266 |
-| Tastiera | 11674,7 | 3877,70 | 33,21 | 40117 | 7,60 | 187,2 | 29968 (74,7%) | 38,3% | 1758 | 5497 | 1,1 | 694087 |
+| Telefono | 21536,6 | 3831,11 | 17,79 | 64116 | 5,92 | 178,7 | 24527 (38,3%) | 26,5% | 2325 | 1413 | 3,4 | 738266 |
+| Tastiera | 11674,7 | 3417,54 | 29,27 | 42437 | 6,21 | 152,7 | 22342 (52,6%) | 40,4% | 1539 | 4467 | 4,6 | 694087 |
 
 | Modalità | Sopra rete, palle dentro m p50 (p25–p75) | Sopra rete, tutte le palle che passano m p50 (p25–p75) | Colpi dentro entro 3 m dal fondo | Colpi dentro | Top giri/min (colpi top) p50 (p25–p75) | Giri/min (tutti i colpi) p50 (p25–p75) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -135,14 +135,14 @@ Colpi del giocatore-bot (l'avversario gioca quasi solo top e palloncini):
 
 | Modalità | Superficie | Partite | Punti | Colpi scambio p50 | Raggiunte | Metri umano/punto p50 | Impatto colpi larghi m/s p50 | Slittamento piedi cm/m | Slittamento per appoggio cm |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | hard | 15 | 662 | 3,00 | 76,8% | 8,48 | 2,79 | 19.91 | 7.5 |
-| Telefono | clay | 15 | 421 | 2,00 | 84,1% | 6,93 | 1,18 | 37.60 | 12.2 |
-| Telefono | grass | 15 | 514 | 2,00 | 78,5% | 8,18 | 2,77 | 21.44 | 7.2 |
-| Telefono | indoor | 15 | 671 | 3,00 | 75,7% | 7,87 | 2,77 | 19.57 | 7.2 |
-| Tastiera | hard | 15 | 918 | 2,00 | 58,7% | 3,30 | 0,01 | 28.86 | 7.3 |
-| Tastiera | clay | 15 | 715 | 1,00 | 35,6% | 3,08 | 1,12 | 43.94 | 9.9 |
-| Tastiera | grass | 15 | 652 | 1,00 | 36,5% | 2,20 | 0,66 | 37.83 | 6.2 |
-| Tastiera | indoor | 15 | 890 | 2,00 | 57,8% | 3,13 | 0,01 | 29.63 | 7.4 |
+| Telefono | hard | 15 | 662 | 3,00 | 76,8% | 8,48 | 2,79 | 16.47 | 5.7 |
+| Telefono | clay | 15 | 421 | 2,00 | 84,1% | 6,93 | 1,18 | 27.63 | 8.2 |
+| Telefono | grass | 15 | 514 | 2,00 | 78,5% | 8,18 | 2,77 | 16.09 | 5.4 |
+| Telefono | indoor | 15 | 671 | 3,00 | 75,7% | 7,87 | 2,77 | 16.41 | 5.5 |
+| Tastiera | hard | 15 | 918 | 2,00 | 58,7% | 3,30 | 0,01 | 27.20 | 6.4 |
+| Tastiera | clay | 15 | 715 | 1,00 | 35,6% | 3,08 | 1,12 | 31.78 | 5.9 |
+| Tastiera | grass | 15 | 652 | 1,00 | 36,5% | 2,20 | 0,66 | 31.94 | 5.2 |
+| Tastiera | indoor | 15 | 890 | 2,00 | 57,8% | 3,13 | 0,01 | 28.86 | 6.8 |
 
 ## File
 
