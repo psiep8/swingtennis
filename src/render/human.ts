@@ -25,7 +25,7 @@ export type Human = {
   apply(pose: Pose, blend?: number, grip?: GripName): void;
   applyFrame(frame: Frame, blend?: number, opts?: FrameOptions): void;
   /** Mix: u = 0 procedural pose, u = 1 mocap frame (used while running). */
-  applyMix(pose: Pose, frame: Frame, u: number, opts?: FrameOptions): void;
+  applyMix(pose: Pose, frame: Frame, u: number, opts?: FrameOptions, blend?: number): void;
   /** Shown pelvis/leg transforms, and playback (u = 0 a, 1 b) for the slow-motion replay. */
   captureLegs(): LegRigPose;
   applyLegs(a: LegRigPose, b: LegRigPose, u: number): void;
@@ -192,12 +192,14 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   // must be a copy when this is the target too (blending s.q toward b.quaternion in place kept the saved rotation).
   const blendFrom = (u: number): void => {
     const target = new THREE.Quaternion();
+    const targetP = new THREE.Vector3();
     for (const b of rigBones) {
       const s = saved.get(b);
       if (!s) continue;
       target.copy(b.quaternion);
       b.quaternion.copy(s.q).slerp(target, u);
-      b.position.lerpVectors(s.p, b.position, u);
+      targetP.copy(b.position); // the target must be a copy: lerpVectors(s.p, b.position, u) left the position on s.p
+      b.position.lerpVectors(s.p, targetP, u);
     }
     racketObj.position.lerpVectors(oldRacketP, racketObj.position, u);
     target.copy(racketObj.quaternion);
@@ -383,14 +385,34 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
         if (bones[`${p}ToeBase`]) setBone(`${p}ToeBase`, legQ3, restQ[`${p}Foot`], legQ3);
       }
     },
-    applyMix(pose, frame, u, opts = {}) {
-      if (u <= 0) return apply(pose, 1, opts.grip);
-      if (u >= 1) return applyFrame(frame, 1, opts);
-      capture(); // previous on-screen skeleton
-      setPose(pose, opts.grip); // procedural target
-      capture(); // cross-fade from the procedural pose toward the mocap frame
-      setFrame(frame, opts.grip, opts.aim, opts.ankleRest);
-      blendFrom(u);
+    applyMix(pose, frame, u, opts = {}, blend = 1) {
+      // blend < 1: the whole mix fades in from the previous on-screen skeleton (back from a mocap frame).
+      let outer: Map<THREE.Object3D, { q: THREE.Quaternion; p: THREE.Vector3 }> | null = null;
+      let oP: THREE.Vector3 | null = null;
+      let oQ: THREE.Quaternion | null = null;
+      if (blend < 1) {
+        capture();
+        outer = new Map();
+        for (const [k, v] of saved) outer.set(k, { q: v.q.clone(), p: v.p.clone() });
+        oP = oldRacketP.clone();
+        oQ = oldRacketQ.clone();
+      }
+      if (u <= 0) setPose(pose, opts.grip);
+      else if (u >= 1) setFrame(frame, opts.grip, opts.aim, opts.ankleRest);
+      else {
+        capture(); // previous on-screen skeleton
+        setPose(pose, opts.grip); // procedural target
+        capture(); // cross-fade from the procedural pose toward the mocap frame
+        setFrame(frame, opts.grip, opts.aim, opts.ankleRest);
+        blendFrom(u);
+      }
+      if (outer && oP && oQ) {
+        saved.clear();
+        for (const [k, v] of outer) saved.set(k, v);
+        oldRacketP.copy(oP);
+        oldRacketQ.copy(oQ);
+        blendFrom(blend);
+      }
     },
   };
 }

@@ -516,6 +516,37 @@ test('M2 leg cross-fade: switching leg source blends from the old legs over 0.12
   assert.deepEqual(m.mix('clip', FA, 0.016), FA, 'after reset there is no stale blend');
 });
 
+test('M5 fix: the standing clip stance and the gait clip are different leg sources (cross-fade, blended ankle rest)', () => {
+  const stance: Frame = { hips: [0, 1.0, 0], rAnkle: [0.05, 0.08, 0.12], lAnkle: [-0.05, 0.08, -0.12] };
+  const runClip: Frame = { hips: [0, 0.85, 0], rAnkle: [0.3, 0.08, 0.1], lAnkle: [-0.3, 0.08, -0.1] };
+  const strideF: Frame = { hips: [0, 0.9, 0], rAnkle: [0.2, 0.211, 0.1], lAnkle: [-0.2, 0.211, -0.1] };
+  const m = createLegMixer();
+  m.mix('stance', stance, 0.016);
+  assert.equal(m.ankle, CLIP_ANKLE);
+  // start running while the stroke clip stance is shown: the legs must not swap in one frame
+  const first = m.mix('clip', runClip, 0.016);
+  assert.deepEqual(first.hips, stance.hips, 'first gait-clip frame still shows the stance hips');
+  assert.ok(m.w < 0.05, `cross-fade just started (w ${m.w.toFixed(3)})`);
+  let last = first;
+  for (let i = 0; i < 10; i++) last = m.mix('clip', runClip, 0.016);
+  assert.deepEqual(last.hips, runClip.hips, 'after 0.12 s the gait clip legs are fully in');
+  // stop running back to the stance: cross-fade again, ankle rest back to the clip rest
+  const back = m.mix('stance', stance, 0.016);
+  assert.deepEqual(back.hips, runClip.hips, 'first stance frame after the run clip keeps the run hips');
+  assert.ok(Math.abs(m.ankle - CLIP_ANKLE) < 1e-9, 'both clip sources stand at the clip ankle rest: no lift jump');
+  let end = back;
+  for (let i = 0; i < 10; i++) end = m.mix('stance', stance, 0.016);
+  assert.deepEqual(end.hips, stance.hips);
+  assert.equal(m.ankle, CLIP_ANKLE);
+  // stride source: the rest follows the mixer weight from the clip rest to the floor rest
+  m.reset();
+  m.mix('stance', stance, 0.016);
+  m.mix('stride', strideF, 0.02);
+  assert.ok(Math.abs(m.ankle - CLIP_ANKLE) < 0.02, `rest starts at the clip rest (${m.ankle.toFixed(3)})`);
+  for (let i = 0; i < 8; i++) m.mix('stride', strideF, 0.02);
+  assert.ok(Math.abs(m.ankle - ANKLE_FLOOR) < 1e-9, `rest ends at the floor rest (${m.ankle.toFixed(3)})`);
+});
+
 test('M2 back shot window: a lob that bounced 1,5-2 m behind the player is returned; lost only past the back box', () => {
   const setup = (behind: number): ReturnType<typeof newMatchState> => {
     const s = newMatchState(1, 'normal', 1, 'hard', false);

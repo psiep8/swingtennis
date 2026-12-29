@@ -68,23 +68,35 @@ export function legAnkleRest(cur: 'clip' | 'stride', w: number, u: number): numb
 }
 
 export const LEG_MIX = 0.12; // s: cross-fade between two leg sources (mocap gait clip <-> procedural stride)
-export type LegMixState = { lastKey: string | null; last: Frame | null; prev: Frame | null; t: number; w: number };
+export type LegMixState = {
+  lastKey: string | null; last: Frame | null; prev: Frame | null; t: number; w: number;
+  lastAnkle: number; prevAnkle: number;
+};
 export type LegMixer = {
-  mix(key: string | null, legs: Frame, dt: number): Frame; reset(): void; readonly w: number;
-  snapshot(): LegMixState; restore(s: LegMixState): void;
+  /** `ankle` = standing ankle height of this leg source (CLIP_ANKLE for mocap clips, ANKLE_FLOOR for the stride). */
+  mix(key: string | null, legs: Frame, dt: number, ankle?: number): Frame; reset(): void;
+  readonly w: number; readonly ankle: number; snapshot(): LegMixState; restore(s: LegMixState): void;
 };
 
 /** Cross-fade between leg sources: when `key` (the source name) changes, blend from the last frame of the old
- *  source to the new one over LEG_MIX. reset() forgets the old source (outside the stroke branch). */
+ *  source to the new one over LEG_MIX. reset() forgets the old source (outside the stroke branch).
+ *  The source key must name the source (e.g. 'stance' for the stroke clip legs, 'clip' for the gait clip legs):
+ *  two different sources under the same key would swap without any cross-fade (pelvis popping). */
 export function createLegMixer(): LegMixer {
   let lastKey: string | null = null;
   let last: Frame | null = null;
   let prev: Frame | null = null;
   let t = LEG_MIX;
   let w = 1; // 0..1 weight of the current source: rises over LEG_MIX when the source changes
+  let lastAnkle = CLIP_ANKLE;
+  let prevAnkle = CLIP_ANKLE;
+  const curAnkle = (): number => (prev && t < LEG_MIX ? prevAnkle + (lastAnkle - prevAnkle) * w : lastAnkle);
   return {
     get w() {
       return w;
+    },
+    get ankle() {
+      return curAnkle();
     },
     reset() {
       lastKey = null;
@@ -92,24 +104,29 @@ export function createLegMixer(): LegMixer {
       prev = null;
       t = LEG_MIX;
       w = 1;
+      lastAnkle = CLIP_ANKLE;
+      prevAnkle = CLIP_ANKLE;
     },
-    mix(key, legs, dt) {
+    mix(key, legs, dt, ankle = key === 'stride' ? ANKLE_FLOOR : CLIP_ANKLE) {
       if (key !== lastKey) {
+        prevAnkle = lastAnkle;
         prev = lastKey !== null ? last : null;
         t = 0;
         lastKey = key;
       } else if (t < LEG_MIX) t += dt;
       last = legs;
+      lastAnkle = ankle;
       w = prev && t < LEG_MIX ? ease(t / LEG_MIX) : 1;
       if (w < 1) return mixLegs(prev!, legs, w);
       prev = null;
       return legs;
     },
     snapshot(): LegMixState {
-      return { lastKey, last, prev, t, w };
+      return { lastKey, last, prev, t, w, lastAnkle, prevAnkle };
     },
     restore(s: LegMixState): void {
       lastKey = s.lastKey; last = s.last; prev = s.prev; t = s.t; w = s.w;
+      lastAnkle = s.lastAnkle ?? CLIP_ANKLE; prevAnkle = s.prevAnkle ?? CLIP_ANKLE;
     },
   };
 }

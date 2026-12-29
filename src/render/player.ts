@@ -10,10 +10,10 @@ import { movePose, poseFor } from './poses.ts';
 import { createHuman, type LegRigPose } from './human.ts';
 import { createMocapDriver, loadStrokes, type MocapSnapshot } from './mocapPlayer.ts';
 import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver } from './mocapRun.ts';
-import { createStrideDriver, strideFrame, urgencyOf, type StrideSnapshot } from './stride.ts';
+import { ANKLE_FLOOR, createStrideDriver, strideFrame, urgencyOf, type StrideSnapshot } from './stride.ts';
 import { keepFeetApart } from './legs.ts';
 import { withLegs } from './mocapClips.ts';
-import { bodyVel, CLIP_ANKLE, createLegMixer, faceTarget, legAnkleRest, stepYaw, type LegMixState } from './bodyFrame.ts';
+import { bodyVel, CLIP_ANKLE, createLegMixer, faceTarget, stepYaw, type LegMixState } from './bodyFrame.ts';
 import { gripFor, type GripName } from './grip.ts';
 
 const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
@@ -43,7 +43,7 @@ export type PlayerInput = {
 export type FootSlip = { speed: number; x: number; z: number; dir: number };
 /** Complete presentation state of one player view: replay restarts from the snapshot shown live at the window start. */
 export type PlayerSnapshot = {
-  turnRate: number; slip: FootSlip | null; runEnter: number; runLeave: number; poseFade: number;
+  turnRate: number; slip: FootSlip | null; runEnter: number; runLeave: number; poseFade: number; freeFade: number;
   yaw: number; lastX: number; lastZ: number; lastT: number; vx: number; vz: number;
   prevSwingT: number; prevIncoming: boolean; hop: number; land: number;
   swingKind: 'rally' | 'serve'; swingSide: 1 | -1; stroke: StrokeName; serveArmed: boolean;
@@ -71,6 +71,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
   let runEnter = 0; // 0..1 ramp when the mocap run replaces the procedural pose
   let runLeave = 0; // seconds left of the cross-fade back to the procedural pose
   let poseFade = MIX; // seconds since the stroke pose replaced the free run (fade in)
+  let freeFade = 1; // 0..1: seconds since the free run/pose replaced a mocap frame (fade from the last frame shown)
   let yaw = 0; // body turn toward the ball (rad, + = to the character's right)
 
   const baseX = opts.x;
@@ -215,9 +216,9 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
             if (u > 0) {
               const clipLegs = r.moving && r.weight > 0.001;
               const key = clipLegs ? 'clip' : 'stride';
-              const legs = legMix.mix(key, clipLegs ? r.frame : strideFrame(movePose(anim)), dt);
+              const legs = legMix.mix(key, clipLegs ? r.frame : strideFrame(movePose(anim)), dt, clipLegs ? CLIP_ANKLE : ANKLE_FLOOR);
               frame = withLegs(frame, legs, u);
-              rest = legAnkleRest(key, legMix.w, u); // u = withLegs weight: the stroke clip legs keep the clip rest
+              rest = CLIP_ANKLE + (legMix.ankle - CLIP_ANKLE) * u; // u = withLegs weight: the stroke clip legs keep the clip rest
             }
           } else if (speed < RUN_MIN_SPEED) {
             // Standing still with a mocap stroke frame (prep, swing): the clip stance takes the legs only when the
@@ -225,10 +226,11 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
             // the body turns around (ball passed behind) the stride legs stay: real recovery steps and pivot steps
             // planted in the world, then a short cross-fade to the clip stance.
             const busy = !feet.settled || turnRate > RUN_TURN_LO;
-            const key = busy ? 'stride' : 'clip';
-            const legs = legMix.mix(key, busy ? strideFrame(movePose(anim)) : mv.frame, dt);
+            // 'stance' is its own source: the stroke clip legs and the gait clip legs must not share the key,
+            // or starting/stopping a run would swap the legs without the cross-fade (pelvis popping).
+            const legs = legMix.mix(busy ? 'stride' : 'stance', busy ? strideFrame(movePose(anim)) : mv.frame, dt, busy ? ANKLE_FLOOR : CLIP_ANKLE);
             frame = withLegs(frame, legs, 1);
-            rest = legAnkleRest(key, legMix.w, 1);
+            rest = legMix.ankle;
           }
         } else {
           legMix.reset();
@@ -239,24 +241,29 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         human.applyFrame(frame, Math.min(mv.blend, ease(poseFade / MIX)), { aim: mv.aim, grip: clipGrip, ankleRest: rest });
         runEnter = 0;
         runLeave = 0;
+        freeFade = 0;
       } else {
         poseFade = 0;
         legMix.reset();
+        // Back from a mocap frame (e.g. the prep hidden while running) the free pose fades in over MIX:
+        // jumping straight to the procedural pose made the whole body pop.
+        freeFade = Math.min(1, freeFade + dt / MIX);
+        const ff = ease(freeFade);
         // M4: mocap run while the ball is not being played (no serve stance, split-step hop, slide or mood).
         const free = inp.swingT < 0 && inp.serveT < 0 && inp.mood === 'none' && hop <= 0 && !inp.slide && (!mv || mv.blend >= 1);
         const r = free && run ? run.update({ t: inp.t, forward: bv.forward, right: bv.right, turn: turnRate }) : null;
         if (r && r.moving && r.weight > 0.001) {
           runEnter = Math.min(1, runEnter + dt / MIX);
           runLeave = MIX;
-          human.applyMix(pose, r.frame, r.weight * ease(runEnter), { grip: idleGrip });
+          human.applyMix(pose, r.frame, r.weight * ease(runEnter), { grip: idleGrip }, ff);
         } else if (runLeave > 0) {
           const b = 1 - runLeave / MIX;
           runLeave = Math.max(0, runLeave - dt);
           runEnter = 0;
-          human.apply(pose, Math.max(mv ? mv.blend : 1, b), idleGrip);
+          human.apply(pose, Math.max(mv ? mv.blend : 1, b) * ff, idleGrip);
         } else {
           runEnter = 0;
-          human.apply(pose, mv ? mv.blend : 1, idleGrip);
+          human.apply(pose, (mv ? mv.blend : 1) * ff, idleGrip);
         }
       }
     },
@@ -264,19 +271,19 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       driver = strokes ? createMocapDriver(strokes) : null;
       stride = createStrideDriver();
       legMix.reset();
-      turnRate = 0; slip = null; runEnter = 0; runLeave = 0; poseFade = MIX;
+      turnRate = 0; slip = null; runEnter = 0; runLeave = 0; poseFade = MIX; freeFade = 1;
       yaw = 0; lastX = baseX; lastZ = 0; lastT = -1; vx = 0; vz = 0; prevSwingT = -1; prevIncoming = false;
       hop = 0; land = 0; swingKind = 'rally'; swingSide = 1; stroke = 'forehand'; serveArmed = false;
     },
     snapshot(): PlayerSnapshot {
       return {
-        turnRate, slip: slip ? { ...slip } : null, runEnter, runLeave, poseFade, yaw, lastX, lastZ, lastT, vx, vz,
+        turnRate, slip: slip ? { ...slip } : null, runEnter, runLeave, poseFade, freeFade, yaw, lastX, lastZ, lastT, vx, vz,
         prevSwingT, prevIncoming, hop, land, swingKind, swingSide, stroke, serveArmed,
         stride: stride.snapshot(), mocap: driver ? driver.snapshot() : null, legMix: legMix.snapshot(),
       };
     },
     restore(s: PlayerSnapshot) {
-      turnRate = s.turnRate; slip = s.slip ? { ...s.slip } : null; runEnter = s.runEnter; runLeave = s.runLeave; poseFade = s.poseFade;
+      turnRate = s.turnRate; slip = s.slip ? { ...s.slip } : null; runEnter = s.runEnter; runLeave = s.runLeave; poseFade = s.poseFade; freeFade = s.freeFade ?? 1;
       yaw = s.yaw; lastX = s.lastX; lastZ = s.lastZ; lastT = s.lastT; vx = s.vx; vz = s.vz;
       prevSwingT = s.prevSwingT; prevIncoming = s.prevIncoming; hop = s.hop; land = s.land;
       swingKind = s.swingKind; swingSide = s.swingSide; stroke = s.stroke; serveArmed = s.serveArmed;

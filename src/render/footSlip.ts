@@ -155,7 +155,7 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
             // same rule as player.ts: the clip stance takes the legs only when the stride is settled and the body
             // is not turning fast (recovery steps after the wide landing and pivot steps stay stride legs)
             const busy = !feet.settled || turnRate > RUN_TURN_LO;
-            const legs = legMix.mix(busy ? 'stride' : 'clip', busy ? strideFrame(movePose(anim)) : frame, dt);
+            const legs = legMix.mix(busy ? 'stride' : 'stance', busy ? strideFrame(movePose(anim)) : frame, dt);
             f = withLegs(f, legs, 1);
           }
         } else {
