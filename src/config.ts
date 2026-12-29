@@ -259,6 +259,20 @@ export const SERVE = {
   baseErrorZ: 0.08,
 } as const;
 
+// M6 — Real mode (?modalita=reale; docs/MOVIMENTO-REALE.md §5.3): pro-level reference speeds and spin. Arcade stays
+// the default. Serve speeds in m/s, spin in rad/s: side spin toward the served box (sign set in matchShots), topspin.
+export const REAL = {
+  // 187 km/h flat ≈ 1200 rpm side; 167 km/h slice ≈ 2200 rpm; 146 km/h kick ≈ 3200 rpm top.
+  serve: {
+    flat: { speed: 51.9, spinY: 126, spinZ: 20 },
+    slice: { speed: 46.4, spinY: 215, spinZ: 60 },
+    kick: { speed: 40.6, spinY: 60, spinZ: 335 },
+  },
+  secondServeSpeed: 0.95, // fraction of the first-serve speed on a second serve
+  rallyTopspin: 283, // rad/s (≈ 2700 rpm) on topspin and kick drives
+  rallyFlat: 60,
+} as const;
+
 export const MATCH = {
   pointPause: 1.7, // seconds the ball is dead between points
   faultPause: 1.3,

@@ -10,6 +10,7 @@ import { MatchRewindBuffer } from './sim/matchRewind.ts';
 import type { MatchEvent, MatchInput, NetPing } from './sim/matchTypes.ts';
 import { aimTarget } from './sim/matchShots.ts';
 import { serveAimPoint } from './sim/serve.ts';
+import { isRealMode } from './sim/impact.ts';
 import { AI_X, type Difficulty } from './sim/ai.ts';
 import { createStage, type Stage } from './render/scene.ts';
 import { createPost } from './render/post.ts';
@@ -508,7 +509,10 @@ if (!query.get('vista') && !query.get('regia') && tvPin === null) applyView(uiSe
 let difficulty: Difficulty = startChoices.difficulty;
 // Match format: best of three sets (first to 2 sets), like the real tour; ?set=1 plays a single set.
 const setsToWin = query.get('set') === '1' ? 1 : 2;
+// M6: Real mode (?modalita=reale): pro reference speeds and spin, racket impact; default Arcade.
+const realMode = isRealMode(query.get('modalita'));
 const match = newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer);
+match.real = realMode;
 // Backhand animation hands: ?rovescio=1|2 (default two hands).
 match.backhand = query.get('rovescio') === '1' ? 1 : 2;
 const rewind = new MatchRewindBuffer();
@@ -629,6 +633,7 @@ function resetMatch(c: MenuChoices): void {
   phoneNeed = needAtStart(twoPlayer, link.status().slots);
   pauseKey = '';
   Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer));
+  match.real = realMode; // M6: Real mode survives a restart
   fxBounceId = match.bounceId;
   pointsPlayed = 0;
   natureView.setPattern(nextPatternSeed()); // Tappa 10: new match, new random blend of the ground photos

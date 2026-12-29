@@ -1,6 +1,7 @@
 // Shots of a match: event helper, solved launch, serve and racket contact. Pure TS, no DOM.
 import type { Vec3 } from './ball.ts';
-import { AI, COURT, PLAYER, SERVE, SHOT, SHOT_TABLE } from '../config.ts';
+import { AI, COURT, PLAYER, REAL, SERVE, SHOT, SHOT_TABLE } from '../config.ts';
+import { racketImpact } from './impact.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { gaussian, range } from './rng.ts';
 import { solveShot } from './shot.ts';
@@ -94,13 +95,19 @@ export function launchServe(
   const z = aim.z + gaussian(s.rng) * (SERVE.baseErrorZ + SERVE.errorZ * err);
   const target = { x: dir * clamp(depth, 0.5, 9.5), z: clamp(z, -6.4, 6.4) };
   const k = SERVE.types[type];
-  const speed = (k.speedMin + (k.speedMax - k.speedMin) * q) * (second ? 0.92 : 1);
+  // M6: Real mode uses the §5.3 pro speeds and spin (187 km/h flat, 167 slice, 146 kick) instead of the arcade ones.
+  const rk = s.real ? REAL.serve[type] : null;
+  const speed = rk
+    ? rk.speed * (0.9 + 0.1 * q) * (second ? REAL.secondServeSpeed : 1)
+    : (k.speedMin + (k.speedMax - k.speedMin) * q) * (second ? 0.92 : 1);
   // Slice: side spin that bends the ball toward the served box. Kick: heavy topspin (high bounce). Flat: little spin.
   const sideSign = -geo.boxZSign * dir;
+  const spinY = rk ? rk.spinY : k.spinY;
+  const spinZ = rk ? rk.spinZ : k.spinZ;
   const spin = {
     x: 0,
-    y: type === 'slice' ? sideSign * k.spinY : sideSign * range(s.rng, -k.spinY, k.spinY),
-    z: -dir * k.spinZ,
+    y: type === 'slice' ? sideSign * spinY : sideSign * range(s.rng, -spinY, spinY),
+    z: -dir * spinZ,
   };
   const contact = opts.contact ?? { x: (server === 0 ? PLAYER.x : AI_X) + dir * 0.3, y: SERVE.hitHeight, z: geo.serverZ };
   if (!launch(s, { ...contact }, target, speed, spin)) return false;
@@ -127,6 +134,13 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
   const b = s.ball;
   const dir = dirOf(by);
   const kind = SHOT_TABLE[shot];
+  // M6: in Real mode the racket impact (§5.4) sets the pace, the spin and the extra error of an off-centre hit.
+  const imp = s.real
+    ? racketImpact({
+        shot, power: by === 0 || s.twoPlayer ? (human?.power ?? SHOT.aim.basePower) : 0.6,
+        qHeight: q.qHeight, qLateral: q.qLateral, vIn: b.v, wIn: b.w, normal: { x: dir, y: 0.3, z: 0 },
+      })
+    : null;
   let depth: number;
   let z: number;
   let speedMul = 1;
@@ -137,7 +151,7 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
     const err = 1 - q.q;
     const cfg = tuningOf(s.difficulty);
     const base = planAiShot(cfg, s.rng, b.p.z, { humanAtNet: s.playerX > AI.net.humanNetX, playerZ: s.playerZ, shot });
-    const tired = errorMul(s.stamina[1]); // F8: a tired AI misses more
+    const tired = errorMul(s.stamina[1]) * (imp?.errMul ?? 1); // F8: a tired AI misses more; M6: off-centre adds error
     depth = clamp(base.x * dir + gaussian(s.rng) * SHOT.errorX * err * cfg.aimErrorScale * tired, 0.8, COURT.length / 2 + 3.2);
     z = clamp(base.z + gaussian(s.rng) * SHOT.errorZ * err * cfg.aimErrorScale * tired, -SHOT.aimMaxZ - 0.8, SHOT.aimMaxZ + 0.8);
     label = labelOf(q.q);
@@ -153,7 +167,7 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
     const tgt = aimTarget(aimX, hs.aimY, shot);
     // errore = base(difficoltà) × (1 + tempismo² × 3) × (1 + potenza² × 0.8) × stanchezza (F8) × scomodità
     const discomfort = 1 + SHOT.aim.discomfortHeight * (1 - q.qHeight) + SHOT.aim.discomfortLateral * (1 - q.qLateral);
-    const sigma = SHOT.aim.baseError * SHOT.aim.difficulty[s.difficulty] * (1 + t * t * 3) * (1 + power * power * 0.8) * errorMul(s.stamina[by]) * discomfort;
+    const sigma = SHOT.aim.baseError * SHOT.aim.difficulty[s.difficulty] * (1 + t * t * 3) * (1 + power * power * 0.8) * errorMul(s.stamina[by]) * discomfort * (imp?.errMul ?? 1);
     const shift = dev * T.sideShift * sideFactor(t);
     depth = clamp(tgt.x + gaussian(s.rng) * sigma, 0.8, COURT.length / 2 + 3.2);
     z = clamp(dir * (tgt.z + shift) + gaussian(s.rng) * sigma, -SHOT.aimMaxZ - 0.8, SHOT.aimMaxZ + 0.8);
@@ -173,9 +187,11 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
       vyMul = dev < 0 ? 1 - T.lowerK * sev : 1 + T.raiseK * sev;
     }
   }
-  const speed = (SHOT.speedEasy + (SHOT.speedSweet - SHOT.speedEasy) * q.q) * kind.speed * speedMul;
+  const speed = imp ? imp.speed : (SHOT.speedEasy + (SHOT.speedSweet - SHOT.speedEasy) * q.q) * kind.speed * speedMul;
+  // M6: Real mode topspin ≈ 2700 rpm (283 rad/s) on topspin/kick drives; arcade keeps the shot table spin.
+  const spinTop = imp && shot === 'topspin' ? REAL.rallyTopspin : imp && shot === 'flat' ? REAL.rallyFlat : kind.spin;
   // Ball toward +x: -z spin is topspin. Table values use the topspin convention, so negate z for that direction.
-  const spin = { x: 0, y: range(s.rng, -SHOT.sidespin, SHOT.sidespin), z: -dir * kind.spin };
+  const spin = { x: 0, y: range(s.rng, -SHOT.sidespin, SHOT.sidespin), z: -dir * spinTop };
   const high = shot === 'lob';
   if (!launch(s, { x: b.p.x, y: b.p.y, z: b.p.z }, { x: depth * dir, z }, speed, spin, high, vyMul)) return; // solver failed: ball plays on
   s.bounces = 0;

@@ -16,7 +16,7 @@ export type ShotRequest = {
 
 const DEG = Math.PI / 180;
 const MAX_STEPS = 240 * 6;
-const EL_MIN = 1.5 * DEG;
+const EL_MIN = -25 * DEG; // M6: fast flat shots (Real serve 187 km/h, smash) need a slightly downward launch angle
 const EL_MAX = 55 * DEG;
 const EL_MAX_HIGH = 85 * DEG;
 const SCAN = 26;

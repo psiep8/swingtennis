@@ -98,10 +98,11 @@ function setupServe(s: MatchState): void {
   s.aimY = 0;
 }
 
-export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDifficulty, setsToWin = 1, surface: SurfaceName = 'hard', twoPlayer = false): MatchState {
+export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDifficulty, setsToWin = 1, surface: SurfaceName = 'hard', twoPlayer = false, real = false): MatchState {
   const s: MatchState = {
     t: 0,
     rng: newRng(seed),
+    real,
     phase: 'serve',
     prev: cloneBall({ p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } }),
     ball: { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } },

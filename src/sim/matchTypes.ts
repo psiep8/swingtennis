@@ -72,6 +72,7 @@ export type MatchInput = {
 export type MatchState = {
   t: number;
   rng: Rng;
+  real: boolean; // M6: Real mode (?modalita=reale): pro speeds/spin and racket impact; false = Arcade (default)
   phase: MatchPhase;
   prev: Ball; // ball state before the last step, for render interpolation
   ball: Ball;
