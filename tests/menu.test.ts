@@ -2,13 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   choicesFromQuery,
+  clampVolume,
+  CONTROL_GROUPS,
+  DEFAULT_SETTINGS,
   MENU_KEY_BY_CODE,
+  menuBack,
   menuKey,
   menuRows,
   menuSelect,
   menuUrl,
+  newControlsMenu,
   newOverMenu,
   newPauseMenu,
+  newPausedMenu,
+  newSettingsMenu,
   newSetupMenu,
   qualityFromParam,
   surfaceFromParam,
@@ -204,4 +211,62 @@ test('menu: keyboard codes map to menu keys; the key message is validated on the
   assert.equal(parseMessage(JSON.stringify({ v: 1, type: 'key', seq: 2, key: 'fire' })), null);
   assert.equal(parseMessage(JSON.stringify({ v: 1, type: 'key', seq: 3 })), null);
   assert.equal(parseMessage(JSON.stringify({ v: 1, type: 'key', seq: 4, key: 12 })), null);
+});
+
+test('menu: manual pause offers Riprendi, Impostazioni, Comandi and Esci', () => {
+  const m = newPausedMenu(base);
+  assert.equal(m.screen, 'paused');
+  assert.deepEqual(menuRows(m).map((r) => r.id), ['resume', 'settings', 'controls', 'abandon']);
+  assert.equal(press(m, 'ok').command, 'resume');
+  assert.equal(press(m, 'down', 'down', 'down', 'ok').command, 'to-setup');
+  assert.equal(press(m, 'down', 'down', 'down', 'right').command, 'to-setup');
+  // Closing the sub-menu with Escape / Indietro returns to the pause, keeping the settings.
+  assert.equal(menuBack(newSettingsMenu(base, { volume: 60, view: 'pov' })).screen, 'paused');
+  assert.equal(menuBack(newControlsMenu(base, DEFAULT_SETTINGS, 'settings')).screen, 'settings');
+  assert.equal(menuBack(newControlsMenu(base, DEFAULT_SETTINGS, 'paused')).screen, 'paused');
+});
+
+test('menu: pause opens Impostazioni (volume, vista, qualita) and Comandi; changes apply live in the state', () => {
+  const p = newPausedMenu(base);
+  const s = press(p, 'down', 'ok').state;
+  assert.equal(s.screen, 'settings');
+  assert.deepEqual(menuRows(s).map((r) => r.id), ['volume', 'view', 'quality', 'controls', 'back']);
+  // Volume steps of 10 clamped to 0..100.
+  assert.equal(clampVolume(-20), 0);
+  assert.equal(clampVolume(137), 100);
+  assert.equal(press(s, 'left').state.settings.volume, 80);
+  assert.equal(press({ ...s, settings: { ...s.settings, volume: 0 } }, 'left').state.settings.volume, 0);
+  assert.equal(press({ ...s, settings: { ...s.settings, volume: 100 } }, 'right').state.settings.volume, 100);
+  // View cycles through the four cameras and TV direction; quality through auto..ultra.
+  assert.equal(press(s, 'down', 'right').state.settings.view, 'media');
+  assert.equal(press(s, 'down', 'left').state.settings.view, 'tv');
+  assert.equal(press(s, 'down', 'down', 'right').state.choices.quality, 'bassa');
+  // Controls row opens the Comandi screen from the settings; back returns to the settings.
+  const c = press(s, 'down', 'down', 'down', 'ok').state;
+  assert.equal(c.screen, 'controls');
+  assert.deepEqual(menuRows(c).map((r) => r.id), ['back']);
+  const back = press(c, 'ok').state;
+  assert.equal(back.screen, 'settings');
+  assert.equal(back.settings.volume, s.settings.volume);
+  // Indietro from the settings goes back to the pause.
+  assert.equal(press(s, 'down', 'down', 'down', 'down', 'ok').state.screen, 'paused');
+  // Pause entry Comandi goes straight to the controls and back to the pause.
+  const c0 = press(p, 'down', 'down', 'ok').state;
+  assert.equal(c0.screen, 'controls');
+  assert.equal(press(c0, 'ok').state.screen, 'paused');
+  // Choices and settings are preserved when going back and forth.
+  const changed = press(s, 'left', 'down', 'right', 'down', 'right').state;
+  assert.equal(changed.settings.volume, 80);
+  assert.equal(changed.settings.view, 'media');
+  assert.equal(changed.choices.quality, 'bassa');
+  assert.equal(menuBack(changed).settings.volume, 80);
+});
+
+test('menu: the Comandi screen lists keyboard, joystick and phone controls (pause on Esc)', () => {
+  assert.deepEqual(CONTROL_GROUPS.map((g) => g.title), ['Tastiera', 'Joystick', 'Telefono']);
+  const text = CONTROL_GROUPS.flatMap((g) => g.rows.flat()).join(' | ');
+  assert.ok(text.includes('Esc / P') && text.includes('Pausa'), 'pause key documented');
+  assert.ok(text.includes('Spazio / J / K / L / I'), 'shot keys documented');
+  assert.ok(text.includes('L1') && text.includes('Drop shot'), 'pad drop shot documented');
+  assert.ok(text.includes('QR'), 'phone pairing documented');
 });

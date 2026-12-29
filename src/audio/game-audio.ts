@@ -32,6 +32,8 @@ export type GameAudio = {
   cheer(level: 0 | 1 | 2): void;
   tick(dt: number, a: AudioTick): void;
   stats(): AudioStats;
+  /** Master output volume 0..1 (settings screen, persisted by the caller). */
+  setVolume(v: number): void;
 };
 
 const STEP_M = 1.55; // metres travelled between two footsteps
@@ -146,6 +148,9 @@ export function createGameAudio(base: string, initialSurface: SurfaceName = 'har
   const CHEERS = ['cheer0', 'cheer1', 'cheer2'] as const;
 
   return {
+    setVolume(v) {
+      Howler.volume(Math.max(0, Math.min(1, v)));
+    },
     hit(shot, label, player) {
       if (!stats.unlocked) return;
       stats.hits++;

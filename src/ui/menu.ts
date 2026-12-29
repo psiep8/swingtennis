@@ -9,21 +9,68 @@ import type { MenuKey } from '../net/protocol.ts';
 export type MenuQuality = 'auto' | QualityTier;
 // 27/12: the giant "readable" ball (12 cm) and its menu row are gone; the game always plays with the real ball.
 export type MenuChoices = { players: 1 | 2; difficulty: Difficulty; surface: SurfaceName; quality: MenuQuality };
-export type MenuScreen = 'setup' | 'over' | 'pause';
-export type MenuCommand = 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | null;
+export type MenuScreen = 'setup' | 'over' | 'pause' | 'paused' | 'settings' | 'controls';
+export type MenuCommand = 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | null;
+export type MenuViewId = 'lontana' | 'media' | 'vicina' | 'pov' | 'tv';
+export type MenuSettings = { volume: number; view: MenuViewId };
+export type MenuBack = 'paused' | 'settings' | 'controls';
 
 export type MenuRow =
-  | { kind: 'option'; id: 'players' | 'difficulty' | 'surface' | 'quality'; label: string; value: string; disabled: boolean }
-  | { kind: 'action'; id: 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character'; label: string };
+  | { kind: 'option'; id: 'players' | 'difficulty' | 'surface' | 'quality' | 'volume' | 'view'; label: string; value: string; disabled: boolean }
+  | { kind: 'action'; id: 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | 'settings' | 'controls' | 'back' | 'abandon'; label: string };
 
 export type MenuState = {
   screen: MenuScreen;
   choices: MenuChoices;
+  settings: MenuSettings;
   row: number; // selected row (index into menuRows)
   title: string;
   subtitle: string;
   canSkip?: boolean; // pause screen only: slot 0 is missing, so "Continua con la tastiera" is offered
+  from?: MenuBack; // sub-screen only: where Escape / "Indietro" goes back to
 };
+
+export const DEFAULT_SETTINGS: MenuSettings = { volume: 90, view: 'lontana' };
+export const VIEW_ORDER: MenuViewId[] = ['lontana', 'media', 'vicina', 'pov', 'tv'];
+const VIEW_LABEL: Record<MenuViewId, string> = { lontana: 'Lontana', media: 'Media', vicina: 'Vicina', pov: 'POV occhi', tv: 'Regia TV' };
+
+/** Clamp a saved or cycled volume (0..100) and snap it to steps of 10 like the settings rows. */
+export function clampVolume(v: number): number {
+  return Math.max(0, Math.min(100, Math.round(v / 10) * 10));
+}
+
+/** Keyboard, gamepad and phone commands shown on the Comandi screen (arcade pause menu). */
+export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
+  {
+    title: 'Tastiera',
+    rows: [
+      ['Frecce', 'Muovi il giocatore e mira il colpo'],
+      ['Spazio / J / K / L / I', 'Tieni premuto e rilascia per colpire'],
+      ['1-4 / C', 'Cambia vista'],
+      ['0 / T', 'Regia TV automatica'],
+      ['R', 'Replay slow motion'],
+      ['Esc / P', 'Pausa e impostazioni'],
+    ],
+  },
+  {
+    title: 'Joystick',
+    rows: [
+      ['Levetta / D-pad', 'Muovi e scegli nel menu'],
+      ['X / A / B / Y', 'Top, slice, flat, lob (tieni premuto)'],
+      ['L1', 'Drop shot'],
+      ['Start / Select', 'Regia TV e viste'],
+      ['Esc', 'Pausa; nel menu: Indietro'],
+    ],
+  },
+  {
+    title: 'Telefono',
+    rows: [
+      ['Muovi il telefono', 'Colpisci con il gesto giusto'],
+      ['Pulsanti sullo schermo', 'Colpi, servizio e Menu TV'],
+      ['Inquadra il QR', 'Ricollega un telefono caduto'],
+    ],
+  },
+];
 
 export const MENU_KEY_BY_CODE: Record<string, MenuKey> = {
   ArrowUp: 'up',
@@ -106,6 +153,27 @@ export function menuRows(m: MenuState): MenuRow[] {
       { kind: 'action', id: 'to-setup', label: 'Cambia impostazioni' },
     ];
   }
+  if (m.screen === 'paused') {
+    return [
+      { kind: 'action', id: 'resume', label: 'Riprendi' },
+      { kind: 'action', id: 'settings', label: 'Impostazioni' },
+      { kind: 'action', id: 'controls', label: 'Comandi' },
+      { kind: 'action', id: 'abandon', label: 'Esci dalla partita' },
+    ];
+  }
+  if (m.screen === 'settings') {
+    const s = m.settings;
+    return [
+      { kind: 'option', id: 'volume', label: 'Volume', value: `${s.volume}%`, disabled: false },
+      { kind: 'option', id: 'view', label: 'Vista', value: VIEW_LABEL[s.view], disabled: false },
+      { kind: 'option', id: 'quality', label: 'Qualità', value: QUALITY_LABEL[m.choices.quality], disabled: false },
+      { kind: 'action', id: 'controls', label: 'Comandi' },
+      { kind: 'action', id: 'back', label: 'Indietro' },
+    ];
+  }
+  if (m.screen === 'controls') {
+    return [{ kind: 'action', id: 'back', label: 'Indietro' }];
+  }
   const c = m.choices;
   const two = c.players === 2;
   return [
@@ -118,18 +186,62 @@ export function menuRows(m: MenuState): MenuRow[] {
   ];
 }
 
-export function newSetupMenu(choices: MenuChoices): MenuState {
+export function newSetupMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS): MenuState {
   return {
     screen: 'setup',
     choices: { ...choices },
+    settings: { ...settings },
     row: 0,
     title: 'Tennis Phone',
     subtitle: 'Scegli come giocare e premi «Inizia a giocare».',
   };
 }
 
-export function newOverMenu(choices: MenuChoices, title: string): MenuState {
-  return { screen: 'over', choices: { ...choices }, row: 0, title, subtitle: 'Vuoi giocare ancora?' };
+export function newOverMenu(choices: MenuChoices, title: string, settings: MenuSettings = DEFAULT_SETTINGS): MenuState {
+  return { screen: 'over', choices: { ...choices }, settings: { ...settings }, row: 0, title, subtitle: 'Vuoi giocare ancora?' };
+}
+
+/** Manual pause (Esc / P): arcade game pad with resume, settings, controls and quit to the setup menu. */
+export function newPausedMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS): MenuState {
+  return {
+    screen: 'paused',
+    choices: { ...choices },
+    settings: { ...settings },
+    row: 0,
+    title: 'Pausa',
+    subtitle: 'Partita ferma. Scegli una voce o premi Esc per riprendere.',
+  };
+}
+
+export function newSettingsMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS, from: MenuBack = 'paused'): MenuState {
+  return {
+    screen: 'settings',
+    choices: { ...choices },
+    settings: { ...settings },
+    row: 0,
+    title: 'Impostazioni',
+    subtitle: 'Volume, vista e qualità si applicano subito.',
+    from,
+  };
+}
+
+export function newControlsMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS, from: MenuBack = 'paused'): MenuState {
+  return {
+    screen: 'controls',
+    choices: { ...choices },
+    settings: { ...settings },
+    row: 0,
+    title: 'Comandi',
+    subtitle: 'Tastiera, joystick e telefono.',
+    from,
+  };
+}
+
+/** Escape / Indietro on a sub-screen: controls and settings go back to where they were opened. */
+export function menuBack(m: MenuState): MenuState {
+  if (m.screen === 'controls') return m.from === 'settings' ? newSettingsMenu(m.choices, m.settings) : newPausedMenu(m.choices, m.settings);
+  if (m.screen === 'settings') return newPausedMenu(m.choices, m.settings);
+  return m;
 }
 
 /**
@@ -150,7 +262,7 @@ export function newPauseMenu(choices: MenuChoices, missing: readonly number[], n
   } else {
     subtitle = `Il telefono si è scollegato. ${again} Oppure premi Invio (o OK sul telefono) per continuare con la tastiera.`;
   }
-  return { screen: 'pause', choices: { ...choices }, row: 0, title: 'Partita in pausa', subtitle, canSkip };
+  return { screen: 'pause', choices: { ...choices }, settings: { ...DEFAULT_SETTINGS }, row: 0, title: 'Partita in pausa', subtitle, canSkip };
 }
 
 /** Select a row with the mouse. */
@@ -167,12 +279,16 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
   if (m.screen === 'pause') {
     // One possible action ("Continua con la tastiera"); without it the screen just waits for the phone.
     const command: MenuCommand = key === 'ok' && m.canSkip ? 'keyboard' : null;
-    return { menu: { ...m, choices: { ...m.choices }, row: 0 }, command };
+    return { menu: { ...m, choices: { ...m.choices }, settings: { ...m.settings }, row: 0 }, command };
   }
   const rows = menuRows(m);
   let row = m.row;
+  let screen = m.screen;
+  let from = m.from;
   const choices = { ...m.choices };
+  const settings = { ...m.settings };
   let command: MenuCommand = null;
+  if (rows.length === 0) return { menu: m, command };
   if (key === 'up') row = (row - 1 + rows.length) % rows.length;
   else if (key === 'down') row = (row + 1) % rows.length;
 
@@ -188,7 +304,22 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
 
   const cur = rows[row]!;
   if (cur.kind === 'action') {
-    if (key === 'ok' || key === 'right') command = cur.id === 'character' ? 'character' : 'start';
+    if (key === 'ok' || key === 'right') {
+      if (cur.id === 'character') command = 'character';
+      else if (cur.id === 'start') command = 'start';
+      else if (cur.id === 'resume') command = 'resume';
+      else if (cur.id === 'abandon') command = 'to-setup';
+      else if (cur.id === 'settings') {
+        screen = 'settings';
+        row = 0;
+      } else if (cur.id === 'controls') {
+        from = m.screen === 'settings' ? 'settings' : 'paused';
+        screen = 'controls';
+        row = 0;
+      } else if (cur.id === 'back') {
+        return { menu: menuBack(m), command: null };
+      }
+    }
   } else if (cur.disabled) {
     // e.g. difficulty in a two-player match: nothing to change.
   } else if (key === 'left' || key === 'right') {
@@ -197,8 +328,10 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
     else if (cur.id === 'difficulty') choices.difficulty = cycle(DIFF_ORDER, choices.difficulty, dir);
     else if (cur.id === 'surface') choices.surface = cycle(SURFACES.map((s) => s.id), choices.surface, dir);
     else if (cur.id === 'quality') choices.quality = cycle(QUALITY_ORDER, choices.quality, dir);
+    else if (cur.id === 'volume') settings.volume = clampVolume(settings.volume + dir * 10);
+    else if (cur.id === 'view') settings.view = cycle(VIEW_ORDER, settings.view, dir);
   } else if (key === 'ok') {
     row = (row + 1) % rows.length; // OK on a choice confirms it and moves to the next row
   }
-  return { menu: { ...m, choices, row }, command };
+  return { menu: { ...m, screen, from, choices, settings, row }, command };
 }

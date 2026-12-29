@@ -23,3 +23,7 @@ Always answer the user in **Italian**, in plain words. The user is not necessari
 6. Keep files under ~300 lines. Commit after each working milestone.
 7. Physics and feel constants live in one `config` file so they can be tuned without touching logic.
 8. If something needs a real phone or TV to verify, say so and give the user a short test checklist.
+
+## Stile UI (permanente)
+- TV e menu: **stile cabinato arcade** con NES.css e Press Start 2P (vedi `docs/UI-ARCADE.md`); non tornare allo stile club/carta.
+- In partita si vede solo il punteggio (piu i misuratori di servizio/carica in azione); pausa con Esc/P, impostazioni e comandi nel menu pausa.

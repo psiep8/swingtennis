@@ -958,3 +958,299 @@ body.tv .sb-clock {
     min-height: 220px;
   }
 }
+
+/* =========================================================================
+   ARCADE CABINET UI - stile permanente del gioco (vedi docs/UI-ARCADE.md).
+   NES.css (MIT) per bottoni e container, Press Start 2P (OFL 1.1) per titoli,
+   punteggi e voci di menu; pannelli indaco, giallo pallina, rosa e ciano.
+   ========================================================================= */
+:root {
+  --arcade-ink: #120a2e;
+  --arcade-panel: #221257;
+  --arcade-panel-2: #2f1a73;
+  --arcade-yellow: #ffd23f;
+  --arcade-pink: #ff4f79;
+  --arcade-cyan: #3fe3ff;
+  --arcade-cream: #fff6dc;
+  --arcade-drop: #07031a;
+  --arcade-shadow: 6px 6px 0 #07031a;
+  --pixel: 'Press Start 2P', 'Courier New', monospace;
+}
+
+/* ---- In partita: solo il punteggio (piu i due misuratori di servizio e carica mentre si e in azione) ---- */
+body.playing .sb-clock,
+body.playing #server,
+body.playing #speed,
+body.playing #message,
+body.playing #replay-banner,
+body.playing #bottombar,
+body.playing #pair {
+  display: none !important;
+}
+
+/* Quando il menu e aperto la HUD sotto sparisce del tutto: niente testo doppio sotto il pannello. */
+#hud.menu-open {
+  visibility: hidden;
+}
+
+/* ---- Punteggio arcade ---- */
+.sb-card {
+  background: var(--arcade-ink);
+  border: 4px solid var(--arcade-yellow);
+  border-radius: 10px;
+  box-shadow: var(--arcade-shadow);
+}
+
+.sb-name {
+  background: var(--arcade-panel);
+  color: var(--arcade-cream);
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-stretch: 100%;
+  font-size: 0.82em;
+  letter-spacing: 0;
+}
+
+.sb-row.serving .sb-name {
+  background: var(--arcade-pink);
+  color: var(--arcade-cream);
+}
+
+.sb-row.serving .sb-serve {
+  background: var(--arcade-yellow);
+}
+
+.sb-name.long .sb-text {
+  font-size: 0.82em;
+}
+
+.sb-points {
+  background: var(--arcade-yellow);
+  color: var(--arcade-ink);
+  font-family: var(--pixel);
+  font-size: 0.95em;
+  font-weight: 400;
+  box-shadow: inset 3px 0 0 var(--arcade-ink);
+}
+
+.sb-set {
+  background: #efe4ff;
+  color: var(--arcade-ink);
+  box-shadow: inset 3px 0 0 var(--arcade-ink);
+}
+
+.sb-set.live {
+  background: var(--arcade-cyan);
+  box-shadow: inset 3px 0 0 var(--arcade-ink), inset 0 0.18em 0 var(--arcade-pink);
+}
+
+.sb-stam {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.sb-stam i {
+  background: var(--arcade-cyan);
+}
+
+.sb-stam.low i {
+  background: var(--arcade-pink);
+}
+
+/* ---- Misuratori di servizio e carica: bordi netti da cabinato ---- */
+#serve,
+#power {
+  border: 2px solid var(--arcade-ink);
+  border-radius: 5px;
+  box-shadow: 3px 3px 0 var(--arcade-drop);
+}
+
+/* ---- Pannello telefono in stile cabinato ---- */
+#pair {
+  background: var(--arcade-panel);
+  color: var(--arcade-cream);
+  border: 4px solid var(--arcade-yellow);
+  border-radius: 12px;
+  box-shadow: var(--arcade-shadow);
+}
+
+#pair-toggle {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: 1em;
+  letter-spacing: 0.02em;
+}
+
+#pair-code strong {
+  color: var(--arcade-yellow);
+}
+
+/* ---- Menu TV: cabinato arcade con NES.css ---- */
+#menu {
+  background: rgba(8, 4, 28, 0.86);
+}
+
+.menu-card.nes-container {
+  width: min(900px, 94vw);
+  padding: clamp(20px, 3vh, 34px) clamp(20px, 3vw, 42px);
+  background: var(--arcade-panel);
+  border: 4px solid var(--arcade-yellow);
+  border-radius: 14px;
+  box-shadow: var(--arcade-shadow);
+}
+
+.menu-card.wide {
+  width: min(1480px, 96vw);
+}
+
+.menu-title {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-stretch: 100%;
+  font-size: clamp(22px, 2.7vw, 42px);
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--arcade-yellow);
+  text-shadow: 3px 3px 0 var(--arcade-pink), 5px 5px 0 var(--arcade-drop);
+}
+
+.menu-sub {
+  font-family: var(--font);
+  color: var(--arcade-cream);
+}
+
+.menu-row {
+  background: var(--arcade-panel-2);
+  border: 3px solid #0b0626;
+  border-radius: 10px;
+  color: var(--arcade-cream);
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: clamp(12px, 1.1vw, 17px);
+  letter-spacing: 0;
+  box-shadow: 3px 3px 0 var(--arcade-drop);
+}
+
+.menu-row.primary {
+  background: var(--arcade-pink);
+  color: var(--arcade-cream);
+}
+
+.menu-row.selected {
+  background: var(--arcade-yellow);
+  color: var(--arcade-ink);
+  border-color: var(--arcade-ink);
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--arcade-drop);
+}
+
+.menu-value b {
+  min-width: 9em;
+  font-weight: 400;
+}
+
+.menu-arrow.nes-btn {
+  width: 2em;
+  height: 1.9em;
+  padding: 0;
+  border: 0 !important;
+  border-image: none !important;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.28) !important;
+  color: inherit !important;
+}
+
+.menu-arrow.nes-btn::after {
+  display: none !important;
+}
+
+.menu-arrow.nes-btn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.45) !important;
+}
+
+.menu-row.selected .menu-arrow.nes-btn {
+  background: rgba(18, 10, 46, 0.16) !important;
+}
+
+.menu-row.selected .menu-arrow.nes-btn:hover:not(:disabled) {
+  background: rgba(18, 10, 46, 0.3) !important;
+}
+
+.menu-row.selected .menu-arrow.nes-btn:disabled {
+  opacity: 0.35;
+}
+
+.menu-action {
+  font-family: var(--pixel);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.menu-help {
+  font-family: var(--font);
+  color: #c9bdf0;
+}
+
+.menu-foot {
+  font-family: var(--font);
+  color: #a698d8;
+}
+
+/* ---- Schermata Comandi: tre colonne (tastiera, joystick, telefono) ---- */
+.ctrl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 2px 0 18px;
+}
+
+.ctrl-group {
+  padding: 14px 16px;
+  background: var(--arcade-panel-2);
+  border: 3px solid #0b0626;
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 var(--arcade-drop);
+}
+
+.ctrl-title {
+  margin: 0 0 12px;
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: clamp(12px, 1vw, 16px);
+  color: var(--arcade-cyan);
+  letter-spacing: 0.04em;
+}
+
+.ctrl-list {
+  margin: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.ctrl-list dt {
+  font-family: var(--pixel);
+  font-size: clamp(9px, 0.72vw, 12px);
+  line-height: 1.55;
+  color: var(--arcade-yellow);
+}
+
+.ctrl-list dd {
+  margin: 3px 0 0;
+  font-size: clamp(14px, 1vw, 18px);
+  line-height: 1.3;
+  color: var(--arcade-cream);
+}
+
+.menu-rows.single {
+  flex-direction: row;
+  justify-content: center;
+}
+
+.menu-rows.single .menu-row {
+  min-width: 260px;
+}
+
+@media (max-width: 1100px) {
+  .ctrl-grid {
+    grid-template-columns: 1fr;
+  }
+}

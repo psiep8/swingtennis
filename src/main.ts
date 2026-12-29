@@ -1,5 +1,7 @@
 // Entry point: collect input (keyboard + phone), step the match sim with a fixed accumulator, then render interpolated.
 import * as THREE from 'three';
+import 'nes.css/css/nes.min.css';
+import '@fontsource/press-start-2p/latin-400.css';
 import './style.css';
 import { DT, type SurfaceName } from './sim/ball.ts';
 import { drainMatchEvents, newMatchState, stepMatch } from './sim/match.ts';
@@ -55,7 +57,7 @@ import { createPairing } from './ui/pairing.ts';
 import { createMenuView } from './ui/menuView.ts';
 import { createCreatorView } from './ui/creatorView.ts';
 import { loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
-import { choicesFromQuery, menuUrl, MENU_KEY_BY_CODE, type MenuChoices, type MenuCommand } from './ui/menu.ts';
+import { choicesFromQuery, clampVolume, DEFAULT_SETTINGS, menuUrl, MENU_KEY_BY_CODE, VIEW_ORDER, type MenuChoices, type MenuCommand, type MenuSettings, type MenuViewId } from './ui/menu.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
@@ -108,6 +110,44 @@ aimMark.renderOrder = 3;
 aimMark.visible = false;
 stage.scene.add(aimMark);
 const audio = createGameAudio(base, surface);
+// Arcade UI settings (sound volume, camera view) survive between sessions; the pause menu edits them live.
+const UI_KEY = 'tennis-phone.ui.v1';
+function loadUiSettings(): MenuSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(UI_KEY) ?? 'null') as Partial<MenuSettings> | null;
+    if (raw && typeof raw.volume === 'number' && VIEW_ORDER.includes(raw.view as MenuViewId)) {
+      return { volume: clampVolume(raw.volume), view: raw.view as MenuViewId };
+    }
+  } catch {
+    // private mode or broken data: fall back to the defaults
+  }
+  return { ...DEFAULT_SETTINGS };
+}
+let uiSettings: MenuSettings = loadUiSettings();
+let menuSig = '';
+audio.setVolume(uiSettings.volume / 100);
+function applyView(id: MenuViewId): void {
+  if (id === 'tv') setRegia('tv');
+  else setCamMode(id);
+}
+/** Apply settings changed in the pause menu (volume, view, quality) live and remember them. */
+function applyMenuSettings(s: MenuSettings, choices?: MenuChoices): void {
+  const sig = JSON.stringify(s) + '|' + (choices?.quality ?? '');
+  if (sig === menuSig) return;
+  menuSig = sig;
+  uiSettings = { ...s };
+  audio.setVolume(s.volume / 100);
+  try {
+    localStorage.setItem(UI_KEY, JSON.stringify(s));
+  } catch {
+    // storage unavailable: the settings still work for this session
+  }
+  applyView(s.view);
+  if (choices) {
+    if (choices.quality === 'auto') quality.autoPick();
+    else if (quality.auto || quality.current !== choices.quality) quality.set(choices.quality);
+  }
+}
 // Imported rackets and ball (see assets/CREDITS.md); pick others with ?racchetta=<id>&avversaria=<id>&palla=<id>&sedia=sketchfab.
 // Defaults chosen from the preview: player sf-yanez (real GLB, its frame takes the colour chosen in the creator),
 // opponent sf-rhcreations, ball sf-arman (felt ball with real fur tufts, 27/12 sera).
@@ -189,12 +229,13 @@ function updateHint(): void {
   if (!hint) return;
   hint.textContent = twoPlayer
     ? '2 giocatori · Giocatore 1 (vicino): telefono, tastiera o joystick · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 viste · 0 regia TV · R replay'
-    : '← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · 1–4 viste · 0 regia TV · R replay · Joystick: levetta muovi, ✕/○/□/△/L1 colpi, Condividi vista, Opzioni regia TV, R3 replay';
+    : '← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · Esc pausa · 1–4 viste · 0 regia TV · R replay · Joystick: levetta muovi, ✕/○/□/△/L1 colpi, Condividi vista, Opzioni regia TV, R3 replay';
 }
 updateHint();
 // Tappa 3: in play the TV hides bottom bar, hints, clock and phone panel; the H key (or ?comandi=1) shows them again.
 let showUi = query.get('comandi') === '1';
-const menuView = createMenuView(onMenuCommand); // TV menu: setup at start, screen at the end of the match, phone pause
+menuSig = `${JSON.stringify(uiSettings)}|${quality.auto ? 'auto' : quality.current}`;
+const menuView = createMenuView(onMenuCommand, (s, c) => applyMenuSettings(s, c), uiSettings); // TV menu: setup, pause and settings, end of match, phone pause
 const creatorView = createCreatorView(); // F10: character creator screen on top of the setup menu
 let phoneNeed: PhoneNeed = [false, false]; // phone slots the running match waits for while they are missing
 let pauseKey = ''; // last phone-pause screen shown (missing slots + mode): rebuilt only when it changes
@@ -341,7 +382,12 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (menuView.open) {
-    // While the TV menu is open the arrows and Enter drive it, like the phone's "Menu TV" pad.
+    // While the TV menu is open the arrows and Enter drive it, like the phone's "Menu TV" pad; Esc goes back.
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      handleMenuBack();
+      return;
+    }
     const mk = MENU_KEY_BY_CODE[e.code];
     if (mk) {
       e.preventDefault();
@@ -353,7 +399,10 @@ window.addEventListener('keydown', (e) => {
   if (digit >= 0) setCamMode(CAMERA_MODES[digit]!);
   else if (e.code === 'KeyC') setCamMode(CAMERA_MODES[(CAMERA_MODES.indexOf(camMode) + 1) % CAMERA_MODES.length]!);
   else if (e.code === 'Digit0' || e.code === 'KeyT') setRegia('tv');
-  else if (e.code === 'KeyH') showUi = !showUi; // show or hide bar, hints, clock and phone panel while playing
+  else if (e.code === 'Escape' || e.code === 'KeyP') {
+    e.preventDefault();
+    openManualPause();
+  } else if (e.code === 'KeyH') showUi = !showUi; // legacy toggle (the bar and hints stay hidden in play)
   else if (e.code === 'KeyG') debug.toggle(); // P6 debug view (skeleton, footprints, speeds, peaks)
   else if (e.code === 'KeyR') {
     if (replay) stopReplay();
@@ -370,6 +419,7 @@ function handlePadEvents(events: PadEvent[]): void {
     }
     if (menuView.open) {
       if (ev.kind === 'menu') menuView.key(ev.key);
+      else if (ev.kind === 'back') handleMenuBack();
       continue;
     }
     if (ev.kind !== 'action') continue;
@@ -385,6 +435,8 @@ const vistaParam = (query.get('vista') ?? '').toLowerCase();
 if ((CAMERA_MODES as string[]).includes(vistaParam)) setCamMode(vistaParam as CameraMode);
 else if ((query.get('regia') ?? '').toLowerCase() === 'tv' || tvPin !== null) setRegia('tv');
 else setRegia('manuale');
+// Saved view from the pause menu applies at load unless the address pins a view or TV direction.
+if (!query.get('vista') && !query.get('regia') && tvPin === null) applyView(uiSettings.view);
 
 // Difficulty for a one-player match: ?difficolta=easy|normal|hard (default from config) or the TV menu.
 let difficulty: Difficulty = startChoices.difficulty;
@@ -547,6 +599,10 @@ function resetMatch(c: MenuChoices): void {
 
 /** The TV menu asked for something: start, rematch or back to the choices. */
 function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): void {
+  if (cmd === 'resume') {
+    resumeFromPause();
+    return;
+  }
   if (cmd === 'character') {
     // F10: save the new character, then reload on the setup screen with the same choices so the avatar is rebuilt.
     creatorView.show((c) => {
@@ -559,7 +615,8 @@ function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): v
     return;
   }
   if (cmd === 'to-setup') {
-    menuView.openSetup(currentChoices());
+    stopReplay();
+    menuView.openSetup(currentChoices(), uiSettings);
     return;
   }
   if (cmd === 'keyboard') {
@@ -588,7 +645,31 @@ function openOverMenu(): void {
   const winner = match.score.winner ?? 0;
   const names = scoreboardNames(location.search, twoPlayer);
   const title = winner === 0 && !twoPlayer ? 'Hai vinto!' : `Ha vinto ${names[winner]}`;
-  menuView.openOver(currentChoices(), title);
+  menuView.openOver(currentChoices(), title, uiSettings);
+}
+
+/** Manual pause (Esc / P or the pad's Circle): arcade pause menu with settings, controls and resume. */
+function openManualPause(): void {
+  if (menuView.open || creatorView.open) return;
+  menuView.openPaused(currentChoices(), uiSettings);
+  sendState(PAUSE_TEXT, 'none', PAUSE_LINE);
+}
+
+/** Leave the manual pause (Resume, Esc or pad back): the match picks up exactly where it stopped. */
+function resumeFromPause(): void {
+  if (menuView.screen !== 'paused' && menuView.screen !== 'settings' && menuView.screen !== 'controls') return;
+  stopReplay();
+  menuView.close();
+  pauseKey = '';
+  pairing.hold(false);
+  sendState(null, 'none');
+}
+
+/** Esc / pad Circle while a menu is open: sub-screens go back, the pause resumes, the phone wait stays. */
+function handleMenuBack(): void {
+  const s = menuView.screen;
+  if (s === 'controls' || s === 'settings') menuView.back();
+  else if (s === 'paused') resumeFromPause();
 }
 
 /**
@@ -1041,6 +1122,8 @@ stage.renderer.setAnimationLoop(() => {
   // Tappa 3: clean broadcast TV in play in TV direction only (H or ?comandi=1 brings bar, hints, clock and phone panel back);
   // the manual views keep the bottom bar and hints as before.
   document.body.classList.toggle('tv', regia === 'tv' && tvUiHidden(menuView.open, showUi));
+  // Arcade in-play HUD: only the scoreboard stays on screen; the phone panel returns only for the phone pause.
+  document.body.classList.toggle('playing', !menuView.open && !creatorView.open);
   // Physical scoreboard (when the venue has one): same rows as the TV HUD (set, game, points).
   venueView.board?.update(boardRows(match.score, scoreboardNames(location.search, twoPlayer)));
 
