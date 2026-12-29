@@ -230,12 +230,11 @@ export const REPLAY_LABEL: Record<ReplayShot, string> = {
 };
 
 export type ReplayOverview = { r: number; y: number; a?: [number, number] }; // orbit radius, height and angle sweep of the 'venue' shot
+const REPLAY_FOV: Record<ReplayShot, number> = { contatto: 34, contatto2: 36, semivicino: 30, spalla: 42, venue: 44, court: 44, gradoni: 44 };
 
 /** Cinematic camera for a replay frame. `u` goes from 0 (start) to 1 (end) of the replay. */
-export function applyReplayCamera(
-  camera: THREE.PerspectiveCamera, shot: ReplayShot, at: CameraTarget, u: number, overview?: ReplayOverview, surface: SurfaceName = 'hard',
-): void {
-  const fov = shot === 'contatto' ? 34 : shot === 'contatto2' ? 36 : shot === 'semivicino' ? 30 : shot === 'spalla' ? 42 : 44;
+export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayShot, at: CameraTarget, u: number, overview?: ReplayOverview): void {
+  const fov = REPLAY_FOV[shot];
   if (camera.fov !== fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -279,13 +278,12 @@ export function applyReplayCamera(
       break;
     }
     case 'spalla': {
-      // Whole near player from behind his right shoulder: rides with him and aims at his body, so head, feet and the
-      // turning legs stay in frame (first step, turn to the net). In front of the tarpaulins when he backs up to them.
-      const room = Math.max(0.4, at.playerX + COURT.length / 2 + COURT.runBack[surface] - COURT.tarpGap - 0.3);
-      const d = Math.min(4.3, room), sq = 4.3 - d;
-      const tz = COURT.doublesWidth / 2 + COURT.runSide[surface] - COURT.tarpGap - 0.3;
-      const z = Math.max(-tz, Math.min(tz, at.playerZ + 1.2 + sq * 0.5));
-      camera.position.set(at.playerX - d, 2.15 + sq * 0.3, z);
+      // Whole near player from behind his right shoulder: rides with him and aims at his body (not the ball), so head,
+      // feet and turning legs stay in frame. Near a tarpaulin it pulls in, rises and slides aside (tightest venue lines).
+      const limX = COURT.length / 2 + Math.min(...Object.values(COURT.runBack)) - COURT.tarpGap - 0.3;
+      const limZ = COURT.doublesWidth / 2 + Math.min(...Object.values(COURT.runSide)) - COURT.tarpGap - 0.3;
+      const d = Math.min(4.3, Math.max(0.4, at.playerX + limX)), sq = 4.3 - d;
+      camera.position.set(at.playerX - d, 2.15 + sq * 0.3, Math.max(-limZ, Math.min(limZ, at.playerZ + 1.2 + sq * 0.5)));
       camera.lookAt(at.playerX + 0.1, 0.95, at.playerZ);
       break;
     }
