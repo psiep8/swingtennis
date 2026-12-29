@@ -2,7 +2,7 @@
 // Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
 import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
 import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE, SHOT, STAMINA, boundsFor, spaceOf } from '../config.ts';
-import { gaussian, newRng, next } from './rng.ts';
+import { gaussian, newRng, next, range } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { backLostX, dirOf, hitQuality, inBackReach, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
 import { AI_X, chooseAiShot, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
@@ -11,7 +11,9 @@ import { stepManual2D } from './footwork.ts';
 import { chooseStroke } from './stroke.ts';
 import { drainRun, drainSlide, powerCap, recover, speedMul } from './stamina.ts';
 import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
+import { SERVE_T, precisionAt, serveBounceBall, serveTossBall, serveTypeOf, type ServeBall } from './serve.ts';
 import type { MatchEvent, MatchInput, MatchState, PointReason } from './matchTypes.ts';
+import type { SwingType } from '../net/protocol.ts';
 
 export type * from './matchTypes.ts';
 export { launchServe } from './matchShots.ts';
@@ -51,8 +53,22 @@ function setupServe(s: MatchState): void {
   s.cord = false;
   s.lastHitBy = null;
   s.bounces = 0;
+  // M5 serve refactor: every point starts in the waiting bounce, ball in the left hand.
+  s.serveStage = 'bounce';
+  s.serveToss = -1;
+  s.serveArm = false;
+  s.serveBounce0 = 0;
+  s.swingT = -1; // a new point starts with no swing animation pending
+  s.ai.swingT = -1;
+  s.servePending = null;
+  s.serveType = 'flat';
+  s.serveQ = 0;
   const sx = server === 0 ? PLAYER.x : AI_X;
-  s.ball = { p: { x: sx + dirOf(server) * 0.3, y: SERVE.hitHeight - 0.55, z: geo.serverZ }, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } };
+  const dir = dirOf(server);
+  s.ball = {
+    p: { x: sx + dir * SERVE.toss.handFront, y: SERVE.toss.bounceApex, z: geo.serverZ - dir * SERVE.toss.handSide },
+    v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 },
+  };
   s.prev = cloneBall(s.ball);
   s.playerX = PLAYER.x; // every point starts from the baseline
   if (server === 0) {
@@ -93,6 +109,13 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     serveNumber: 1,
     serveSide: 0,
     serveT: 0,
+    serveStage: 'bounce',
+    serveToss: -1,
+    serveArm: false,
+    serveBounce0: 0,
+    servePending: null,
+    serveType: 'flat',
+    serveQ: 0,
     isServe: true,
     serveUnreturned: false,
     cord: false,
@@ -202,6 +225,137 @@ function restartMatch(s: MatchState): void {
   s.stamina = [STAMINA.max, STAMINA.max]; // F8: a new match starts fresh
 }
 
+/** M5: start the toss (the ball rides up in the left hand, see serveTossBall); the precision bar starts here. */
+function startServeToss(s: MatchState): void {
+  s.serveStage = 'toss';
+  s.serveToss = 0;
+  s.serveArm = false;
+}
+
+/** M5: the serve swing starts: the pressed key sets the serve type, the press time sets the precision `q`. */
+function startServeSwing(s: MatchState, shot: SwingType, power: number, aimX: number, aimY: number, q: number): void {
+  s.swingT = 0;
+  s.swingStroke = 'serve';
+  s.swingShot = shot;
+  s.swingPower = clamp(power, 0, 1);
+  s.swingAimX = clamp(aimX, -1, 1);
+  s.swingAimY = clamp(aimY, -1, 1);
+  s.swingTimingAim = false;
+  s.serveType = serveTypeOf(shot);
+  s.serveQ = clamp(q, 0, 1);
+  s.servePending = null;
+}
+
+/** M5: ball of the serve phase: waiting bounce, toss flight, or falling on toward the racket during the swing. */
+function updateServeBall(s: MatchState): void {
+  const server = s.score.server;
+  const sx = server === 0 ? PLAYER.x : AI_X;
+  const geo = serveGeometry(server, s.serveSide);
+  const out: ServeBall = { p: s.ball.p, v: s.ball.v };
+  if (s.serveStage === 'bounce') serveBounceBall(s.serveT - s.serveBounce0, sx, geo.serverZ, dirOf(server), out);
+  else serveTossBall(s.serveToss, sx, geo.serverZ, dirOf(server), out);
+  s.ball.w.x = 0;
+  s.ball.w.y = 0;
+  s.ball.w.z = 0;
+}
+
+/** M5: human server — player 0 (keyboard, pad or phone) or player 1 with the second phone in two-player mode. */
+function stepServeHuman(s: MatchState, input: MatchInput, powerNow: number, dt: number, who: Player): void {
+  const p2 = who === 1 ? input.p2 : undefined;
+  const swing = who === 1 ? p2?.swing === true : input.swing;
+  // A phone swing carries its power / timing aim (F7); the phone has no toss key, so it tosses and hits on time.
+  const auto = who === 1 || input.power !== undefined || input.swingTimingAim === true;
+  const shot = (who === 1 ? p2?.shot : input.shot) ?? 'flat';
+  const power = clamp((who === 1 ? p2?.power : input.power) ?? powerNow, 0, 1);
+  const aimX = who === 1 ? p2?.aimX ?? 0 : input.swingAimX ?? s.aimX;
+  const aimY = who === 1 ? p2?.aimY ?? 0 : input.swingAimY ?? s.aimY;
+  const sw = PLAYER.swing;
+  if (s.serveStage === 'bounce') {
+    if (who === 0 && input.toss && s.swingT < 0) s.serveArm = true; // key / click: toss at the next bounce top
+    if (swing && auto && !s.servePending && s.swingT < 0) {
+      s.servePending = { shot, power, aimX, aimY };
+      s.serveArm = true;
+    }
+    // The hand gets the ball at the top of the bounce: the toss starts there (within the first 8% of the period).
+    if (s.serveArm) {
+      const u = (s.serveT - s.serveBounce0) / SERVE_T.bouncePeriod;
+      if (u - Math.floor(u) < 0.08) startServeToss(s);
+    }
+  }
+  if (s.serveStage === 'toss') {
+    s.serveToss += dt;
+    if (s.swingT < 0) {
+      if (s.servePending) {
+        // Phone: the swing starts contactSweet before the sweet contact, so the racket meets the ball on time.
+        if (s.serveToss >= SERVE_T.swingStart) {
+          const p = s.servePending;
+          startServeSwing(s, p.shot, p.power, p.aimX, p.aimY, clamp(0.75 + 0.25 * p.power, 0, 1));
+        }
+      } else if (swing && s.serveToss >= SERVE_T.releaseDelay && s.serveToss <= SERVE_T.pressMax) {
+        // The pressed serve key (slice, flat, kick) starts the swing; how close to the sweet moment sets the precision.
+        startServeSwing(s, shot, power, aimX, aimY, precisionAt(s.serveToss));
+      }
+      if (s.swingT < 0 && s.serveToss >= SERVE_T.drop) {
+        // Caught back: the waiting bounce starts again from the hand (no fault, like a dropped toss in tennis).
+        s.serveStage = 'bounce';
+        s.serveToss = -1;
+        s.serveArm = false;
+        s.servePending = null;
+        s.serveBounce0 = s.serveT;
+      }
+    } else {
+      s.swingT += dt;
+      if (s.swingT >= sw.contactSweet) {
+        // The racket meets the ball where it is (early press = higher ball, late press = lower ball).
+        launchServe(s, s.serveQ, s.serveType, { contact: { ...s.ball.p }, aimX: s.swingAimX, aimY: s.swingAimY });
+        return;
+      }
+    }
+  }
+  updateServeBall(s);
+}
+
+/** M5: AI server — bounces for its serve delay, then tosses, swings and serves (same ball flight as the human). */
+function stepServeAi(s: MatchState, dt: number): void {
+  const cfg = tuningOf(s.difficulty);
+  const sw = PLAYER.swing;
+  if (s.serveStage === 'bounce') {
+    if (s.ai.serveT >= cfg.serveDelay && s.swingT < 0) {
+      s.servePending = { shot: 'topspin', power: 0.8, aimX: 0, aimY: 0 };
+      startServeToss(s);
+    }
+  } else {
+    s.serveToss += dt;
+    if (s.ai.swingT < 0) {
+      if (s.servePending && s.serveToss >= SERVE_T.swingStart) {
+        s.ai.swingT = 0;
+        s.aiStroke = 'serve';
+        s.aiShot = 'topspin';
+        s.servePending = null;
+      } else if (!s.servePending && s.serveToss >= SERVE_T.drop) {
+        s.serveStage = 'bounce';
+        s.serveToss = -1;
+        s.serveBounce0 = s.serveT;
+      }
+    } else {
+      s.ai.swingT += dt;
+      if (s.ai.swingT >= sw.contactSweet) {
+        const q = clamp(cfg.serveSkill + gaussian(s.rng) * AI.serveSigma, 0.05, 1);
+        const dir = dirOf(1);
+        const geo = serveGeometry(1, s.serveSide);
+        const second = s.serveNumber === 2;
+        const depth = range(s.rng, SERVE.targetXMin, SERVE.targetXMax - (second ? 1.0 : 0));
+        const zSpread = range(s.rng, -SERVE.aimZSpread, SERVE.aimZSpread) * (second ? 0.6 : 1);
+        const target = { x: dir * depth, z: geo.boxZSign * (SERVE.aimZ + zSpread) };
+        const type = (['flat', 'slice', 'kick'] as const)[s.ballId % 3]!; // flat, slice, kick in turn (no extra RNG)
+        launchServe(s, q, type, { contact: { ...s.ball.p }, target });
+        return;
+      }
+    }
+  }
+  updateServeBall(s);
+}
+
 /** Advance the whole match by one fixed step. */
 export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   s.t += dt;
@@ -248,37 +402,16 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
 
   if (s.phase === 'serve') {
     s.serveT += dt;
-    if (s.score.server === 0) {
-      // The human serves with a swing: timing against the sweet spot sets the quality.
-      if (input.swing) {
-        const qTime = 1 - clamp(Math.abs(s.serveT - SERVE.sweet) / SERVE.window, 0, 1);
-        s.swingT = 0;
-        s.swingStroke = 'serve';
-        s.swingPower = powerNow;
-        s.swingAimX = s.aimX;
-        s.swingAimY = s.aimY;
-        s.swingTimingAim = false;
-        launchServe(s, qTime);
-      }
-    } else if (s.twoPlayer) {
-      // Player 1 serves with the second phone, same timing rule as player 0.
+    // M5: arrows steer the serve aim inside the diagonal service box (while bouncing and during the toss).
+    s.aimX = clamp(s.aimX + (input.aimX ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
+    s.aimY = clamp(s.aimY + (input.aimY ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
+    const server = s.score.server;
+    if (server === 1 && !s.twoPlayer) {
       s.ai.serveT += dt;
-      if (input.p2?.swing) {
-        const qTime = 1 - clamp(Math.abs(s.serveT - SERVE.sweet) / SERVE.window, 0, 1);
-        s.ai.swingT = 0;
-        s.aiStroke = 'serve';
-        launchServe(s, qTime);
-      }
+      stepServeAi(s, dt);
     } else {
-      s.ai.serveT += dt;
-      const cfg = tuningOf(s.difficulty);
-      if (s.ai.serveT >= cfg.serveDelay) {
-        const qTime = clamp(cfg.serveSkill + gaussian(s.rng) * AI.serveSigma, 0.05, 1);
-        s.ai.serveT = 0;
-        s.ai.swingT = 0;
-        s.aiStroke = 'serve';
-        launchServe(s, qTime);
-      }
+      if (server === 1) s.ai.serveT += dt; // serve clock for the view of the second human server
+      stepServeHuman(s, input, powerNow, dt, server);
     }
     return;
   }

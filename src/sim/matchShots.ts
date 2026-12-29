@@ -6,6 +6,7 @@ import { gaussian, range } from './rng.ts';
 import { solveShot } from './shot.ts';
 import { drainSwing, errorMul } from './stamina.ts';
 import { dirOf, serveGeometry, type Quality } from './rules.ts';
+import { serveAimTarget, type ServeType } from './serve.ts';
 import { AI_X, planAiShot, tuningOf } from './ai.ts';
 import type { HitLabel, HitTiming, MatchEvent, MatchState } from './matchTypes.ts';
 import type { Player } from './scoring.ts';
@@ -70,22 +71,40 @@ function launch(s: MatchState, contact: Vec3, target: { x: number; z: number }, 
   return true;
 }
 
-/** Launch the serve. qTime (0..1) is the timing quality: it controls speed and aim error. */
-export function launchServe(s: MatchState, qTime: number): boolean {
+/**
+ * M5: launch the serve. qTime (0..1) is the precision: it sets speed, spin and landing error around the target.
+ * type chooses the serve physics (flat, slice, kick). The target comes from the aim cursor (aimX / aimY) inside the
+ * diagonal service box, unless `opts.target` is given (AI) or `opts.contact` (the ball position at the toss contact).
+ */
+export function launchServe(
+  s: MatchState,
+  qTime: number,
+  type: ServeType = 'flat',
+  opts: { contact?: Vec3; aimX?: number; aimY?: number; target?: { x: number; z: number } } = {},
+): boolean {
   const server = s.score.server;
   const dir = dirOf(server);
   const geo = serveGeometry(server, s.serveSide);
   const second = s.serveNumber === 2;
   const q = clamp(qTime, 0, 1);
   const err = (1 - q) * (second ? 1 - SERVE.secondSafety : 1);
-  const depth = range(s.rng, SERVE.targetXMin, SERVE.targetXMax - (second ? 1.0 : 0)) + gaussian(s.rng) * SERVE.errorX * err;
-  const zSpread = range(s.rng, -SERVE.aimZSpread, SERVE.aimZSpread) * (second ? 0.6 : 1);
-  const z = geo.boxZSign * (SERVE.aimZ + zSpread) + gaussian(s.rng) * SERVE.errorZ * err;
+  const aim = opts.target ?? serveAimTarget(opts.aimX ?? s.aimX, opts.aimY ?? s.aimY, geo.boxZSign, dir);
+  // Landing delta grows as the precision falls: asked point + gaussian error (small base scatter + (1 - q) * error).
+  const depth = aim.x * dir + gaussian(s.rng) * (SERVE.baseErrorX + SERVE.errorX * err);
+  const z = aim.z + gaussian(s.rng) * (SERVE.baseErrorZ + SERVE.errorZ * err);
   const target = { x: dir * clamp(depth, 0.5, 9.5), z: clamp(z, -6.4, 6.4) };
-  const speed = (SERVE.speedMin + (SERVE.speedMax - SERVE.speedMin) * q) * (second ? 0.92 : 1);
-  const spin = { x: 0, y: range(s.rng, -SERVE.sidespin, SERVE.sidespin), z: -dir * SERVE.topspin };
-  const contact = { x: (server === 0 ? PLAYER.x : AI_X) + dir * 0.3, y: SERVE.hitHeight, z: geo.serverZ };
-  if (!launch(s, contact, target, speed, spin)) return false;
+  const k = SERVE.types[type];
+  const speed = (k.speedMin + (k.speedMax - k.speedMin) * q) * (second ? 0.92 : 1);
+  // Slice: side spin that bends the ball toward the served box. Kick: heavy topspin (high bounce). Flat: little spin.
+  const sideSign = -geo.boxZSign * dir;
+  const spin = {
+    x: 0,
+    y: type === 'slice' ? sideSign * k.spinY : sideSign * range(s.rng, -k.spinY, k.spinY),
+    z: -dir * k.spinZ,
+  };
+  const contact = opts.contact ?? { x: (server === 0 ? PLAYER.x : AI_X) + dir * 0.3, y: SERVE.hitHeight, z: geo.serverZ };
+  if (!launch(s, { ...contact }, target, speed, spin)) return false;
+  s.serveType = type;
   s.bounces = 0;
   s.isServe = true;
   s.serveUnreturned = false;

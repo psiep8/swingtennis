@@ -1,15 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALL_RADIUS, DT, netHeight } from '../src/sim/ball.ts';
-import { NET_SPEC, PLAYER, SERVE } from '../src/config.ts';
+import { NET_SPEC, PLAYER } from '../src/config.ts';
 import { awardPoint, drainMatchEvents, launchServe, newMatchState, stepMatch, type MatchEvent, type MatchState } from '../src/sim/match.ts';
 import { MatchRewindBuffer } from '../src/sim/matchRewind.ts';
 import { inReach, isServeBoxIn } from '../src/sim/rules.ts';
 import { predictArrival } from '../src/sim/ai.ts';
 import { newAutoMove, stepAutoMove } from '../src/sim/autoMove.ts';
 import { moveRates } from '../src/sim/footwork.ts';
+import { SERVE_T } from '../src/sim/serve.ts';
 
 const NONE = { move: 0 as const, swing: false };
+
+/** M5 serve input: toss the ball at once, then press the serve key on the sweet moment of the precision bar. */
+function serveKeys(s: MatchState): { move: 0; swing: boolean; toss: boolean } {
+  if (s.serveStage === 'bounce') return { move: 0, swing: false, toss: s.serveT < DT * 0.5 };
+  return { move: 0, swing: s.swingT < 0 && s.serveToss >= SERVE_T.swingStart - DT * 0.5, toss: false };
+}
 
 test('a match keeps the surface it was created with (default outdoor hard)', () => {
   assert.equal(newMatchState(1).surface, 'hard');
@@ -41,10 +48,10 @@ function runUntilDead(s: MatchState, maxS = 5): MatchEvent[] {
   return evs;
 }
 
-/** Human-like input: timed serve, track the ball across, swing at the sweet spot. */
-function brain(s: MatchState): { move: -1 | 0 | 1; swing: boolean } {
+/** Human-like input: tossed and timed serve, track the ball across, swing at the sweet spot. */
+function brain(s: MatchState): { move: -1 | 0 | 1; swing: boolean; toss?: boolean } {
   const b = s.ball;
-  if (s.phase === 'serve' && s.score.server === 0) return { move: 0, swing: s.serveT >= SERVE.sweet - DT * 0.5 };
+  if (s.phase === 'serve' && s.score.server === 0) return serveKeys(s);
   if ((s.phase === 'rally' || s.phase === 'serveFlight') && s.lastHitBy === 1 && b.v.x < 0) {
     const dz = b.p.z - s.playerZ;
     const move = (Math.abs(dz) < 0.12 ? 0 : dz > 0 ? 1 : -1) as -1 | 0 | 1;
@@ -73,7 +80,7 @@ test('a new match starts with the human serving from the deuce court', () => {
 test('a well-timed serve lands in the box and the rally starts', () => {
   for (const seed of [3, 14, 27]) {
     const s = newMatchState(seed);
-    while (s.phase === 'serve') stepMatch(s, { move: 0, swing: s.serveT >= SERVE.sweet - DT * 0.5 }, DT);
+    while (s.phase === 'serve') stepMatch(s, serveKeys(s), DT);
     const ev1 = drainMatchEvents(s);
     const serveEv = ev1.find((e) => e.type === 'hit' && e.serve);
     assert.ok(serveEv && serveEv.type === 'hit' && serveEv.by === 0);
@@ -231,7 +238,7 @@ test('net contacts report kind, point, side and speed in match.netPing', () => {
 
 test('a serve left alone by the receiver bounces twice: ace for the server', () => {
   const s = newMatchState(3);
-  while (s.phase === 'serve') stepMatch(s, { move: 0, swing: s.serveT >= SERVE.sweet - DT * 0.5 }, DT);
+  while (s.phase === 'serve') stepMatch(s, serveKeys(s), DT);
   drainMatchEvents(s);
   const evs: MatchEvent[] = [];
   for (let i = 0; i < 240 * 6 && s.phase !== 'dead'; i++) {
@@ -350,7 +357,7 @@ test('rewind: a phone swing is judged at its peak during a match rally', () => {
   let kIn = -1;
   while (n < 240 * 20 && kIn < 0) {
     const b = brain(s);
-    const input = { move: b.move, swing: s.phase === 'serve' && b.swing }; // rally swings come from the phone only
+    const input = { move: b.move, swing: s.phase === 'serve' && b.swing, toss: s.phase === 'serve' && b.toss === true }; // rally swings come from the phone only
     stepMatch(s, input, DT);
     n++;
     buf.record(wall(n), input, s);
@@ -369,7 +376,7 @@ test('rewind: a phone swing is judged at its peak during a match rally', () => {
   assert.ok(kIn > 0, 'an AI ball reached the contact box');
   for (let i = 0; i < 8; i++) {
     const b = brain(s);
-    const input = { move: b.move, swing: s.phase === 'serve' && b.swing }; // rally swings come from the phone only
+    const input = { move: b.move, swing: s.phase === 'serve' && b.swing, toss: s.phase === 'serve' && b.toss === true }; // rally swings come from the phone only
     stepMatch(s, input, DT);
     n++;
     buf.record(wall(n), input, s);
@@ -436,8 +443,9 @@ test('auto-move: without arrow keys the player reaches the incoming ball and ret
   for (let i = 0; i < 240 * 30 && hits.length < 3; i++) {
     const b = s.ball;
     let swing = false;
-    if (s.phase === 'serve' && s.score.server === 0) {
-      swing = s.serveT >= SERVE.sweet - DT * 0.5;
+    const sk = s.phase === 'serve' && s.score.server === 0 ? serveKeys(s) : null;
+    if (sk) {
+      swing = sk.swing;
     } else if ((s.phase === 'rally' || s.phase === 'serveFlight') && s.lastHitBy === 1 && b.v.x < 0 && s.swingT < 0) {
       // Swing like the phone does: start so that the sweet moment meets the predicted arrival.
       const hp = predictArrival(b, { isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces }, NET_SPEC, 5, s.surface, 0);
@@ -446,7 +454,7 @@ test('auto-move: without arrow keys the player reaches the incoming ball and ret
         swings++;
       }
     }
-    stepMatch(s, { move: 0, swing }, DT);
+    stepMatch(s, { move: 0, swing, toss: sk?.toss ?? false }, DT);
     for (const e of drainMatchEvents(s)) {
       if (e.type === 'hit' && e.by === 0 && !e.serve) {
         // Right after the hit the ball sits on the contact point: its z shows the sideways offset.

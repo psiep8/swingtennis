@@ -14,6 +14,8 @@ export type Keys = {
   consumeSwing(): SwingType | null;
   /** How long (ms) the released shot key was held; valid right after consumeSwing returned a shot. */
   holdMs(): number;
+  /** M5 serve: the toss key (E or Enter) was pressed since the last call. */
+  consumeToss(): boolean;
   dispose(): void;
 };
 
@@ -29,15 +31,18 @@ const SHOT_KEYS: Record<string, SwingType> = {
   KeyL: 'lob',
   KeyI: 'drop',
 };
+const TOSS_KEYS = ['KeyE', 'Enter', 'NumpadEnter']; // M5 serve: toss the ball (or click on the court)
 
 export function createKeyboard(target: Window = window): Keys {
   const down = new Set<string>();
   let held: { code: string; shot: SwingType; t0: number } | null = null;
   let swing: SwingType | null = null;
   let swingHoldMs = 0;
+  let toss = false;
   const clock = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
   const onDown = (e: KeyboardEvent) => {
+    if (TOSS_KEYS.includes(e.code) && !e.repeat) toss = true;
     const shot = SHOT_KEYS[e.code];
     if (shot) {
       e.preventDefault();
@@ -62,6 +67,7 @@ export function createKeyboard(target: Window = window): Keys {
   const onBlur = () => {
     down.clear();
     held = null; // window lost focus: drop the charge, no swing
+    toss = false;
   };
 
   target.addEventListener('keydown', onDown);
@@ -84,6 +90,11 @@ export function createKeyboard(target: Window = window): Keys {
       return s;
     },
     holdMs: () => swingHoldMs,
+    consumeToss() {
+      const t = toss;
+      toss = false;
+      return t;
+    },
     dispose() {
       target.removeEventListener('keydown', onDown);
       target.removeEventListener('keyup', onUp);

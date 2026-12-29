@@ -8,6 +8,7 @@
   <body>
     <canvas id="game" aria-label="Campo da tennis"></canvas>
     <div id="flash" aria-hidden="true"></div>
+    <div id="shot-tint" aria-hidden="true"></div>
     <div id="hud">
       <div id="topleft">
         <div id="scoreboard" aria-label="Punteggio">
@@ -26,7 +27,11 @@
           </div>
         </div>
         <div id="server">Servizio: tu · 1°</div>
-        <div id="serve" class="hidden" aria-hidden="true"><div id="serve-zone"></div><div id="serve-fill"></div></div>
+      </div>
+      <!-- M5: precision bar of the serve (zones and cursor are placed by src/ui/hud.ts from SERVE.toss) -->
+      <div id="serve" class="hidden" aria-hidden="true">
+        <div id="serve-track"><i class="sz bad"></i><i class="sz weak"></i><i class="sz good"></i><i class="sz perfect"></i><i id="serve-cursor"></i></div>
+        <div id="serve-hint"></div>
       </div>
       <div id="power" class="hidden" aria-hidden="true"><div id="power-fill"></div></div>
       <div id="speed"></div>
@@ -42,7 +47,7 @@
           <button type="button" id="replay-btn" class="replay">Replay</button>
           <button type="button" id="quality-btn" class="quality" title="Qualità grafica (tasto Q)">Qualità: auto</button>
         </div>
-        <div id="hint">← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · 1–4 viste · 0 regia TV · R replay</div>
+        <div id="hint">← → ↑ ↓ muovi · Servizio: E o clic lancia la pallina, poi J slice / K piatto / Spazio kick (frecce: mira) · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · 1–4 viste · 0 regia TV · R replay</div>
       </div>
     </div>
     <!-- Pairing panel outside #hud: #hud is fixed and would trap it below the TV menu. -->

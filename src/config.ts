@@ -230,6 +230,33 @@ export const SERVE = {
   errorX: 1.7, // metres of depth error at quality 0
   errorZ: 1.35,
   secondSafety: 0.35, // fraction of error removed on a second serve
+  // M5 — serve refactor: waiting bounce, toss, precision meter, serve types, placement in the diagonal service box.
+  toss: {
+    releaseDelay: 0.6, // s: toss arm lift in the serve clip (clip -1.30 .. -0.74), ball in the left hand up to releaseY
+    flight: 0.62, // s from the release to the sweet contact height (hitHeight), ball falling
+    window: 0.16, // s: distance from the sweet press time where the precision falls to 0 (bar half-width)
+    bounceApex: 0.92, // m: top of the ball bounce in the left hand while waiting to toss
+    releaseY: 1.85, // m: hand height when the ball leaves it (left wrist peak of the serve clip)
+    handFront: 0.12, // m: bounce and toss happen this far in front of the server
+    handSide: 0.3, // m: ... and this far beside him, on the left-hand side
+    contactFront: 0.3, // m: at the sweet contact the ball is this far in front (same as the old fixed serve contact)
+    clipStart: -1.3, // serve clip time (s before impact) when the toss starts
+    clipEnd: -0.16, // serve clip time reached at the sweet contact (the swing clip then starts at -0.13)
+    perfectAt: 0.8, // precision q bands: perfect >= 0.8, good >= 0.5, weak >= 0.25, else bad
+    goodAt: 0.5,
+    weakAt: 0.25,
+  },
+  // Serve types: J slice, K flat, Space kick. Speed range m/s at precision 0..1; spinZ = topspin rad/s (around z),
+  // spinY = side spin rad/s that bends the ball toward the served box (sign set in matchShots).
+  types: {
+    flat: { speedMin: 19.5, speedMax: 25.5, spinZ: 35, spinY: 12 },
+    slice: { speedMin: 18, speedMax: 24, spinZ: 25, spinY: 150 },
+    kick: { speedMin: 16, speedMax: 21.5, spinZ: 170, spinY: 45 },
+  },
+  // Where the arrow aim cursor puts the serve inside the diagonal service box (metres from the net and from the centre).
+  box: { depth: 4.1, depthRange: 1.6, side: 2.05, sideRange: 1.6, minDepth: 0.9, maxDepth: 5.9, minSide: 0.35, maxSide: 3.75 },
+  baseErrorX: 0.1, // m: landing scatter even at perfect precision (on top of (1 - q) * errorX)
+  baseErrorZ: 0.08,
 } as const;
 
 export const MATCH = {
@@ -416,6 +443,8 @@ export const RENDER = {
     bassa: { x: 0.9, y: 1.0, z: -8.3, fov: 24, lookY: 1.35, damp: { pos: 0, look: 0.3, fov: 0.3 } },
     spalla: { behind: 6.2, height: 1.9, sideZ: 0.3, fov: 46, lookAhead: 8.5, lookY: 0.95, lookSideZ: 0.9, damp: { pos: 0.08, look: 0.22, fov: 0.3 } },
     shake: { deg: 0.08, decay: 2.5 }, // light impact shake: at most deg degrees, gone in 0.4 s
+    // F5 shot feedback: camera jolt by shot quality (ViewCamera and TV), max degrees at strength 1 and decay per second.
+    shotShake: { deg: 0.3, decay: 4.5 },
     minHold: 0.8, // s: the pre-serve cut waits at least this long after the previous cut
     spring: 2, // bassa pan: critically damped spring, omega = spring / damp (soft start and stop, no overshoot); 0 = plain ease
   },

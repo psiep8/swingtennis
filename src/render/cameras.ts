@@ -212,6 +212,34 @@ export class TvCamera {
   }
 }
 
+/** F5: small camera jolt by shot quality, on top of any live camera (TV or manual view). Trauma 0..1 decays by itself;
+ *  stronger = worse shot. The rotation is added after the camera is posed (never during menus or replays). */
+export class ShotShake {
+  private trauma = 0;
+  private time = 0;
+
+  kick(strength: number): void {
+    this.trauma = Math.min(1, Math.max(this.trauma, Math.max(0, strength)));
+  }
+
+  reset(): void {
+    this.trauma = 0;
+    this.time = 0;
+  }
+
+  apply(camera: THREE.PerspectiveCamera, dt: number): void {
+    this.time += dt;
+    const s = RENDER.tv.shotShake;
+    const amp = this.trauma * this.trauma * s.deg * (Math.PI / 180);
+    if (amp > 1e-7) {
+      camera.rotateY(amp * Math.sin(this.time * 53.1 + 0.9));
+      camera.rotateX(amp * 0.75 * Math.sin(this.time * 67.3 + 2.3));
+      camera.updateMatrixWorld(true);
+    }
+    if (dt > 0) this.trauma = Math.max(0, this.trauma - s.decay * dt);
+  }
+}
+
 // ---- Slow-motion replay shots ----
 export type ReplayShot = 'venue' | 'contatto' | 'contatto2' | 'semivicino' | 'court' | 'spalla' | 'gradoni';
 // 'contatto' / 'contatto2' (27/12): ~1.0 m from the ball (34-36°), two sides on the +x half (the net mesh never hides it):

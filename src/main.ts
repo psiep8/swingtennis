@@ -9,6 +9,7 @@ import type { StrokeName } from './sim/stroke.ts';
 import { MatchRewindBuffer } from './sim/matchRewind.ts';
 import type { MatchEvent, MatchInput, NetPing } from './sim/matchTypes.ts';
 import { aimTarget } from './sim/matchShots.ts';
+import { serveAimPoint } from './sim/serve.ts';
 import { AI_X, type Difficulty } from './sim/ai.ts';
 import { createStage, type Stage } from './render/scene.ts';
 import { createPost } from './render/post.ts';
@@ -41,6 +42,7 @@ import {
   CAMERA_MODES,
   REPLAY_SHOTS,
   REPLAY_LABEL,
+  ShotShake,
   TV_SHOTS,
   TvCamera,
   type CameraMode,
@@ -53,7 +55,7 @@ import type { Mood } from './render/anim.ts';
 import { createGameAudio } from './audio/game-audio.ts';
 import { createKeyboard } from './input/keyboard.ts';
 import { createGamepad, type PadEvent } from './input/gamepad.ts';
-import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, tvUiHidden, type FeedbackTone } from './ui/hud.ts';
+import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, shotFeedbackFor, tvUiHidden, type FeedbackTone } from './ui/hud.ts';
 import { createPairing } from './ui/pairing.ts';
 import { createMenuView } from './ui/menuView.ts';
 import { createCreatorView } from './ui/creatorView.ts';
@@ -250,7 +252,7 @@ const REC_TAIL = 130; // steps recorded after the point call: the replay shows t
 /** One recorded sim step (everything the views need to show it again). */
 type Rec = {
   bx: number; by: number; bz: number; bvx: number; bvy: number; bvz: number;
-  px: number; pz: number; az: number; ax: number; pSw: number; aSw: number; pSv: number; aSv: number; hitBy: number; inPlay: number; t: number;
+  px: number; pz: number; az: number; ax: number; pSw: number; aSw: number; pSv: number; aSv: number; svTo: number; hitBy: number; inPlay: number; t: number;
   pStroke: StrokeName; aStroke: StrokeName;
   npId: number; npKind: NetPing['kind'] | ''; npZ: number; npY: number; npSide: number; npSpeed: number; // net contact (for the replay)
   bwx: number; bwy: number; bwz: number; // ball spin w (rad/s) for the visible rotation
@@ -260,7 +262,7 @@ type Rec = {
   pSlide: number; aSlide: number; pSlideDir: number; aSlideDir: number;
 };
 const hist: Rec[] = Array.from({ length: REC_N }, () => ({
-  bx: 0, by: 0, bz: 0, bvx: 0, bvy: 0, bvz: 0, px: PLAYER.x, pz: 0, az: 0, ax: AI_X, pSw: -1, aSw: -1, pSv: -1, aSv: -1, hitBy: -1, inPlay: 0, t: 0,
+  bx: 0, by: 0, bz: 0, bvx: 0, bvy: 0, bvz: 0, px: PLAYER.x, pz: 0, az: 0, ax: AI_X, pSw: -1, aSw: -1, pSv: -1, aSv: -1, svTo: -1, hitBy: -1, inPlay: 0, t: 0,
   pStroke: 'forehand', aStroke: 'forehand',
   npId: 0, npKind: '', npZ: 0, npY: 0, npSide: 1, npSpeed: 0,
   bwx: 0, bwy: 0, bwz: 0, hitN: 0,
@@ -285,6 +287,7 @@ const recordStep = (): void => {
   r.aStroke = match.aiStroke;
   r.pSv = serving && match.score.server === 0 ? match.serveT : -1;
   r.aSv = serving && match.score.server === 1 ? match.ai.serveT : -1;
+  r.svTo = serving ? match.serveToss : -1;
   r.hitBy = match.lastHitBy ?? -1;
   r.inPlay = match.phase === 'serveFlight' || match.phase === 'rally' ? 1 : 0;
   r.t = match.t;
@@ -305,6 +308,7 @@ let camMode: CameraMode = 'lontana';
 let regia: 'tv' | 'manuale' = 'manuale';
 const tvCam = new TvCamera();
 const viewCam = new ViewCamera(); // live views 1-4: Lontana and Media follow the player with a soft spring (28/12)
+const shotShake = new ShotShake(); // F5: small camera jolt by shot quality (live frames, decays by itself)
 const director = new Director();
 const tvParam = (query.get('tv') ?? '').toLowerCase(); // ?tv=alta|bassa|spalla pins a TV shot (measures and screenshots)
 const tvPin: TvShot | null = (TV_SHOTS as string[]).includes(tvParam) ? (tvParam as TvShot) : null;
@@ -466,6 +470,11 @@ window.addEventListener('keydown', (e) => {
     else startReplay();
   }
 });
+// M5 serve: a click (or tap) on the court tosses the ball when a human serves and no menu is open.
+canvas.addEventListener('pointerdown', () => {
+  if (menuView.open || creatorView.open) return;
+  pendingToss = true;
+});
 /** Joystick / gamepad events from one poll: menu keys go to the open menu or creator, shortcuts act in play. */
 function handlePadEvents(events: PadEvent[]): void {
   for (const ev of events) {
@@ -532,6 +541,8 @@ timer.connect(document);
 let acc = 0;
 let pendingSwing = false;
 let pendingLead = 0;
+let pendingToss = false; // M5 serve: toss the ball (key E / Enter, click, pad RB)
+let lastServeHeld: SwingType | null = null; // last held serve key, to catch the press that starts the serve swing
 let pendingShot: SwingType = 'topspin';
 let pendingHoldMs = 0; // F4: hold time of the released keyboard shot key (sets the power)
 let pendingPower: number | undefined; // F7: power and direction offset of a phone swing that starts now (peak was now or later)
@@ -812,10 +823,27 @@ stage.renderer.setAnimationLoop(() => {
   const keyShot = keys.consumeSwing() ?? padSwing?.shot ?? null; // released shot (keyboard or pad); read also in the menu
   const keyHoldMs = padSwing ? padSwing.holdMs : keys.holdMs(); // how long it was held (F4 power)
   const keyHeld = keys.heldShot() ?? pad.heldShot(); // shot currently held (F4 charge and aim)
+  if (keys.consumeToss() || pad.consumeToss()) pendingToss = true; // M5: E / Enter / pad RB
+  const tossNow = pendingToss;
+  pendingToss = false;
   if (menuView.open) {
     phoneSwings.length = 0; // TV menu open: the match waits and phone swings are dropped
   } else {
-    if (keyShot) {
+    // M5 serve (player 0): during the toss a serve key (J slice, K flat, Space kick) starts the swing at once and
+    // its press time sets the precision; during the waiting bounce the shot keys do nothing (toss first).
+    const humanServe0 = match.phase === 'serve' && match.score.server === 0;
+    let servePress: SwingType | null = null;
+    if (humanServe0 && match.serveStage === 'toss') {
+      if (keyHeld !== null && keyHeld !== lastServeHeld) servePress = keyHeld;
+      if (keyShot) servePress = servePress ?? keyShot;
+    }
+    lastServeHeld = keyHeld;
+    if (servePress) {
+      pendingSwing = true;
+      pendingLead = 0;
+      pendingShot = servePress;
+      pendingHoldMs = 0;
+    } else if (keyShot && !humanServe0) {
       pendingSwing = true;
       pendingLead = 0;
       pendingShot = keyShot;
@@ -833,6 +861,19 @@ stage.renderer.setAnimationLoop(() => {
       // F7 (MD): the phone swing aims with its timing; the calibrated gesture direction adds at most 30% to the side.
       const dirAim = Math.min(1, Math.max(-1, sw.direction * SHOT.aim.dirAim));
       const spec = { shot: sw.shot, power: sw.power, aimX: dirAim, aimY: 0, timingAim: true };
+      // M5 serve: in the serve phase the phone swing is not rewound: it arms the toss and hits at the sweet moment
+      // (the phone has no toss key yet; the sim starts the swing contactSweet before the sweet contact).
+      if (match.phase === 'serve') {
+        if (second) {
+          pendingSwing2 = true; pendingLead2 = 0; pendingShot2 = sw.shot; pendingPower2 = sw.power;
+          pendingAimX2 = dirAim; pendingAimY2 = 0; pendingTimingAim2 = true;
+        } else {
+          pendingSwing = true; pendingLead = 0; pendingShot = sw.shot; pendingPower = sw.power;
+          pendingAimX = dirAim; pendingAimY = 0; pendingTimingAim = true;
+        }
+        phoneSwung = true;
+        continue;
+      }
       const nowSw = nowMs();
       const res = rewind.applySwingAt(match, sw.t, nowSw, NET.rewindMs, spec, second ? 1 : 0);
       if (res === 'applied') phoneSwung = true;
@@ -880,6 +921,7 @@ stage.renderer.setAnimationLoop(() => {
       const holding = keyHeld !== null;
       const mv = keys.move() || pad.move();
       const mvX = keys.moveX() || pad.moveX();
+      const humanServe = match.phase === 'serve' && match.score.server === 0;
       const input: MatchInput = {
         move: holding ? 0 : mv,
         moveX: holding ? 0 : mvX,
@@ -890,11 +932,12 @@ stage.renderer.setAnimationLoop(() => {
         hold: holding,
         holdMs: pendingSwing ? pendingHoldMs : undefined,
         power: pendingSwing ? pendingPower : undefined,
-        aimX: keyHeld !== null ? mv : 0,
-        aimY: keyHeld !== null ? mvX : 0,
+        aimX: keyHeld !== null || humanServe ? mv : 0,
+        aimY: keyHeld !== null || humanServe ? mvX : 0,
         swingAimX: pendingSwing ? pendingAimX : undefined,
         swingAimY: pendingSwing ? pendingAimY : undefined,
         swingTimingAim: pendingSwing ? pendingTimingAim : false,
+        toss: tossNow,
       };
       if (twoPlayer) {
         input.p2 = {
@@ -951,6 +994,11 @@ stage.renderer.setAnimationLoop(() => {
       audio.hit(shot, e.label, e.by === 0 || twoPlayer);
       // Tappa 3: light impact shake on the TV camera (it decays by itself in a fraction of a second).
       if (!replay) tvCam.kick(0.4 + 0.6 * Math.min(1, e.speedKmh / 150));
+      // F5: the quality of a human hit jolts the live camera a little (worse shot = stronger jolt).
+      if (!replay && (e.by === 0 || twoPlayer)) {
+        const sf = shotFeedbackFor(e, e.by);
+        if (sf) shotShake.kick(sf.cameraKick);
+      }
     } else if (e.type === 'call') {
       if (e.kind === 'let') {
         audio.net('cord');
@@ -1058,12 +1106,12 @@ stage.renderer.setAnimationLoop(() => {
     }
     playerView.update({
       t: rt, x: L(r0.px, r1.px), z: L(r0.pz, r1.pz), swingT: r0.pSw, stroke: r0.pStroke,
-      serveT: r0.pSv, ball: rBallSim, incoming: rPlay && r0.hitBy === 1 && r0.bvx < 0,
+      serveT: r0.pSv, serveToss: r0.svTo, ball: rBallSim, incoming: rPlay && r0.hitBy === 1 && r0.bvx < 0,
       mood: r0.pMood, moodT: rMoodT, slide: r0.pSlide === 1, slideDir: r0.pSlideDir, surface,
     });
     aiView.update({
       t: rt, x: L(r0.ax, r1.ax), z: L(r0.az, r1.az), swingT: r0.aSw, stroke: r0.aStroke,
-      serveT: r0.aSv, ball: rBallSim, incoming: rPlay && r0.hitBy === 0 && r0.bvx > 0,
+      serveT: r0.aSv, serveToss: r0.svTo, ball: rBallSim, incoming: rPlay && r0.hitBy === 0 && r0.bvx > 0,
       mood: r0.aMood, moodT: rMoodT, slide: r0.aSlide === 1, slideDir: r0.aSlideDir, surface,
     });
     applyRecordedLegs(rt); // the legs shown in the replay are the live game's legs
@@ -1124,6 +1172,7 @@ stage.renderer.setAnimationLoop(() => {
       swingT: match.swingT,
       stroke: match.swingStroke,
       serveT: match.phase === 'serve' && match.score.server === 0 ? match.serveT : -1,
+      serveToss: match.phase === 'serve' && match.score.server === 0 ? match.serveToss : -1,
       ball: ball.p,
       incoming: inPlay && match.lastHitBy === 1 && ball.v.x < 0,
       mood: viewMood(match.stamina[0], moods.player),
@@ -1140,6 +1189,7 @@ stage.renderer.setAnimationLoop(() => {
       swingT: match.ai.swingT,
       stroke: match.aiStroke,
       serveT: match.phase === 'serve' && match.score.server === 1 ? match.ai.serveT : -1,
+      serveToss: match.phase === 'serve' && match.score.server === 1 ? match.serveToss : -1,
       ball: ball.p,
       incoming: inPlay && match.lastHitBy === 0 && ball.v.x > 0,
       mood: viewMood(match.stamina[1], moods.ai),
@@ -1166,10 +1216,14 @@ stage.renderer.setAnimationLoop(() => {
     } else {
       viewCam.update(stage.camera, menuView.open ? 0 : frameDt, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p }, surface);
     }
+    // F5: small camera jolt on top of the live view, by the quality of the last human hit.
+    if (!menuView.open) shotShake.apply(stage.camera, frameDt);
     contactShadows.update(match.playerX, match.playerZ, match.ai.x, match.ai.z);
-    const showAim = !menuView.open && match.holding && (match.phase === 'serveFlight' || match.phase === 'rally') && difficulty !== 'hard';
+    // M5: while serving the yellow ring shows the aimed spot inside the service box (same rule: not on Hard).
+    const humanServing = !menuView.open && match.phase === 'serve' && match.score.server === 0;
+    const showAim = difficulty !== 'hard' && !menuView.open && (humanServing || (match.holding && (match.phase === 'serveFlight' || match.phase === 'rally')));
     if (showAim) {
-      const tg = aimTarget(match.aimX, match.aimY, match.holdShot);
+      const tg = humanServing ? serveAimPoint(match.aimX, match.aimY, 0, match.serveSide) : aimTarget(match.aimX, match.aimY, match.holdShot);
       aimMark.position.x = tg.x;
       aimMark.position.z = tg.z;
       aimMark.visible = true;

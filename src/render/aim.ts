@@ -9,8 +9,10 @@ const Q = THREE.Quaternion;
 
 // Mani articolate (hands.ts): frame mano -> modello a riposo, scala (unità modello per metro di mano), raggi.
 export type HandRig = { axisR: THREE.Vector3; quatR: THREE.Quaternion; quatL: THREE.Quaternion; km: number; mw: number };
-/** Mira in spazio modello (unità del modello): target null = nessuna mira alla racchetta; twoHand = mano sinistra sul manico. */
-export type AimTarget = { target: [number, number, number] | null; w: number; twoHand: boolean };
+/** Mira in spazio modello (unità del modello): target null = nessuna mira alla racchetta; twoHand = mano sinistra sul manico.
+ *  twoHandW (0..1, default 1): peso della presa a due mani; sotto 1 la sinistra torna verso il frame del clip (passaggio
+ *  dalla preparazione a due mani al colpo a una mano, M5). */
+export type AimTarget = { target: [number, number, number] | null; w: number; twoHand: boolean; twoHandW?: number };
 /** Ossa e trasformazioni del retargeter che servono alla mira. */
 export type AimRig = {
   model: THREE.Object3D;
@@ -256,9 +258,12 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
     // cioè dalla parte opposta alla nocca della destra (bevel 2): le due mani avvolgono il manico da lati opposti.
     if (!a.twoHand) return;
     let dLA = rig.deltaOf('LeftArm') ?? new Q(), dLF = rig.deltaOf('LeftForeArm') ?? new Q(), dLH = rig.deltaOf('LeftHand') ?? new Q();
+    // M5: posa della sinistra nel frame (prima dell'IK): serve per il passaggio graduale fuori dalla presa a due mani.
+    const preLA = dLA.clone(), preLF = dLF.clone(), preLH = dLH.clone();
     const L1L = rig.len('LeftArm', 'LeftForeArm'), L2L = rig.len('LeftForeArm', 'LeftHand');
     let clavAng = 0, torsoAng = 0;
-    const clavMax = CLAV_MAX * w, torsoMax = TORSO_MAX * w; // l'aiuto entra con w come la mira
+    const tw0 = Math.min(1, Math.max(0, a.twoHandW ?? 1)); // M5: l'aiuto di clavicola e busto segue il peso della presa
+    const clavMax = CLAV_MAX * w * tw0, torsoMax = TORSO_MAX * w * tw0;
     for (let it = 0; it < (T ? 26 : 4); it++) {
       const SL = posM('LeftArm'), fR = frameOf(dHand, 'Right'), axle = v3(hR).applyQuaternion(fR).normalize();
       const palmT = posM('RightHand').addScaledVector(v3(cR).applyQuaternion(fR), km).addScaledVector(axle, LEFT_HANDLE_OFFSET * hr.mw);
@@ -292,6 +297,14 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
       dLH = rollLeft(new Q().setFromUnitVectors(v3(hL).applyQuaternion(frameOf(dLH, 'Left')), axle).multiply(dLH), fR, axle);
       rig.set('LeftArm', dLAN); rig.set('LeftForeArm', dLFN); rig.set('LeftHand', dLH);
       dLA = dLAN; dLF = dLFN; update();
+    }
+    // M5: uscita morbida dalla presa a due mani (twoHandW da 1 a 0): la sinistra va dalla posa IK al frame del clip.
+    const tw = Math.min(1, Math.max(0, a.twoHandW ?? 1));
+    if (tw < 1) {
+      rig.set('LeftArm', new Q().slerpQuaternions(preLA, dLA, tw));
+      rig.set('LeftForeArm', new Q().slerpQuaternions(preLF, dLF, tw));
+      rig.set('LeftHand', new Q().slerpQuaternions(preLH, dLH, tw));
+      update();
     }
   };
 }

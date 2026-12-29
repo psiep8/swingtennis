@@ -5,6 +5,7 @@ import type { Match, Player } from './scoring.ts';
 import type { AiState, Difficulty } from './ai.ts';
 import type { AutoMoveState } from './autoMove.ts';
 import type { StrokeName } from './stroke.ts';
+import type { ServePending, ServeStage, ServeType } from './serve.ts';
 import type { SwingType } from '../net/protocol.ts';
 
 export type MatchPhase = 'serve' | 'serveFlight' | 'rally' | 'dead' | 'over';
@@ -63,6 +64,8 @@ export type MatchInput = {
   swingAimY?: number;
   /** F7: phone swing: the timing (dev) aims the shot on top of swingAimX; the keyboard leaves this off. */
   swingTimingAim?: boolean;
+  /** M5 serve: start the ball toss (key E / Enter, click, pad RB); the ball leaves the hand at the next bounce top. */
+  toss?: boolean;
   p2?: P2Input;
 };
 
@@ -76,6 +79,14 @@ export type MatchState = {
   serveNumber: 1 | 2;
   serveSide: 0 | 1;
   serveT: number; // seconds since the serve became ready
+  // M5 serve refactor: bounce (ball in the left hand) -> toss (ball in the air, precision bar) -> swing.
+  serveStage: ServeStage;
+  serveToss: number; // -1 in the waiting bounce, else seconds since the toss started
+  serveArm: boolean; // toss asked: it starts at the next top of the bounce (ball in the hand)
+  serveBounce0: number; // serveT at the top of the current bounce cycle
+  servePending: ServePending | null; // phone swing before the toss: toss and swing wait for the sweet moment
+  serveType: ServeType; // type of the current/last serve (flat, slice, kick)
+  serveQ: number; // precision 0..1 latched when the serve swing started
   isServe: boolean; // the current flight is still a serve (first bounce must be in the box)
   serveUnreturned: boolean; // the serve bounced in and the receiver has not hit it yet (ace check)
   cord: boolean; // the current flight clipped the net cord

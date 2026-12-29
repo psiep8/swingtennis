@@ -1,6 +1,8 @@
-// DOM heads-up display for the match: broadcast scoreboard, server, serve timing bar, ball speed and calls.
+// DOM heads-up display for the match: broadcast scoreboard, server line, M5 serve precision bar, power bar, ball
+// speed, calls and F5 shot-quality feedback (faint colour wash + short screen vibration).
 import { SERVE, SHOT, STAMINA } from '../config.ts';
 import type { MatchEvent, MatchState } from '../sim/match.ts';
+import { SERVE_T } from '../sim/serve.ts';
 import { playerPointLabel, pointLabel, type Player } from '../sim/scoring.ts';
 
 export type FeedbackTone = 'perfect' | 'good' | 'weak' | 'bad';
@@ -37,6 +39,22 @@ const HIT: Record<string, Feedback> = {
   good: { text: 'Buono', tone: 'good' },
   weak: { text: 'Debole', tone: 'weak' },
 };
+
+/** F5: shot quality feedback of a human hit: colour of the faint wash, its opacity, screen vibration and camera jolt. */
+export type ShotTone = 'perfect' | 'good' | 'weak' | 'bad';
+export type ShotFeedback = { tone: ShotTone; color: string; alpha: number; shakePx: number; cameraKick: number };
+export const SHOT_FEEDBACK: Record<ShotTone, ShotFeedback> = {
+  perfect: { tone: 'perfect', color: '#3fe3ff', alpha: 0.1, shakePx: 2, cameraKick: 0.22 },
+  good: { tone: 'good', color: '#58e07a', alpha: 0.12, shakePx: 3, cameraKick: 0.4 },
+  weak: { tone: 'weak', color: '#ffb43f', alpha: 0.15, shakePx: 5, cameraKick: 0.65 },
+  bad: { tone: 'bad', color: '#ff4f79', alpha: 0.18, shakePx: 7, cameraKick: 0.9 },
+};
+
+/** F5: feedback of a human hit (Presto / Tardi = bad; otherwise the hit label). Null for AI hits and other events. */
+export function shotFeedbackFor(e: MatchEvent, me: Player = 0): ShotFeedback | null {
+  if (e.type !== 'hit' || e.by !== me) return null;
+  return SHOT_FEEDBACK[e.timing ? 'bad' : e.label];
+}
 
 /** Short text and tone for a match event: shown on the PC HUD and sent to the phones, read from `me`'s side. */
 export function feedbackForMatchEvent(e: MatchEvent, me: Player = 0): Feedback | null {
@@ -116,17 +134,27 @@ export function createHud(twoPlayer = false): Hud {
   const msgEl = document.querySelector<HTMLElement>('#message')!;
   const speedEl = document.querySelector<HTMLElement>('#speed')!;
   const serveEl = document.querySelector<HTMLElement>('#serve')!;
-  const zoneEl = document.querySelector<HTMLElement>('#serve-zone')!;
-  const fillEl = document.querySelector<HTMLElement>('#serve-fill')!;
+  const cursorEl = document.querySelector<HTMLElement>('#serve-cursor')!;
+  const hintEl = document.querySelector<HTMLElement>('#serve-hint')!;
   const powerEl = document.querySelector<HTMLElement>('#power')!;
   const powerFillEl = document.querySelector<HTMLElement>('#power-fill')!;
   const flashEl = document.querySelector<HTMLElement>('#flash');
+  const tintEl = document.querySelector<HTMLElement>('#shot-tint');
+  const gameEl = document.querySelector<HTMLElement>('#game');
 
-  // Serve bar: 0 .. sweet + window seconds. The green zone is where the timing quality is at least 0.6.
-  const total = SERVE.sweet + SERVE.window;
-  const halfZone = SERVE.window * 0.4;
-  zoneEl.style.left = `${((SERVE.sweet - halfZone) / total) * 100}%`;
-  zoneEl.style.width = `${((halfZone * 2) / total) * 100}%`;
+  // M5 serve precision bar: zones centred on the sweet press time (SERVE_T.swingStart). Half-widths in seconds come
+  // from the precision bands: perfect >= perfectAt, good >= goodAt, weak >= weakAt, else bad (the whole window).
+  const span = SERVE_T.bar1 - SERVE_T.bar0;
+  const setZone = (cls: string, half: number): void => {
+    const el = document.querySelector<HTMLElement>(`#serve-track .sz.${cls}`);
+    if (!el) return;
+    el.style.left = `${((SERVE_T.swingStart - half - SERVE_T.bar0) / span) * 100}%`;
+    el.style.width = `${((2 * half) / span) * 100}%`;
+  };
+  setZone('bad', SERVE_T.window);
+  setZone('weak', SERVE_T.window * (1 - SERVE.toss.weakAt));
+  setZone('good', SERVE_T.window * (1 - SERVE.toss.goodAt));
+  setZone('perfect', SERVE_T.window * (1 - SERVE.toss.perfectAt));
 
   let hideAt = 0;
   let lastClock = '';
@@ -138,8 +166,27 @@ export function createHud(twoPlayer = false): Hud {
   let lastServer = '';
   let lastSpeed = -1;
   let lastBar = -1;
+  let lastHint = '';
   let lastPower = -1;
   let lastStam: [number, number] = [-1, -1];
+  let two = twoPlayer;
+
+  // F5: colour wash (low opacity) and short screen vibration of the canvas, by shot quality.
+  const shotFx = (sf: ShotFeedback): void => {
+    if (tintEl) {
+      tintEl.style.setProperty('--tint', sf.color);
+      tintEl.style.setProperty('--alpha', String(sf.alpha));
+      tintEl.classList.remove('go');
+      void tintEl.offsetWidth;
+      tintEl.classList.add('go');
+    }
+    if (gameEl) {
+      gameEl.style.setProperty('--amp', `${sf.shakePx}px`);
+      gameEl.classList.remove('shake');
+      void gameEl.offsetWidth;
+      gameEl.classList.add('shake');
+    }
+  };
 
   const show = (text: string, tone: string) => {
     msgEl.textContent = text;
@@ -161,10 +208,16 @@ export function createHud(twoPlayer = false): Hud {
       for (const e of events) {
         const f = feedbackForMatchEvent(e);
         if (f) show(f.text, f.tone);
+        // F5: every human hit (player 0, or player 1 in two-player mode) gets the colour wash and the vibration.
+        if (e.type === 'hit' && (e.by === 0 || (two && e.by === 1))) {
+          const sf = shotFeedbackFor(e, e.by);
+          if (sf) shotFx(sf);
+        }
       }
     },
-    setMode(two) {
-      names = scoreboardNames(location.search, two);
+    setMode(twoPlayerMode) {
+      two = twoPlayerMode;
+      names = scoreboardNames(location.search, twoPlayerMode);
       applyNames();
     },
     update(s) {
@@ -234,14 +287,23 @@ export function createHud(twoPlayer = false): Hud {
           stamBoxes[i].classList.toggle('low', pct < STAMINA.tiredAt);
         }
       }
-      // Serve timing bar: while a human is about to serve (in two-player mode both players serve by hand).
-      const showBar = s.phase === 'serve' && (s.score.server === 0 || s.twoPlayer);
-      serveEl.classList.toggle('hidden', !showBar);
-      if (showBar) {
-        const pct = Math.round(Math.min(s.serveT / total, 1) * 1000) / 10;
+      // M5 serve bar: while a human serves (player 0, or either human in two-player mode).
+      const humanServe = s.phase === 'serve' && (s.score.server === 0 || two);
+      serveEl.classList.toggle('hidden', !humanServe);
+      if (humanServe) {
+        const tossing = s.serveStage === 'toss';
+        serveEl.classList.toggle('toss', tossing);
+        const pct = tossing ? Math.round(Math.min(1, Math.max(0, (s.serveToss - SERVE_T.bar0) / span)) * 1000) / 10 : 0;
         if (pct !== lastBar) {
           lastBar = pct;
-          fillEl.style.left = `${pct}%`;
+          cursorEl.style.left = `${pct}%`;
+        }
+        const hint = s.score.server === 0
+          ? (tossing ? 'J slice · K piatto · Spazio kick · frecce mira' : 'E o clic: lancia la pallina · frecce mira')
+          : (tossing ? 'Colpisci col telefono' : 'Lancia col telefono');
+        if (hint !== lastHint) {
+          lastHint = hint;
+          hintEl.textContent = hint;
         }
       }
       // F4 power bar: fills while a shot key is held (holdT), stays a moment at impact showing the latched power.

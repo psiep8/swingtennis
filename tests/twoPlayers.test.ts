@@ -7,13 +7,20 @@ import type { MatchInput, P2Input } from '../src/sim/matchTypes.ts';
 import { MatchRewindBuffer } from '../src/sim/matchRewind.ts';
 import { AI_X } from '../src/sim/ai.ts';
 import { inReach } from '../src/sim/rules.ts';
+import { SERVE_T } from '../src/sim/serve.ts';
 
 const NONE: MatchInput = { move: 0, swing: false, p2: { swing: false } };
+
+/** M5 serve input (player 0, keyboard style): toss at once, then press the serve key on the sweet moment. */
+function serveKeys(s: MatchState): { move: 0; swing: boolean; toss: boolean } {
+  if (s.serveStage === 'bounce') return { move: 0, swing: false, toss: s.serveT < DT * 0.5 };
+  return { move: 0, swing: s.swingT < 0 && s.serveToss >= SERVE_T.swingStart - DT * 0.5, toss: false };
+}
 
 /** First player's input (keyboard style): timed serve, tracks the ball across, swings at the sweet spot. */
 function p0Brain(s: MatchState): MatchInput {
   const b = s.ball;
-  if (s.phase === 'serve' && s.score.server === 0) return { move: 0, swing: s.serveT >= SERVE.sweet - DT * 0.5 };
+  if (s.phase === 'serve' && s.score.server === 0) return serveKeys(s);
   if ((s.phase === 'rally' || s.phase === 'serveFlight') && s.lastHitBy === 1 && b.v.x < 0) {
     const dz = b.p.z - s.playerZ;
     const move = (Math.abs(dz) < 0.12 ? 0 : dz > 0 ? 1 : -1) as -1 | 0 | 1;
@@ -43,7 +50,7 @@ test('two players: player 1 is human — with no input from the second phone he 
     const s = newMatchState(seed, 'normal', 1, 'hard', true);
     assert.equal(s.twoPlayer, true);
     let n = 0;
-    while (s.phase === 'serve' && n++ < 2000) stepMatch(s, { move: 0, swing: s.serveT >= SERVE.sweet - DT * 0.5 }, DT);
+    while (s.phase === 'serve' && n++ < 2000) stepMatch(s, serveKeys(s), DT);
     const evs: MatchEvent[] = drainMatchEvents(s);
     assert.ok(evs.some((e) => e.type === 'hit' && e.serve && e.by === 0), 'player 0 served');
     for (let i = 0; i < 240 * 6 && s.phase !== 'dead' && s.phase !== 'over'; i++) {
@@ -103,7 +110,7 @@ test('two players: the second phone returns and the two humans play a rally', ()
 test('two players: player 1 moves by autopilot even while player 0 holds no keys', () => {
   const s = newMatchState(3, 'normal', 1, 'hard', true);
   let n = 0;
-  while (s.phase === 'serve' && n++ < 2000) stepMatch(s, { move: 0, swing: s.serveT >= SERVE.sweet - DT * 0.5 }, DT);
+  while (s.phase === 'serve' && n++ < 2000) stepMatch(s, serveKeys(s), DT);
   const startZ = s.ai.z;
   let moved = 0;
   for (let i = 0; i < 240 * 2 && s.phase !== 'dead'; i++) {

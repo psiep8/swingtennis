@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, SURFACES, stepWithNet, type Ball, type SurfaceName } from '../src/sim/ball.ts';
 import { solveShot } from '../src/sim/shot.ts';
-import { NET, NET_SPEC, PLAYER, SERVE, SHOT, SHOT_TABLE } from '../src/config.ts';
+import { NET, NET_SPEC, PLAYER, SHOT, SHOT_TABLE } from '../src/config.ts';
 import { SWING_TYPES, type SwingType } from '../src/net/protocol.ts';
 import { drainMatchEvents, launchServe, newMatchState, stepMatch, type MatchState } from '../src/sim/match.ts';
 import { MatchRewindBuffer } from '../src/sim/matchRewind.ts';
+import { SERVE_T } from '../src/sim/serve.ts';
 
 const ALL_SURFACES: SurfaceName[] = ['clay', 'hard', 'indoor', 'grass'];
 type V = { x: number; y: number; z: number };
@@ -91,10 +92,16 @@ test('after the bounce a slice stays lower than a topspin', () => {
   }
 });
 
-/** Human-like input: timed serve, track the ball across, swing at the sweet spot. */
-function brain(s: MatchState): { move: -1 | 0 | 1; swing: boolean } {
+/** M5 serve input: toss the ball at once, then press the serve key on the sweet moment of the precision bar. */
+function serveKeys(s: MatchState): { move: 0; swing: boolean; toss: boolean } {
+  if (s.serveStage === 'bounce') return { move: 0, swing: false, toss: s.serveT < DT * 0.5 };
+  return { move: 0, swing: s.swingT < 0 && s.serveToss >= SERVE_T.swingStart - DT * 0.5, toss: false };
+}
+
+/** Human-like input: tossed and timed serve, track the ball across, swing at the sweet spot. */
+function brain(s: MatchState): { move: -1 | 0 | 1; swing: boolean; toss?: boolean } {
   const b = s.ball;
-  if (s.phase === 'serve' && s.score.server === 0) return { move: 0, swing: s.serveT >= SERVE.sweet - DT * 0.5 };
+  if (s.phase === 'serve' && s.score.server === 0) return serveKeys(s);
   if ((s.phase === 'rally' || s.phase === 'serveFlight') && s.lastHitBy === 1 && b.v.x < 0) {
     const dz = b.p.z - s.playerZ;
     const move = (Math.abs(dz) < 0.12 ? 0 : dz > 0 ? 1 : -1) as -1 | 0 | 1;
@@ -121,8 +128,8 @@ test('the shot type is latched at swing start and survives a phone rewind', () =
   assert.equal(f.swingShot, 'flat');
 
   // Rewind: a phone swing at the ball with 'slice' is replayed and hits a slice, not a topspin.
-  // Seed 2: after A6 (wider AI reach and autopilot space) the seeded rally of seed 21 no longer reached this contact box.
-  const s = newMatchState(2, 'normal');
+  // Seed 8: after A6 and the M5 serve refactor (bounce, toss, kick serve), a seeded rally that reaches this contact box.
+  const s = newMatchState(8, 'normal');
   const buf = new MatchRewindBuffer();
   const T0 = 5_000_000;
   const wall = (i: number) => T0 + i * DT * 1000;
@@ -130,7 +137,7 @@ test('the shot type is latched at swing start and survives a phone rewind', () =
   let kIn = -1;
   while (n < 240 * 20 && kIn < 0) {
     const b = brain(s);
-    const input = { move: b.move, swing: s.phase === 'serve' && b.swing, shot: 'topspin' as SwingType };
+    const input = { move: b.move, swing: s.phase === 'serve' && b.swing, toss: s.phase === 'serve' && b.toss === true, shot: 'topspin' as SwingType };
     stepMatch(s, input, DT);
     n++;
     buf.record(wall(n), input, s);

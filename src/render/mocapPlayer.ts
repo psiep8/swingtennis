@@ -1,6 +1,8 @@
 // Mocap stroke playback in the match (MOVIMENTI-E-STADI.md, M3): timing, blending and contact IK.
 // Reads public/mocap/strokes.json (built by tools/mocap/build_clips.py). Pure frame math, no three.js.
+import { BALL_RADIUS } from '../sim/ball.ts';
 import { PLAYER, SERVE } from '../config.ts';
+import { SERVE_T } from '../sim/serve.ts';
 import type { StrokeName } from '../sim/stroke.ts';
 import { strokeSide } from '../sim/stroke.ts';
 import { contactTarget, ease } from './anim.ts';
@@ -11,6 +13,7 @@ import type { AimTarget } from './retarget.ts';
 const MIX = 0.12; // cross-fade between states (s)
 const PREP_START = 0.7; // start the preparation when the ball is closer than this (s)
 const PREP_WAIT = 0.3; // hold the racket back at this distance from impact (s)
+const BOUNCE_CLIP = -1.46; // serve clip time while waiting: left hand low, racket in front (ball bouncing)
 
 // Stroke -> clip in strokes.json. Slice uses the base clip with a small arm correction (see sliceTweak).
 const CLIPS: Record<StrokeName, string | null> = {
@@ -23,15 +26,16 @@ const BEFORE: Record<string, number> = { forehand: 0.9, backhand1: 0.9, backhand
 export type MocapRequest = {
   t: number; x: number; z: number; facing: 1 | -1; backhand: 1 | 2;
   swingT: number; serveT: number; incoming: boolean; stroke: StrokeName;
+  serveToss?: number; // M5: -1 while bouncing the ball, else seconds since the toss started
   ball: { x: number; y: number; z: number };
 };
 // A1: `aim` è la mira di contatto in spazio personaggio (x avanti, y su, z destra, metri), tipo AimTarget di retarget.ts.
 export type MocapResult = { frame: Frame | null; blend: number; aim?: AimTarget; clip?: string; prep?: boolean };
 /** Complete driver state, for the replay to restart from the state shown live at the replay window start. */
 export type MocapSnapshot = {
-  mode: 'idle' | 'prep' | 'swing' | 'serve'; clip: string; lastFrame: Frame | null; mixFrom: Frame | null;
+  mode: 'idle' | 'prep' | 'swing' | 'serve' | 'bounce' | 'toss'; clip: string; lastFrame: Frame | null; mixFrom: Frame | null;
   mixT0: number; fromImpact: number; prepFrom: number; enterT: number; exitT: number; prevT: number;
-  prevBall: { x: number; y: number; z: number } | null; bvx: number;
+  prevBall: { x: number; y: number; z: number } | null; bvx: number; twoHandFadeT: number;
 };
 export type MocapDriver = { update(req: MocapRequest): MocapResult; snapshot(): MocapSnapshot; restore(s: MocapSnapshot): void };
 
@@ -81,7 +85,7 @@ function sliceTweak(f: Frame, fromImpact: number): Frame {
 }
 
 export function createMocapDriver(set: ClipSet): MocapDriver {
-  let mode: 'idle' | 'prep' | 'swing' | 'serve' = 'idle';
+  let mode: 'idle' | 'prep' | 'swing' | 'serve' | 'bounce' | 'toss' = 'idle';
   let clip = '';
   let lastFrame: Frame | null = null;
   let mixFrom: Frame | null = null;
@@ -93,6 +97,10 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
   let prevT = -1;
   let prevBall: { x: number; y: number; z: number } | null = null;
   let bvx = 0;
+  // M5 fix: una preparazione a due mani (backhand2) che passa a uno swing a una mano (volleyBh, forehand, smash...)
+  // lascia la presa a due mani in modo graduale lungo lo stesso cross-fade, invece di lasciarla di colpo al primo
+  // frame di swing (il gomito sinistro sul rig saltava ~20 cm).
+  let twoHandFadeT = -1;
 
   const toIdle = (t: number): void => {
     if (mode !== 'idle') {
@@ -102,6 +110,7 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
       mixT0 = -1;
       lastFrame = null;
       exitT = t;
+      twoHandFadeT = -1;
     }
   };
   const start = (next: typeof mode, name: string, t: number): void => {
@@ -110,6 +119,7 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
         mixFrom = lastFrame;
         mixT0 = t;
       }
+      if (mode === 'prep' && clip === 'backhand2' && next === 'swing' && name !== 'backhand2') twoHandFadeT = t;
       mode = next;
       clip = name;
     }
@@ -143,7 +153,9 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
         fromImpact += dt;
         if (fromImpact >= (AFTER[clip] ?? 0.7)) toIdle(r.t);
       } else if (r.serveT >= 0) {
-        start('serve', 'serve', r.t);
+        // M5: waiting serve is a bounce (ball in the left hand), then the toss when serveToss >= 0.
+        if ((r.serveToss ?? -1) >= 0) start('toss', 'serve', r.t);
+        else start('bounce', 'serve', r.t);
       } else if (r.incoming && tc > 0 && tc < PREP_START) {
         start('prep', predict(r), r.t);
         prepFrom = -Math.max(tc, PREP_WAIT);
@@ -160,9 +172,10 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
           const bz = (r.ball.z - r.z) * r.facing;
           const w = 1 - Math.abs(fromImpact) / 0.1;
           if (r.stroke === 'serve') {
-            // launchServe() puts the serve contact at 0.3 m in front, SERVE.hitHeight high, on the centre line.
-            aimTip(frame, [0.3, SERVE.hitHeight, 0], w, 0.35);
-            aim = { target: [0.3, SERVE.hitHeight, 0], w, twoHand: false };
+            // M5: the racket meets the tossed ball where it is (on time at SERVE.hitHeight, higher if early, lower if late).
+            const target: [number, number, number] = [(r.ball.x - r.x) * r.facing, r.ball.y, (r.ball.z - r.z) * r.facing];
+            aimTip(frame, target, w, 0.35);
+            aim = { target, w, twoHand: false };
           } else {
             const side = strokeSide(r.stroke, bz);
             const ct = contactTarget(side, r.ball.y, bz);
@@ -179,15 +192,31 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
           twoHands(frame);
           aim = { target: null, w: 0, twoHand: true };
         }
+        // M5 fix: also outside the aim window the aimer gets an empty aim, so it closes the window (open = false)
+        // and the next stroke opens it clean instead of carrying the elbow direction of the stroke before.
+        if (!aim) aim = { target: null, w: 0, twoHand: false };
+        if (twoHandFadeT >= 0) {
+          const u = ease(Math.min(Math.max((r.t - twoHandFadeT) / MIX, 0), 1));
+          if (u >= 1) twoHandFadeT = -1;
+          else aim = { ...aim, twoHand: true, twoHandW: 1 - u };
+        }
       } else if (mode === 'prep' && clip) {
         frame = sampleStroke(set, clip, Math.max(prepFrom, -BEFORE[clip]));
-        if (clip === 'backhand2') {
-          twoHands(frame);
-          aim = { target: null, w: 0, twoHand: true };
+        aim = { target: null, w: 0, twoHand: clip === 'backhand2' };
+        if (clip === 'backhand2') twoHands(frame);
+      } else if (mode === 'bounce' && clip) {
+        // Waiting serve: serve clip start pose, left hand dipping with the bouncing ball (ball y from the sim).
+        frame = sampleStroke(set, 'serve', BOUNCE_CLIP);
+        const top = Math.max(0.01, SERVE.toss.bounceApex - BALL_RADIUS);
+        const down = 1 - Math.min(1, Math.max(0, (r.ball.y - BALL_RADIUS) / top));
+        for (const j of ['lElbow', 'lWrist'] as const) {
+          const p = frame[j];
+          if (p) frame[j] = [p[0] + 0.02 * down, p[1] - (j === 'lWrist' ? 0.2 : 0.11) * down, p[2]];
         }
-      } else if (mode === 'serve' && clip) {
-        const e = ease(Math.min(Math.max(r.serveT / 0.7, 0), 1));
-        frame = sampleStroke(set, 'serve', -1.4 + 0.9 * e);
+      } else if (mode === 'toss' && clip) {
+        // Toss: the serve clip runs from the arm lift up to just before the hit (SERVE_T.rate keeps the ball in sync).
+        const ct = Math.min(SERVE.toss.clipEnd, SERVE.toss.clipStart + (r.serveToss ?? 0) * SERVE_T.rate);
+        frame = sampleStroke(set, 'serve', ct);
       }
 
       if (frame) {
@@ -201,18 +230,19 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
         if (enterT < 0) enterT = r.t;
         exitT = -1;
         lastFrame = frame;
-        return { frame, blend: Math.min(Math.max((r.t - enterT) / MIX, 0), 1), aim, clip: mode === 'swing' || mode === 'prep' || mode === 'serve' ? clip : undefined, prep: mode === 'prep' };
+        const shown = mode === 'swing' || mode === 'prep' || mode === 'serve' || mode === 'bounce' || mode === 'toss';
+        return { frame, blend: Math.min(Math.max((r.t - enterT) / MIX, 0), 1), aim, clip: shown ? clip : undefined, prep: mode === 'prep' };
       }
       if (enterT >= 0 && exitT < 0) exitT = r.t;
       return { frame: null, blend: exitT >= 0 ? Math.min(Math.max((r.t - exitT) / MIX, 0), 1) : 1 };
     },
     snapshot(): MocapSnapshot {
-      return { mode, clip, lastFrame, mixFrom, mixT0, fromImpact, prepFrom, enterT, exitT, prevT, prevBall: prevBall ? { ...prevBall } : null, bvx };
+      return { mode, clip, lastFrame, mixFrom, mixT0, fromImpact, prepFrom, enterT, exitT, prevT, prevBall: prevBall ? { ...prevBall } : null, bvx, twoHandFadeT };
     },
     restore(s: MocapSnapshot): void {
       mode = s.mode; clip = s.clip; lastFrame = s.lastFrame; mixFrom = s.mixFrom; mixT0 = s.mixT0;
       fromImpact = s.fromImpact; prepFrom = s.prepFrom; enterT = s.enterT; exitT = s.exitT; prevT = s.prevT;
-      prevBall = s.prevBall ? { ...s.prevBall } : null; bvx = s.bvx;
+      prevBall = s.prevBall ? { ...s.prevBall } : null; bvx = s.bvx; twoHandFadeT = s.twoHandFadeT ?? -1;
     },
   };
 }

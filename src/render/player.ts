@@ -26,6 +26,7 @@ export type PlayerInput = {
   z: number; // lateral position on the court (m)
   swingT: number; // -1 idle, else seconds since the swing started
   serveT: number; // >= 0 while this character is preparing to serve, else -1
+  serveToss?: number; // M5: -1 (or missing) while bouncing the ball, else seconds since the toss started
   ball: { x: number; y: number; z: number }; // world ball position
   incoming: boolean; // the ball is flying toward this character
   mood: Mood;
@@ -194,7 +195,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       human.root.rotation.y = (fx * Math.PI) / 2 - yaw; // model faces +z: face the net, turned by yaw
       const m = driver?.update({
         t: inp.t, x: nowX, z: inp.z, facing: opts.facing, backhand: opts.backhand ?? 2,
-        swingT: inp.swingT, serveT: inp.serveT, incoming: inp.incoming, stroke, ball: inp.ball,
+        swingT: inp.swingT, serveT: inp.serveT, serveToss: inp.serveToss, incoming: inp.incoming, stroke, ball: inp.ball,
       });
       // Running to the ball the body keeps facing the run: the wind-up torso of the preparation clip (turned
       // ~90 deg to the side) is not shown until the player slows down or the swing itself starts.
