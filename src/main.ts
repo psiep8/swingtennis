@@ -17,7 +17,8 @@ import { createCourt, dressCourt } from './render/court.ts';
 import { createBallView } from './render/ball.ts';
 import { createContactShadows } from './render/contactShadow.ts';
 import { boardRows } from './render/clubBoard.ts';
-import { createPlayerView } from './render/player.ts';
+import { createPlayerView, type PlayerSnapshot } from './render/player.ts';
+import type { LegRigPose } from './render/human.ts';
 import { createDebugView } from './render/debugView.ts';
 import { PLAYER_RACKET_ID, RACKETS } from './render/racket.ts';
 import { dressAudience, type StadiumView } from './render/stadium.ts';
@@ -254,12 +255,16 @@ type Rec = {
   npId: number; npKind: NetPing['kind'] | ''; npZ: number; npY: number; npSide: number; npSpeed: number; // net contact (for the replay)
   bwx: number; bwy: number; bwz: number; // ball spin w (rad/s) for the visible rotation
   hitN: number; // racket hits so far: a jump means a racket met the ball (felt burst in the replay)
+  // Presentation inputs the views got live (legs: mood, slide) so the replay redraws the same legs.
+  pMood: Mood; aMood: Mood; mT: number; // mood passed to the view, seconds since it started
+  pSlide: number; aSlide: number; pSlideDir: number; aSlideDir: number;
 };
 const hist: Rec[] = Array.from({ length: REC_N }, () => ({
   bx: 0, by: 0, bz: 0, bvx: 0, bvy: 0, bvz: 0, px: PLAYER.x, pz: 0, az: 0, ax: AI_X, pSw: -1, aSw: -1, pSv: -1, aSv: -1, hitBy: -1, inPlay: 0, t: 0,
   pStroke: 'forehand', aStroke: 'forehand',
   npId: 0, npKind: '', npZ: 0, npY: 0, npSide: 1, npSpeed: 0,
   bwx: 0, bwy: 0, bwz: 0, hitN: 0,
+  pMood: 'none', aMood: 'none', mT: 0, pSlide: 0, aSlide: 0, pSlideDir: 1, aSlideDir: 1,
 }));
 let histN = 0;
 let liveHits = 0; // racket hits of the whole match (never reset; recorded as r.hitN)
@@ -285,6 +290,13 @@ const recordStep = (): void => {
   r.t = match.t;
   const np = match.netPing;
   r.npId = np.id; r.npKind = np.id ? np.kind : ''; r.npZ = np.z; r.npY = np.y; r.npSide = np.side; r.npSpeed = np.speed;
+  r.pMood = viewMood(match.stamina[0], moods.player);
+  r.aMood = viewMood(match.stamina[1], moods.ai);
+  r.mT = Math.max(0, match.t - moods.t);
+  r.pSlide = match.auto.slideT > 0 ? 1 : 0;
+  r.pSlideDir = Math.sign(match.auto.slideV0) || (match.auto.vz >= 0 ? 1 : -1);
+  r.aSlide = twoPlayer && match.auto2.slideT > 0 ? 1 : 0;
+  r.aSlideDir = Math.sign(match.auto2.slideV0) || (match.auto2.vz >= 0 ? 1 : -1);
   histN++;
 };
 let camMode: CameraMode = 'lontana';
@@ -322,6 +334,34 @@ function setRegia(r: 'tv' | 'manuale'): void {
 viewButtons.forEach((b) => b.addEventListener('click', () => setCamMode(b.dataset.view as CameraMode)));
 regiaBtn?.addEventListener('click', () => setRegia(regia === 'tv' ? 'manuale' : 'tv'));
 type ReplayState = { from: number; to: number; cursor: number; shot: ReplayShot; speed: number };
+type ViewSnap = { p: PlayerSnapshot; a: PlayerSnapshot };
+type ViewEntry = ViewSnap & { tag: number; t: number; lp: LegRigPose; la: LegRigPose };
+const viewSnaps: ViewEntry[] = []; // last live view states and shown legs, by frame (histN and game time t)
+let replayLiveSnap: ViewSnap | null = null; // live view state while a replay plays (restored on stop)
+/** Save the live view state and shown legs after a frame: the replay restarts from this clean window-start state. */
+function recordViewSnap(): void {
+  const last = viewSnaps[viewSnaps.length - 1];
+  const snap = { p: playerView.snapshot(), a: aiView.snapshot(), t: match.t, lp: playerView.legs(), la: aiView.legs() };
+  if (last && last.tag === histN) {
+    Object.assign(last, snap);
+    return;
+  }
+  viewSnaps.push({ tag: histN, ...snap });
+  if (viewSnaps.length > 800) viewSnaps.shift();
+}
+/** Replay legs: play back the shots' shown legs recorded live, interpolated at replay game time t. */
+function applyRecordedLegs(t: number): void {
+  const n = viewSnaps.length;
+  if (n === 0) return;
+  let lo = 0, hi = n - 1;
+  if (t <= viewSnaps[0]!.t) hi = 0;
+  else if (t >= viewSnaps[n - 1]!.t) lo = n - 1;
+  else while (hi - lo > 1) { const m = (lo + hi) >> 1; if (viewSnaps[m]!.t <= t) lo = m; else hi = m; }
+  const a = viewSnaps[lo]!, b = viewSnaps[hi]!;
+  const u = hi === lo ? 0 : Math.min(1, Math.max(0, (t - a.t) / Math.max(1e-6, b.t - a.t)));
+  playerView.setLegs(a.lp, b.lp, u);
+  aiView.setLegs(a.la, b.la, u);
+}
 let replay: ReplayState | null = null;
 let replayShotIdx = 0;
 let netReplayIdx = 0; // alternates the two close angles on points lost on the net body
@@ -341,6 +381,18 @@ function startReplay(shot?: ReplayShot, speed = REPLAY_SPEED): void {
   if (to - from < 30) return;
   const s = shot ?? REPLAY_SHOTS[replayShotIdx % REPLAY_SHOTS.length]!;
   replayShotIdx++;
+  // Clean replay start from the live state recorded at the window start (not the state left at the end);
+  // the pre-replay live state is kept and restored when the replay ends.
+  let sn: ViewEntry | null = null;
+  for (let i = viewSnaps.length - 1; i >= 0; i--) if (viewSnaps[i]!.tag <= from) { sn = viewSnaps[i]!; break; }
+  if (!replayLiveSnap) replayLiveSnap = { p: playerView.snapshot(), a: aiView.snapshot() };
+  if (sn) {
+    playerView.restore(sn.p);
+    aiView.restore(sn.a);
+  } else {
+    playerView.reset();
+    aiView.reset();
+  }
   replay = { from, to, cursor: from, shot: s, speed };
   replayPending = false;
   replayTail = 0;
@@ -352,6 +404,11 @@ function startReplay(shot?: ReplayShot, speed = REPLAY_SPEED): void {
   replayBtn.classList.add('on');
 }
 function stopReplay(): void {
+  if (replay && replayLiveSnap) {
+    playerView.restore(replayLiveSnap.p);
+    aiView.restore(replayLiveSnap.a);
+  }
+  replayLiveSnap = null;
   replay = null;
   replayPending = false;
   replayTail = 0;
@@ -491,6 +548,9 @@ let pendingTimingAim2 = false;
 let stateSentAt = -Infinity;
 // Character moods after a point: the character only follows what the sim decided.
 let moods: { player: Mood; ai: Mood; t: number } = { player: 'none', ai: 'none', t: 0 };
+// F8: under 30 stamina the player bends over and breathes between points (dead ball and while waiting to serve).
+const viewMood = (stamina: number, base: Mood): Mood =>
+  (match.phase === 'dead' || match.phase === 'serve') && stamina < STAMINA.tiredAt && base !== 'celebrate' ? 'tired' : base;
 let rallyHits = 0; // hits in the current rally: drives crowd murmur and cheer size
 let lastPx = match.playerX; // previous player x and z, for footsteps
 let lastPz = match.playerZ;
@@ -567,6 +627,10 @@ function resetMatch(c: MenuChoices): void {
   rewind.reset();
   histN = 0;
   stopReplay();
+  viewSnaps.length = 0;
+  replayLiveSnap = null;
+  playerView.reset();
+  aiView.reset();
   director.reset();
   tvCam.reset();
   viewCam.reset();
@@ -952,9 +1016,6 @@ stage.renderer.setAnimationLoop(() => {
   const inPlay = match.phase === 'serveFlight' || match.phase === 'rally';
   const ball = match.ball;
   const moodT = match.t - moods.t;
-  // F8: under 30 stamina the player bends over and breathes between points (dead ball and while waiting to serve).
-  const tiredMood = (stamina: number, base: Mood): Mood =>
-    (match.phase === 'dead' || match.phase === 'serve') && stamina < STAMINA.tiredAt && base !== 'celebrate' ? 'tired' : base;
 
   // Time and ball shown this frame (interpolated live state or replay state), for the debug view.
   let dbgT = match.t;
@@ -979,6 +1040,8 @@ stage.renderer.setAnimationLoop(() => {
     dbgBall = rBall;
     stadiumView?.update(frameDt, rBall); // the front rows watch the recorded ball in replays
     const rPlay = r0.inPlay === 1;
+    const rBallSim = { x: rbx, y: rby, z: rbz }; // the ball the live views got (no net pocket offset)
+    const rMoodT = Math.max(0, r0.mT + (rt - r0.t));
     // Visible spin: the recorded w, stepped with the slow-motion dt so the seam turns slowly in the replay.
     const rSpin = { x: L(r0.bwx, r1.bwx), y: L(r0.bwy, r1.bwy), z: L(r0.bwz, r1.bwz) };
     ballView.update(rbxO, rby, rbz, rSpin, frameDt * replay.speed);
@@ -995,12 +1058,15 @@ stage.renderer.setAnimationLoop(() => {
     }
     playerView.update({
       t: rt, x: L(r0.px, r1.px), z: L(r0.pz, r1.pz), swingT: r0.pSw, stroke: r0.pStroke,
-      serveT: r0.pSv, ball: rBall, incoming: rPlay && r0.hitBy === 1 && rvx < 0, mood: 'none', moodT: 0, surface,
+      serveT: r0.pSv, ball: rBallSim, incoming: rPlay && r0.hitBy === 1 && r0.bvx < 0,
+      mood: r0.pMood, moodT: rMoodT, slide: r0.pSlide === 1, slideDir: r0.pSlideDir, surface,
     });
     aiView.update({
       t: rt, x: L(r0.ax, r1.ax), z: L(r0.az, r1.az), swingT: r0.aSw, stroke: r0.aStroke,
-      serveT: r0.aSv, ball: rBall, incoming: rPlay && r0.hitBy === 0 && rvx > 0, mood: 'none', moodT: 0, surface,
+      serveT: r0.aSv, ball: rBallSim, incoming: rPlay && r0.hitBy === 0 && r0.bvx > 0,
+      mood: r0.aMood, moodT: rMoodT, slide: r0.aSlide === 1, slideDir: r0.aSlideDir, surface,
     });
+    applyRecordedLegs(rt); // the legs shown in the replay are the live game's legs
     contactShadows.update(L(r0.px, r1.px), L(r0.pz, r1.pz), L(r0.ax, r1.ax), L(r0.az, r1.az));
     const u = (replay.cursor - replay.from) / Math.max(1, replay.to - 1 - replay.from);
     applyReplayCamera(stage.camera, replay.shot, { playerX: L(r0.px, r1.px), playerZ: L(r0.pz, r1.pz), ball: rBall }, Math.max(0, Math.min(1, u)), venueFor(surface).overview);
@@ -1060,7 +1126,7 @@ stage.renderer.setAnimationLoop(() => {
       serveT: match.phase === 'serve' && match.score.server === 0 ? match.serveT : -1,
       ball: ball.p,
       incoming: inPlay && match.lastHitBy === 1 && ball.v.x < 0,
-      mood: tiredMood(match.stamina[0], moods.player),
+      mood: viewMood(match.stamina[0], moods.player),
       moodT,
       // F9: slide toward a far ball (lunge pose) and surface stance (grass = low, small steps).
       slide: slidingNow,
@@ -1076,13 +1142,14 @@ stage.renderer.setAnimationLoop(() => {
       serveT: match.phase === 'serve' && match.score.server === 1 ? match.ai.serveT : -1,
       ball: ball.p,
       incoming: inPlay && match.lastHitBy === 0 && ball.v.x > 0,
-      mood: tiredMood(match.stamina[1], moods.ai),
+      mood: viewMood(match.stamina[1], moods.ai),
       moodT,
       // F9: the far player slides too in two-player mode; the AI never slides.
       slide: sliding2,
       slideDir: Math.sign(match.auto2.slideV0) || (match.auto2.vz >= 0 ? 1 : -1),
       surface,
     });
+    recordViewSnap();
     // M2: dust at the feet when the surface loses grip (clay most: the planted foot drags and raises a puff of grains)
     for (const v of [playerView, aiView]) {
       const sl = v.slip;

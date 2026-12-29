@@ -7,13 +7,13 @@ import type { SwingType } from '../net/protocol.ts';
 import { chooseStroke, type StrokeName } from '../sim/stroke.ts';
 import { HOP_LAND, HOP_TIME, ease, type Mood } from './anim.ts';
 import { movePose, poseFor } from './poses.ts';
-import { createHuman } from './human.ts';
-import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
+import { createHuman, type LegRigPose } from './human.ts';
+import { createMocapDriver, loadStrokes, type MocapSnapshot } from './mocapPlayer.ts';
 import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver } from './mocapRun.ts';
-import { createStrideDriver, strideFrame, urgencyOf } from './stride.ts';
+import { createStrideDriver, strideFrame, urgencyOf, type StrideSnapshot } from './stride.ts';
 import { keepFeetApart } from './legs.ts';
 import { withLegs } from './mocapClips.ts';
-import { bodyVel, CLIP_ANKLE, createLegMixer, faceTarget, legAnkleRest, stepYaw } from './bodyFrame.ts';
+import { bodyVel, CLIP_ANKLE, createLegMixer, faceTarget, legAnkleRest, stepYaw, type LegMixState } from './bodyFrame.ts';
 import { gripFor, type GripName } from './grip.ts';
 
 const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
@@ -41,7 +41,19 @@ export type PlayerInput = {
 
 /** M2: surface slip of the feet this frame (m/s), world position and lateral sign for the dust at the feet. */
 export type FootSlip = { speed: number; x: number; z: number; dir: number };
-export type PlayerView = { update(input: PlayerInput): void; readonly root: THREE.Group; readonly hands: THREE.Object3D; readonly stroke: StrokeName; readonly slip: FootSlip | null };
+/** Complete presentation state of one player view: replay restarts from the snapshot shown live at the window start. */
+export type PlayerSnapshot = {
+  turnRate: number; slip: FootSlip | null; runEnter: number; runLeave: number; poseFade: number;
+  yaw: number; lastX: number; lastZ: number; lastT: number; vx: number; vz: number;
+  prevSwingT: number; prevIncoming: boolean; hop: number; land: number;
+  swingKind: 'rally' | 'serve'; swingSide: 1 | -1; stroke: StrokeName; serveArmed: boolean;
+  stride: StrideSnapshot; mocap: MocapSnapshot | null; legMix: LegMixState;
+};
+export type PlayerView = {
+  update(input: PlayerInput): void; readonly root: THREE.Group; readonly hands: THREE.Object3D; readonly stroke: StrokeName; readonly slip: FootSlip | null;
+  reset(): void; snapshot(): PlayerSnapshot; restore(s: PlayerSnapshot): void;
+  legs(): LegRigPose; setLegs(a: LegRigPose, b: LegRigPose, u: number): void; // shown legs (replay playback)
+};
 
 export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): Promise<PlayerView> {
   // Mocap strokes in the match; ?pose=vecchie (no mocapUrl) keeps the old three-point poses.
@@ -50,12 +62,12 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
     opts.mocapUrl ? loadStrokes(opts.mocapUrl) : Promise.resolve(null),
     opts.gaitUrl ? loadStrokes(opts.gaitUrl) : Promise.resolve(null),
   ]);
-  const driver = strokes ? createMocapDriver(strokes) : null;
+  let driver = strokes ? createMocapDriver(strokes) : null;
   const run: RunDriver | null = strokes && gait ? createRunDriver(gait, strokes) : null;
-  const stride = createStrideDriver(); // M2 step engine for the legs the mocap gait does not cover
+  let stride = createStrideDriver(); // M2 step engine for the legs the mocap gait does not cover
   let turnRate = 0; // body yaw rate (rad/s): the gait clip legs fade out while the body turns fast
   let slip: FootSlip | null = null; // surface slip of the feet this frame (for the dust)
-  const legMix = createLegMixer(); // cross-fade between gait clip legs and stride legs
+  let legMix = createLegMixer(); // cross-fade between gait clip legs and stride legs
   let runEnter = 0; // 0..1 ramp when the mocap run replaces the procedural pose
   let runLeave = 0; // seconds left of the cross-fade back to the procedural pose
   let poseFade = MIX; // seconds since the stroke pose replaced the free run (fade in)
@@ -247,6 +259,37 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
           human.apply(pose, mv ? mv.blend : 1, idleGrip);
         }
       }
+    },
+    reset() {
+      driver = strokes ? createMocapDriver(strokes) : null;
+      stride = createStrideDriver();
+      legMix.reset();
+      turnRate = 0; slip = null; runEnter = 0; runLeave = 0; poseFade = MIX;
+      yaw = 0; lastX = baseX; lastZ = 0; lastT = -1; vx = 0; vz = 0; prevSwingT = -1; prevIncoming = false;
+      hop = 0; land = 0; swingKind = 'rally'; swingSide = 1; stroke = 'forehand'; serveArmed = false;
+    },
+    snapshot(): PlayerSnapshot {
+      return {
+        turnRate, slip: slip ? { ...slip } : null, runEnter, runLeave, poseFade, yaw, lastX, lastZ, lastT, vx, vz,
+        prevSwingT, prevIncoming, hop, land, swingKind, swingSide, stroke, serveArmed,
+        stride: stride.snapshot(), mocap: driver ? driver.snapshot() : null, legMix: legMix.snapshot(),
+      };
+    },
+    restore(s: PlayerSnapshot) {
+      turnRate = s.turnRate; slip = s.slip ? { ...s.slip } : null; runEnter = s.runEnter; runLeave = s.runLeave; poseFade = s.poseFade;
+      yaw = s.yaw; lastX = s.lastX; lastZ = s.lastZ; lastT = s.lastT; vx = s.vx; vz = s.vz;
+      prevSwingT = s.prevSwingT; prevIncoming = s.prevIncoming; hop = s.hop; land = s.land;
+      swingKind = s.swingKind; swingSide = s.swingSide; stroke = s.stroke; serveArmed = s.serveArmed;
+      stride.restore(s.stride);
+      if (!driver && strokes) driver = createMocapDriver(strokes);
+      if (driver && s.mocap) driver.restore(s.mocap);
+      legMix.restore(s.legMix);
+    },
+    legs() {
+      return human.captureLegs();
+    },
+    setLegs(a, b, u) {
+      human.applyLegs(a, b, u);
     },
   };
 }

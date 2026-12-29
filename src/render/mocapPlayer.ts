@@ -27,7 +27,13 @@ export type MocapRequest = {
 };
 // A1: `aim` è la mira di contatto in spazio personaggio (x avanti, y su, z destra, metri), tipo AimTarget di retarget.ts.
 export type MocapResult = { frame: Frame | null; blend: number; aim?: AimTarget; clip?: string; prep?: boolean };
-export type MocapDriver = { update(req: MocapRequest): MocapResult };
+/** Complete driver state, for the replay to restart from the state shown live at the replay window start. */
+export type MocapSnapshot = {
+  mode: 'idle' | 'prep' | 'swing' | 'serve'; clip: string; lastFrame: Frame | null; mixFrom: Frame | null;
+  mixT0: number; fromImpact: number; prepFrom: number; enterT: number; exitT: number; prevT: number;
+  prevBall: { x: number; y: number; z: number } | null; bvx: number;
+};
+export type MocapDriver = { update(req: MocapRequest): MocapResult; snapshot(): MocapSnapshot; restore(s: MocapSnapshot): void };
 
 export async function loadStrokes(url: string): Promise<ClipSet | null> {
   try {
@@ -191,6 +197,14 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
       }
       if (enterT >= 0 && exitT < 0) exitT = r.t;
       return { frame: null, blend: exitT >= 0 ? Math.min(Math.max((r.t - exitT) / MIX, 0), 1) : 1 };
+    },
+    snapshot(): MocapSnapshot {
+      return { mode, clip, lastFrame, mixFrom, mixT0, fromImpact, prepFrom, enterT, exitT, prevT, prevBall: prevBall ? { ...prevBall } : null, bvx };
+    },
+    restore(s: MocapSnapshot): void {
+      mode = s.mode; clip = s.clip; lastFrame = s.lastFrame; mixFrom = s.mixFrom; mixT0 = s.mixT0;
+      fromImpact = s.fromImpact; prepFrom = s.prepFrom; enterT = s.enterT; exitT = s.exitT; prevT = s.prevT;
+      prevBall = s.prevBall ? { ...s.prevBall } : null; bvx = s.bvx;
     },
   };
 }

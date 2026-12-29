@@ -68,7 +68,11 @@ export function legAnkleRest(cur: 'clip' | 'stride', w: number, u: number): numb
 }
 
 export const LEG_MIX = 0.12; // s: cross-fade between two leg sources (mocap gait clip <-> procedural stride)
-export type LegMixer = { mix(key: string | null, legs: Frame, dt: number): Frame; reset(): void; readonly w: number };
+export type LegMixState = { lastKey: string | null; last: Frame | null; prev: Frame | null; t: number; w: number };
+export type LegMixer = {
+  mix(key: string | null, legs: Frame, dt: number): Frame; reset(): void; readonly w: number;
+  snapshot(): LegMixState; restore(s: LegMixState): void;
+};
 
 /** Cross-fade between leg sources: when `key` (the source name) changes, blend from the last frame of the old
  *  source to the new one over LEG_MIX. reset() forgets the old source (outside the stroke branch). */
@@ -100,6 +104,12 @@ export function createLegMixer(): LegMixer {
       if (w < 1) return mixLegs(prev!, legs, w);
       prev = null;
       return legs;
+    },
+    snapshot(): LegMixState {
+      return { lastKey, last, prev, t, w };
+    },
+    restore(s: LegMixState): void {
+      lastKey = s.lastKey; last = s.last; prev = s.prev; t = s.t; w = s.w;
     },
   };
 }

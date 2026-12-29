@@ -100,7 +100,14 @@ export type StrideFeet = {
   r: Vec3; l: Vec3; hipY: number; slip?: StrideSlip | null;
   settled: boolean; // feet on the floor at home, no step, hop or landing in progress
 };
-export type StrideDriver = { update(r: StrideInput): StrideFeet };
+/** Complete driver state, for the replay to restart from the state shown live at the replay window start. */
+export type StrideSnapshot = {
+  wx: [number, number]; wz: [number, number]; st: [number, number]; sd: [number, number]; sx: [number, number]; sz: [number, number];
+  phase: number; prevT: number; prevX: number; prevZ: number; prevVx: number; prevVz: number; hasVel: boolean;
+  started: boolean; resting: boolean; lastStart: number; afterSplit: boolean; loadUrg: number; loadMax: number; loadDrop: number;
+  holdT: number; pushing: number; crossFoot: number; wasLand: boolean; hipY: number;
+};
+export type StrideDriver = { update(r: StrideInput): StrideFeet; snapshot(): StrideSnapshot; restore(s: StrideSnapshot): void };
 
 const ease = (u: number): number => u * u * (3 - 2 * u);
 const mod1 = (v: number): number => v - Math.floor(v);
@@ -418,6 +425,22 @@ export function createStrideDriver(): StrideDriver {
         });
       }
       return { r: at[1]!, l: at[0]!, hipY, slip, settled };
+    },
+    snapshot(): StrideSnapshot {
+      return {
+        wx: [wx[0]!, wx[1]!], wz: [wz[0]!, wz[1]!], st: [st[0]!, st[1]!], sd: [sd[0]!, sd[1]!], sx: [sx[0]!, sx[1]!], sz: [sz[0]!, sz[1]!],
+        phase, prevT, prevX, prevZ, prevVx, prevVz, hasVel, started, resting, lastStart, afterSplit,
+        loadUrg, loadMax, loadDrop, holdT, pushing, crossFoot, wasLand, hipY,
+      };
+    },
+    restore(s: StrideSnapshot): void {
+      for (let i = 0; i < 2; i++) {
+        wx[i] = s.wx[i]!; wz[i] = s.wz[i]!; st[i] = s.st[i]!; sd[i] = s.sd[i]!; sx[i] = s.sx[i]!; sz[i] = s.sz[i]!;
+      }
+      phase = s.phase; prevT = s.prevT; prevX = s.prevX; prevZ = s.prevZ; prevVx = s.prevVx; prevVz = s.prevVz; hasVel = s.hasVel;
+      started = s.started; resting = s.resting; lastStart = s.lastStart; afterSplit = s.afterSplit;
+      loadUrg = s.loadUrg; loadMax = s.loadMax; loadDrop = s.loadDrop; holdT = s.holdT; pushing = s.pushing;
+      crossFoot = s.crossFoot; wasLand = s.wasLand; hipY = s.hipY;
     },
   };
 }

@@ -11,6 +11,14 @@ import type { Frame } from './mocapClips.ts';
 
 export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string; tint?: number };
 export type FrameOptions = { grip?: GripName; aim?: AimTarget; ankleRest?: number };
+/** Shown pelvis and leg joints for the replay legs: Hips local transform and 8 world-space joints (hip, knee,
+ *  ankle, toe for each leg). Playback interpolates the world joint points, so a fast step or a fast pivot turn
+ *  never dips a foot through the floor, and the replay shows the same legs the game showed. */
+export type LegRigPose = {
+  ry: number; // root facing (rad)
+  hq: [number, number, number, number]; hp: [number, number, number];
+  j: [number, number, number][]; // world (m): L UpLeg, Leg, Foot, ToeBase (0-3); R same (4-7)
+};
 export type Human = {
   root: THREE.Group;
   /** pose procedurali (senza mocap); grip = impugnatura della mano destra. */
@@ -18,6 +26,9 @@ export type Human = {
   applyFrame(frame: Frame, blend?: number, opts?: FrameOptions): void;
   /** Mix: u = 0 procedural pose, u = 1 mocap frame (used while running). */
   applyMix(pose: Pose, frame: Frame, u: number, opts?: FrameOptions): void;
+  /** Shown pelvis/leg transforms, and playback (u = 0 a, 1 b) for the slow-motion replay. */
+  captureLegs(): LegRigPose;
+  applyLegs(a: LegRigPose, b: LegRigPose, u: number): void;
   hands: HandsInfo;
   triangles: number;
 };
@@ -30,8 +41,10 @@ const A = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2); // canonica
 const A_INV = A.clone().invert();
 const IDENTITY = new THREE.Quaternion();
 const BONES = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'];
+const TOES = ['LeftToeBase', 'RightToeBase'];
+const ALL_BONES = [...BONES, ...TOES];
 // Bones driven by the mocap retargeter (includes the toes); used for the 0.12 s cross-fade.
-const RIG_BONES = [...BONES, 'LeftToeBase', 'RightToeBase'];
+const RIG_BONES = [...BONES, ...TOES];
 // Bones that the procedural poses do not touch: reset to rest so a previous mocap frame cannot bend the torso.
 const REST_BONES = ['Spine02', 'Spine01', 'Spine', 'LeftShoulder', 'RightShoulder', 'LeftToeBase', 'RightToeBase'];
 
@@ -77,7 +90,7 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   let triangles = 0;
   model.traverse((o) => {
     const b = o as THREE.Bone;
-    if (b.isBone && BONES.includes(b.name)) bones[b.name] = b;
+    if (b.isBone && ALL_BONES.includes(b.name)) bones[b.name] = b;
     const mesh = o as THREE.Mesh;
     if (mesh.isMesh) {
       mesh.castShadow = true;
@@ -91,7 +104,8 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   // Rest pose in model space (unscaled, before the model goes into the holder).
   const restPos: Record<string, THREE.Vector3> = {};
   const restQ: Record<string, THREE.Quaternion> = {};
-  for (const n of BONES) {
+  for (const n of ALL_BONES) {
+    if (!bones[n]) continue;
     restPos[n] = bones[n].getWorldPosition(new THREE.Vector3());
     restQ[n] = bones[n].getWorldQuaternion(new THREE.Quaternion());
   }
@@ -117,6 +131,7 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   const legSeg = (p: 'Left' | 'Right') => ({ upper: seg(`${p}UpLeg`, `${p}Leg`), lower: seg(`${p}Leg`, `${p}Foot`) });
   const arms = { Left: armSeg('Left'), Right: armSeg('Right') };
   const legs = { Left: legSeg('Left'), Right: legSeg('Right') };
+  const toes = { Left: bones.LeftToeBase ? seg('LeftFoot', 'LeftToeBase') : null, Right: bones.RightToeBase ? seg('RightFoot', 'RightToeBase') : null };
 
   const root = new THREE.Group();
   root.position.set(opts.x, 0, 0);
@@ -152,6 +167,19 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
 
   // Cross-fade helper: save local bone transforms and the racket, then blend toward the new pose.
   const rigBones = RIG_BONES.map((n) => model.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o);
+  // Shown leg joints captured live and played back in the replay (canonical joint points -> bone directions).
+  const legJointObjs = ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'].map((n) => bones[n] ?? null);
+  const legV1 = new THREE.Vector3();
+  const legV2 = new THREE.Vector3();
+  const legV3 = new THREE.Vector3();
+  const legV4 = new THREE.Vector3();
+  const legV5 = new THREE.Vector3();
+  const legV6 = new THREE.Vector3();
+  const legQ1 = new THREE.Quaternion();
+  const legQ2 = new THREE.Quaternion();
+  const legQ3 = new THREE.Quaternion();
+  const legQ4 = new THREE.Quaternion();
+  const hipsRestInv = restQ.Hips.clone().invert();
   const saved = new Map<THREE.Object3D, { q: THREE.Quaternion; p: THREE.Vector3 }>();
   const oldRacketP = new THREE.Vector3();
   const oldRacketQ = new THREE.Quaternion();
@@ -276,6 +304,85 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
     triangles,
     applyFrame,
     apply,
+    captureLegs() {
+      root.updateMatrixWorld(true);
+      const j: [number, number, number][] = [];
+      for (let i = 0; i < 8; i++) {
+        (legJointObjs[i] ?? legJointObjs[i - 1]!).getWorldPosition(legV1);
+        j.push([legV1.x, legV1.y, legV1.z]);
+      }
+      return {
+        ry: root.rotation.y,
+        hq: [bones.Hips.quaternion.x, bones.Hips.quaternion.y, bones.Hips.quaternion.z, bones.Hips.quaternion.w],
+        hp: [bones.Hips.position.x, bones.Hips.position.y, bones.Hips.position.z],
+        j,
+      };
+    },
+    applyLegs(a, b, u) {
+      let dyaw = b.ry - a.ry;
+      if (dyaw > Math.PI) dyaw -= 2 * Math.PI;
+      else if (dyaw < -Math.PI) dyaw += 2 * Math.PI;
+      root.rotation.y = a.ry + dyaw * u;
+      legQ1.set(b.hq[0], b.hq[1], b.hq[2], b.hq[3]);
+      bones.Hips.quaternion.set(a.hq[0], a.hq[1], a.hq[2], a.hq[3]);
+      if (u > 0) bones.Hips.quaternion.slerp(legQ1, Math.min(1, u));
+      bones.Hips.position.set(
+        a.hp[0] + (b.hp[0] - a.hp[0]) * u, a.hp[1] + (b.hp[1] - a.hp[1]) * u, a.hp[2] + (b.hp[2] - a.hp[2]) * u,
+      );
+      // Hips model-space delta (same convention as setPose/setBone), then leg bones aimed at the world joint points
+      // (interpolated in world space and turned into the body frame with the current root orientation).
+      const dHips = legQ2.copy(armatureRestQ).multiply(bones.Hips.quaternion).multiply(hipsRestInv);
+      const sf = Math.sin(root.rotation.y), cf = Math.cos(root.rotation.y);
+      root.updateMatrixWorld(true);
+      const pt = (i: number): [number, number, number] => {
+        const p = a.j[i]!, q = b.j[i]!;
+        return [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, p[2] + (q[2] - p[2]) * u];
+      };
+      const toModel = (out: THREE.Vector3, wx: number, wy: number, wz: number): THREE.Vector3 => {
+        const f = wx * sf + wz * cf, r = -wx * cf + wz * sf; // world delta -> body frame -> model units (toM / scale)
+        return out.set(-r / scale, wy / scale, f / scale);
+      };
+      const dirModel = (from: number[], to: number[]): THREE.Vector3 => {
+        toModel(legV1, to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+        const l = legV1.length();
+        if (l > 1e-6) legV1.multiplyScalar(1 / l);
+        return legV1;
+      };
+      for (const p of ['Left', 'Right'] as const) {
+        const i = p === 'Left' ? 0 : 4;
+        const knee = pt(i + 1), ankle = pt(i + 2), toe = pt(i + 3);
+        // Two-bone IK on the interpolated live ankle target (the knee pole comes from the live knee point):
+        // the ankle follows the live path exactly and the leg keeps its real bone lengths.
+        legJointObjs[i]!.getWorldPosition(legV3); // current rig hip joint (world)
+        toModel(legV6, ankle[0] - legV3.x, ankle[1] - legV3.y, ankle[2] - legV3.z); // hip -> ankle target
+        const dRaw = legV6.length();
+        if (dRaw > 1e-6) legV6.multiplyScalar(1 / dRaw); else legV6.set(0, -1, 0);
+        legV4.copy(legV6); // u
+        const L1 = legs[p].upper.len, L2 = legs[p].lower.len;
+        const d = Math.min(L1 + L2 - 0.002, Math.max(Math.abs(L1 - L2) + 0.002, dRaw));
+        toModel(legV5, knee[0] - legV3.x, knee[1] - legV3.y, knee[2] - legV3.z); // pole toward the live knee
+        legV5.addScaledVector(legV4, -legV5.dot(legV4));
+        if (legV5.lengthSq() < 1e-8) legV5.set(0, 0, 1).addScaledVector(legV4, -legV4.z);
+        legV5.normalize();
+        const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+        const bend = Math.sqrt(Math.max(0, L1 * L1 - along * along));
+        legV6.copy(legV4).multiplyScalar(along).addScaledVector(legV5, bend); // knee relative to hip (|K| = L1)
+        legV2.copy(legs[p].upper.dir).applyQuaternion(dHips);
+        legV1.copy(legV6).normalize();
+        legQ3.setFromUnitVectors(legV2, legV1).multiply(dHips); // dUp
+        setBone(`${p}UpLeg`, dHips, restQ.Hips, legQ3);
+        legV2.copy(legs[p].lower.dir).applyQuaternion(legQ3);
+        legV1.copy(legV4).multiplyScalar(d).sub(legV6).normalize(); // shin direction
+        legQ4.setFromUnitVectors(legV2, legV1).multiply(legQ3); // dLeg
+        setBone(`${p}Leg`, legQ3, restQ[`${p}UpLeg`], legQ4);
+        legV2.copy(toes[p] ? toes[p]!.dir : legs[p].lower.dir).applyQuaternion(legQ4);
+        const fdir = dirModel(ankle, toe);
+        if (fdir.lengthSq() > 0.5) legQ3.setFromUnitVectors(legV2, fdir).multiply(legQ4); // dFoot
+        else legQ3.copy(legQ4);
+        setBone(`${p}Foot`, legQ4, restQ[`${p}Leg`], legQ3);
+        if (bones[`${p}ToeBase`]) setBone(`${p}ToeBase`, legQ3, restQ[`${p}Foot`], legQ3);
+      }
+    },
     applyMix(pose, frame, u, opts = {}) {
       if (u <= 0) return apply(pose, 1, opts.grip);
       if (u >= 1) return applyFrame(frame, 1, opts);
