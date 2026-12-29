@@ -16,14 +16,16 @@ JOINTS = ['hips', 'chest', 'neck', 'head', 'lShoulder', 'lElbow', 'lWrist', 'rSh
 FPS = 50
 
 # name -> (file, seconds before impact, seconds after impact, kind)
+# 29/12 (M5): chosen from all 100 Tennis-MoCap recordings (numeric probe + slow-motion look in mocap-preview):
+# forehand, serve, smash and both volleys changed to a cleaner peak order (pelvis > chest > hand > racket).
 STROKES = {
-    'forehand': ('jgacosta_Derecha', 0.9, 0.7, 'ground'),
+    'forehand': ('jpcardona_Derecha', 0.9, 0.7, 'ground'),
     'backhand1': ('astrejos_Reves', 0.9, 0.7, 'ground'),
     'backhand2': ('jarua_Reves', 0.9, 0.7, 'twohand'),
-    'serve': ('jgacosta_Servicio', 1.5, 0.7, 'high'),
-    'smash': ('jarua_Remate', 1.1, 0.7, 'high'),
-    'volleyFh': ('jarua_VDerecha', 0.6, 0.5, 'volley'),
-    'volleyBh': ('jarua_VReves', 0.6, 0.5, 'volley'),
+    'serve': ('jarua_Servicio', 1.5, 0.7, 'high'),
+    'smash': ('jpcardona_Remate', 1.1, 0.7, 'high'),
+    'volleyFh': ('jpcardona_VDerecha', 0.6, 0.5, 'volley'),
+    'volleyBh': ('jpcardona_VReves', 0.6, 0.5, 'volley'),
 }
 # racket shaft direction at ball contact (forward, up, right)
 RACKET_AT_CONTACT = {'forehand': (0.3, -0.1, 1), 'backhand1': (0.3, -0.1, -1), 'backhand2': (0.3, -0.1, -1),

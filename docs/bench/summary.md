@@ -39,13 +39,13 @@ Differenze fra fotogrammi consecutivi (50 fps), valore al punto medio; tempi in 
 
 | Clip | Bacino °/s @ s | Torace °/s @ s | Mano km/h @ s | Racchetta km/h @ s | Separazione max ° @ s | Ordine dei picchi |
 | --- | --- | --- | --- | --- | --- | --- |
-| forehand | 202 @ -0,01 | 451 @ -0,03 | 22,0 @ -0,01 | 53,4 @ 0,05 | 36 @ 0,36 | chest > pelvis > hand > racket |
+| forehand | 456 @ -0,05 | 734 @ -0,05 | 31,1 @ 0,01 | 66,2 @ 0,03 | 41 @ 0,22 | pelvis > chest > hand > racket |
 | backhand1 | 334 @ -0,05 | 406 @ -0,03 | 20,2 @ -0,01 | 53,1 @ 0,03 | 33 @ -0,08 | pelvis > chest > hand > racket |
 | backhand2 | 371 @ -0,09 | 727 @ -0,03 | 18,5 @ -0,05 | 73,6 @ -0,01 | 46 @ 0,54 | pelvis > hand > chest > racket |
-| serve | 249 @ -0,03 | 987 @ 0,01 | 24,4 @ 0,17 | 66,8 @ 0,07 | 46 @ 0,08 | pelvis > chest > racket > hand |
-| smash | 193 @ 0,09 | 451 @ 0,17 | 20,7 @ -0,01 | 70,8 @ 0,03 | 48 @ 0,42 | hand > racket > pelvis > chest |
-| volleyFh | 137 @ 0,19 | 278 @ 0,13 | 17,1 @ -0,01 | 54,6 @ 0,03 | 35 @ 0,38 | hand > racket > chest > pelvis |
-| volleyBh | 114 @ 0,27 | 238 @ -0,07 | 20,0 @ -0,01 | 48,9 @ 0,03 | 18 @ -0,12 | chest > hand > racket > pelvis |
+| serve | 366 @ -0,03 | 960 @ -0,01 | 39,6 @ 0,01 | 94,2 @ 0,01 | 55 @ 0,24 | pelvis > chest > hand > racket |
+| smash | 334 @ -0,09 | 467 @ 0,01 | 26,6 @ 0,01 | 82,3 @ 0,05 | 37 @ 0,22 | pelvis > chest > hand > racket |
+| volleyFh | 271 @ -0,07 | 404 @ -0,05 | 25,9 @ -0,03 | 67,5 @ 0,01 | 39 @ 0,12 | pelvis > chest > hand > racket |
+| volleyBh | 258 @ -0,55 | 326 @ -0,53 | 23,9 @ 0,01 | 54,0 @ 0,01 | 59 @ -0,14 | pelvis > chest > hand > racket |
 
 ## Andature mocap (`public/mocap/gait.json`): gambe e copertura
 
@@ -116,8 +116,8 @@ Slittamento del piede piantato (M2, misura reale): i piedi mostrati a schermo (g
 
 | Modalità | Metri corsi | Metri slittati | cm per metro corso | Appoggi (piedi piantati) | Slittamento per appoggio medio cm | Slittamento max per appoggio cm | Passi oltre 1 cm | Campioni piantati in movimento | Contatti gambe | Incroci | Min stinco-stinco cm | Campioni gambe (60 Hz) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | 21536,6 | 3831,11 | 17,79 | 64116 | 5,92 | 178,7 | 24527 (38,3%) | 26,5% | 2325 | 1413 | 3,4 | 738266 |
-| Tastiera | 11674,7 | 3417,54 | 29,27 | 42437 | 6,21 | 152,7 | 22342 (52,6%) | 40,4% | 1539 | 4467 | 4,6 | 694087 |
+| Telefono | 21536,6 | 3887,53 | 18,05 | 64252 | 6,00 | 195,3 | 25062 (39,0%) | 26,1% | 2332 | 1413 | 2,6 | 738266 |
+| Tastiera | 11674,7 | 3397,87 | 29,10 | 39361 | 6,64 | 134,1 | 19034 (48,4%) | 37,4% | 1545 | 4467 | 3,4 | 694087 |
 
 | Modalità | Sopra rete, palle dentro m p50 (p25–p75) | Sopra rete, tutte le palle che passano m p50 (p25–p75) | Colpi dentro entro 3 m dal fondo | Colpi dentro | Top giri/min (colpi top) p50 (p25–p75) | Giri/min (tutti i colpi) p50 (p25–p75) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -135,14 +135,14 @@ Colpi del giocatore-bot (l'avversario gioca quasi solo top e palloncini):
 
 | Modalità | Superficie | Partite | Punti | Colpi scambio p50 | Raggiunte | Metri umano/punto p50 | Impatto colpi larghi m/s p50 | Slittamento piedi cm/m | Slittamento per appoggio cm |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Telefono | hard | 15 | 662 | 3,00 | 76,8% | 8,48 | 2,79 | 16.47 | 5.7 |
-| Telefono | clay | 15 | 421 | 2,00 | 84,1% | 6,93 | 1,18 | 27.63 | 8.2 |
-| Telefono | grass | 15 | 514 | 2,00 | 78,5% | 8,18 | 2,77 | 16.09 | 5.4 |
-| Telefono | indoor | 15 | 671 | 3,00 | 75,7% | 7,87 | 2,77 | 16.41 | 5.5 |
-| Tastiera | hard | 15 | 918 | 2,00 | 58,7% | 3,30 | 0,01 | 27.20 | 6.4 |
-| Tastiera | clay | 15 | 715 | 1,00 | 35,6% | 3,08 | 1,12 | 31.78 | 5.9 |
-| Tastiera | grass | 15 | 652 | 1,00 | 36,5% | 2,20 | 0,66 | 31.94 | 5.2 |
-| Tastiera | indoor | 15 | 890 | 2,00 | 57,8% | 3,13 | 0,01 | 28.86 | 6.8 |
+| Telefono | hard | 15 | 662 | 3,00 | 76,8% | 8,48 | 2,79 | 16.65 | 5.7 |
+| Telefono | clay | 15 | 421 | 2,00 | 84,1% | 6,93 | 1,18 | 28.31 | 8.3 |
+| Telefono | grass | 15 | 514 | 2,00 | 78,5% | 8,18 | 2,77 | 16.10 | 5.4 |
+| Telefono | indoor | 15 | 671 | 3,00 | 75,7% | 7,87 | 2,77 | 16.76 | 5.7 |
+| Tastiera | hard | 15 | 918 | 2,00 | 58,7% | 3,30 | 0,01 | 27.31 | 6.8 |
+| Tastiera | clay | 15 | 715 | 1,00 | 35,6% | 3,08 | 1,12 | 31.23 | 6.3 |
+| Tastiera | grass | 15 | 652 | 1,00 | 36,5% | 2,20 | 0,66 | 31.11 | 5.5 |
+| Tastiera | indoor | 15 | 890 | 2,00 | 57,8% | 3,13 | 0,01 | 28.91 | 7.2 |
 
 ## File
 

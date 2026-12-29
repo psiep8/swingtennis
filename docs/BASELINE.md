@@ -819,3 +819,54 @@ Stessa catena di `tools/mocap/build_clips.py` (scelta dello swing pulito, ricalc
 - **Cosa dice il controllo**: `build_clips.py` prende «uno swing tipico» di un file scelto a mano e non confronta i giocatori. Per diritto, servizio, smash, volée di diritto e volée di rovescio ci sono alternative con ordine dei picchi più pulito: in gioco, smash, volée di diritto e volée di rovescio hanno il bacino che parte dopo l'impatto. Il diritto di `jarua_Derecha_18seg` (HP, 7 swing) è un'altra alternativa forte: 377@−0.05, 705@−0.01, 31.9@+0.01, 79.9@+0.07. Per il servizio, `jpmoreno_Servicio` ha la testa di racchetta a 143 km/h contro 66,8: da guardare prima di adottarlo (un picco di 50 fps). **Nessuna clip è entrata nel gioco**: lo stile si giudica guardando (la doc del 24/12 chiede preset distinguibili a occhio) e niente è stato rigenerato; il seguito, se si vuole, è generare le candidate con `build_clips.py`, confrontarle a 0,25× e tenere le migliori o 2–3 preset per colpo.
 - **Foglio di ripresa**: nuovo `docs/RIPRESE-M5.md` (attrezzatura, inquadrature, 9 voci, nomi dei file, registro, modello di consenso scritto); §4 di `docs/MOVIMENTO-REALE.md` aggiornata (licenze verificate, MvST da non usare, nota 100STYLE superata, rimando al foglio).
 - **Cosa non è stato verificato**: lo stile delle clip candidate (solo numeri, nessuna conversione né visione); il consenso e le riprese con una persona vera; il testo del paper 2017 (paywall; la racchetta non è tracciata secondo il README); le licenze di 3DTennisDS, KIT e del pacchetto mocap di Rohr (fuori da §4, restano da controllare).
+
+# Fase M5 — clip dei colpi: diritto, servizio, smash e le due volée presi da registrazioni Tennis-MoCap migliori (29/12/2026)
+
+Domanda: generare le clip candidate emerse dal controllo dei 100 BVH (diritto `jpcardona_Derecha` o `jarua_Derecha_18seg`, servizio `jpmoreno_Servicio` o `jarua_Servicio`, smash `jpcardona_Remate`, volée `jpcardona_VDerecha` e `jpcardona_VReves`), confrontarle a rallentatore con quelle in gioco e, se sono davvero migliori, metterle nel gioco con test, build e banco rigenerato.
+
+## Confronto a rallentatore (pagina dei movimenti del gioco, `mocap-preview.html`)
+
+- **Come**: le candidate sono state generate con la stessa catena di `tools/mocap/build_clips.py`; poi la pagina dei movimenti del gioco (stesso modello, stesso rig, stessa racchetta) ha mostrato clip in gioco e candidate fianco a fianco, fermate a 9–11 istanti intorno all'impatto (passo 0,10–0,12 s di clip: come a 0,25×, dove ogni passo vale 0,4–0,5 s reali), viste di lato (0°), 3/4 (35°) e quasi di fronte (70°) per l'impatto del diritto. 193 fotogrammi catturati con Edge headless (CDP, 300×380). Immagini in `docs/screenshots/m5-clips/` (riga bianca = clip in gioco, righe verdi = candidate).
+- **Diritto** (`diritto-1.jpg`, `diritto-2.jpg`, `diritto-impatto.jpg`): in gioco (`jgacosta_Derecha`) la racchetta resta bassa all'anca per tutta la preparazione e il colpo sembra un colpo di polso; `jpcardona_Derecha` gira le spalle con la racchetta alta dietro la testa, il braccio libero avanti e la base larga all'impatto, con appoggio che avanza; `jarua_Derecha_18seg` ha il braccio teso indietro ma meno giro. **Scelto `jpcardona_Derecha`.**
+- **Servizio** (`servizio-1.jpg`, `servizio-2.jpg`, `servizio-lato-1.jpg`, `servizio-lato-2.jpg`): in gioco (`jgacosta_Servicio`) è pulito; `jpmoreno_Servicio` porta la racchetta già sopra la testa prima del lancio, inclina il busto all'impatto e finisce schiacciato in avanti: scartato nonostante i numeri (racchetta 143 km/h contro 66,8); `jarua_Servicio` ha trophy pulito, braccio teso in alto all'impatto e finale naturale come quello in gioco, con catena più pulita. **Scelto `jarua_Servicio`.**
+- **Smash** (`smash-1.jpg`, `smash-2.jpg`, `smash-lato-1.jpg`, `smash-lato-2.jpg`): in gioco (`jarua_Remate`) la racchetta sale davanti al viso e non c'è carica; `jpcardona_Remate` carica con il braccio libero che indica la palla, racchetta dietro la testa, impatto ad armata tesa e finale sul lato opposto. **Scelto `jpcardona_Remate`.**
+- **Volée di diritto** (`volee-diritto-1.jpg`, `volee-diritto-2.jpg`, `volee-diritto-lato-1.jpg`, `volee-diritto-lato-2.jpg`): in gioco (`jarua_VDerecha`) la racchetta sale davanti al viso con la mano sinistra ancora sulla gola; `jpcardona_VDerecha` punge con il braccio teso ad altezza spalla, braccio libero aperto e passo avanti. **Scelto `jpcardona_VDerecha`.**
+- **Volée di rovescio** (`volee-rovescio-1.jpg`, `volee-rovescio-2.jpg`): in gioco (`jarua_VReves`) blocca di petto con le spalle ferme (bacino che gira dopo l'impatto); `jpcardona_VReves` gira le spalle prima, allarga i piedi e colpisce davanti con la racchetta alta. **Scelto `jpcardona_VReves`.**
+- **Rovesci**: restano `astrejos_Reves` (una mano) e `jarua_Reves` (due mani).
+
+## Cosa è cambiato
+
+- **`tools/mocap/build_clips.py`**: tabella `STROKES` con le cinque registrazioni nuove.
+- **`public/mocap/strokes.json`**: rigenerato con il comando documentato e i tre cloni (Tennis-MoCap, rcssmonitor-web, gltf-universal-animation-library) in cartelle temporanee; `gait.json` rigenerato identico (sha256 `50da54a9…`). Per le 5 clip nuove i dati coincidono con quelli mostrati nel confronto.
+- **`src/render/mocapPlayer.ts`**: `aimTip` ora applica la mira piena su una copia del fotogramma e fonde gomito, polso e punta per il peso w. Prima `aimArm` aggiungeva al gomito un richiamo laterale costante non scalato da w: con le clip nuove (braccio quasi teso all'impatto) il gomito faceva uno scatto di 5,7 cm (servizio) e 5,0 cm (volée di rovescio) in un passo da 1/240 s all'apertura/chiusura della finestra di mira — misurato dal test «elbows move smoothly» (limite 5 cm). Dopo la correzione il massimo per passo è: servizio 4,2 cm, diritto 2,7, smash 3,0, volée di diritto 1,8, volée di rovescio 2,1, rovescio a una mano 1,5. A w = 1 la mira è identica a prima.
+- **`tests/strokeClips.test.ts`** (nuovo, 2 test): 7 clip, 19 giunti, 50 fps, impatto dentro la clip; ordine dei picchi (stesse sonde di `tools/bench/probes.mjs`) `pelvis > chest > hand > racket` per diritto, rovescio a una mano, servizio, smash e le due volée; `pelvis > hand > chest > racket` per il rovescio a due mani.
+- **`assets/CREDITS.md`**: elenco delle registrazioni di `strokes.json` aggiornato.
+
+## Numeri (banco, `docs/bench/summary.md`; 414,3 s)
+
+Picchi delle clip dei colpi, prima → dopo (stessi tempi in secondi dall'impatto):
+
+| Clip | Prima | Dopo |
+|---|---|---|
+| forehand | 202@−0,01, 451@−0,03, 22,0@−0,01, 53,4@0,05; chest > pelvis > hand > racket | **456@−0,05, 734@−0,05, 31,1@0,01, 66,2@0,03; pelvis > chest > hand > racket** |
+| serve | 249@−0,03, 987@0,01, 24,4@0,17, 66,8@0,07; pelvis > chest > racket > hand | **366@−0,03, 960@−0,01, 39,6@0,01, 94,2@0,01; pelvis > chest > hand > racket** |
+| smash | 193@0,09, 451@0,17, 20,7@−0,01, 70,8@0,03; hand > racket > pelvis > chest | **334@−0,09, 467@0,01, 26,6@0,01, 82,3@0,05; pelvis > chest > hand > racket** |
+| volleyFh | 137@0,19, 278@0,13, 17,1@−0,01, 54,6@0,03; hand > racket > chest > pelvis | **271@−0,07, 404@−0,05, 25,9@−0,03, 67,5@0,01; pelvis > chest > hand > racket** |
+| volleyBh | 114@0,27, 238@−0,07, 20,0@−0,01, 48,9@0,03; chest > hand > racket > pelvis | **258@−0,55, 326@−0,53, 23,9@0,01, 54,0@0,01; pelvis > chest > hand > racket** |
+
+(bacino °/s, torace °/s, mano km/h, racchetta km/h; backhand1 e backhand2 invariati.)
+
+- `shots-*.csv`, `matches-points.csv`, `matches-hits.csv`: rigenerati **identici** (la simulazione non cambia); cambiano solo `summary.md` e `summary.json` (picchi e misure delle gambe mostrate).
+- Gambe mostrate (misura reale, 60 Hz), prima → dopo — cambiano perché le gambe delle clip dei colpi sono nuove: Telefono slittamento 17,79 → 18,05 cm/m (per appoggio 5,92 → 6,00; massimo 178,7 → 195,3 cm; appoggi 64.116 → 64.252; passi oltre 1 cm 38,3% → 39,0%; piantati in movimento 26,5% → 26,1%), contatti 2.325 → 2.332, incroci 1.413 = 1.413, minimo stinco-stinco 3,4 → 2,6 cm; Tastiera slittamento 29,27 → 29,10 cm/m (per appoggio 6,21 → 6,64; massimo 152,7 → 134,1; appoggi 42.437 → 39.361; passi oltre 1 cm 52,6% → 48,4%; piantati 40,4% → 37,4%), contatti 1.539 → 1.545, incroci 4.467 = 4.467, minimo stinco-stinco 4,6 → 3,4 cm. Nessun peggioramento sostanziale; il residuo dei contatti era già misurato in M4 e non è stato corretto.
+
+## Controlli
+
+- Test mirato `tests/strokeClips.test.ts` 2/2; `npm test` 333/333; `npm run build` (`tsc --noEmit` + Vite) pulito.
+- Banco completo rigenerato: `node --experimental-strip-types tools/bench-shots.mjs --out=docs/bench`, 414,3 s, uscita 0.
+
+## Cosa non è stato verificato
+
+- Nessun replay a 0,25× in una partita vera con le clip nuove: il confronto è nella pagina dei movimenti del gioco (modello, rig e racchetta veri; senza mira IK, fusione con la corsa, campo e avversario). In partita il diritto, il servizio, lo smash e le volée nuovi sono coperti dai test (mira, gomiti, presa, slittamento del banco), non guardati a occhio.
+- Niente telefono o TV veri, qualità ultra, altre viste.
+- Un solo giocatore per clip (`jpcardona` per quattro colpi su cinque): nessuna variante/preset; `jarua_Servicio` ha un solo swing pulito nel file (scelto fra 1).
+- Il gomito della mira in partita con l'hero model (retarget + `aimRight`) non è stato guardato: il test del gomito misura il driver mocap prima del rig.

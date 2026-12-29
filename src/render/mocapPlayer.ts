@@ -57,7 +57,15 @@ function aimTip(f: Frame, target: [number, number, number], w: number, maxMove: 
   const reach = Math.hypot(T[0] - S[0], T[1] - S[1], T[2] - S[2]);
   const tx = S[0] + (ax / al) * reach, ty = S[1] + (ay / al) * reach, tz = S[2] + (az / al) * reach;
   // Racket direction (wrist -> tip) is kept, so moving the wrist by D moves the tip by the same D.
-  aimArm(f, 'r', [tx - (T[0] - W[0]), ty - (T[1] - W[1]), tz - (T[2] - W[2])], w, maxMove);
+  // Full aim on a copy, then blend rElbow/rWrist/rTip by w: at w = 1 it is the same aim as before, while at small w
+  // the elbow stays near the captured pose (aimArm's elbow carries a constant natural-side pull, not scaled by w:
+  // applying it at w = 0.03 snapped the elbow a few cm when the aim window opened or closed on the new clips).
+  const g: Frame = { ...f };
+  aimArm(g, 'r', [tx - (T[0] - W[0]), ty - (T[1] - W[1]), tz - (T[2] - W[2])], 1, maxMove);
+  for (const j of ['rElbow', 'rWrist', 'rTip'] as const) {
+    const a = f[j], b = g[j];
+    if (a && b) f[j] = [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w];
+  }
 }
 
 // Slice adaptation (doc 1.3): high preparation, low and forward exit, same base clip.

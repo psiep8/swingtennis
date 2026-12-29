@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-29T00:39:47.691Z",
+  "generatedAt": "2026-12-29T12:34:03.658Z",
   "node": "v24.18.0",
-  "elapsedS": 2041.4,
+  "elapsedS": 414.3,
   "seed": 1,
   "probes": {
     "spinCarry21": {
@@ -194,17 +194,17 @@
     "strokes": {
       "forehand": {
         "frames": 81,
-        "pelvisDegS": 202,
-        "pelvisAtS": -0.01,
-        "chestDegS": 451,
-        "chestAtS": -0.03,
-        "handKmh": 22,
-        "handAtS": -0.01,
-        "racketKmh": 53.4,
-        "racketAtS": 0.05,
-        "maxSeparationDeg": 36,
-        "maxSeparationAtS": 0.36,
-        "peakOrder": "chest > pelvis > hand > racket"
+        "pelvisDegS": 456,
+        "pelvisAtS": -0.05,
+        "chestDegS": 734,
+        "chestAtS": -0.05,
+        "handKmh": 31.1,
+        "handAtS": 0.01,
+        "racketKmh": 66.2,
+        "racketAtS": 0.03,
+        "maxSeparationDeg": 41,
+        "maxSeparationAtS": 0.22,
+        "peakOrder": "pelvis > chest > hand > racket"
       },
       "backhand1": {
         "frames": 81,
@@ -236,59 +236,59 @@
       },
       "serve": {
         "frames": 111,
-        "pelvisDegS": 249,
+        "pelvisDegS": 366,
         "pelvisAtS": -0.03,
-        "chestDegS": 987,
-        "chestAtS": 0.01,
-        "handKmh": 24.4,
-        "handAtS": 0.17,
-        "racketKmh": 66.8,
-        "racketAtS": 0.07,
-        "maxSeparationDeg": 46,
-        "maxSeparationAtS": 0.08,
-        "peakOrder": "pelvis > chest > racket > hand"
+        "chestDegS": 960,
+        "chestAtS": -0.01,
+        "handKmh": 39.6,
+        "handAtS": 0.01,
+        "racketKmh": 94.2,
+        "racketAtS": 0.01,
+        "maxSeparationDeg": 55,
+        "maxSeparationAtS": 0.24,
+        "peakOrder": "pelvis > chest > hand > racket"
       },
       "smash": {
         "frames": 91,
-        "pelvisDegS": 193,
-        "pelvisAtS": 0.09,
-        "chestDegS": 451,
-        "chestAtS": 0.17,
-        "handKmh": 20.7,
-        "handAtS": -0.01,
-        "racketKmh": 70.8,
-        "racketAtS": 0.03,
-        "maxSeparationDeg": 48,
-        "maxSeparationAtS": 0.42,
-        "peakOrder": "hand > racket > pelvis > chest"
+        "pelvisDegS": 334,
+        "pelvisAtS": -0.09,
+        "chestDegS": 467,
+        "chestAtS": 0.01,
+        "handKmh": 26.6,
+        "handAtS": 0.01,
+        "racketKmh": 82.3,
+        "racketAtS": 0.05,
+        "maxSeparationDeg": 37,
+        "maxSeparationAtS": 0.22,
+        "peakOrder": "pelvis > chest > hand > racket"
       },
       "volleyFh": {
         "frames": 56,
-        "pelvisDegS": 137,
-        "pelvisAtS": 0.19,
-        "chestDegS": 278,
-        "chestAtS": 0.13,
-        "handKmh": 17.1,
-        "handAtS": -0.01,
-        "racketKmh": 54.6,
-        "racketAtS": 0.03,
-        "maxSeparationDeg": 35,
-        "maxSeparationAtS": 0.38,
-        "peakOrder": "hand > racket > chest > pelvis"
+        "pelvisDegS": 271,
+        "pelvisAtS": -0.07,
+        "chestDegS": 404,
+        "chestAtS": -0.05,
+        "handKmh": 25.9,
+        "handAtS": -0.03,
+        "racketKmh": 67.5,
+        "racketAtS": 0.01,
+        "maxSeparationDeg": 39,
+        "maxSeparationAtS": 0.12,
+        "peakOrder": "pelvis > chest > hand > racket"
       },
       "volleyBh": {
         "frames": 56,
-        "pelvisDegS": 114,
-        "pelvisAtS": 0.27,
-        "chestDegS": 238,
-        "chestAtS": -0.07,
-        "handKmh": 20,
-        "handAtS": -0.01,
-        "racketKmh": 48.9,
-        "racketAtS": 0.03,
-        "maxSeparationDeg": 18,
-        "maxSeparationAtS": -0.12,
-        "peakOrder": "chest > hand > racket > pelvis"
+        "pelvisDegS": 258,
+        "pelvisAtS": -0.55,
+        "chestDegS": 326,
+        "chestAtS": -0.53,
+        "handKmh": 23.9,
+        "handAtS": 0.01,
+        "racketKmh": 54,
+        "racketAtS": 0.01,
+        "maxSeparationDeg": 59,
+        "maxSeparationAtS": -0.14,
+        "peakOrder": "pelvis > chest > hand > racket"
       }
     },
     "gait": {
@@ -392,7 +392,7 @@
         "surface": "hard",
         "shots": 10000,
         "csv": "shots-hard.csv",
-        "elapsedS": 71.1,
+        "elapsedS": 62.8,
         "outcomes": {
           "in": 8996,
           "net": 36,
@@ -732,7 +732,7 @@
         "surface": "clay",
         "shots": 10000,
         "csv": "shots-clay.csv",
-        "elapsedS": 76.2,
+        "elapsedS": 60.6,
         "outcomes": {
           "in": 8946,
           "net": 56,
@@ -1072,7 +1072,7 @@
         "surface": "grass",
         "shots": 10000,
         "csv": "shots-grass.csv",
-        "elapsedS": 69.6,
+        "elapsedS": 61.7,
         "outcomes": {
           "in": 8983,
           "net": 34,
@@ -1412,7 +1412,7 @@
         "surface": "indoor",
         "shots": 10000,
         "csv": "shots-indoor.csv",
-        "elapsedS": 71.4,
+        "elapsedS": 62.9,
         "outcomes": {
           "in": 9003,
           "net": 57,
@@ -1759,7 +1759,7 @@
         "matches": 60,
         "matchesComplete": 60,
         "setsToWin": 1,
-        "elapsedS": 153.5,
+        "elapsedS": 87.3,
         "points": 2268,
         "pointsWonPct": 71.6,
         "pointReasons": {
@@ -1890,23 +1890,23 @@
         },
         "footSlip": {
           "runM": 21536.6,
-          "slipM": 3831.112,
-          "slipCmPerMetre": 17.79,
-          "plantedStances": 64116,
-          "stanceSlipMeanCm": 5.92,
-          "stanceSlipMaxCm": 178.7,
-          "stepsOver1cm": 24527,
-          "stepsOver1cmPct": 38.3,
-          "plantedSamples": 520182,
-          "plantedMovingPct": 26.5
+          "slipM": 3887.531,
+          "slipCmPerMetre": 18.05,
+          "plantedStances": 64252,
+          "stanceSlipMeanCm": 6,
+          "stanceSlipMaxCm": 195.3,
+          "stepsOver1cm": 25062,
+          "stepsOver1cmPct": 39,
+          "plantedSamples": 513067,
+          "plantedMovingPct": 26.1
         },
         "legs": {
           "samples60Hz": 738266,
-          "contactEvents": 2325,
+          "contactEvents": 2332,
           "crossEvents": 1413,
-          "contactsPer100m": 10.8,
+          "contactsPer100m": 10.83,
           "crossedPer100m": 6.56,
-          "minShinCm": 3.4,
+          "minShinCm": 2.6,
           "minFootCm": 0
         },
         "netClearInM": {
@@ -2091,11 +2091,11 @@
               "p95": 6.56,
               "max": 7.19
             },
-            "footSlipCmPerMetre": 16.47,
-            "footSlipM": 1149.18,
+            "footSlipCmPerMetre": 16.65,
+            "footSlipM": 1162.13,
             "runM": 6978.4,
-            "stances": 20129,
-            "stanceSlipMeanCm": 5.66,
+            "stances": 20181,
+            "stanceSlipMeanCm": 5.71,
             "incomplete": 0
           },
           "clay": {
@@ -2132,11 +2132,11 @@
               "p95": 3.15,
               "max": 5.91
             },
-            "footSlipCmPerMetre": 27.63,
-            "footSlipM": 759,
+            "footSlipCmPerMetre": 28.31,
+            "footSlipM": 777.69,
             "runM": 2746.7,
-            "stances": 9242,
-            "stanceSlipMeanCm": 8.15,
+            "stances": 9283,
+            "stanceSlipMeanCm": 8.31,
             "incomplete": 0
           },
           "grass": {
@@ -2173,11 +2173,11 @@
               "p95": 4.14,
               "max": 5.66
             },
-            "footSlipCmPerMetre": 16.09,
-            "footSlipM": 771.12,
+            "footSlipCmPerMetre": 16.1,
+            "footSlipM": 771.48,
             "runM": 4791.5,
-            "stances": 14231,
-            "stanceSlipMeanCm": 5.38,
+            "stances": 14281,
+            "stanceSlipMeanCm": 5.36,
             "incomplete": 0
           },
           "indoor": {
@@ -2214,11 +2214,11 @@
               "p95": 6.5,
               "max": 7.12
             },
-            "footSlipCmPerMetre": 16.41,
-            "footSlipM": 1151.81,
+            "footSlipCmPerMetre": 16.76,
+            "footSlipM": 1176.22,
             "runM": 7020.1,
-            "stances": 20514,
-            "stanceSlipMeanCm": 5.55,
+            "stances": 20507,
+            "stanceSlipMeanCm": 5.67,
             "incomplete": 0
           }
         }
@@ -2228,7 +2228,7 @@
         "matches": 60,
         "matchesComplete": 60,
         "setsToWin": 1,
-        "elapsedS": 1599.4,
+        "elapsedS": 78.8,
         "points": 3175,
         "pointsWonPct": 39,
         "pointReasons": {
@@ -2359,23 +2359,23 @@
         },
         "footSlip": {
           "runM": 11674.7,
-          "slipM": 3417.539,
-          "slipCmPerMetre": 29.27,
-          "plantedStances": 42437,
-          "stanceSlipMeanCm": 6.21,
-          "stanceSlipMaxCm": 152.7,
-          "stepsOver1cm": 22342,
-          "stepsOver1cmPct": 52.6,
-          "plantedSamples": 541840,
-          "plantedMovingPct": 40.4
+          "slipM": 3397.867,
+          "slipCmPerMetre": 29.1,
+          "plantedStances": 39361,
+          "stanceSlipMeanCm": 6.64,
+          "stanceSlipMaxCm": 134.1,
+          "stepsOver1cm": 19034,
+          "stepsOver1cmPct": 48.4,
+          "plantedSamples": 452093,
+          "plantedMovingPct": 37.4
         },
         "legs": {
           "samples60Hz": 694087,
-          "contactEvents": 1539,
+          "contactEvents": 1545,
           "crossEvents": 4467,
-          "contactsPer100m": 13.18,
+          "contactsPer100m": 13.23,
           "crossedPer100m": 38.26,
-          "minShinCm": 4.6,
+          "minShinCm": 3.4,
           "minFootCm": 0
         },
         "netClearInM": {
@@ -2560,11 +2560,11 @@
               "p95": 0.08,
               "max": 0.23
             },
-            "footSlipCmPerMetre": 27.2,
-            "footSlipM": 1093.84,
+            "footSlipCmPerMetre": 27.31,
+            "footSlipM": 1098.14,
             "runM": 4021.3,
-            "stances": 13750,
-            "stanceSlipMeanCm": 6.38,
+            "stances": 12934,
+            "stanceSlipMeanCm": 6.8,
             "incomplete": 0
           },
           "clay": {
@@ -2601,11 +2601,11 @@
               "p95": 1.2,
               "max": 1.22
             },
-            "footSlipCmPerMetre": 31.78,
-            "footSlipM": 695.73,
+            "footSlipCmPerMetre": 31.23,
+            "footSlipM": 683.66,
             "runM": 2189.4,
-            "stances": 7829,
-            "stanceSlipMeanCm": 5.86,
+            "stances": 7039,
+            "stanceSlipMeanCm": 6.35,
             "incomplete": 0
           },
           "grass": {
@@ -2642,11 +2642,11 @@
               "p95": 0.82,
               "max": 0.84
             },
-            "footSlipCmPerMetre": 31.94,
-            "footSlipM": 529.75,
+            "footSlipCmPerMetre": 31.11,
+            "footSlipM": 515.94,
             "runM": 1658.5,
-            "stances": 7473,
-            "stanceSlipMeanCm": 5.2,
+            "stances": 6792,
+            "stanceSlipMeanCm": 5.53,
             "incomplete": 0
           },
           "indoor": {
@@ -2683,11 +2683,11 @@
               "p95": 0.23,
               "max": 0.33
             },
-            "footSlipCmPerMetre": 28.86,
-            "footSlipM": 1098.23,
+            "footSlipCmPerMetre": 28.91,
+            "footSlipM": 1100.14,
             "runM": 3805.7,
-            "stances": 13385,
-            "stanceSlipMeanCm": 6.79,
+            "stances": 12596,
+            "stanceSlipMeanCm": 7.22,
             "incomplete": 0
           }
         }
