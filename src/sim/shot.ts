@@ -87,13 +87,36 @@ export function solveShot(req: ShotRequest): Vec3 | null {
   const dist = Math.hypot(dx, dz);
   if (dist < 0.2 || speed <= 1) return null;
   const baseAz = Math.atan2(dz, dx);
+  const flight = (elevation: number, az: number): Flight => sampleFlight(contact, launch(az, elevation, speed), spin, surface);
 
-  const flightAt = (elevation: number, azimuth: number): Flight => sampleFlight(contact, launch(azimuth, elevation, speed), spin, surface);
-  // With minClear a trial flight that clips the tape (or passes too low) counts as blocked: no range.
-  const clearOk = (f: Flight): boolean => f.bounce !== null && (minClear === undefined || (f.air !== null && f.air >= minClear));
-  const rangeAt = (elevation: number, azimuth: number): number => {
-    const f = flightAt(elevation, azimuth);
-    return clearOk(f) && f.bounce ? Math.hypot(f.bounce.x - contact.x, f.bounce.z - contact.z) : -1;
+  // Lateral correction: the landing z error moves about linearly with azimuth (d(landing z) / d(azimuth) =
+  // dist * cos(azimuth), which changes sign with the shot direction). The bounce z is read once per DT step, so the
+  // iteration can jump over the target between two samples: it then keeps the closest try.
+  const aimed = (elevation: number): { az: number; f: Flight } => {
+    let az = baseAz;
+    let f = flight(elevation, az);
+    let best = { az, f, err: Infinity };
+    for (let i = 0; i < 10 && f.bounce; i++) {
+      const e = f.bounce.z - target.z;
+      if (Math.abs(e) < best.err) best = { az, f, err: Math.abs(e) };
+      if (Math.abs(e) < 0.004) break;
+      const slope = dist * Math.cos(az);
+      az -= e / (Math.abs(slope) > 1e-3 ? slope : 1e-3);
+      f = flight(elevation, az);
+      if (f.bounce && Math.abs(f.bounce.z - target.z) > best.err) break;
+    }
+    return best;
+  };
+
+  // Trial at one elevation: for a serve (minClear) every trial is steered to the target z, so the air checked on the
+  // tape is the air of the real launch; other shots search the elevation on the straight direction and correct the
+  // azimuth once at the end (cheaper). Range: distance from the contact to the bounce, or -1 when the net body stops
+  // the ball, it never lands, or the trial crosses the tape with less air than minClear.
+  const trialAt = (elevation: number): Flight => (minClear === undefined ? flight(elevation, baseAz) : aimed(elevation).f);
+  const rangeAt = (elevation: number): number => {
+    const f = trialAt(elevation);
+    if (!f.bounce || (minClear !== undefined && (f.air === null || f.air < minClear))) return -1;
+    return Math.hypot(f.bounce.x - contact.x, f.bounce.z - contact.z);
   };
 
   // 1. Elevation: scan the range curve, then bisect on its rising branch (lowest arc).
@@ -106,7 +129,7 @@ export function solveShot(req: ShotRequest): Vec3 | null {
   let peakRange = -1;
   for (let i = 0; i <= scanN; i++) {
     const el = EL_MIN + ((scanMax - EL_MIN) * i) / scanN;
-    const r = rangeAt(el, baseAz);
+    const r = rangeAt(el);
     if (r > peakRange) {
       peakRange = r;
       peakEl = el;
@@ -116,46 +139,27 @@ export function solveShot(req: ShotRequest): Vec3 | null {
   let lo = EL_MIN;
   let hi = peakEl;
   if (high) {
-    if (rangeAt(scanMax, baseAz) >= dist) return null; // even the steepest launch goes too far
+    if (rangeAt(scanMax) >= dist) return null; // even the steepest launch goes too far
     lo = peakEl;
     hi = scanMax;
     for (let i = 0; i < 22; i++) {
       const mid = (lo + hi) / 2;
-      if (rangeAt(mid, baseAz) >= dist) lo = mid;
+      if (rangeAt(mid) >= dist) lo = mid;
       else hi = mid;
     }
-  } else if (rangeAt(lo, baseAz) >= dist) {
+  } else if (rangeAt(lo) >= dist) {
     hi = lo;
   } else {
     for (let i = 0; i < 22; i++) {
       const mid = (lo + hi) / 2;
-      if (rangeAt(mid, baseAz) >= dist) hi = mid;
+      if (rangeAt(mid) >= dist) hi = mid;
       else lo = mid;
     }
   }
-  let elevation = high ? lo : hi;
+  const elevation = high ? lo : hi;
 
-  // 2. Azimuth: lateral landing error moves about linearly with azimuth; iterate to zero.
-  //    d(landing z) / d(azimuth) = dist * cos(azimuth), which changes sign with the shot direction.
-  let azimuth = baseAz;
-  for (let i = 0; i < 10; i++) {
-    const f = flightAt(elevation, azimuth);
-    if (!f.bounce) return null;
-    const err = f.bounce.z - target.z;
-    if (Math.abs(err) < 0.004) break;
-    const slope = dist * Math.cos(azimuth);
-    azimuth -= err / (Math.abs(slope) > 1e-3 ? slope : 1e-3);
-  }
-
-  // 3. minClear: the azimuth correction can shave a few millimetres of air; lift the arc in tiny steps until the
-  //    actual launch (same azimuth) passes clean by minClear.
-  if (minClear !== undefined) {
-    let f = flightAt(elevation, azimuth);
-    for (let i = 0; i < 200 && f.bounce && (f.air === null || f.air < minClear); i++) {
-      elevation += 0.002 * DEG;
-      f = flightAt(elevation, azimuth);
-    }
-    if (!clearOk(f)) return null;
-  }
-  return launch(azimuth, elevation, speed);
+  // 2. The real launch: aimed at the target z. For a serve the elevation search already guaranteed minClear.
+  const sol = aimed(elevation);
+  if (!sol.f.bounce || (minClear !== undefined && (sol.f.air === null || sol.f.air < minClear))) return null;
+  return launch(sol.az, elevation, speed);
 }

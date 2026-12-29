@@ -4,7 +4,7 @@ import { AI, COURT, PLAYER, REAL, SERVE, SHOT, SHOT_TABLE } from '../config.ts';
 import { racketImpact } from './impact.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { gaussian, range } from './rng.ts';
-import { predictBounce, solveShot } from './shot.ts';
+import { solveShot } from './shot.ts';
 import { drainSwing, errorMul } from './stamina.ts';
 import { dirOf, serveGeometry, type Quality } from './rules.ts';
 import { serveAimTarget, type ServeType } from './serve.ts';
@@ -58,45 +58,22 @@ function sideFactor(t: number): number {
   return 0.35 + 0.65 * ((t - T.labelDev) / (1 - T.labelDev));
 }
 
-/** Launch the ball with the shot solver; retries slightly faster if the solver misses. vyMul scales the launch angle. */
-function launch(s: MatchState, contact: Vec3, target: { x: number; z: number }, speed: number, spin: Vec3, high = false, vyMul = 1): boolean {
-  let v = solveShot({ contact, target, speed, spin, surface: s.surface, high });
-  for (let i = 0; !v && i < 3; i++) {
+/**
+ * Launch the ball with the shot solver; retries slightly faster if the solver misses. vyMul scales the launch angle.
+ * A Real serve (minClear) never retries: its speed is the declared one, or the serve would exceed it.
+ */
+function launch(
+  s: MatchState, contact: Vec3, target: { x: number; z: number }, speed: number, spin: Vec3,
+  high = false, vyMul = 1, minClear?: number,
+): boolean {
+  let v = solveShot({ contact, target, speed, spin, surface: s.surface, high, minClear });
+  for (let i = 0; !v && i < 3 && minClear === undefined; i++) {
     speed *= 1.12;
     v = solveShot({ contact, target, speed, spin, surface: s.surface, high });
   }
   if (!v) return false;
   if (vyMul !== 1) v = { x: v.x, y: v.y * vyMul, z: v.z };
   s.ball = { p: { ...contact }, v, w: { ...spin } };
-  s.prev = cloneBall(s.ball);
-  return true;
-}
-
-/**
- * M6 fix: launch a Real serve. The arc must pass clean above the tape by REAL.serveClear and land inside the
- * service box (REAL.serveMaxLand from the net). The solver picks the lowest clean arc that reaches the target and
- * never a shorter landing than the clean minimum; if that arc lands too deep (and the target itself was inside) the
- * speed is lowered by REAL.serveSlow steps, never raised: the speed never exceeds the declared §5.3 value and the
- * ball never touches the cord. A target beyond the line, or a landing that is out by at most one bounce sampling step
- * (the bounce is read once per DT step), stays a long fault at its own speed.
- */
-const BOUNCE_STEP = 0.24; // m: landing spot jump between two DT samples at Real serve speed
-function launchRealServe(s: MatchState, contact: Vec3, target: { x: number; z: number }, speed: number, spin: Vec3): boolean {
-  let sp = speed;
-  let last: Vec3 | null = null;
-  for (let i = 0; i < 24; i++) {
-    const v = solveShot({ contact, target, speed: sp, spin, surface: s.surface, minClear: REAL.serveClear });
-    const b = v ? predictBounce(contact, v, spin, s.surface) : null;
-    if (v && b) {
-      last = v;
-      const land = Math.abs(b.x);
-      const want = Math.abs(target.x);
-      if (land <= REAL.serveMaxLand || land - want <= BOUNCE_STEP || want > REAL.serveMaxLand) break;
-    }
-    sp *= REAL.serveSlow;
-  }
-  if (!last) return false;
-  s.ball = { p: { ...contact }, v: last, w: { ...spin } };
   s.prev = cloneBall(s.ball);
   return true;
 }
@@ -140,9 +117,8 @@ export function launchServe(
     z: -dir * spinZ,
   };
   const contact = opts.contact ?? { x: (server === 0 ? PLAYER.x : AI_X) + dir * 0.3, y: SERVE.hitHeight, z: geo.serverZ };
-  // M6 fix: Real serves go through the clearance-aware launch (no ×1.12 retry, never above the nominal speed).
-  const launched = rk ? launchRealServe(s, { ...contact }, target, speed, spin) : launch(s, { ...contact }, target, speed, spin);
-  if (!launched) return false;
+  // M6 fix: a Real serve must pass clean above the tape by REAL.serveClear (minClear) and never retries faster.
+  if (!launch(s, { ...contact }, target, speed, spin, false, 1, rk ? REAL.serveClear : undefined)) return false;
   s.serveType = type;
   s.bounces = 0;
   s.isServe = true;

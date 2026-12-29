@@ -273,8 +273,6 @@ export const REAL = {
   // surface and the tape at the crossing: the serve solver never launches an arc below it (so no cord, no let).
   box: { depth: 5.95, depthRange: 0.35, side: 2.05, sideRange: 1.6, minDepth: 5.3, maxDepth: 6.3, minSide: 0.35, maxSide: 3.75 },
   serveClear: 0.015, // m: minimum air (ball surface to tape) at the net crossing
-  serveMaxLand: 6.38, // m from the net: if the clean arc lands deeper, lower the speed by serveSlow (never raise it)
-  serveSlow: 0.97, // speed factor per try when the clean serve would land too deep
   secondServeSpeed: 0.95, // fraction of the first-serve speed on a second serve
   rallyTopspin: 283, // rad/s (≈ 2700 rpm) on topspin and kick drives
   rallyFlat: 60,

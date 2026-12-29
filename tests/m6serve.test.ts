@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT } from '../src/sim/ball.ts';
-import { REAL } from '../src/config.ts';
+import { PLAYER, REAL, SERVE } from '../src/config.ts';
 import { awardPoint, drainMatchEvents, launchServe, newMatchState, stepMatch, type MatchState } from '../src/sim/match.ts';
-import { isServeBoxIn } from '../src/sim/rules.ts';
+import { dirOf, isServeBoxIn, serveGeometry } from '../src/sim/rules.ts';
 import { serveAimPoint, serveAimTarget } from '../src/sim/serve.ts';
-import { netAir } from '../src/sim/shot.ts';
+import { netAir, predictBounce, solveShot } from '../src/sim/shot.ts';
 
 const NONE = { move: 0 as const, swing: false };
 const TYPES = ['flat', 'slice', 'kick'] as const;
@@ -143,4 +143,37 @@ test('M6 fix: the Real aim ring uses the deep Real box; the arcade box is untouc
   const arcadeDeep = serveAimTarget(1, 1, 1, 1);
   assert.equal(realDeep.z, arcadeDeep.z, 'same side limit');
   assert.ok(realDeep.x > 6 && realDeep.x <= 6.3 && Math.abs(arcadeDeep.x - 5.7) < 1e-9);
+});
+
+test('M6 fix Real serve solver: lands on the target (no drift); a short aim lands on the shortest clean arc', () => {
+  for (const type of TYPES) {
+    const rk = REAL.serve[type];
+    for (const side of [0, 1] as const) {
+      const geo = serveGeometry(0, side);
+      const dir = dirOf(0);
+      const contact = { x: PLAYER.x + dir * 0.3, y: SERVE.hitHeight, z: geo.serverZ };
+      for (const spinY of [-rk.spinY, 0, rk.spinY]) {
+        const spin = { x: 0, y: spinY, z: -dir * rk.spinZ };
+        for (const sidePos of [0.5, 3.6]) {
+          const far = { x: dir * 6.3, z: geo.boxZSign * sidePos };
+          const v = solveShot({ contact, target: far, speed: rk.speed, spin, surface: 'hard', minClear: REAL.serveClear });
+          assert.ok(v, `${type}: deep target reachable`);
+          const b = predictBounce(contact, v, spin, 'hard')!;
+          const air = netAir(contact, v, spin, 'hard');
+          assert.ok(air !== null && air >= REAL.serveClear - 1e-12, `${type}: air ${air}`);
+          assert.ok(Math.abs(b.z - far.z) <= 0.1, `${type}: landing z ${b.z.toFixed(2)} off target ${far.z.toFixed(2)}`);
+          // At most one bounce sampling step deeper (the bounce is read once per DT step), never short.
+          assert.ok(Math.abs(b.x) >= 6.3 - 0.05 && Math.abs(b.x) <= 6.3 + 0.25, `${type}: deep landing ${b.x.toFixed(2)}`);
+          const near = { x: dir * 3, z: geo.boxZSign * sidePos };
+          const vn = solveShot({ contact, target: near, speed: rk.speed, spin, surface: 'hard', minClear: REAL.serveClear });
+          assert.ok(vn, `${type}: short target goes to the shortest clean arc`);
+          const bn = predictBounce(contact, vn, spin, 'hard')!;
+          const airN = netAir(contact, vn, spin, 'hard');
+          assert.ok(airN !== null && airN >= REAL.serveClear - 1e-12, `${type}: short-arc air ${airN}`);
+          assert.ok(Math.abs(bn.x) > 4 && Math.abs(bn.x) <= 6.3, `${type}: short landing ${bn.x.toFixed(2)} in the box`);
+          assert.ok(Math.abs(bn.z - near.z) <= 0.1, `${type}: short landing z ${bn.z.toFixed(2)} off target ${near.z.toFixed(2)}`);
+        }
+      }
+    }
+  }
 });
