@@ -46,70 +46,66 @@ export const RALLY_BEATS: Record<CheckRallyKind, (keyof CheckRallyBeats)[]> = {
   scambio: ['fondo', 'pallonetto', 'voléeSmorzata', 'corsaAlNetto', 'sprintAffondo', 'vincente'],
   passante: ['fondo', 'passante'],
 };
-export type CheckRallyDriver = { trace: CheckRallyTrace; input(s: MatchState): MatchInput };
+export type CheckRallyDriver = (s: MatchState) => MatchInput;
 
-/** The scripted near player: one input per sim step. The rally is the first point only. */
+/** The scripted near player: one input per sim step; the point is the first point only. Both points start the same
+ *  (kick serve, lob, deep topspin); «scambio» then lobs again and runs to the net, «passante» hits the deep pass. */
 export function createCheckRally(kind: CheckRallyKind = 'scambio'): CheckRallyDriver {
   const pass = kind === 'passante';
-  const trace: CheckRallyTrace = { hits: [], calls: [], point: null };
   let hn = 0; // swings issued by the scripted player (serve included)
   let curBall = -1;
   let plan: Plan | null = null;
   let netRun = false;
   let dropped = false;
   let done = false;
-  return {
-    trace,
-    input(s: MatchState): MatchInput {
-      if (done || s.phase === 'dead' || s.phase === 'over') {
-        done = true;
-        return { move: 0, moveX: 0, auto: true, swing: false };
-      }
-      const out: MatchInput = { move: 0, moveX: 0, auto: true, swing: false };
-      if (s.phase === 'serve') {
-        if (s.score.server === 0 && s.serveT >= SERVE.sweet - DT * 0.5) {
-          out.swing = true;
-          out.swingLead = 0;
-          out.shot = 'topspin'; // kick serve
-          out.holdMs = 400;
-          out.power = 0.6;
-          out.swingAimX = 0;
-          out.swingAimY = 0;
-          out.swingTimingAim = true;
-          hn = 1;
-        }
-        return out;
-      }
-      if ((s.phase === 'rally' || s.phase === 'serveFlight') && s.lastHitBy === 1 && s.ball.v.x < 0) {
-        if (curBall !== s.ballId) {
-          curBall = s.ballId;
-          if (pass) plan = hn === 1 ? LOB : DEEP; // passante: lob once, then the deep topspin pass from the baseline
-          else if (netRun && !dropped && s.playerX < -3.5) {
-            plan = DROP;
-            dropped = true;
-          } else if (hn === 1) plan = LOB;
-          else if (hn === 2) plan = DEEP;
-          else if (hn === 3) plan = LOB;
-          else if (dropped || hn >= 4) plan = WIN;
-          else plan = DEEP;
-        }
-        if (netRun) out.moveX = s.playerX < -2.6 ? 1 : s.playerX > -1.6 ? -1 : 0; // run to the net, then hold around x = -2 m
-        const canHit = s.bounces >= 1 || (!s.isServe && s.bounces === 0);
-        if (plan && s.swingT < 0 && canHit && inReach(s.ball.p.x, s.ball.p.y, s.ball.p.z, s.playerX, PLAYER.contactX, s.playerZ)) {
-          out.swing = true;
-          out.swingLead = PLAYER.swing.contactSweet;
-          out.shot = plan.shot;
-          out.power = plan.power;
-          out.swingAimX = plan.aimX;
-          out.swingAimY = plan.aimY;
-          out.swingTimingAim = true;
-          hn++;
-          if (plan.shot === 'lob' && hn >= 3) netRun = true; // after the second lob (swing 4): run to the net
-          if (plan.shot === 'drop') netRun = false;
-        }
+  return (s: MatchState): MatchInput => {
+    if (done || s.phase === 'dead' || s.phase === 'over') {
+      done = true;
+      return { move: 0, moveX: 0, auto: true, swing: false };
+    }
+    const out: MatchInput = { move: 0, moveX: 0, auto: true, swing: false };
+    if (s.phase === 'serve') {
+      if (s.score.server === 0 && s.serveT >= SERVE.sweet - DT * 0.5) {
+        out.swing = true;
+        out.swingLead = 0;
+        out.shot = 'topspin'; // kick serve
+        out.holdMs = 400;
+        out.power = 0.6;
+        out.swingAimX = 0;
+        out.swingAimY = 0;
+        out.swingTimingAim = true;
+        hn = 1;
       }
       return out;
-    },
+    }
+    if ((s.phase === 'rally' || s.phase === 'serveFlight') && s.lastHitBy === 1 && s.ball.v.x < 0) {
+      if (curBall !== s.ballId) {
+        curBall = s.ballId;
+        if (netRun && !dropped && s.playerX < -3.5) {
+          plan = DROP;
+          dropped = true;
+        } else if (hn === 1) plan = LOB;
+        else if (hn === 2) plan = DEEP;
+        else if (hn === 3) plan = pass ? DEEP : LOB; // «passante»: the fourth swing is the deep pass from the baseline
+        else if (dropped || hn >= 4) plan = WIN;
+        else plan = DEEP;
+      }
+      if (netRun) out.moveX = s.playerX < -2.6 ? 1 : s.playerX > -1.6 ? -1 : 0; // run to the net, then hold around x = -2 m
+      const canHit = s.bounces >= 1 || (!s.isServe && s.bounces === 0);
+      if (plan && s.swingT < 0 && canHit && inReach(s.ball.p.x, s.ball.p.y, s.ball.p.z, s.playerX, PLAYER.contactX, s.playerZ)) {
+        out.swing = true;
+        out.swingLead = PLAYER.swing.contactSweet;
+        out.shot = plan.shot;
+        out.power = plan.power;
+        out.swingAimX = plan.aimX;
+        out.swingAimY = plan.aimY;
+        out.swingTimingAim = true;
+        hn++;
+        if (plan.shot === 'lob' && hn >= 3) netRun = true; // after the second lob (swing 4): run to the net
+        if (plan.shot === 'drop') netRun = false;
+      }
+    }
+    return out;
   };
 }
 
@@ -118,10 +114,11 @@ export function runCheckRally(kind: CheckRallyKind = 'scambio'): {
   kind: CheckRallyKind; trace: CheckRallyTrace; peakSpeed: number; beats: CheckRallyBeats; ok: boolean;
 } {
   const s = newMatchState(CHECK_RALLY.seed, CHECK_RALLY.difficulty, 1, CHECK_RALLY.surface, false, CHECK_RALLY.real);
-  const d = createCheckRally(kind);
+  const input = createCheckRally(kind);
+  const trace: CheckRallyTrace = { hits: [], calls: [], point: null };
   let peak = 0;
-  for (let k = 0; k < Math.round(60 / DT) && !d.trace.point; k++) {
-    const inp = d.input(s);
+  for (let k = 0; k < Math.round(60 / DT) && !trace.point; k++) {
+    const inp = input(s);
     const px0 = s.playerX;
     const pz0 = s.playerZ;
     const bouncesBefore = s.bounces;
@@ -130,18 +127,18 @@ export function runCheckRally(kind: CheckRallyKind = 'scambio'): {
     if (speed > peak) peak = speed;
     for (const e of drainMatchEvents(s)) {
       if (e.type === 'hit') {
-        d.trace.hits.push({
+        trace.hits.push({
           t: s.t, by: e.by, serve: e.serve, shot: e.serve ? 'serve' : e.by === 0 ? s.swingShot : s.aiShot,
           kmh: e.speedKmh, quality: e.quality, bouncesBefore,
           px: s.playerX, pz: s.playerZ, speed, ax: s.ai.x, az: s.ai.z, tactic: s.ai.tactic,
           bx: s.ball.p.x, byY: s.ball.p.y, bz: s.ball.p.z,
         });
-      } else if (e.type === 'call') d.trace.calls.push(e.kind);
-      else if (e.type === 'point') d.trace.point = { winner: e.winner, reason: e.reason, t: s.t };
+      } else if (e.type === 'call') trace.calls.push(e.kind);
+      else if (e.type === 'point') trace.point = { winner: e.winner, reason: e.reason, t: s.t };
     }
   }
-  const beats = beatsOf(d.trace, peak);
-  return { kind, trace: d.trace, peakSpeed: peak, beats, ok: RALLY_BEATS[kind].every((k) => beats[k].ok) };
+  const beats = beatsOf(trace, peak);
+  return { kind, trace, peakSpeed: peak, beats, ok: RALLY_BEATS[kind].every((k) => beats[k].ok) };
 }
 
 /** The collaudo beats of the rally (MOVIMENTO-REALE.md, Priorità): each one is checked on the trace. */
@@ -197,18 +194,17 @@ export function beatsOf(trace: CheckRallyTrace, peakSpeed: number): CheckRallyBe
       sprint = { ok: run >= 4.5 && aiNext.ax <= 4.5 && aiNext.byY <= 0.7 && aiNext.t - aiBack.t <= 2, runM: run, height: aiNext.byY };
     }
   }
+  const cleanWin = trace.point?.winner === 0 && trace.point.reason === 'winner' && trace.calls.length === 0;
   // 6. Ultima corsa e vincente: the last hit is a human volley from near the net, moving in, that wins the point.
   const vincente = {
-    ok: !!lastHuman && lastHuman.bouncesBefore === 0 && lastHuman.px >= -3.5 && lastHuman.speed >= 1.5
-      && trace.point?.winner === 0 && trace.point.reason === 'winner' && trace.calls.length === 0,
+    ok: !!lastHuman && lastHuman.bouncesBefore === 0 && lastHuman.px >= -3.5 && lastHuman.speed >= 1.5 && cleanWin,
     kmh: lastHuman?.kmh ?? 0, px: lastHuman?.px ?? 0, calls: trace.calls.length,
   };
   // 7. Passante con i piedi piantati: the last hit is a human groundstroke from the baseline with planted feet
-  //    (speed <= 0.5 m/s), the AI is at the net (<= 4.5 m), and the ball passes it and wins the point.
+  //    (speed <= 0.5 m/s), the AI is at the net (<= 4.5 m), and the ball passes it (no AI hit after it) to win the point.
   const passante = {
     ok: !!lastHuman && lastHuman === h[h.length - 1] && lastHuman.bouncesBefore >= 1 && lastHuman.px <= -10
-      && lastHuman.speed <= 0.5 && lastHuman.kmh >= 90 && lastHuman.ax <= 4.5
-      && trace.point?.winner === 0 && trace.point.reason === 'winner' && trace.calls.length === 0,
+      && lastHuman.speed <= 0.5 && lastHuman.kmh >= 90 && lastHuman.ax <= 4.5 && cleanWin,
     kmh: lastHuman?.kmh ?? 0, speed: lastHuman?.speed ?? 99, px: lastHuman?.px ?? 0, aiX: lastHuman?.ax ?? 99,
     calls: trace.calls.length,
   };

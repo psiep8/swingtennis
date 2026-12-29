@@ -957,7 +957,7 @@ stage.renderer.setAnimationLoop(() => {
         swingTimingAim: pendingSwing ? pendingTimingAim : false,
         toss: tossNow,
       };
-      if (collaudo) Object.assign(input, collaudo.input(match)); // M7 collaudo: scripted near player
+      if (collaudo) Object.assign(input, collaudo(match)); // M7 collaudo: scripted near player
       if (twoPlayer) {
         input.p2 = {
           swing: pendingSwing2, swingLead: pendingLead2, shot: pendingShot2, power: pendingPower2,

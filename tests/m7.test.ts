@@ -50,7 +50,9 @@ test('M7 scambio di collaudo: same rally every time, beats follow the trace', ()
 });
 
 test('M7 scambio di collaudo: il passante con i piedi piantati vince il punto', () => {
-  const { trace, peakSpeed, beats, ok } = runCheckRally('passante');
+  const run = runCheckRally('passante');
+  const { trace, peakSpeed, beats, ok } = run;
+  assert.deepEqual(runCheckRally('passante'), run, 'deterministic: same trace and speeds');
   assert.equal(ok, true, 'beats of the passante point');
   assert.ok(trace.point, 'the point must end');
   assert.equal(trace.point.winner, 0);
@@ -75,6 +77,12 @@ test('M7 scambio di collaudo: il passante con i piedi piantati vince il punto', 
   assert.equal(beats.passante.calls, 0);
   assert.equal(beats.fondo.ok, true, 'the baseline exchange is there too');
   assert.ok(peakSpeed < 6.5, `never leaves the baseline (peak ${peakSpeed} m/s)`);
+  // The passante beat needs planted feet and the AI at the net: a running shot or an AI far from the net does not count.
+  const last = trace.hits.length - 1;
+  const running = { ...trace, hits: trace.hits.map((x, i) => (i === last ? { ...x, speed: 2.5 } : x)) };
+  assert.equal(beatsOf(running, peakSpeed).passante.ok, false, 'running shot is not planted feet');
+  const aiDeep = { ...trace, hits: trace.hits.map((x, i) => (i === last ? { ...x, ax: 6 } : x)) };
+  assert.equal(beatsOf(aiDeep, peakSpeed).passante.ok, false, 'AI away from the net');
   // The long rally ends with a volley from the net, so its passante beat is off there.
   assert.equal(runCheckRally('scambio').beats.passante.ok, false);
 });
