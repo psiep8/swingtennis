@@ -14,7 +14,7 @@ export type Keys = {
   consumeSwing(): SwingType | null;
   /** How long (ms) the released shot key was held; valid right after consumeSwing returned a shot. */
   holdMs(): number;
-  /** M5 serve: the toss key (E or Enter) was pressed since the last call. */
+  /** M5 serve: the toss key (↑ / W, or E / Enter) was pressed since the last call. */
   consumeToss(): boolean;
   dispose(): void;
 };
@@ -31,7 +31,7 @@ const SHOT_KEYS: Record<string, SwingType> = {
   KeyL: 'lob',
   KeyI: 'drop',
 };
-const TOSS_KEYS = ['KeyE', 'Enter', 'NumpadEnter']; // M5 serve: toss the ball (or click on the court)
+const TOSS_KEYS = ['ArrowUp', 'KeyW', 'KeyE', 'Enter', 'NumpadEnter']; // M5 serve: ↑ (or click on the court, or E / Enter)
 
 export function createKeyboard(target: Window = window): Keys {
   const down = new Set<string>();

@@ -299,7 +299,7 @@ export function createHud(twoPlayer = false): Hud {
           cursorEl.style.left = `${pct}%`;
         }
         const hint = s.score.server === 0
-          ? (tossing ? 'J slice · K piatto · Spazio kick · frecce mira' : 'E o clic: lancia la pallina · frecce mira')
+          ? (tossing ? 'J slice · K piatto · Spazio kick · frecce mira' : '↑ o cursore su: lancia la pallina · frecce mira')
           : (tossing ? 'Colpisci col telefono' : 'Lancia col telefono');
         if (hint !== lastHint) {
           lastHint = hint;

@@ -207,11 +207,14 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   };
 
   // Aim canonical character metres -> model space (unità modello).
+  const toSpace = (p: [number, number, number]): [number, number, number] => {
+    const t = toM(new THREE.Vector3(p[0], p[1], p[2])).multiplyScalar(1 / scale);
+    return [t.x, t.y, t.z];
+  };
   const modelAim = (aim?: AimTarget): AimTarget | undefined => {
     if (!aim) return undefined;
-    if (!aim.target) return { target: null, w: aim.w, twoHand: aim.twoHand };
-    const t = toM(new THREE.Vector3(aim.target[0], aim.target[1], aim.target[2])).multiplyScalar(1 / scale);
-    return { target: [t.x, t.y, t.z], w: aim.w, twoHand: aim.twoHand };
+    // Spread: twoHandW (M5) and hold / holdW (M5 fix: ball in the left hand) must reach the aimer too.
+    return { ...aim, target: aim.target ? toSpace(aim.target) : null, hold: aim.hold ? toSpace(aim.hold) : null };
   };
   function setFrame(frame: Frame, grip: GripName = 'continental', aim?: AimTarget, ankleRest?: number): void {
     rig.apply(frame, { travel: false, aim: modelAim(aim), ankleRest });

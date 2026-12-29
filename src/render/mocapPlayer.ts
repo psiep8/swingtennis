@@ -1,6 +1,5 @@
 // Mocap stroke playback in the match (MOVIMENTI-E-STADI.md, M3): timing, blending and contact IK.
 // Reads public/mocap/strokes.json (built by tools/mocap/build_clips.py). Pure frame math, no three.js.
-import { BALL_RADIUS } from '../sim/ball.ts';
 import { PLAYER, SERVE } from '../config.ts';
 import { SERVE_T } from '../sim/serve.ts';
 import type { StrokeName } from '../sim/stroke.ts';
@@ -205,18 +204,26 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
         aim = { target: null, w: 0, twoHand: clip === 'backhand2' };
         if (clip === 'backhand2') twoHands(frame);
       } else if (mode === 'bounce' && clip) {
-        // Waiting serve: serve clip start pose, left hand dipping with the bouncing ball (ball y from the sim).
+        // Waiting serve: serve clip start pose and the left palm on the bouncing ball (aimer IK in rig space, hold).
+        // At the top of the bounce the ball is in the palm; the hand follows it 4 cm down (the push) and then stays
+        // while the ball drops and rises: the hand really lets the ball go.
         frame = sampleStroke(set, 'serve', BOUNCE_CLIP);
-        const top = Math.max(0.01, SERVE.toss.bounceApex - BALL_RADIUS);
-        const down = 1 - Math.min(1, Math.max(0, (r.ball.y - BALL_RADIUS) / top));
-        for (const j of ['lElbow', 'lWrist'] as const) {
-          const p = frame[j];
-          if (p) frame[j] = [p[0] + 0.02 * down, p[1] - (j === 'lWrist' ? 0.2 : 0.11) * down, p[2]];
-        }
+        const bx = (r.ball.x - r.x) * r.facing, bz = (r.ball.z - r.z) * r.facing;
+        const handY = Math.max(r.ball.y, SERVE.toss.bounceApex - 0.04);
+        aim = { target: null, w: 0, twoHand: false, hold: [bx, handY, bz], holdW: 1 };
       } else if (mode === 'toss' && clip) {
         // Toss: the serve clip runs from the arm lift up to just before the hit (SERVE_T.rate keeps the ball in sync).
-        const ct = Math.min(SERVE.toss.clipEnd, SERVE.toss.clipStart + (r.serveToss ?? 0) * SERVE_T.rate);
+        const tToss = r.serveToss ?? 0;
+        const ct = Math.min(SERVE.toss.clipEnd, SERVE.toss.clipStart + tToss * SERVE_T.rate);
         frame = sampleStroke(set, 'serve', ct);
+        // M5 fix: while the ball is in the hand the palm lifts it; in the last 8 cm before the release the hand opens
+        // (holdW fades to 0) and the captured arm goes on alone, so the ball rolls off the fingers with no jump.
+        const R = SERVE.toss.releaseDelay;
+        aim = { target: null, w: 0, twoHand: false };
+        if (tToss <= R) {
+          const w = tToss <= R - 0.08 ? 1 : Math.max(0, (R - tToss) / 0.08);
+          aim = { ...aim, hold: [(r.ball.x - r.x) * r.facing, r.ball.y, (r.ball.z - r.z) * r.facing], holdW: w };
+        }
       }
 
       if (frame) {

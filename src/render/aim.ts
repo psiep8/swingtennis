@@ -12,7 +12,15 @@ export type HandRig = { axisR: THREE.Vector3; quatR: THREE.Quaternion; quatL: TH
 /** Mira in spazio modello (unità del modello): target null = nessuna mira alla racchetta; twoHand = mano sinistra sul manico.
  *  twoHandW (0..1, default 1): peso della presa a due mani; sotto 1 la sinistra torna verso il frame del clip (passaggio
  *  dalla preparazione a due mani al colpo a una mano, M5). */
-export type AimTarget = { target: [number, number, number] | null; w: number; twoHand: boolean; twoHandW?: number };
+export type AimTarget = {
+  target: [number, number, number] | null;
+  w: number;
+  twoHand: boolean;
+  twoHandW?: number;
+  /** M5 fix: palla tenuta nella mano sinistra (rimbalzo e lancio del servizio): punto del palmo in spazio modello. */
+  hold?: [number, number, number] | null;
+  holdW?: number; // peso 0..1 della presa sulla palla (1 = palmo sulla palla)
+};
 /** Ossa e trasformazioni del retargeter che servono alla mira. */
 export type AimRig = {
   model: THREE.Object3D;
@@ -123,6 +131,9 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
   // Stato tra un frame e l'altro: verso del giro del manico, rollio naturale, direzioni dei gomiti.
   const prev: { turn: Q | null; rollAng: number | null; rollRaw: number; rollOff: number; rollU: number; elbowR: THREE.Vector3 | null; elbowL: THREE.Vector3 | null } = { turn: null, rollAng: null, rollRaw: 0, rollOff: 0, rollU: 0, elbowR: null, elbowL: null };
   let open = false, prevW = 0, prevT: THREE.Vector3 | null = null, lastHy: THREE.Vector3 | null = null; // dita della mano del frame prima
+  // M5 fix: osso del palmo sinistro (mani articolate): il punto che va sulla palla nel rimbalzo e nel lancio.
+  // Cercato a ogni uso: le mani vengono agganciate al modello dopo la creazione del retargeter.
+  const posObj = (o: THREE.Object3D): THREE.Vector3 => rig.model.worldToLocal(o.getWorldPosition(new V()));
   return (a: AimTarget): void => {
     if (!rig.hand) return;
     let carryR = prev.elbowR, carryL = prev.elbowL; // gomiti portati dal frame prima: un solo passo di limite per frame
@@ -132,6 +143,36 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
     const dArm0 = (rig.deltaOf('RightArm') ?? new Q()).clone(), dFore0 = (rig.deltaOf('RightForeArm') ?? new Q()).clone(), dHand0 = (rig.deltaOf('RightHand') ?? new Q()).clone();
     let dArm = dArm0.clone(), dFore = dFore0.clone(), dHand = dHand0.clone();
     let torsoQ = new Q(); // rotazione del busto accumulata nella mira
+    // M5 fix: palla tenuta nella mano sinistra (rimbalzo e lancio del servizio). IK a due ossa: il palmo (osso hand_L,
+    // o il polso se le mani articolate non ci sono) va sul punto `hold`; il gomito resta dalla parte in cui è. Il peso
+    // holdW sfuma dalla posa del clip a quella mirata (apertura delle dita prima del rilascio).
+    const aimHold = (): void => {
+      const P = a.hold ? new V(a.hold[0], a.hold[1], a.hold[2]) : null;
+      const hw = Math.min(1, Math.max(0, a.holdW ?? 0));
+      if (!P || hw <= 0) return;
+      const L1L = rig.len('LeftArm', 'LeftForeArm'), L2L = rig.len('LeftForeArm', 'LeftHand');
+      const preLA = (rig.deltaOf('LeftArm') ?? new Q()).clone(), preLF = (rig.deltaOf('LeftForeArm') ?? new Q()).clone(), preLH = (rig.deltaOf('LeftHand') ?? new Q()).clone();
+      let aLA = preLA.clone(), aLF = preLF.clone(), aLH = preLH.clone();
+      const palmBone = rig.model.getObjectByName('hand_L') ?? null;
+      for (let it = 0; it < 6; it++) {
+        update();
+        const SL = posM('LeftArm'), EL = posM('LeftForeArm'), WL = posM('LeftHand');
+        const palm = palmBone ? posObj(palmBone) : WL;
+        const want = WL.clone().add(P.clone().sub(palm)); // il polso si sposta di quanto manca al palmo per arrivare sulla palla
+        const ik = twoBone(SL, want, L1L, L2L, EL.clone());
+        const nLA = new Q().setFromUnitVectors(rig.dir('LeftArm', 'LeftForeArm').applyQuaternion(aLA), ik.elbow.clone().sub(SL).normalize()).multiply(aLA);
+        const nLF = new Q().setFromUnitVectors(rig.dir('LeftForeArm', 'LeftHand').applyQuaternion(aLF), ik.wrist.clone().sub(ik.elbow).normalize()).multiply(aLF);
+        const nLH = nLF.clone().multiply(aLF.clone().invert()).multiply(aLH); // la mano segue l'avambraccio
+        rig.set('LeftArm', nLA); rig.set('LeftForeArm', nLF); rig.set('LeftHand', nLH);
+        aLA = nLA; aLF = nLF; aLH = nLH;
+      }
+      if (hw < 1) {
+        rig.set('LeftArm', new Q().slerpQuaternions(preLA, aLA, hw));
+        rig.set('LeftForeArm', new Q().slerpQuaternions(preLF, aLF, hw));
+        rig.set('LeftHand', new Q().slerpQuaternions(preLH, aLH, hw));
+      }
+      update();
+    };
     if (!T || w <= 0) open = false;
     const L1 = rig.len('RightArm', 'RightForeArm'), L2 = rig.len('RightForeArm', 'RightHand');
     // A2: presa naturale — la mano ruota attorno al manico finché il suo asse +Y (dita) resta nel piano
@@ -256,7 +297,10 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
     aimRight();
     // Sinistra: palmo sul manico 4.5 cm sopra la destra, stesso asse del manico e nocca dell'indice sul bevel 6,
     // cioè dalla parte opposta alla nocca della destra (bevel 2): le due mani avvolgono il manico da lati opposti.
-    if (!a.twoHand) return;
+    if (!a.twoHand) {
+      aimHold();
+      return;
+    }
     let dLA = rig.deltaOf('LeftArm') ?? new Q(), dLF = rig.deltaOf('LeftForeArm') ?? new Q(), dLH = rig.deltaOf('LeftHand') ?? new Q();
     // M5: posa della sinistra nel frame (prima dell'IK): serve per il passaggio graduale fuori dalla presa a due mani.
     const preLA = dLA.clone(), preLF = dLF.clone(), preLH = dLH.clone();
@@ -306,5 +350,6 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
       rig.set('LeftHand', new Q().slerpQuaternions(preLH, dLH, tw));
       update();
     }
+    aimHold();
   };
 }

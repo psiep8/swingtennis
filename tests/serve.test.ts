@@ -122,7 +122,8 @@ test('M5 ball motion: waiting bounce in the left hand, then the toss parabola to
   const sx = -12, sz = 1.6, dir = 1 as const;
   serveBounceBall(0, sx, sz, dir, out);
   assert.ok(Math.abs(out.p.y - T.bounceApex) < 1e-9 && Math.abs(out.v.y) < 1e-9, 'apex at clock 0');
-  assert.ok(Math.abs(out.p.x - (sx + dir * T.handFront)) < 1e-9 && Math.abs(out.p.z - (sz - dir * T.handSide)) < 1e-9);
+  // handFront / handSide: where the serve clip's left hand holds the ball (in front, slightly across the body).
+  assert.ok(Math.abs(out.p.x - (sx + dir * T.handFront)) < 1e-9 && Math.abs(out.p.z - (sz + dir * T.handSide)) < 1e-9);
   serveBounceBall(P / 2, sx, sz, dir, out);
   assert.ok(Math.abs(out.p.y - BALL_RADIUS) < 1e-9, 'touches the ground at half period');
   serveBounceBall(P / 2 - 1e-4, sx, sz, dir, out);

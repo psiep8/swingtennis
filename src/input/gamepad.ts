@@ -21,7 +21,7 @@ export type GamepadInput = {
   moveX(): -1 | 0 | 1; // along the court: +1 forward toward the net, -1 back
   heldShot(): SwingType | null; // shot button held down (charging)
   consumeSwing(): PadSwing | null; // shot button released since the last call
-  consumeToss(): boolean; // M5 serve: RB / R1 pressed since the last call (toss the ball)
+  consumeToss(): boolean; // M5 serve: stick / D-pad up (or RB / R1) pressed since the last call (toss the ball)
   dispose(): void;
 };
 
@@ -59,6 +59,7 @@ export function createGamepad(): GamepadInput {
   let held: { button: number; shot: SwingType; t0: number } | null = null;
   let swing: PadSwing | null = null;
   let toss = false;
+  let prevUp = false; // stick / D-pad up was held on the previous poll (toss on the rising edge only)
   let stick: Dir = { x: 0, y: 0 };
   let repeat: Repeat = { dir: { x: 0, y: 0 }, at: 0 };
   let lastMode: PadMode | null = null;
@@ -75,6 +76,7 @@ export function createGamepad(): GamepadInput {
         prevButtons = [];
         held = null;
         toss = false;
+        prevUp = false;
         stick = { x: 0, y: 0 };
         repeat = { dir: { x: 0, y: 0 }, at: 0 };
         lastMode = null;
@@ -103,6 +105,7 @@ export function createGamepad(): GamepadInput {
         prevButtons = down.slice();
         held = null;
         repeat = { dir: { x: 0, y: 0 }, at: 0 };
+        prevUp = dir.y < 0; // stick / D-pad up = forward (negative y)
         lastMode = mode;
         if (mode === 'game') return events;
       }
@@ -116,7 +119,10 @@ export function createGamepad(): GamepadInput {
           swing = { shot: held.shot, holdMs: Math.max(0, t - held.t0) };
           held = null;
         }
-        if (hit(5)) toss = true; // RB / R1: toss the ball for the serve (M5)
+        // Toss the ball for the serve (M5): stick / D-pad up (on the rising edge) or RB / R1.
+        const upNow = dir.y < 0;
+        if (hit(5) || (upNow && !prevUp)) toss = true;
+        prevUp = upNow;
         // Shortcuts on the pad (same as the keyboard's C / 0 or T / R / H).
         if (hit(8)) events.push({ kind: 'action', action: 'camNext' });
         if (hit(9)) events.push({ kind: 'action', action: 'tv' });
@@ -167,6 +173,7 @@ export function createGamepad(): GamepadInput {
       held = null;
       swing = null;
       toss = false;
+      prevUp = false;
       stick = { x: 0, y: 0 };
     },
   };

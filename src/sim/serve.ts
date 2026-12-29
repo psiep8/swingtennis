@@ -76,7 +76,8 @@ export function serveAimPoint(aimX: number, aimY: number, server: Player, side: 
 export type ServeBall = { p: Vec3; v: Vec3 };
 const smooth = (u: number): number => u * u * (3 - 2 * u);
 
-/** Ball while waiting: bounces between the ground and the left hand (apex at `clock` = 0, in the bounce period). */
+/** Ball while waiting: bounces between the ground and the left hand (apex at `clock` = 0, in the bounce period).
+ *  The hand holds it at (handFront in front, handSide to the right): the serve clip lifts the left arm across. */
 export function serveBounceBall(clock: number, sx: number, sz: number, dir: 1 | -1, out: ServeBall): void {
   const P = SERVE_T.bouncePeriod;
   const u = ((clock % P) + P) % P;
@@ -85,7 +86,7 @@ export function serveBounceBall(clock: number, sx: number, sz: number, dir: 1 | 
   const vy = u < half ? -G * u : G * (P - u);
   out.p.x = sx + dir * T.handFront;
   out.p.y = y;
-  out.p.z = sz - dir * T.handSide;
+  out.p.z = sz + dir * T.handSide;
   out.v.x = 0;
   out.v.y = vy;
   out.v.z = 0;
@@ -93,7 +94,7 @@ export function serveBounceBall(clock: number, sx: number, sz: number, dir: 1 | 
 
 /** Ball during the toss: in the left hand up to the release, then the parabola toward the sweet contact point. */
 export function serveTossBall(t: number, sx: number, sz: number, dir: 1 | -1, out: ServeBall): void {
-  const z0 = sz - dir * T.handSide;
+  const z0 = sz + dir * T.handSide;
   out.p.x = sx + dir * T.handFront;
   out.p.z = z0;
   out.v.x = 0;
@@ -107,9 +108,9 @@ export function serveTossBall(t: number, sx: number, sz: number, dir: 1 | -1, ou
   const tau = t - T.releaseDelay;
   // Drift so that at the sweet contact the ball is contactFront in front of the server and back on his centre line.
   out.p.x = sx + dir * (T.handFront + ((T.contactFront - T.handFront) * tau) / T.flight);
-  out.p.z = z0 + (dir * T.handSide * tau) / T.flight;
+  out.p.z = z0 - (dir * T.handSide * tau) / T.flight;
   out.v.x = dir * ((T.contactFront - T.handFront) / T.flight);
-  out.v.z = dir * (T.handSide / T.flight);
+  out.v.z = -(dir * T.handSide / T.flight);
   out.p.y = T.releaseY + v0 * tau - 0.5 * G * tau * tau;
   out.v.y = v0 - G * tau;
 }

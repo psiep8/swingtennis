@@ -235,10 +235,10 @@ export const SERVE = {
     releaseDelay: 0.6, // s: toss arm lift in the serve clip (clip -1.30 .. -0.74), ball in the left hand up to releaseY
     flight: 0.62, // s from the release to the sweet contact height (hitHeight), ball falling
     window: 0.16, // s: distance from the sweet press time where the precision falls to 0 (bar half-width)
-    bounceApex: 0.92, // m: top of the ball bounce in the left hand while waiting to toss
+    bounceApex: 0.93, // m: top of the ball bounce in the left hand while waiting to toss (palm height)
     releaseY: 1.85, // m: hand height when the ball leaves it (left wrist peak of the serve clip)
-    handFront: 0.12, // m: bounce and toss happen this far in front of the server
-    handSide: 0.3, // m: ... and this far beside him, on the left-hand side
+    handFront: 0.36, // m: bounce and toss happen this far in front of the server (where the left hand holds the ball)
+    handSide: 0.16, // m: ... and this far to his right: the serve clip lifts the left arm in front, slightly across the body
     contactFront: 0.3, // m: at the sweet contact the ball is this far in front (same as the old fixed serve contact)
     clipStart: -1.3, // serve clip time (s before impact) when the toss starts
     clipEnd: -0.16, // serve clip time reached at the sweet contact (the swing clip then starts at -0.13)

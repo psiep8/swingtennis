@@ -273,16 +273,17 @@ body {
   border-radius: var(--r-sm);
 }
 
-/* M5: serve precision bar (arcade cabinet: dark track, coloured precision zones, white cursor). */
+/* M5 fix:serve precision bar, small and soft: a slim rounded pill with one continuous colour band (rose -> amber ->
+   green -> cyan -> green -> amber -> rose) and a glowing white needle with a small diamond on top. */
 #serve {
   position: absolute;
   left: 50%;
-  top: 63%;
+  top: 66%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.6vh;
+  gap: 0.5vh;
   pointer-events: none;
 }
 
@@ -292,16 +293,23 @@ body {
 
 #serve-track {
   position: relative;
-  width: clamp(280px, 40vw, 680px);
-  height: clamp(18px, 2.1vw, 30px);
-  background: #16234a;
-  border: 4px solid #07031a;
-  border-radius: 4px;
-  box-shadow: 4px 4px 0 #07031a, inset 0 0 0 2px #2a3a6e;
+  width: clamp(170px, 21vw, 340px);
+  height: clamp(7px, 0.78vw, 12px);
+  background: #0b1024;
+  border: 2px solid rgba(7, 3, 26, 0.9);
+  border-radius: 999px;
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 #serve:not(.toss) #serve-track {
   display: none;
+}
+
+#serve-band {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
 }
 
 #serve-track .sz {
@@ -311,48 +319,60 @@ body {
   display: block;
 }
 
+/* Ogni zona sfuma nel colore della zona sottostante agli estremi: una sola fascia continua. */
 #serve-track .sz.bad {
-  background: #ff4f79;
+  background: linear-gradient(90deg, rgba(255, 79, 121, 0.2) 0%, #ff4f79 12%, #ff4f79 88%, rgba(255, 79, 121, 0.2) 100%);
 }
 
 #serve-track .sz.weak {
-  background: #ffb43f;
+  background: linear-gradient(90deg, #ff4f79 0%, #ffb43f 11%, #ffb43f 89%, #ff4f79 100%);
 }
 
 #serve-track .sz.good {
-  background: #58e07a;
+  background: linear-gradient(90deg, #ffb43f 0%, #58e07a 13%, #58e07a 87%, #ffb43f 100%);
 }
 
 #serve-track .sz.perfect {
-  background: #3fe3ff;
-  box-shadow: inset 2px 0 0 #07031a, inset -2px 0 0 #07031a;
+  background: linear-gradient(90deg, #58e07a 0%, #3fe3ff 22%, #c2f8ff 50%, #3fe3ff 78%, #58e07a 100%);
 }
 
 #serve-cursor {
   position: absolute;
-  top: -9px;
-  bottom: -9px;
+  top: -3px;
+  bottom: -3px;
   left: 0;
-  width: 6px;
-  margin-left: -5px;
-  background: #fff6dc;
-  border: 2px solid #07031a;
+  width: 3px;
+  margin-left: -1.5px;
+  background: #fffdf2;
   border-radius: 2px;
-  box-shadow: 2px 2px 0 #07031a;
+  box-shadow: 0 0 0 1px rgba(7, 3, 26, 0.65), 0 0 7px 1px rgba(255, 255, 255, 0.85);
+}
+
+#serve-cursor::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 5px;
+  height: 5px;
+  background: #fffdf2;
+  border-radius: 1px;
+  transform: translateX(-50%) rotate(45deg);
+  box-shadow: 0 0 0 1px rgba(7, 3, 26, 0.65);
 }
 
 #serve-hint {
   font-family: var(--pixel);
-  font-size: clamp(8px, 0.85vw, 12px);
-  line-height: 1.6;
+  font-size: clamp(6px, 0.6vw, 9px);
+  line-height: 1.5;
   color: var(--arcade-cream);
+  opacity: 0.82;
   text-align: center;
   white-space: nowrap;
-  padding: 0.35em 0.7em;
-  background: rgba(7, 3, 26, 0.78);
-  border: 2px solid #07031a;
-  border-radius: 4px;
-  text-shadow: 2px 2px 0 #07031a;
+  padding: 0.25em 0.65em;
+  background: rgba(7, 3, 26, 0.5);
+  border-radius: 999px;
+  text-shadow: 1px 1px 0 rgba(7, 3, 26, 0.9);
 }
 
 /* ---- F5: shot quality feedback: faint colour wash over the screen + short screen vibration ---- */
@@ -1138,8 +1158,7 @@ body.playing #pair {
   background: var(--arcade-pink);
 }
 
-/* ---- Misuratori di servizio e carica: bordi netti da cabinato ---- */
-#serve,
+/* ---- Misuratore di carica: bordi netti da cabinato (la barra di servizio ha il suo stile tondo, piu discreto) ---- */
 #power {
   border: 2px solid var(--arcade-ink);
   border-radius: 5px;

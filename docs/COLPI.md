@@ -149,3 +149,10 @@ Rifatto tutto il servizio (logica, HUD, movimenti del corpo). File nuovi: `src/s
 - `src/sim/impact.ts`: `racketImpact` dà velocità e spin del colpo dalle corde (§5.4): `eA` 0,4 al centro → 0,22 al bordo, presa delle corde 0,5 (stessa legge del rimbalzo), spazzolata basso-alto, più errore di direzione e suono diverso fuori centro.
 - `?modalita=reale` (o `real`/`1`): modalità Reale (§5.3) con servizio 187 km/h piatto, 167 slice, 146 kick, drive topspin ≈ 2700 giri/min. Senza parametro resta l'Arcade.
 - `EL_MIN` −25° in `shot.ts`: anche i colpi molto veloci (servizio Reale, schiacciata) ora possono partire leggermente verso il basso e cadere nel campo.
+
+
+## Correzioni M5: mano e palla, barra piccola, lancio con ↑ / levetta su (29/12)
+
+- **Mano e palla**: `SERVE.toss.handFront` 0,36, `handSide` 0,16 (verso destra: la clip del servizio alza il braccio sinistro davanti e leggermente attraverso il corpo), `bounceApex` 0,93. Il driver `bounce`/`toss` non piega più il frame: chiede all'aimer (`aim.ts`, `aimHold`) di portare il palmo sinistro (`hand_L`) sul punto della palla (`hold`, `holdW`); a palla bassa la mano resta su e lascia cadere la palla; negli ultimi 8 cm del lancio `holdW` va a 0 e la mano si apre. `human.ts` `modelAim` converte anche `hold` e conserva `twoHandW`/`holdW`.
+- **Barra**: pillola 269×10 px (1280×720) in basso, fascia continua rosa → ambra → verde → ciano → verde → ambra → rosa, ago bianco con bagliore e diamantino; suggerimento piccolo. Vedi `docs/screenshots/m5-verifica/correzione-barra.png`.
+- **Lancio**: tastiera `↑` (o `W`, oltre a `E`/`Invio`); joystick levetta o croce direzionale in su (solo all'inizio del movimento), oltre a RB. Poi si colpisce con J/K/Spazio (o ✕/○/□/△).

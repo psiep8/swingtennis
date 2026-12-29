@@ -66,7 +66,7 @@ function setupServe(s: MatchState): void {
   const sx = server === 0 ? PLAYER.x : AI_X;
   const dir = dirOf(server);
   s.ball = {
-    p: { x: sx + dir * SERVE.toss.handFront, y: SERVE.toss.bounceApex, z: geo.serverZ - dir * SERVE.toss.handSide },
+    p: { x: sx + dir * SERVE.toss.handFront, y: SERVE.toss.bounceApex, z: geo.serverZ + dir * SERVE.toss.handSide },
     v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 },
   };
   s.prev = cloneBall(s.ball);
