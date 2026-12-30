@@ -36,15 +36,17 @@ export function stepYaw(yaw: number, target: number, dt: number): number {
   return Math.abs(d) <= m ? target : yaw + Math.sign(d) * m;
 }
 
-export const VEL_ACC = 60; // m/s²: the view's speed changes at most this fast (the hardest real stop, a slide on hard, is ~45)
+// m/s²: the view's speed changes at most this fast. The autopilot's 2 cm arrival snap reads as 4.85 m/s in one
+// step (1160 m/s²); real moves are far below (start and turn 24 m/s², a slide v²/(2·glide), 18 in the collaudo
+// slides), except a hard direction change on the run (0.5 m/s in one step), which is trimmed by half for that one step.
+export const VEL_ACC = 60;
 /** Speed of one axis from the position step (raw, m/s). A jump too big to be a move (rewind, a reset on a new point)
  *  gives 0; otherwise the change from the previous speed is capped at VEL_ACC, so the autopilot's 2 cm arrival snap
  *  (stepAutoMove: 2 cm in one 1/240 s step = 4.85 m/s) does not read as a sprint for one frame. */
 export function trackSpeed(prev: number, raw: number, span: number): number {
   if (Math.abs(raw) > PLAYER.speed * 2) return 0;
-  const v = Math.max(-PLAYER.speed, Math.min(PLAYER.speed, raw));
   const m = VEL_ACC * span;
-  return prev + Math.max(-m, Math.min(m, v - prev));
+  return prev + clamp(clamp(raw, -PLAYER.speed, PLAYER.speed) - prev, -m, m);
 }
 
 /** Canonical court velocities -> body frame (rotated by yaw): forward and right speeds (m/s) for the gait clips.

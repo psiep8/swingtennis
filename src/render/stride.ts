@@ -275,14 +275,32 @@ export function createStrideDriver(): StrideDriver {
         };
       };
       const g0 = gait(speed, dirx, dirz);
-      const lead = g0.lead, strideLen = g0.len, stance = g0.st, lift = g0.lift, ahead = g0.ahead, room = g0.room;
+      const lead = g0.lead, strideLen = g0.len, stance = g0.st, room = g0.room;
+      // world ankle target of foot i while it swings at local phase q, for the gait g of a move at velocity (vx, vz),
+      // speed sp: the foot reaches its landing spot — relative to the body at the landing time, ahead along the
+      // movement and on its own side (the cross-over first step after the split step is the one exception: it
+      // lands across the centre) — before the end of the swing (g.ahead) and then waits for the body to pass over
+      // it, so it touches down with no horizontal speed (no skid on landing); it clears the floor at once, carries
+      // and comes down over the last tenth of the swing
+      const swing = (i: number, q: number, g: ReturnType<typeof gait>, vx: number, vz: number, sp: number): { fx: number; fz: number; fy: number } => {
+        const side = i === 1 ? 1 : -1;
+        const sw = (q - g.st) / (1 - g.st);
+        const tRem = ((1 - q) * g.len) / sp;
+        const L = i === crossFoot ? g.lead + crossLead : Math.min(g.lead + boost, g.room);
+        const ex = ease(Math.min(1, sw / g.ahead));
+        return {
+          fx: wx[i]! + (r.x + vx * tRem + (vx / sp) * L - s * side * W - wx[i]!) * ex,
+          fz: wz[i]! + (r.z + vz * tRem + (vz / sp) * L + c * side * W - wz[i]!) * ex,
+          fy: g.lift * ease(Math.min(1, sw / 0.1)) * Math.min(1, (1 - sw) / 0.1),
+        };
+      };
       const slow = speed < STRIDE.minSpeed;
 
       if (slow) {
         // slow or stopped: feet stay where they are; one at a time, a foot too far from home takes a small step
         if (!resting) {
           // Coming from a move: a foot still in the air (in its swing) lands with its own step. It starts from the
-          // point the last moving frame showed (the phase does not advance on the stop frame, so the same gait at
+          // point the last moving frame showed (the phase does not advance on the stop frame, so the same swing at
           // the previous speed gives that point: never a snap back to the spot it was planted on), carries the
           // height it had, and the adjusting step takes it home from there.
           const psp = Math.hypot(pvx, pvz);
@@ -292,19 +310,13 @@ export function createStrideDriver(): StrideDriver {
             carry[i] = 0;
             const q = mod1(phase + (i === 0 ? 0.5 : 0));
             if (!gp || q < gp.st) continue; // planted foot (or no move before): stays put
-            const side = i === 1 ? 1 : -1;
-            const sw = (q - gp.st) / (1 - gp.st);
-            const tRem = ((1 - q) * gp.len) / psp;
-            const L = i === crossFoot ? gp.lead + crossLead : Math.min(gp.lead + boost, gp.room);
-            const ex = ease(Math.min(1, sw / gp.ahead));
-            const fx = wx[i]! + (r.x + pvx * tRem + (pvx / psp) * L - s * side * W - wx[i]!) * ex;
-            const fz = wz[i]! + (r.z + pvz * tRem + (pvz / psp) * L + c * side * W - wz[i]!) * ex;
+            const p = swing(i, q, gp, pvx, pvz, psp);
             const h = home(i);
-            sx[i] = fx;
-            sz[i] = fz;
-            sd[i] = STRIDE.homeTime + 0.25 * Math.hypot(fx - h[0], fz - h[1]); // same law as an adjusting step
+            sx[i] = p.fx;
+            sz[i] = p.fz;
+            sd[i] = STRIDE.homeTime + 0.25 * Math.hypot(p.fx - h[0], p.fz - h[1]); // same law as an adjusting step
             st[i] = 1e-6;
-            carry[i] = gp.lift * ease(Math.min(1, sw / 0.1)) * Math.min(1, (1 - sw) / 0.1);
+            carry[i] = p.fy; // the height the foot had in the air
           }
           resting = true;
         }
@@ -333,7 +345,6 @@ export function createStrideDriver(): StrideDriver {
             sd[far] = STRIDE.homeTime + 0.25 * off[far]!; // a longer pivot step takes longer (no skating)
             sx[far] = wx[far]!;
             sz[far] = wz[far]!;
-            carry[far] = 0;
           }
         }
       } else {
@@ -412,31 +423,13 @@ export function createStrideDriver(): StrideDriver {
       // ankle targets: planted feet at their world spot, swinging feet on the way to the predicted landing spot;
       // returned in the body frame (relative to the root on the floor), as the legs are drawn
       const at = [0, 1].map((i): Vec3 => {
-        const side = i === 1 ? 1 : -1;
         const shift = i === 0 ? 0.5 : 0;
         const q = mod1(phase + shift);
         let fx = wx[i]!;
         let fz = wz[i]!;
         let fy = 0;
         if (!resting && !slow) {
-          if (q >= stance) {
-            const sw = (q - stance) / (1 - stance);
-            const tRem = ((1 - q) * strideLen) / speed;
-            // landing spot relative to the body at the landing time: ahead along the movement, on its own side
-            // (the cross-over first step after the split step is the one exception: it lands across the centre)
-            const L = i === crossFoot ? lead + crossLead : Math.min(lead + boost, room);
-            const relLandX = dirx * L - s * side * W;
-            const relLandZ = dirz * L + c * side * W;
-            // world-space landing point: the foot reaches it before the end of the swing (swingAhead) and then
-            // waits for the body to pass over it, so it touches down with no horizontal speed (no skid on landing)
-            const lx = r.x + r.vx * tRem + relLandX;
-            const lz = r.z + r.vz * tRem + relLandZ;
-            const ex = ease(Math.min(1, sw / ahead));
-            fx = wx[i]! + (lx - wx[i]!) * ex;
-            fz = wz[i]! + (lz - wz[i]!) * ex;
-            // the foot clears the floor at once, carries, and comes down over the last tenth of the swing
-            fy = lift * ease(Math.min(1, sw / 0.1)) * Math.min(1, (1 - sw) / 0.1);
-          }
+          if (q >= stance) ({ fx, fz, fy } = swing(i, q, g0, r.vx, r.vz, speed));
         } else if (st[i]! > 0) {
           // the foot leaves the floor at once and lands cleanly (no scuff at the two ends of the step); a step that
           // started in the air (swing foot landing at the stop) first comes down from the height it had
@@ -477,7 +470,7 @@ export function createStrideDriver(): StrideDriver {
     },
     restore(s: StrideSnapshot): void {
       for (let i = 0; i < 2; i++) {
-        wx[i] = s.wx[i]!; wz[i] = s.wz[i]!; st[i] = s.st[i]!; sd[i] = s.sd[i]!; sx[i] = s.sx[i]!; sz[i] = s.sz[i]!; carry[i] = s.carry?.[i] ?? 0;
+        wx[i] = s.wx[i]!; wz[i] = s.wz[i]!; st[i] = s.st[i]!; sd[i] = s.sd[i]!; sx[i] = s.sx[i]!; sz[i] = s.sz[i]!; carry[i] = s.carry[i]!;
       }
       phase = s.phase; prevT = s.prevT; prevX = s.prevX; prevZ = s.prevZ; prevVx = s.prevVx; prevVz = s.prevVz; hasVel = s.hasVel;
       started = s.started; resting = s.resting; lastStart = s.lastStart; afterSplit = s.afterSplit;
