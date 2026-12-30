@@ -78,7 +78,9 @@ function puffTexture(): THREE.CanvasTexture {
 export type FootDust = {
   /** k = game frames elapsed (dt * 60) times the slip strength (0..1): the emission rate follows it. */
   emit(x: number, z: number, dir: number, k: number): void;
-  update(dt: number, camera: THREE.Camera): void;
+  /** V5: small wind-blown puff (rare red dust on clay), stretched and carried along the wind vector (wx, wz) m/s. */
+  gust(x: number, z: number, wx: number, wz: number, k: number): void;
+  update(dt: number, camera: THREE.Camera, wind?: { x: number; z: number }): void;
 };
 
 type Puff = {
@@ -117,24 +119,39 @@ export function createFootDust(scene: THREE.Scene): FootDust {
   const Z_AXIS = new THREE.Vector3(0, 0, 1);
   const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
 
+  const spawn = (x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, rot: number, spin: number, cr: number, cg: number, cb: number): void => {
+    const p = pool[next]!;
+    Object.assign(p, { x, y, z, vx, vy, vz, age: 0, life, s0, s1, rot, spin, alive: true });
+    mesh.setColorAt(next, C.setRGB(cr, cg, cb, THREE.SRGBColorSpace));
+    colorDirty = true;
+    next = (next + 1) % N;
+  };
+
   const emit = (x: number, z: number, dir: number, k: number): void => {
     acc = Math.min(4, acc + Math.max(0, k) * FOOT_DUST.rate);
     while (acc >= 1) {
       acc -= 1;
       const sp = slidePuff(dir);
-      const p = pool[next]!;
-      Object.assign(p, {
-        x: x + rnd(-0.11, 0.11), y: rnd(0.07, 0.17), z: z + rnd(-0.11, 0.11),
-        vx: sp.vx, vy: sp.vy, vz: sp.vz, age: 0, life: sp.life, s0: sp.s0, s1: sp.s1, rot: sp.rot, spin: sp.spin, alive: true,
-      });
       // pale clay powder, a little lighter than the court (#a55c48) and slightly varied per puff
-      mesh.setColorAt(next, C.setRGB(rnd(0.93, 0.98), rnd(0.70, 0.78), rnd(0.54, 0.62), THREE.SRGBColorSpace));
-      colorDirty = true;
-      next = (next + 1) % N;
+      spawn(x + rnd(-0.11, 0.11), rnd(0.07, 0.17), z + rnd(-0.11, 0.11), sp.vx, sp.vy, sp.vz, sp.life, sp.s0, sp.s1, sp.rot, sp.spin,
+        rnd(0.93, 0.98), rnd(0.70, 0.78), rnd(0.54, 0.62));
     }
   };
 
-  const update = (dt: number, camera: THREE.Camera): void => {
+  const gust = (x: number, z: number, wx: number, wz: number, k: number): void => {
+    const n = Math.max(1, Math.round(3 * k));
+    for (let i = 0; i < n; i++) {
+      const j = rnd(-0.18, 0.18);
+      // deeper red than foot powder: dry clay lifted by the wind, low and stretched along the wind
+      spawn(x + rnd(-0.35, 0.35), rnd(0.10, 0.22), z + rnd(-0.35, 0.35), wx * rnd(0.35, 0.6) + j, rnd(0.1, 0.35), wz * rnd(0.35, 0.6) + j,
+        rnd(0.9, 1.5), rnd(0.22, 0.32), rnd(0.6, 0.85), rnd(0, 6.28), rnd(-0.3, 0.3),
+        rnd(0.86, 0.92), rnd(0.47, 0.54), rnd(0.33, 0.4));
+    }
+  };
+
+  const update = (dt: number, camera: THREE.Camera, wind?: { x: number; z: number }): void => {
+    const wx = wind?.x ?? 0;
+    const wz = wind?.z ?? 0;
     let dirty = false;
     for (let i = 0; i < N; i++) {
       const p = pool[i]!;
@@ -147,6 +164,9 @@ export function createFootDust(scene: THREE.Scene): FootDust {
         continue;
       }
       const damp = Math.max(0, 1 - FOOT_DUST.drag * dt);
+      // V5: the light powder is carried by the wind (same wind vector as the players and the dust particles)
+      p.vx += (wx - p.vx) * 0.55 * Math.min(1, dt * 2);
+      p.vz += (wz - p.vz) * 0.55 * Math.min(1, dt * 2);
       p.vx *= damp;
       p.vz *= damp;
       p.vy = p.vy * damp + FOOT_DUST.gravity * dt;
@@ -175,5 +195,5 @@ export function createFootDust(scene: THREE.Scene): FootDust {
     }
   };
 
-  return { emit, update };
+  return { emit, gust, update };
 }

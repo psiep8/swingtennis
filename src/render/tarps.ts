@@ -12,6 +12,7 @@ import type { SurfaceName } from '../sim/ball.ts';
 import { loop, type E } from './bowlPlan.ts';
 import { venueFor } from './venues/index.ts';
 import { loadPbrKinds, PBR_TILES, TARP_KINDS } from './pbr.ts';
+import { applyPropWind, tarpWindGlsl } from './windProps.ts';
 
 const TARP_HEIGHT = 1.15; // m
 const POST_EVERY = 3.2; // m between two posts along the perimeter
@@ -67,6 +68,7 @@ function clothOffset(s: number, v: number, seed: number, postDist: number): numb
 function buildCloth(sides: E[], height: number): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
+  const tarp: number[] = []; // V5: (metres along the cloth, wind weight: 0 at posts and rail, 1 mid panel)
   const idx: number[] = [];
   let across = 0; // metres from the first post: cloth phase and UV are continuous round the loop
   for (const e of sides) {
@@ -80,11 +82,13 @@ function buildCloth(sides: E[], height: number): THREE.BufferGeometry {
       const frac = (e.len * t) / POST_EVERY;
       const sag = SAG * Math.sin(Math.PI * (frac - Math.floor(frac))) ** 2; // top edge dips between posts
       const postDist = Math.abs(frac - Math.round(frac)) * POST_EVERY; // metres from the nearest post
+      const tie = Math.min(1, postDist * 1.25);
       for (let r = 0; r <= ROWS; r++) {
         const v = r / ROWS;
         const w = clothOffset(s, v, across * 0.07, postDist);
         pos.push(x + e.nx * w, 0.01 + (height - sag) * v, z + e.nz * w);
         uv.push(s / TILE, (v * height) / TILE);
+        tarp.push(s, tie * Math.sin(Math.PI * v));
       }
     }
     for (let c = 0; c < n; c++) {
@@ -99,6 +103,7 @@ function buildCloth(sides: E[], height: number): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('aTarp', new THREE.Float32BufferAttribute(tarp, 2)); // V5: billow weight
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
@@ -178,6 +183,8 @@ export async function addTarps(court: THREE.Group, surface: SurfaceName, base: s
     side: THREE.DoubleSide,
   });
   if (set) cloth.normalScale.set(1.4, 1.4);
+  // V5: light billow (1-4 cm) travelling along the cloth; fixed at the posts and the top rail.
+  applyPropWind(cloth, 'tarp', tarpWindGlsl(), 'attribute vec2 aTarp;');
   const frameMat = new THREE.MeshPhysicalMaterial({ color: look.post, roughness: 0.34, metalness: 0.85, anisotropy: 0.5 });
   const group = new THREE.Group();
   group.name = 'tarps';

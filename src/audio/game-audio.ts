@@ -5,12 +5,12 @@
 // Browsers only start audio after a user gesture: unlock() runs on the first click/key.
 import { Howl, Howler } from 'howler';
 import { AUDIO_FILE, AUDIO_SPRITE } from './sprite.ts';
-import { VENUE_MIX, cheerLevel, crowdLevel, musicLevel } from './mix.ts';
+import { VENUE_MIX, cheerLevel, crowdLevel, musicLevel, windAudioLevel } from './mix.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { HitLabel, MatchPhase } from '../sim/matchTypes.ts';
 import type { SwingType } from '../net/protocol.ts';
 
-export type AudioTick = { phase: MatchPhase; rally: number; speed: number; surface: SurfaceName };
+export type AudioTick = { phase: MatchPhase; rally: number; speed: number; surface: SurfaceName; wind?: number }; // wind: m/s at the court (V5)
 export type AudioStats = {
   hits: number;
   bounces: number;
@@ -21,6 +21,7 @@ export type AudioStats = {
   unlocked: boolean;
   amb: string; // loop playing for the current venue
   music: number; // current between-point music volume (0 when silent)
+  wind: number; // V5: current wind and leaves loop volume (0 indoor)
   reverb: number; // wet amount asked for by the current venue
   reverbOn: boolean; // hall reverb node built (WebAudio available)
 };
@@ -58,6 +59,8 @@ export function createGameAudio(base: string, initialSurface: SurfaceName = 'har
   let ambVol = 0;
   let musicId: number | null = null;
   let musVol = 0;
+  let windId: number | null = null;
+  let windVol = 0;
   let wet: GainNode | null = null;
   let wetTarget = VENUE_MIX[initialSurface].reverb;
   let stepAcc = 0;
@@ -117,6 +120,14 @@ export function createGameAudio(base: string, initialSurface: SurfaceName = 'har
       const id = howl.play('music_indoor');
       if (id != null) {
         musicId = id;
+        howl.loop(true, id);
+        howl.volume(0, id);
+      }
+    }
+    if (windId === null) {
+      const id = howl.play('wind_loop'); // V5: wind and leaves, always looping; volume from the wind speed
+      if (id != null) {
+        windId = id;
         howl.loop(true, id);
         howl.volume(0, id);
       }
@@ -189,6 +200,10 @@ export function createGameAudio(base: string, initialSurface: SurfaceName = 'har
       const mt = musicLevel(a.surface, a.phase);
       musVol += (mt - musVol) * Math.min(1, dt * (mt > musVol ? 1.6 : 3.2));
       if (musicId !== null) howl.volume(musVol, musicId);
+      // V5: wind and leaves follow the same wind speed as the vegetation, flags and dust (indoor: silent).
+      const wt = windAudioLevel(a.surface, a.wind ?? 0);
+      windVol += (wt - windVol) * Math.min(1, dt * 2.4);
+      if (windId !== null) howl.volume(windVol, windId);
       // Hall reverb follows the venue: almost dry outdoors, full tail in the Palazzetto.
       const to = VENUE_MIX[a.surface].reverb;
       if (to !== wetTarget) {
@@ -208,7 +223,7 @@ export function createGameAudio(base: string, initialSurface: SurfaceName = 'har
       }
     },
     stats() {
-      return { ...stats, amb: ambSurface ?? '', music: musVol, reverb: wetTarget, reverbOn: wet !== null };
+      return { ...stats, amb: ambSurface ?? '', music: musVol, wind: windVol, reverb: wetTarget, reverbOn: wet !== null };
     },
   };
 }

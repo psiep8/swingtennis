@@ -204,7 +204,7 @@ add('cheer0', cheer(1.3, 90, 0.45, 301));
 add('cheer1', cheer(2.0, 130, 0.7, 302));
 add('cheer2', cheer(2.9, 170, 1.0, 303));
 const loops = venueLoops({ SR, len, rng, noise, bandpass, normalize });
-for (const name of ['amb_hard', 'amb_clay', 'amb_grass', 'amb_indoor', 'music_indoor']) add(name, loops[name]);
+for (const name of ['amb_hard', 'amb_clay', 'amb_grass', 'amb_indoor', 'wind_loop', 'music_indoor']) add(name, loops[name]);
 
 const gapN = len(GAP);
 let cursor = 0;

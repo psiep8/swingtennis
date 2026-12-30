@@ -375,7 +375,7 @@ Il mare del Circolo dei Pini (`src/render/sea.ts`: acqua, banco d'orizzonte, ter
 
 ## Audio
 
-Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` e `tools/audio-venues.mjs` (nessun file di terzi, quindi CC0): un unico audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 37 suoni — corde (colpo perfetto, buono, debole, slice), rimbalzo per superficie (cemento, terra, erba, indoor), nastro e rete, passi per superficie, tre applausi, quattro giri di ambienza per stadio (cemento: boato ampio; terra: brusio caldo e cicale; erba: uccelli; indoor: brusio cupo) e la musica d'organo tra i punti del Palazzetto. Il riverbero del Palazzetto è una coda sintetica generata in codice (ConvolverNode). Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.
+Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` e `tools/audio-venues.mjs` (nessun file di terzi, quindi CC0): un unico audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 38 suoni — corde (colpo perfetto, buono, debole, slice), rimbalzo per superficie (cemento, terra, erba, indoor), nastro e rete, passi per superficie, tre applausi, quattro giri di ambienza per stadio (cemento: boato ampio; terra: brusio caldo e cicale; erba: uccelli; indoor: brusio cupo), il giro vento e foglie `wind_loop` (V5, volume legato alle raffiche) e la musica d'organo tra i punti del Palazzetto. Il riverbero del Palazzetto è una coda sintetica generata in codice (ConvolverNode). Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.
 
 ## Libreria condivisa
 

@@ -1421,3 +1421,25 @@ Controlli:
 - **Aggancio** (`src/main.ts`): tolti i 5 campi ombra duplicati da `weatherState` (la vista `window.cloudShadows` dà livello e materiali); `weatherSun` (sole della foto) calcolato una volta all'avvio invece che a ogni fotogramma; `initialTier` calcolato una volta.
 - **Test**: `tests/v4.test.ts` adeguato alla superficie ridotta (il test dello shader legge ora il codice prodotto dall'hook reale invece delle funzioni esportate); stessi controlli, 452/452 verdi, build pulita.
 - **Cosa resta fuori dai test e dalla prova headless**: la compilazione reale del GLSL è coperta solo dalla prova browser (nessun errore; shader concatenato con usura/stoffa/vento compilato), non da un test automatico; fps e resa a occhio su TV/telefono restano da provare a mano.
+
+## V5: bandiere, teloni, ombrelloni, palme, polvere, suoni (30/12)
+
+Cosa è stato fatto:
+
+- **Config e formule pure** (`WIND_PROPS` in `src/config.ts`, `src/sim/windProps.ts` nuovo): bandiera (afflosciata fino a 0,6 m/s, distesa da 4 m/s; onda al bordo libero fino a 0,22 m, nulla sotto 1 m/s; frequenza 1,6 → 4,2 Hz), telone (rigonfiamento 1–4 cm), ombrellone (vibrazione max 2,5 cm), rete (fremito max 2,5 mm, specifica 2–3 mm), polvere rossa (soglia 3 m/s, max 0,07 folate/s = una ogni ~14 s), volume vento (max 0,30; indoor sempre 0). `WIND.profiles.palm` = stelo 0,4 / fronde 0,6 / punta 0,35.
+- **Shader condiviso** (`src/render/windProps.ts` nuovo): `applyPropWind` concatena gli `onBeforeCompile` esistenti, inietta gli uniform di vento e `windSpeedAt()` (stessa formula di `windAt`, generata in `windShader.ts` con gli stessi periodi/pesi di `WIND`); `flagWindGlsl` (istanze, direzione `uWindDir`, afflosciamento), `tarpWindGlsl` (attributo `aTarp` = metri lungo il telo + peso 0 su pali, fondo e corrimano), `umbrellaWindGlsl` (peso per raggio: palo fermo), `palmWindGlsl` (peso `(y/1,72)²`: stelo appena, fronde forti, punta), `netWindGlsl` (peso per altezza: nastro in cima, corda bassa quasi ferma). Tutto a zero con vento zero (indoor).
+- **Oggetti**: `flags.ts` riscritto con InstancedMesh per cella d'atlas (a cemento 4 celle × 7 = 28 bandiere; tolta l'onda fissa cotta nei vertici); `tarps.ts` aggiunge `aTarp` e l'hook; `courtside.ts` aggancia ombrelloni e foglie della palma (vaso, monstera, giudici e panchine no); `netMesh.ts` aggancia corde, nastro, striscia e velo; `bowl.ts` chiamata aggiornata.
+- **Polvere** (`effects.ts`, `footDust.ts`): i granelli seguono il vento (leggeri 0,35, ghiaia pesante 0,08) e le folate di polvere seguono il vento (0,55); sulla terra, raramente, una piccola folata rossa parte da un punto a caso del campo (`dustPuffRate`), bassa e allungata lungo il vento.
+- **Suono** (`tools/audio-venues.mjs`, `tools/make-audio.mjs`, `src/audio/mix.ts`, `game-audio.ts`): nuovo giro `wind_loop` (6 s, sintetizzato da noi: rombo basso + fruscio di foglie, CC0), sprite rigenerato (38 suoni, 51,63 s); `windAudioLevel(surface, speed)` dà il volume dallo stesso vento; il loop gira sempre e sfuma con la raffica; indoor 0.
+- **Aggancio** (`src/main.ts`): `fx.update(..., windNow)` in partita e replay; `audio.tick(..., wind: |windNow|)`.
+
+Controlli:
+
+- `npm test`: **456/456** (`tests/v5.test.ts` 4 test; `tests/audio.test.ts` aggiornato a 38 suoni con `wind_loop`); `npm run build` pulito.
+- Prova browser (Edge headless + CDP, dev server, 960×540):
+  - cemento vento forte, alta: 4 InstancedMesh `bowl-flags` × 7 istanze con chiave `|windprop-flag|cloud-shadow-1`; telone `|windprop-tarp|cloud-shadow-1` con attributo `aTarp`; ombrellone `|windprop-umbrella|cloud-shadow-1`; palma: foglie `|windprop-palm|cloud-shadow-1`, vaso solo `cloud-shadow-1`; monstera, giudici e panchine senza hook vento; rete corde/nastro/striscia `|windprop-net|cloud-shadow-1`, velo `|windprop-net`; 80 programmi, 0 errori GL; audio sbloccato: `amb hard`, volume vento 0,242.
+  - cemento vento calmo: volume vento 0,0002 (quasi muto), 0 errori.
+  - erba vento forte variabile alta: stessi hook più ombra nuvole V4 concatenata, nessun errore; volume vento 0,147.
+  - indoor vento forte: nessuna bandiera, palma agganciata ma vento zero, monstera ferma, volume vento 0.
+  - schermate guardate (cemento, erba): nessun artefatto; le bandiere sono in cima al catino, fuori dalla camera TV, quindi non viste a occhio.
+- Non verificato: movimento a occhio di bandiere, teloni, ombrelloni, palme, rete e polvere; ascolto del giro vento/foglie; fps su TV/telefono. Da provare a mano.

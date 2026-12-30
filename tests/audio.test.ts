@@ -7,7 +7,7 @@ const wavPath = new URL('../public/audio/tennis.wav', import.meta.url);
 
 test('audio: sprite map covers every event with variants, inside the WAV file', () => {
   const names = Object.keys(AUDIO_SPRITE);
-  assert.equal(names.length, 37);
+  assert.equal(names.length, 38);
   // 3–5 variants per event family (tennis-audio skill): hits, bounces per surface, steps per surface, net, crowd.
   for (const group of ['hit_p', 'hit_g', 'hit_w', 'b_s', 'st_']) {
     const n = names.filter((k) => new RegExp(`^${group === 'b_s' ? 'b_(hard|clay|grass|indoor)' : group === 'st_' ? 'st_(hard|clay|grass|indoor)' : group}[0-9]$`).test(k)).length;
@@ -15,7 +15,7 @@ test('audio: sprite map covers every event with variants, inside the WAV file', 
   }
   for (const k of ['hit_s0', 'hit_s1', 'cord0', 'net0', 'cheer0', 'cheer1', 'cheer2']) assert.ok(names.includes(k), k);
   // one ambience loop per venue plus the indoor between-point music (MD §S1 audio column)
-  for (const k of ['amb_hard', 'amb_clay', 'amb_grass', 'amb_indoor', 'music_indoor']) assert.ok(names.includes(k), k);
+  for (const k of ['amb_hard', 'amb_clay', 'amb_grass', 'amb_indoor', 'wind_loop', 'music_indoor']) assert.ok(names.includes(k), k);
   // Every sprite name the game asks for exists in the sprite map.
   for (const s of ['hard', 'clay', 'grass', 'indoor']) for (const p of ['b', 'st']) for (const v of [0, 1]) assert.ok(names.includes(`${p}_${s}${v}`), `${p}_${s}${v}`);
   assert.ok(existsSync(wavPath), 'public/audio/tennis.wav exists');

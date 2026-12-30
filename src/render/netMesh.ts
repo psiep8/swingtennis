@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { COURT, NET_SPEC, NET_LOOK } from '../config.ts';
 import { tapeTexture, veilTexture, woodTexture } from './netTex.ts';
+import { applyPropWind, netWindGlsl } from './windProps.ts';
 
 export const Z_POST = COURT.doublesWidth / 2 + COURT.netPostOffset; // 6.399 m: the posts
 export const NET_BOTTOM = 0.03; // bottom cord just above the court
@@ -238,6 +239,9 @@ export function buildNetPieces(): NetPieces {
   const strapMat = new THREE.MeshStandardMaterial({ color: 0x131518, roughness: 0.82, side: THREE.DoubleSide });
   const sleeveGeo = new THREE.BoxGeometry(0.036, TAPE_H + 0.028, 0.058).translate(0, cordY(0) + TAPE_H / 2 + 0.004, 0);
   const veilMat = new THREE.MeshBasicMaterial({ map: veilTexture(5), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  // V5: tiny wind shiver (at most 2.5 mm, graphic only: the simulation never sees it); the top tape moves most.
+  const netWind = netWindGlsl();
+  for (const m of [cordMat, tape.material, strapMat, veilMat]) applyPropWind(m, 'net', netWind);
   const veil = softPiece(buildVeil(), veilMat, 'netVeil');
   veil.mesh.renderOrder = 2;
   veil.mesh.visible = false;

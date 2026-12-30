@@ -1,15 +1,54 @@
-// Small waving flags (two-colour bands, not real flags) on poles along the top of the bowl; one mesh, one atlas.
+// Small waving flags (two-colour bands, not real flags) on poles along the top of the bowl; one InstancedMesh per
+// colour cell, one atlas. V5 (CONTINUAZIONE.md §6): the vertex shader points every flag downwind with the shared
+// wind field, waves it (amplitude and frequency from the speed) and lets it hang down along the pole when it is calm.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loop, type E } from './bowlPlan.ts';
 import { box, type Pts } from './bowlSweep.ts';
 import type { VenueSpec } from './venues/types.ts';
+import { applyPropWind, flagWindGlsl } from './windProps.ts';
 
 function hex(c: number): string {
   return `#${c.toString(16).padStart(6, '0')}`;
 }
 
-export function addFlags(court: THREE.Group, spec: VenueSpec, backOff: number, yBase: number, rnd: () => number): void {
+const FW = 1.7; // flag width (m)
+const FH = 1.05; // flag height (m)
+
+/** Flag grid: local origin on the pole top, x 0..FW along the cloth, y 0..-FH down; uv inside atlas cell `cell`. */
+function flagGeometry(cell: number, cells: number): THREE.BufferGeometry {
+  const nx = 10;
+  const ny = 2;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  for (let j = 0; j <= ny; j++) {
+    for (let i = 0; i <= nx; i++) {
+      const u = i / nx;
+      const v = j / ny;
+      pos.push(u * FW, -v * FH, 0);
+      uv.push((cell + u) / cells, 1 - v);
+    }
+  }
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i;
+      const b = a + 1;
+      const c = a + nx + 1;
+      const d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  // Generous bounds: the shader waves the cloth up to ~2 m away from the resting grid.
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(FW * 0.5, -FH * 0.5, 0), FW * 2.2 + FH);
+  return geo;
+}
+
+export function addFlags(court: THREE.Group, spec: VenueSpec, backOff: number, yBase: number): void {
   const colors = spec.style.flags;
   if (colors.length === 0) return;
   const n = colors.length;
@@ -26,15 +65,13 @@ export function addFlags(court: THREE.Group, spec: VenueSpec, backOff: number, y
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const es = loop(spec.plan, backOff + 0.15);
-  const spots: { x: number; z: number; tx: number; tz: number }[] = [];
+  const spots: { x: number; z: number }[] = [];
   const screen = spec.landmarks.includes('screen');
   const push = (e: E, t: number) => {
-    const tx = (e.bx - e.ax) / e.len;
-    const tz = (e.bz - e.az) / e.len;
     const x = e.ax + (e.bx - e.ax) * t;
     const z = e.az + (e.bz - e.az) * t;
     if (screen && spec.plan === 'oval' && x > 0 && Math.abs(z) < 7.0) return; // keep the big screen clear
-    spots.push({ x, z, tx, tz });
+    spots.push({ x, z });
   };
   if (spec.plan === 'oval') {
     // One pole every ~7.5 m on the tall arc only: none between the cameras and the court.
@@ -57,33 +94,22 @@ export function addFlags(court: THREE.Group, spec: VenueSpec, backOff: number, y
     }
   }
   const poles: Pts = [];
-  const fw = 1.7;
-  const fh = 1.05;
-  const geos: THREE.BufferGeometry[] = [];
-  spots.forEach((s, k) => {
-    box(poles, 0.07, 4.0, 0.07, s.x, yBase + 2.0, s.z);
-    const geo = new THREE.PlaneGeometry(fw, fh, 8, 2);
-    const pos = geo.attributes.position as THREE.BufferAttribute;
-    const uv = geo.attributes.uv as THREE.BufferAttribute;
-    const phase = rnd() * 6;
-    const cell = k % n;
-    for (let j = 0; j < pos.count; j++) {
-      const u = (pos.getX(j) + fw / 2) / fw; // 0 at the pole, 1 at the loose edge
-      pos.setZ(j, Math.sin(u * 5 + phase) * 0.13 * u);
-      pos.setY(j, pos.getY(j) - u * 0.08);
-      uv.setX(j, (cell + uv.getX(j)) / n);
-    }
-    geo.computeVertexNormals();
-    geo.rotateY(Math.atan2(-s.tz, s.tx));
-    geo.translate(s.x + s.tx * (fw / 2), yBase + 3.15, s.z + s.tz * (fw / 2));
-    geos.push(geo);
-  });
-  const merged = mergeGeometries(geos);
-  if (merged) {
-    const m = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.85 }));
-    m.name = 'bowl-flags';
-    court.add(m);
-    for (const geo of geos) geo.dispose();
+  for (const s of spots) box(poles, 0.07, 4.0, 0.07, s.x, yBase + 2.0, s.z);
+  // One shared material: the wind shader (applyPropWind) rotates, waves and droops every instance.
+  const mat = new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.85 });
+  applyPropWind(mat, 'flag', flagWindGlsl(FW, FH));
+  const M = new THREE.Matrix4();
+  for (let cell = 0; cell < n; cell++) {
+    const mine = spots.filter((_, k) => k % n === cell);
+    if (mine.length === 0) continue;
+    const im = new THREE.InstancedMesh(flagGeometry(cell, n), mat, mine.length);
+    mine.forEach((s, i) => im.setMatrixAt(i, M.makeTranslation(s.x, yBase + 3.7, s.z)));
+    im.instanceMatrix.needsUpdate = true;
+    im.castShadow = false;
+    im.receiveShadow = true;
+    im.name = 'bowl-flags';
+    im.computeBoundingSphere();
+    court.add(im);
   }
   addPoles(court, poles);
 }

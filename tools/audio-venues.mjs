@@ -169,6 +169,24 @@ export function venueLoops({ SR, len, rng, noise, bandpass, normalize }) {
     return normalize(out, 0.6);
   };
 
+  // V5: wind and leaves (all open-air venues). Low rumble, soft mid rush and a leafy hiss fluttering in the gusts;
+  // the volume follows the wind speed in src/audio/mix.ts (indoor stays silent).
+  const windLoop = (sec, xf, seed) => {
+    const total = len(sec) + len(xf);
+    const r = rng(seed);
+    const low = bandpass(noise(total, r), 230, 0.7);
+    const mid = bandpass(noise(total, r), 640, 0.8);
+    const leaves = bandpass(noise(total, r), 3300, 0.9);
+    const out = new Float32Array(total);
+    for (let i = 0; i < total; i++) {
+      const t = i / SR;
+      const swell = 0.55 + 0.25 * Math.sin((2 * Math.PI * t) / 2.9 + 0.7) + 0.2 * Math.sin((2 * Math.PI * t) / 1.3 + 2.1);
+      const flut = 0.55 + 0.45 * Math.sin(2 * Math.PI * 4.3 * t + 1.1) * Math.sin(2 * Math.PI * 1.7 * t);
+      out[i] = (low[i] * 0.9 + mid[i] * 0.45) * swell + leaves[i] * 0.55 * swell * flut;
+    }
+    return normalize(loopify(out, sec, xf), 0.55);
+  };
+
   return {
     // Cemento, Grande catino: boato ampio, bande basse e piene, onde lente.
     amb_hard: mix(5, 0.5, [[crowdBed(5, 0.5, 901, [[80, 0.8, 1.0], [125, 0.8, 1.0], [190, 0.9, 0.95], [330, 0.9, 0.8], [560, 1.0, 0.5], [950, 1.3, 0.25]], 110, 0.8), 1]]),
@@ -178,6 +196,7 @@ export function venueLoops({ SR, len, rng, noise, bandpass, normalize }) {
     amb_grass: mix(7, 0.5, [[crowdBed(7, 0.5, 903, [[280, 0.9, 0.8], [460, 0.9, 0.6], [760, 1.0, 0.42], [1250, 1.2, 0.25], [2100, 1.5, 0.12]], 45, 1), 1], [birds(7, len(7) + len(0.5), 921), 0.5]]),
     // Indoor, Palazzetto notturno: brusio cupo; il riverbero lo aggiunge la pagina (ConvolverNode).
     amb_indoor: mix(5, 0.5, [[crowdBed(5, 0.5, 904, [[150, 0.9, 0.85], [240, 0.9, 0.9], [380, 0.9, 0.7], [600, 1.0, 0.45], [900, 1.2, 0.25], [1500, 1.4, 0.1]], 70, 0.9), 1]]),
+    wind_loop: windLoop(6, 0.5, 931),
     music_indoor: musicIndoor(),
   };
 }

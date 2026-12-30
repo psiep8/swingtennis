@@ -15,6 +15,7 @@ import { cameraSpots, layoutFor, type At } from './courtsideLayouts.ts';
 import { JUDGE_FILES, JUDGE_HEIGHT, judgesFor } from './officials.ts';
 import { addContactShadows, type BlobSpot } from './contactShadow.ts';
 import { addTarps } from './tarps.ts';
+import { applyPropWind, palmWindGlsl, umbrellaWindGlsl } from './windProps.ts';
 
 export { layoutFor } from './courtsideLayouts.ts';
 export type { At, Layout } from './courtsideLayouts.ts';
@@ -151,6 +152,10 @@ function instanceProp(parent: THREE.Group, proto: THREE.Group | null, name: Prop
     im.receiveShadow = true;
     im.name = `courtProp-${name}`;
     im.computeBoundingSphere();
+    // V5: umbrellas (rim and fringes vibrate, pole still) and palms (fronds bend with the wind, pot still: separate
+    // material). Monstera and every indoor prop stay still (indoor wind is zero).
+    if (name === 'umbrella') applyPropWind(part.mat, 'umbrella', umbrellaWindGlsl());
+    else if (name === 'palm' && !/pot/i.test(part.mat.name)) applyPropWind(part.mat, 'palm', palmWindGlsl(HEIGHT.palm!));
     parent.add(im);
   }
 }

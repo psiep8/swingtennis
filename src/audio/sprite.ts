@@ -37,5 +37,6 @@ export const AUDIO_SPRITE: Record<string, [number, number]> = {
   amb_clay: [19510, 6000],
   amb_grass: [25540, 7000],
   amb_indoor: [32570, 5000],
-  music_indoor: [37600, 8000],
+  wind_loop: [37600, 6000],
+  music_indoor: [43630, 8000],
 };

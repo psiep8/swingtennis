@@ -57,3 +57,21 @@ export function windVertexGlsl(p: WindProfile): string {
 export function windCacheKey(p: WindProfile): string {
   return `${p.bend}_${p.branch}_${p.flutter}`;
 }
+
+/**
+ * GLSL function `float windSpeedAt(vec2 wp)`: local wind speed in m/s (mean + travelling gust) at a ground point.
+ * Same formula as windAt in src/sim/wind.ts; used by flags, tarpaulins, umbrellas, palms and the net (V5).
+ */
+export function windSpeedGlsl(): string {
+  const w = WIND.weights;
+  const per = WIND.periods;
+  const phases = ['uGustPhases.x', 'uGustPhases.y', 'uGustPhases.z', 'uGustPhases.w'];
+  const gust = per.map((sec, i) => `${f(w[i]!)} * sin(6.2831853 * wtt / ${f(sec)} + ${phases[i]})`).join(' + ');
+  return `float windSpeedAt(vec2 wp) {
+  float wtt = uTime - dot(wp, uWindDir) / ${f(WIND.travelSpeed)};
+  float wraw = ${gust};
+  float wshape = clamp(${f(WIND.gustShapeBias)} + ${f(WIND.gustShapeGain)} * wraw, 0.0, 1.0);
+  wshape *= wshape;
+  return uWindSpeed + uGust * wshape;
+}`;
+}

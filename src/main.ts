@@ -1334,7 +1334,7 @@ stage.renderer.setAnimationLoop(() => {
     // Visible spin: the recorded w, stepped with the slow-motion dt so the seam turns slowly in the replay.
     const rSpin = { x: L(r0.bwx, r1.bwx), y: L(r0.bwy, r1.bwy), z: L(r0.bwz, r1.bwz) };
     ballView.update(rbxO, rby, rbz, rSpin, frameDt * replay.speed);
-    fx.update({ x: rbxO, y: rby, z: rbz, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
+    fx.update({ x: rbxO, y: rby, z: rbz, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera }, windNow);
     // A racket just met the ball (r.hitN jumped): a puff of felt fibres leaves the ball along its new direction.
     if (r0.hitN !== lastReplayHit) {
       lastReplayHit = r0.hitN;
@@ -1371,7 +1371,7 @@ stage.renderer.setAnimationLoop(() => {
     const bxO = bx + netView.ballOffsetX(by, bz); // the ball presses into the net pocket
     stadiumView?.update(frameDt, { x: bxO, y: by, z: bz });
     ballView.update(bxO, by, bz, ball.w, frameDt);
-    fx.update({ x: bxO, y: by, z: bz, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera });
+    fx.update({ x: bxO, y: by, z: bz, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera }, windNow);
     // F9: dust at the feet while sliding, then the skid mark along the slide when it ends (both human players).
     const slidingNow = match.auto.slideT > 0;
     const sliding2 = twoPlayer && match.auto2.slideT > 0;
@@ -1480,7 +1480,8 @@ stage.renderer.setAnimationLoop(() => {
   lastPz = match.playerZ;
   const p2Speed = twoPlayer && frameDt > 0 ? Math.abs(match.ai.z - lastAiZ) / frameDt : 0;
   lastAiZ = match.ai.z;
-  audio.tick(frameDt, { phase: match.phase, rally: rallyHits, speed: Math.max(pSpeed, p2Speed), surface });
+  // V5: the wind/leaves loop follows the same wind vector as the props and the dust (indoor: always silent).
+  audio.tick(frameDt, { phase: match.phase, rally: rallyHits, speed: Math.max(pSpeed, p2Speed), surface, wind: Math.hypot(windNow.x, windNow.z) });
 
   hud.onEvents(events);
   hud.update(match);

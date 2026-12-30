@@ -1,5 +1,6 @@
 // Per-venue sound plan (MD S1 audio column): crowd loop and level, hall reverb, cheer size, between-point music.
 // Pure: no audio library, no DOM, so the tests cover it and the tuning lives in one table.
+import { WIND_PROPS } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { MatchPhase } from '../sim/matchTypes.ts';
 
@@ -38,4 +39,15 @@ const CHEER_VOL = [0.65, 0.82, 0.95] as const;
 /** Cheer volume for the venue: the garden claps politely, the big bowl roars. */
 export function cheerLevel(surface: SurfaceName, level: 0 | 1 | 2): number {
   return Math.min(1, CHEER_VOL[level] * VENUE_MIX[surface].cheer);
+}
+
+/**
+ * V5: volume (0..audioWind.max) of the wind and leaves loop for a local wind speed (m/s), the same wind field used by the
+ * vegetation, flags and dust. The hall is silent; calm days barely whisper.
+ */
+export function windAudioLevel(surface: SurfaceName, speed: number): number {
+  if (surface === 'indoor') return 0;
+  const A = WIND_PROPS.audioWind;
+  const u = Math.min(1, Math.max(0, (speed - A.minSpeed) / (A.fullSpeed - A.minSpeed)));
+  return A.max * Math.pow(u, 1.15);
 }

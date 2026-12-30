@@ -372,7 +372,7 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
   addMesh(court, roofPts, roofMaterial(st.roof ?? 0x9aa7b4, lib), 'bowl-roof', false, PBR_TILES.metal);
 
   addBanners(court, spec, spec.wall.height);
-  addFlags(court, spec, Math.max(outerFar, outerZ), topY + WALL_UP, rnd);
+  addFlags(court, spec, Math.max(outerFar, outerZ), topY + WALL_UP);
 
   // Landmark spots for stands.ts.
   const towers: [number, number][] = [];
