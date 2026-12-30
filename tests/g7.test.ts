@@ -48,15 +48,17 @@ function ballInBox(s: MatchState): void {
 }
 
 test('G7 aim reset: two hits in a row without arrows both go to the center, even after an angled serve', () => {
-  // Rally: hold the shot key with the right arrows (inside the hook the arrows steer the aim), then release early.
+  // Rally: hold the shot key with the right arrows (inside the hook the arrows steer the aim) until the swing starts.
   const s = incoming(25, 0, 'normal');
-  for (let i = 0; i < 60; i++) stepMatch(s, { ...NO_INPUT, hold: true, shot: 'topspin', aimX: 1, aimY: -1 }, DT);
-  assert.equal(s.hooked, true, 'straight ball: hooked in Normale');
-  assert.ok(Math.abs(s.aimX - 0.5) < 1e-6 && Math.abs(s.aimY + 0.5) < 1e-6, `arrows aimed inside the hook: ${s.aimX}, ${s.aimY}`);
-  stepMatch(s, { ...NO_INPUT, swing: true, shot: 'topspin', holdMs: 200 }, DT); // released early: armed
-  for (let i = 0; i < 240 * 4 && s.swingT < 0; i++) stepMatch(s, NO_INPUT, DT);
-  assert.ok(s.swingT >= 0, 'the armed swing started');
-  assert.ok(Math.abs(s.swingAimX - 0.5) < 1e-6 && Math.abs(s.swingAimY + 0.5) < 1e-6, 'first hit keeps the aimed side');
+  for (let i = 0; i < 240 * 4 && s.swingT < 0; i++) {
+    stepMatch(s, { ...NO_INPUT, hold: true, shot: 'topspin', aimX: 1, aimY: -1 }, DT);
+    if (i === 59) {
+      assert.equal(s.hooked, true, 'straight ball: hooked in Normale');
+      assert.ok(Math.abs(s.aimX - 0.5) < 1e-6 && Math.abs(s.aimY + 0.5) < 1e-6, `arrows aimed inside the hook: ${s.aimX}, ${s.aimY}`);
+    }
+  }
+  assert.ok(s.swingT >= 0, 'the held shot swung by itself');
+  assert.ok(s.swingAimX > 0.5 && s.swingAimY < -0.5, 'first hit keeps the aimed side');
   assert.equal(s.aimX, 0, 'G7: after the shot the aim cursor is back at the center (side)');
   assert.equal(s.aimY, 0, 'G7: after the shot the aim cursor is back at the center (depth)');
   // Second shot of the match without arrows: goes to the center.
@@ -67,13 +69,15 @@ test('G7 aim reset: two hits in a row without arrows both go to the center, even
   assert.equal(s.swingAimX, 0, 'G7: the second shot without arrows goes to the center');
   assert.equal(s.swingAimY, 0, 'G7: the second shot without arrows goes deep-centre');
 
-  // Angled serve: the arrows steer the serve aim, then the serve latches it and the cursor returns to the center.
+  // Angled serve: the arrows steer the serve aim (held through the serve swing), then the cursor returns to center.
   const v = newMatchState(7, 'normal');
   for (let i = 0; i < 70; i++) stepMatch(v, { ...NO_INPUT, aimX: 1 }, DT);
   assert.ok(v.aimX > 0.5, `serve aim moved sideways: ${v.aimX.toFixed(3)}`);
   let served = false;
   for (let i = 0; i < 240 * 4 && !served; i++) {
-    stepMatch(v, i === 0 ? { ...NO_INPUT, swing: true, power: 0.6, shot: 'flat' } : NO_INPUT, DT);
+    const input: MatchInput = { ...NO_INPUT, aimX: 1 };
+    if (i === 0) Object.assign(input, { swing: true, power: 0.6, shot: 'flat' });
+    stepMatch(v, input, DT);
     if (v.phase === 'serveFlight') served = true;
   }
   assert.ok(served, 'the serve is struck');
@@ -166,7 +170,38 @@ test('G7 reticle: visible as soon as the aim is active, even outside the hook wi
   assert.equal(r.holding, false, 'no shot key held');
   const cue = aimCue(r);
   assert.equal(cue.show, true, 'G7: the reticle appears as soon as the right stick aims');
-  // Flick the stick back to rest: the aim is no longer active, the reticle hides.
+  // Stick back to rest: the magnet pulls the cursor to the centre; the reticle stays while it comes back, then hides.
   for (let i = 0; i < 12; i++) stepMatch(r, NO_INPUT, DT);
-  assert.equal(aimCue(r).show, false, 'stick at rest, not hooked, outside the window: no reticle');
+  assert.ok(r.aimX > 0 && r.aimX < 0.333, `magnet pulls the cursor back gradually: ${r.aimX.toFixed(3)}`);
+  assert.equal(aimCue(r).show, true, 'reticle still visible while the cursor comes back to the centre');
+  for (let i = 0; i < 120 && r.aimX !== 0; i++) stepMatch(r, NO_INPUT, DT);
+  assert.equal(r.aimX, 0, 'magnet brings the cursor to the exact centre');
+  assert.equal(aimCue(r).show, false, 'centred, not hooked, outside the window: no reticle');
+});
+
+test('G7 magnet: releasing the direction brings the aim cursor back to the centre, in the rally and in the serve', () => {
+  // Rally, inside the hook: arrows push the cursor, then the arrows are let go while the shot key stays held.
+  const s = incoming(25, 0, 'normal');
+  for (let i = 0; i < 60; i++) stepMatch(s, { ...NO_INPUT, hold: true, shot: 'topspin', aimX: 1, aimY: -1 }, DT);
+  assert.ok(Math.abs(s.aimX - 0.5) < 1e-6 && Math.abs(s.aimY + 0.5) < 1e-6, `aim pushed by the arrows: ${s.aimX}, ${s.aimY}`);
+  let fallAt = -1;
+  for (let i = 0; i < 240 && s.swingT < 0; i++) {
+    stepMatch(s, { ...NO_INPUT, hold: true, shot: 'topspin' }, DT);
+    if (fallAt < 0 && s.aimX === 0 && s.aimY === 0) fallAt = i;
+  }
+  assert.ok(fallAt >= 0 && fallAt < 240 * 0.45, `the magnet brings the aim to the exact centre (step ${fallAt}, ${((fallAt + 1) * DT).toFixed(2)} s)`);
+  // Right stick: push, then rest.
+  const r = incoming(25, 0, 'hard');
+  for (let i = 0; i < 48; i++) stepMatch(r, { ...NO_INPUT, aimPadX: 0.5, aimPadY: 0.5 }, DT);
+  assert.ok(Math.abs(r.aimX - 0.2) < 1e-6 && Math.abs(r.aimY - 0.2) < 1e-6, `analog stick pushes proportionally: ${r.aimX}, ${r.aimY}`);
+  for (let i = 0; i < 120; i++) stepMatch(r, NO_INPUT, DT);
+  assert.equal(r.aimX, 0, 'magnet: right stick at rest, aim back at the centre (side)');
+  assert.equal(r.aimY, 0, 'magnet: right stick at rest, aim back at the centre (depth)');
+  // Serve: arrows push the serve aim, then release it: the magnet brings it back to the centre.
+  const v = newMatchState(7, 'normal');
+  for (let i = 0; i < 60; i++) stepMatch(v, { ...NO_INPUT, aimX: 1, aimY: 1 }, DT);
+  assert.ok(v.aimX > 0.4 && v.aimY > 0.4, `serve aim pushed: ${v.aimX.toFixed(3)}, ${v.aimY.toFixed(3)}`);
+  for (let i = 0; i < 120; i++) stepMatch(v, NO_INPUT, DT);
+  assert.equal(v.aimX, 0, 'magnet: serve aim back at the centre (side)');
+  assert.equal(v.aimY, 0, 'magnet: serve aim back at the centre (depth)');
 });

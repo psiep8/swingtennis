@@ -129,7 +129,9 @@ export const INTENT = { memory: 1.2, repredict: 0.05, hookEvery: 0.1 } as const;
 
 // G7 (PROMPT-G7, Fase 1): keyboard aim window. The arrow keys keep moving the player; they steer the aim cursor inside
 // the hook or in the last `keysWindow` s before the ball crosses the racket plane, when the ball is in the racket box.
-export const AIM = { keysWindow: 0.35 } as const;
+// Central magnet: with no aim input the cursor is pulled back to the centre (exponential pull at `magnetRate` 1/s:
+// from full side to the centre in about 0.33 s) and snaps to the exact centre below `magnetEps`.
+export const AIM = { keysWindow: 0.35, magnetRate: 12, magnetEps: 0.01 } as const;
 
 // G2 (CONTINUAZIONE.md, Parte A §5): in-field indicators (src/sim/indicators.ts, src/render/shotCues.ts).
 //  ringLead: s before t* when the shrinking circle starts at its outer size (it meets the fixed circle at t*);

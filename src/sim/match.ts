@@ -21,6 +21,15 @@ import type { SwingType } from '../net/protocol.ts';
 export type * from './matchTypes.ts';
 export { launchServe } from './matchShots.ts';
 
+/** G7: aim cursor step with the central magnet. The input pushes the cursor at SHOT.aim.cursorSpeed; with no input
+ *  the magnet pulls it back to the centre. */
+function stepAim(v: number, input: number, dt: number): number {
+  if (input !== 0) return clamp(v + input * SHOT.aim.cursorSpeed * dt, -1, 1);
+  if (v === 0) return 0;
+  const next = v * Math.exp(-AIM.magnetRate * dt);
+  return Math.abs(next) < AIM.magnetEps ? 0 : next;
+}
+
 /** V6: wind vector on the ball this step (undefined when the wind on the ball is off or indoor). */
 function windOnBall(s: MatchState): WindVec | undefined {
   return ballWindAt(s.wind, s.t, s.ball.p.x, s.ball.p.z);
@@ -413,6 +422,9 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
 
   if (s.phase === 'dead' || s.phase === 'over') {
     // Ball rolls and bounces while the call is shown; then the next point (or a new match) starts.
+    s.aimActive = false;
+    s.aimX = 0; // G7 magnet: no aim while the ball is dead
+    s.aimY = 0;
     stepWithNet(s.ball, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt, boundsFor(s.surface), windOnBall(s));
     s.deadT -= dt;
     if (s.deadT <= 0) {
@@ -451,9 +463,12 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   if (s.phase === 'serve') {
     s.serveT += dt;
     // M5: arrows steer the serve aim inside the diagonal service box (while bouncing and during the toss); G7: the
-    // joystick right stick steers it too.
-    s.aimX = clamp(s.aimX + ((input.aimX ?? 0) + (input.aimPadX ?? 0)) * SHOT.aim.cursorSpeed * dt, -1, 1);
-    s.aimY = clamp(s.aimY + ((input.aimY ?? 0) + (input.aimPadY ?? 0)) * SHOT.aim.cursorSpeed * dt, -1, 1);
+    // joystick right stick steers it too, and with no input the magnet pulls it back to the centre. A phone hold
+    // (holdAimX/Y) sends the absolute aim: leave it alone; no aiming once the serve swing has started.
+    if (s.swingT < 0 && input.holdAimX === undefined && input.holdAimY === undefined) {
+      s.aimX = stepAim(s.aimX, (input.aimX ?? 0) + (input.aimPadX ?? 0), dt);
+      s.aimY = stepAim(s.aimY, (input.aimY ?? 0) + (input.aimPadY ?? 0), dt);
+    }
     const server = s.score.server;
     if (server === 1 && !s.twoPlayer) {
       s.ai.serveT += dt;
@@ -541,16 +556,13 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
         keysAim = inRacketBoxNow(view, s.playerX, restZ, volley);
       }
     }
-    if (keysAim) {
-      s.aimX = clamp(s.aimX + (input.aimX ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
-      s.aimY = clamp(s.aimY + (input.aimY ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
-    }
-    if (padAiming) {
-      s.aimX = clamp(s.aimX + padAimX * SHOT.aim.cursorSpeed * dt, -1, 1);
-      s.aimY = clamp(s.aimY + padAimY * SHOT.aim.cursorSpeed * dt, -1, 1);
-    }
+    const inX = clamp((keysAim ? input.aimX ?? 0 : 0) + padAimX, -1, 1);
+    const inY = clamp((keysAim ? input.aimY ?? 0 : 0) + padAimY, -1, 1);
+    s.aimX = stepAim(s.aimX, inX, dt);
+    s.aimY = stepAim(s.aimY, inY, dt);
   }
-  s.aimActive = manual && incomingHuman && s.swingT < 0 && (keysAim || padAiming);
+  // G7 magnet: the reticle stays visible while the cursor is still coming back to the centre.
+  s.aimActive = manual && incomingHuman && s.swingT < 0 && (keysAim || padAiming || s.aimX !== 0 || s.aimY !== 0);
   // While a key is held (or the command is armed) outside the hook the player runs slower (PLAYER.chargeSlow).
   const slow = manual ? (s.holding || I.armed) && !hooked ? PLAYER.chargeSlow : 1 : s.holding ? PLAYER.chargeSlow : 1;
   if (auto || hooked) {

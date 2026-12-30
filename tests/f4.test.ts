@@ -196,12 +196,13 @@ test('F4 power: the ball is faster with more power and less accurate; hold time 
   assert.equal(t0.intent.armed, true, 'G1: the command waits in memory for the ideal release time');
   let started = -1;
   for (let i = 0; i < 240 * 4 && started < 0; i++) {
-    stepMatch(t0, MANUAL, DT);
+    // G7 magnet: the arrows stay held through the swing start to keep the aim off-centre (released, it returns to 0).
+    stepMatch(t0, { ...MANUAL, aimX: 1, aimY: -1 }, DT);
     if ((t0.swingT as number) === 0) started = i;
   }
   assert.ok(started > 10, `G1: the armed command starts the swing by itself later (step ${started})`);
   assert.ok(Math.abs(t0.swingPower - 200 / 1000 / SHOT.power.chargeTime) < 1e-6, `power ${t0.swingPower.toFixed(3)}`);
-  assert.ok(Math.abs(t0.swingAimX - 0.4) < 1e-6 && Math.abs(t0.swingAimY + 0.4) < 1e-6, 'aim latched at swing start');
+  assert.ok(t0.swingAimX > 0.9 && t0.swingAimY < -0.9, 'aim latched at swing start');
   assert.equal(t0.swingShot, 'flat');
 });
 
