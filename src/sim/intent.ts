@@ -13,7 +13,6 @@ import type { SwingType } from '../net/protocol.ts';
 
 export type IntentState = {
   shot: SwingType; // shot type latched at the early release (armed) for the coming swing
-  prep: boolean; // key held: preparation in progress, no swing yet for this press
   armed: boolean; // released early: the command waits in memory and swings by itself at relT
   armedAt: number; // s: match clock at the early release (memory limit INTENT.memory from here)
   targetId: number; // ball flight the preparation / hook refers to (-1 = none)
@@ -30,7 +29,7 @@ export type IntentState = {
 
 export function newIntent(): IntentState {
   return {
-    shot: 'topspin', prep: false, armed: false, armedAt: 0, targetId: -1, relT: NaN, predAt: 0, relErr: 0, power: 0,
+    shot: 'topspin', armed: false, armedAt: 0, targetId: -1, relT: NaN, predAt: 0, relErr: 0, power: 0,
     hookId: -1, hookAt: 0, swBall: -1, swErr: 0, swHeld: false,
   };
 }
@@ -41,7 +40,16 @@ export function resetIntent(v: IntentState): void {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-export type HitSpot = { x: number; z: number; t: number };
+export type HitSpot = { x: number; z: number };
+
+/** Predicted crossing of the racket plane at `planeX`, or null when the ball is not playable there (no prediction,
+ *  height outside PLAYER.minHeight..maxHeight, or too far to the side for the court space). */
+function planeArrival(view: AutoMoveView, planeX: number, volley: boolean): { t: number; y: number; z: number } | null {
+  const hp = predictArrival(view.ball, view, NET_SPEC, 5, view.surface, 0, planeX, volley);
+  if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) return null;
+  if (Math.abs(hp.z) > spaceOf(view.surface).zLimit + PLAYER.auto.offset) return null;
+  return hp;
+}
 
 /**
  * Where the assist would meet the ball, when it is playable: the autopilot's own stance (planStance: step in for a
@@ -52,11 +60,10 @@ export function hitSpot(view: AutoMoveView, playerX: number, volley: boolean): H
   const space = spaceOf(view.surface);
   const tmp = newAutoMove();
   planStance(tmp, playerX, view, 0, PLAYER.x, PLAYER.contactX, space);
-  const hp = predictArrival(view.ball, view, NET_SPEC, 5, view.surface, 0, tmp.stanceX + PLAYER.contactX, volley);
-  if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) return null;
-  if (Math.abs(hp.z) > space.zLimit + PLAYER.auto.offset) return null;
+  const hp = planeArrival(view, tmp.stanceX + PLAYER.contactX, volley);
+  if (!hp) return null;
   const side = hp.z >= 0 ? 1 : -1;
-  return { x: tmp.stanceX, z: clamp(hp.z - side * PLAYER.auto.offset, -space.zLimit, space.zLimit), t: hp.t };
+  return { x: tmp.stanceX, z: clamp(hp.z - side * PLAYER.auto.offset, -space.zLimit, space.zLimit) };
 }
 
 /** Distance (m) from the player to the spot where he would meet the ball. */
@@ -70,11 +77,8 @@ export function spotDistance(spot: HitSpot, playerX: number, playerZ: number): n
  * plane at playable height (out, net, double bounce, too low or too high).
  */
 export function idealRelease(view: AutoMoveView, playerX: number, now: number, volley: boolean): number {
-  const planeX = playerX + PLAYER.contactX;
-  const hp = predictArrival(view.ball, view, NET_SPEC, 5, view.surface, 0, planeX, volley);
-  if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) return NaN;
-  if (Math.abs(hp.z) > spaceOf(view.surface).zLimit + PLAYER.auto.offset) return NaN;
-  return now + hp.t - PLAYER.swing.contactSweet;
+  const hp = planeArrival(view, playerX + PLAYER.contactX, volley);
+  return hp ? now + hp.t - PLAYER.swing.contactSweet : NaN;
 }
 
 /**

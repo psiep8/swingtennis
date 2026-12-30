@@ -173,15 +173,57 @@ test('G1 out of reach: no hook and no hit; a press with no ball never swings; a 
   idle.bounces = 0;
   idle.ball = { p: { x: 0, y: 1000, z: 0 }, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } };
   for (let i = 0; i < 30; i++) stepMatch(idle, HOLD, DT);
-  assert.equal(idle.intent.prep, true, 'preparation in progress');
+  assert.equal(idle.holding, true, 'preparation in progress: key held');
+  assert.equal(idle.swingT, -1, 'holding with no ball starts no swing');
   stepMatch(idle, { ...NO_INPUT, swing: true, shot: 'topspin', holdMs: 125 }, DT);
   assert.equal(idle.swingT, -1, 'no ball to play: the release starts no swing');
   assert.equal(idle.intent.armed, false, 'no ball to play: nothing is armed');
   // Preparation cancelled (the key is let go with no swing request): no swing later either.
   for (let i = 0; i < 30; i++) stepMatch(idle, HOLD, DT);
   stepMatch(idle, NO_INPUT, DT);
-  assert.equal(idle.intent.prep, false, 'preparation cancelled by letting the key go');
+  assert.equal(idle.holding, false, 'preparation cancelled by letting the key go');
   assert.equal(idle.swingT, -1, 'cancelled preparation: no swing');
+});
+
+test('G1 memory: an armed command released more than 1.2 s before t* expires; inside the memory it swings at t*', () => {
+  const start = incoming(21, 0, 'normal');
+  const relT = planeTime(start) - SW.contactSweet;
+  assert.ok(relT > INTENT.memory + 0.15, `flight long enough for the memory test: t* at ${relT.toFixed(3)} s`);
+  // Released 1.0 s before t*: inside the 1.2 s memory -> the command swings at t*, early and weak.
+  const inside = play(start, relT - 1.0);
+  assert.ok(inside.hit, 'released 1.0 s before t*: the armed command still swings');
+  assert.equal(inside.hit.label, 'weak', 'released 1.0 s before t*: far outside the good window -> Debole');
+  assert.equal(inside.hit.timing, 'early', 'early by 1.0 s: «Presto»');
+  assert.ok(Math.abs(inside.hit.swingAt - relT) < 0.01, 'the swing still starts at t*');
+  // Released 1.35 s before t*: the command expires before t*, no swing, the ball goes by.
+  const out = play(start, relT - (INTENT.memory + 0.15));
+  assert.equal(out.hit, null, 'released 1.35 s before t*: the command expires before t*');
+  assert.equal(out.s.swingT, -1, 'no swing ever starts after the memory expires');
+  assert.equal(out.point, 'winner', 'the ball goes by: winner for the opponent');
+});
+
+test('G1 late release: Normale has already swung at t* (Buono); Reale swings late with the release error (Buono, Debole Tardi)', () => {
+  const relT = planeTime(incoming(25, 0, 'normal')) - SW.contactSweet;
+  // Normale: the key is still held at t*; the auto swing starts there; a release 90 ms later changes nothing.
+  const n = play(incoming(25, 0, 'normal'), relT + 0.09);
+  assert.ok(n.hit, 'Normale: a late release still hits');
+  assert.equal(n.hit.label, 'good', 'Normale: held through t* -> Buono');
+  assert.equal(n.hit.timing, undefined, 'Normale: no «Tardi» on the held-through swing');
+  assert.ok(Math.abs(n.hit.swingAt - relT) < 0.01, `Normale: the swing started at t* (${n.hit.swingAt.toFixed(3)} vs ${relT.toFixed(3)})`);
+  // Reale 90 ms late: inside the 110 ms Buono window; the swing starts at the release.
+  const h1 = play(incoming(25, 0, 'hard'), relT + 0.09);
+  assert.ok(h1.hit, 'Reale: released 90 ms after t* still hits');
+  assert.equal(h1.hit.label, 'good', 'Reale: 90 ms late is Buono');
+  assert.equal(h1.hit.timing, undefined, 'Reale: Buono has no «Tardi»');
+  assert.ok(Math.abs(h1.hit.swingAt - (relT + 0.09)) < 0.01, 'Reale: the swing starts at the release');
+  // Reale 150 ms late: beyond the 110 ms window -> Debole «Tardi»; slower ball so it is still in reach behind the feet.
+  const slow = incoming(21, 0, 'hard');
+  const relS = planeTime(slow) - SW.contactSweet;
+  const h2 = play(slow, relS + 0.15);
+  assert.ok(h2.hit, 'Reale: a late release still meets the ball behind the feet');
+  assert.equal(h2.hit.label, 'weak', 'Reale: 150 ms late is Debole');
+  assert.equal(h2.hit.timing, 'late', 'Reale: late release -> «Tardi»');
+  assert.ok(h2.hit.swingAt > relS + 0.14 && h2.hit.swingAt < relS + 0.17, 'Reale: the swing started at the release, late');
 });
 
 test('G1 same input, same outcome: two identical runs give the same state and the same events', () => {

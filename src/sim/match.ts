@@ -382,7 +382,6 @@ function intentSwing(s: MatchState, shot: SwingType, power: number, err: number,
   I.swBall = s.ballId;
   I.swErr = err;
   I.swHeld = held;
-  I.prep = false;
   I.armed = false;
 }
 
@@ -504,17 +503,13 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   s.hooked = hooked;
   // While a key is held (or the command is armed) outside the hook the player runs slower (PLAYER.chargeSlow).
   const slow = manual ? (s.holding || I.armed) && !hooked ? PLAYER.chargeSlow : 1 : s.holding ? PLAYER.chargeSlow : 1;
-  if (auto) {
+  if (auto || hooked) {
+    // Phone autopilot, or (G1) the hooked keyboard player: the autopilot's own feet (same engine and limits) run the
+    // last steps to the ball; a hooked keyboard player sends no move keys (the arrows steer the aim cursor instead).
     const slideBefore = s.auto.slideId; // F9: entering a slide costs stamina once (F8 drainSlide)
-    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, input.move, input.moveX ?? 0, view, dt, 0, slow, vig0);
-    s.playerX = pos.x;
-    s.playerZ = pos.z;
-    if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
-  } else if (hooked) {
-    // G1: hooked — the autopilot's own feet (same engine and limits as the phone) run the last steps to the ball;
-    // the arrows steer the aim cursor instead (see below).
-    const slideBefore = s.auto.slideId;
-    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, 0, 0, view, dt, 0, 1, vig0);
+    const mv = auto ? input.move : 0;
+    const mvX = auto ? input.moveX ?? 0 : 0;
+    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, mv, mvX, view, dt, 0, auto ? slow : 1, vig0);
     s.playerX = pos.x;
     s.playerZ = pos.z;
     if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
@@ -556,7 +551,8 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       s.aimX = clamp(s.aimX + (input.aimX ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
       s.aimY = clamp(s.aimY + (input.aimY ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
     }
-    if (s.holding && !I.prep && !I.armed && s.swingT < 0) I.prep = true; // a press starts the preparation
+    // PREPARAZIONE: the key is held and no swing of this cycle has started yet for this ball.
+    const prep = s.holding && !I.armed && I.swBall !== s.ballId;
     const intentRelease = input.swing && (wasHolding || s.holding);
     const playable = incomingHuman && I.targetId === s.ballId && Number.isFinite(I.relT);
     if (intentRelease && s.swingT < 0) {
@@ -571,7 +567,6 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
           I.relErr = err;
           I.power = clamp(heldS / SHOT.power.chargeTime, 0, 1);
           I.shot = shot;
-          I.prep = false;
         } else if (A.autoSwing) {
           // Facile / Normale and the auto swing has not fired yet: held through the ideal moment -> «Buono» max.
           intentSwing(s, shot, heldS / SHOT.power.chargeTime, 0, true);
@@ -579,15 +574,14 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
           // Reale: no auto swing; the swing starts now, late by err seconds.
           intentSwing(s, shot, heldS / SHOT.power.chargeTime, err, false);
         }
-      } else I.prep = false; // no ball to play: only preparation, no empty swing
-    } else if (I.prep && !s.holding && !input.swing) {
-      I.prep = false; // preparation cancelled (Shift, another shot key, lost focus): no swing
+      }
+      // no ball to play: only preparation, no empty swing (a cancelled press just ends here)
     }
     if (I.armed && s.swingT < 0) {
       if (!playable || !inMemory(I.armedAt, s.t)) I.armed = false; // ball gone, or memory time over
       else if (s.t >= I.relT - 1e-9) intentSwing(s, I.shot, I.power, I.relErr, false);
     }
-    if (I.prep && s.holding && s.swingT < 0 && A.autoSwing && playable && s.t >= I.relT - 1e-9) {
+    if (prep && s.swingT < 0 && A.autoSwing && playable && s.t >= I.relT - 1e-9) {
       intentSwing(s, input.shot ?? s.holdShot, s.holdT / SHOT.power.chargeTime, 0, true);
     }
   }
