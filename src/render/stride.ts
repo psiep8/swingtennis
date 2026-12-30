@@ -36,6 +36,7 @@ export const STRIDE = {
   reach: 0.97, // share of the leg length used (the knee never locks)
   edge: 0.12, // m: side steps: the nearest a foot comes to the centre line (feet never cross, not even the centre)
   cadence: 3.2, // cycles/s: longest cadence of the capped side steps (shorter swings, human cadence)
+  sinkRate: 2.2, // m/s: fastest hip descent (the wide landing starts lowering during the hop, never a one-frame drop)
 };
 
 /**
@@ -185,21 +186,34 @@ export function createStrideDriver(): StrideDriver {
       const hopT = r.hop ?? 0;
       const landNow = (r.land ?? 0) > 0;
       if (hopT > 0) {
-        const spread = HOP_WIDE * ease(1 - hopT / HOP_TIME);
-        for (let i = 0; i < 2; i++) {
-          const h = home(i, spread);
-          wx[i] = h[0];
-          wz[i] = h[1];
+        // near the floor the feet stop swinging out with the body (a fast turn must not sweep them along the floor)
+        if (hopT > HOP_TIME * 0.2) {
+          const spread = HOP_WIDE * ease(1 - hopT / HOP_TIME);
+          for (let i = 0; i < 2; i++) {
+            const h = home(i, spread);
+            wx[i] = h[0];
+            wz[i] = h[1];
+          }
+        } else if (!jump) {
+          // still travel with the body, but hold the foot orientation (no turn sweep near the floor)
+          const mx = r.x - prevX, mz = r.z - prevZ;
+          for (let i = 0; i < 2; i++) { wx[i]! += mx; wz[i]! += mz; }
         }
         st[0] = st[1] = 0;
         carry[0] = carry[1] = 0;
         resting = true;
         holdT = 0;
       } else if (landNow && !wasLand) {
-        for (let i = 0; i < 2; i++) {
-          const h = home(i, HOP_WIDE);
-          wx[i] = h[0];
-          wz[i] = h[1];
+        // the feet from the hop are already wide: keep their world spot (a turn in the air must not slide them)
+        const full = home(0, HOP_WIDE);
+        const other = home(1, HOP_WIDE);
+        const gapNow = Math.hypot(wx[0]! - wx[1]!, wz[0]! - wz[1]!);
+        if (gapNow < 0.93 * Math.hypot(full[0] - other[0], full[1] - other[1])) {
+          for (let i = 0; i < 2; i++) {
+            const h = home(i, HOP_WIDE);
+            wx[i] = h[0];
+            wz[i] = h[1];
+          }
         }
         st[0] = st[1] = 0;
         carry[0] = carry[1] = 0;
@@ -445,13 +459,37 @@ export function createStrideDriver(): StrideDriver {
 
       // body height: the hips stay as high as both legs can reach (natural dip when a foot is far away)
       const L = (LEG.thigh + LEG.shin) * STRIDE.reach;
-      let hy = BODY.hipY - 0.03;
+      const maxHip = BODY.hipY - 0.03, minHip = BODY.hipY - 0.3;
+      const reachHip = (): number => {
+        let h = maxHip;
+        at.forEach((a, i) => {
+          const d = Math.min(L - 0.02, Math.hypot(a.x, a.z - (i === 1 ? 1 : -1) * LEG.hipZ));
+          h = Math.min(h, a.y + Math.sqrt(Math.max(0.0004, L * L - d * d)));
+        });
+        return h;
+      };
       // (in the hop the feet are held by the legs: the wide spread does not pull the hips down)
-      if (hopT <= 0) at.forEach((a, i) => {
-        const d = Math.min(L - 0.02, Math.hypot(a.x, a.z - (i === 1 ? 1 : -1) * LEG.hipZ));
-        hy = Math.min(hy, a.y + Math.sqrt(Math.max(0.0004, L * L - d * d)));
-      });
-      hipY = Math.max(hy - (r.grass ? 0.06 : 0) - loadDrop, BODY.hipY - 0.3);
+      let target = hopT > 0 ? maxHip : reachHip();
+      target = Math.max(target - (r.grass ? 0.06 : 0) - loadDrop, minHip);
+      if (hopT > 0) {
+        // Split-step descent: during the second half of the hop the hips already sink toward the wide landing
+        // (leg reach of the spread feet plus the load sink here) so touchdown is not a one-frame drop.
+        const u = 1 - hopT / HOP_TIME;
+        const w = ease(Math.min(1, Math.max(0, (u - 0.5) / 0.45)));
+        if (w > 0) {
+          const reach = reachHip();
+          const load = LOAD.drop + LOAD.dropK * Math.min(1, Math.max(0, r.urg ?? 0.5));
+          const touchLoad = speed >= STRIDE.minSpeed ? load : load * ease(Math.min(1, (LOAD.time * 0.5 + dt) / LOAD.time));
+          const land = Math.max(reach - (r.grass ? 0.06 : 0) - touchLoad, minHip);
+          target += (land - target) * w;
+        }
+      }
+      // soften the split-step landing descent: the hips drop at most STRIDE.sinkRate m/s; outside the hop and
+      // landing (pivot steps, running) the hips follow the legs at once, and rising always follows at once
+      const maxSink = STRIDE.sinkRate * dt;
+      const soft = hopT > 0 || landNow;
+      if (!soft || jump || target >= hipY - maxSink) hipY = target;
+      else hipY -= maxSink;
       // settled: standing still, feet on the floor at home and no step running (so a mocap stance can take over)
       let settled = false;
       if (slow && hopT <= 0 && !landNow && st[0]! === 0 && st[1]! === 0) {

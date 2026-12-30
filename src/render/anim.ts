@@ -215,6 +215,7 @@ export function spreadLegs(legR: LegPose, legL: LegPose, minGap = 0.06): { legR:
 /** G7 fase 2: arms while running, tied to the step phase (`swing` -1..1) and the speed. */
 type RunArmInput = {
   vz: number; vx: number; swing: number; step: number; wave: number; landK: number; prep?: boolean; prepT?: number;
+  followBody: boolean; // G7: with stride feet the arms follow the torso (up/down with rootY)
 };
 /**
  * Pure arm targets -> IK arms for the locomotion pose. Under RUN_ARMS.sprintSpeed the ready hold is unchanged; above
@@ -239,9 +240,13 @@ export function runArms(inp: RunArmInput, torso: Torso, rootY: number): { armR: 
   // Preparation blend: rises from 0 to 1 in prepTime s when prep starts, falls 1 to 0 when it ends.
   const prepW = inp.prepT === undefined || inp.prepT < 0 ? 0 : inp.prep ? ease(inp.prepT / A.prepTime) : 1 - ease(inp.prepT / A.prepTime);
   const k = sprintW * (1 - prepW);
+  // The arms follow the torso: targets move vertically with the body from its normal standing height (rootY =
+  // -standDrop), so a body sink or rise carries the arms instead of leaving them anchored to the ground.
+  const bodyY = inp.followBody ? rootY + A.standDrop : 0;
+  const follow = (p: Vec3): Vec3 => ({ x: p.x, y: p.y + bodyY, z: p.z });
   return {
-    armR: aim(1, lerp3(readyR, sprintR, k), torso, rootY),
-    armL: aim(-1, lerp3(readyL, sprintL, k), torso, rootY),
+    armR: aim(1, follow(lerp3(readyR, sprintR, k)), torso, rootY),
+    armL: aim(-1, follow(lerp3(readyL, sprintL, k)), torso, rootY),
   };
 }
 

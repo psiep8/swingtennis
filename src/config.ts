@@ -143,6 +143,7 @@ export const RUN_ARMS = {
   sprintFull: 5.5, // m/s: full sprint arm swing from here (wide blend: 2 -> 3 m/s at 24 m/s² would snap in 2 frames)
   prepTime: 0.15, // s: hands return to the racket when the preparation starts (and leave it again when it ends)
   cadence: 12, // rad/s: step phase fallback when no step engine phase is given (pure poses); in game the stride phase drives the swing
+  standDrop: 0.03, // m: normal standing drop of the hips below nominal: the arms follow the body up and down from this height
   readyR: { x: 0.62, y: 1.42, z: 0.32 }, // racket sweet spot held in front (as before)
   readyL: { x: 0.3, y: 1.05, z: -0.26 }, // free hand in front of the left hip (as before)
   sprintL: { x: 0.08, y: 1.06, z: -0.28, swingX: 0.22, swingY: 0.07, swingZ: -0.02 }, // left hand: big free swing

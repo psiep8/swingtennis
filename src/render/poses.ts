@@ -276,7 +276,7 @@ export function movePose(inp: AnimInput): Pose {
   }
   // G7 fase 2: arms follow step phase and speed (ready hold under 2 m/s, sprint swing above, back to the racket
   // when the preparation starts). The head keeps looking at the ball (body-relative position when known).
-  const arms = runArms({ vx, vz, swing, step, wave, landK, prep: inp.prep, prepT: inp.prepT }, torso, rootY);
+  const arms = runArms({ vx, vz, swing, step, wave, landK, prep: inp.prep, prepT: inp.prepT, followBody: !!inp.feet }, torso, rootY);
   const b = inp.ballRel ?? { x: 3, z: inp.ballZ };
   const bf = Math.max(b.x, 0.25);
   const headYaw = clamp(Math.atan2(b.z, bf) - twist, -0.7, 0.7);

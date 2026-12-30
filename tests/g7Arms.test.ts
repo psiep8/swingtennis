@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { RUN_ARMS } from '../src/config.ts';
 import { CROSS_STEP_SPEED, HOP_LAND, HOP_TIME, handPoint, racketPoint, type AnimInput, type Pose } from '../src/render/anim.ts';
 import { poseFor } from '../src/render/poses.ts';
-import { createStrideDriver } from '../src/render/stride.ts';
+import { createStrideDriver, STRIDE } from '../src/render/stride.ts';
 
 const DT = 1 / 60;
 const base: AnimInput = {
@@ -244,7 +244,8 @@ test('G7 arms: the sprint swing follows the real step phase (left hand forward w
     const p = at({ t, vx: 6, vz: 0, feet });
     const sw = Math.cos(2 * Math.PI * feet.phase!);
     const l = handPoint(p, -1);
-    assert.ok(Math.hypot(l.x - (RUN_ARMS.sprintL.x + RUN_ARMS.sprintL.swingX * sw), l.y - (RUN_ARMS.sprintL.y + RUN_ARMS.sprintL.swingY * sw), l.z - (RUN_ARMS.sprintL.z + RUN_ARMS.sprintL.swingZ * sw)) < 0.01, 'left hand follows the step phase');
+    const bodyY = p.rootY + RUN_ARMS.standDrop; // the arm targets move vertically with the torso
+    assert.ok(Math.hypot(l.x - (RUN_ARMS.sprintL.x + RUN_ARMS.sprintL.swingX * sw), l.y - (RUN_ARMS.sprintL.y + RUN_ARMS.sprintL.swingY * sw + bodyY), l.z - (RUN_ARMS.sprintL.z + RUN_ARMS.sprintL.swingZ * sw)) < 0.01, 'left hand follows the step phase');
   }
 });
 
@@ -272,35 +273,56 @@ test('G7 arms: accelerating hard late in the match (t = 12 s, 24 m/s²) with the
   assert.ok(worst > 0.01, 'the hands swing while sprinting');
 });
 
-test('G7 arms: the split-step hop and wide landing do not kick the running arms', () => {
-  const stride = createStrideDriver();
-  let x = 0;
-  let t = 2;
-  let prev: Pose | null = null;
-  let worst = 0;
-  let hop = HOP_TIME;
-  let land = 0;
-  const steps = Math.round((HOP_TIME + HOP_LAND + 0.4) / DT);
-  for (let i = 0; i <= steps; i++) {
-    t += DT;
-    const vx = 3.2; // partial sprint swing: the landing used to jump the racket wrist by ~0.23 m in one frame
-    x += vx * DT;
-    if (i > 20 && hop > 0) {
-      hop = Math.max(0, hop - DT);
-      if (hop === 0) land = HOP_LAND;
-    } else if (land > 0) land = Math.max(0, land - DT);
-    const feet = stride.update({ t, x, z: 0, vx, vz: 0, hop, land });
-    const p = at({ t, vx, vz: 0, feet, hop, land });
-    if (prev) {
-      // The racket sweet spot and the free left hand follow the arm targets. (The right WRIST reorients when the whole
-      // body sinks 20 cm on the wide landing: the step engine snaps the feet wide; the racket head stays put.)
-      const dR = dist(racketPoint(p, 1), racketPoint(prev, 1));
-      const dL = dist(handPoint(p, -1), handPoint(prev, -1));
-      worst = Math.max(worst, dR, dL);
-      assert.ok(dR < 0.05, `racket sweet spot jumped ${dR.toFixed(3)} m (frame ${i}, hop ${hop.toFixed(3)}, land ${land.toFixed(3)})`);
-      assert.ok(dL < 0.05, `left hand jumped ${dL.toFixed(3)} m (frame ${i}, hop ${hop.toFixed(3)}, land ${land.toFixed(3)})`);
+test('G7 arms: the split-step landing at 3.2 and 6 m/s sinks smoothly and the arms follow the body', () => {
+  for (const vx of [3.2, 6]) {
+    const stride = createStrideDriver();
+    let x = 0, t = 0, hop = 0, land = 0;
+    let prev: Pose | null = null;
+    let prevRelR: P | null = null, prevRelL: P | null = null;
+    let prevHip = 0, prevRoot = 0;
+    let preRoot = 0, preR = 0, preL = 0;
+    let minRoot = 9, minR = 9, minL = 9;
+    let worstHipDrop = 0, worstBodyDrop = 0, worstRelStep = 0;
+    let relRMin = 9, relRMax = -9, relLMin = 9, relLMax = -9;
+    for (let i = 0; i <= 110; i++) {
+      t += DT;
+      if (i === 60) hop = HOP_TIME;
+      else if (hop > 0) {
+        hop = Math.max(0, hop - DT);
+        if (hop === 0) land = HOP_LAND;
+      } else if (land > 0) land = Math.max(0, land - DT);
+      x += vx * DT;
+      const feet = stride.update({ t, x, z: 0, vx, vz: 0, hop, land });
+      const p = at({ t, vx, vz: 0, feet, hop, land });
+      const R = racketPoint(p, 1);
+      const L = handPoint(p, -1);
+      // Arm points measured relative to the body (torso root), not to the ground.
+      const relR: P = { x: R.x, y: R.y - p.rootY, z: R.z };
+      const relL: P = { x: L.x, y: L.y - p.rootY, z: L.z };
+      if (i === 55) { preRoot = p.rootY; preR = R.y; preL = L.y; }
+      const active = hop > 0 || land > 0;
+      if (active) {
+        relRMin = Math.min(relRMin, relR.y); relRMax = Math.max(relRMax, relR.y);
+        relLMin = Math.min(relLMin, relL.y); relLMax = Math.max(relLMax, relL.y);
+        if (p.rootY < minRoot) { minRoot = p.rootY; minR = R.y; minL = L.y; }
+        if (prev && prevRelR && prevRelL) {
+          worstHipDrop = Math.max(worstHipDrop, prevHip - feet.hipY);
+          worstBodyDrop = Math.max(worstBodyDrop, prevRoot - p.rootY);
+          worstRelStep = Math.max(worstRelStep, dist(relR, prevRelR), dist(relL, prevRelL));
+        }
+      }
+      prev = p; prevHip = feet.hipY; prevRoot = p.rootY; prevRelR = relR; prevRelL = relL;
     }
-    prev = p;
+    assert.ok(minRoot < preRoot - 0.10, `vx ${vx}: the landing really sinks the body: ${(preRoot - minRoot).toFixed(3)} m`);
+    // Soft descent: the hips drop at most STRIDE.sinkRate per second (never the old 24-31 cm in one frame).
+    assert.ok(worstHipDrop <= STRIDE.sinkRate * DT + 0.002, `vx ${vx}: hip drop per frame ${worstHipDrop.toFixed(3)} m (limit ${(STRIDE.sinkRate * DT).toFixed(3)} m)`);
+    assert.ok(worstBodyDrop < 0.06, `vx ${vx}: body drop per frame ${worstBodyDrop.toFixed(3)} m (with the hop fall, never a snap)`);
+    // The arms follow the torso: relative to the body their height barely changes during hop and landing.
+    assert.ok(relRMax - relRMin < 0.15, `vx ${vx}: racket stays with the torso: ${(relRMax - relRMin).toFixed(3)} m relative drift`);
+    assert.ok(relLMax - relLMin < 0.15, `vx ${vx}: left hand stays with the torso: ${(relLMax - relLMin).toFixed(3)} m relative drift`);
+    assert.ok(worstRelStep < 0.09, `vx ${vx}: arm step relative to the body ${worstRelStep.toFixed(3)} m`);
+    // And they travel down with the body instead of staying anchored to the ground (old pose: racket fixed at ~1.3 m).
+    assert.ok(preR - minR > 0.10, `vx ${vx}: racket drops with the body: ${(preR - minR).toFixed(3)} m`);
+    assert.ok(preL - minL > 0.05, `vx ${vx}: left hand drops with the body: ${(preL - minL).toFixed(3)} m`);
   }
-  assert.ok(worst > 0.005, 'the arm targets keep moving');
 });
