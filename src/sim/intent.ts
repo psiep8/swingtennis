@@ -45,7 +45,7 @@ export type HitSpot = { x: number; z: number };
 /** Predicted crossing of the racket plane at `planeX`, or null when the ball is not playable there (no prediction,
  *  height outside PLAYER.minHeight..maxHeight, or too far to the side for the court space). */
 function planeArrival(view: AutoMoveView, planeX: number, volley: boolean): { t: number; y: number; z: number } | null {
-  const hp = predictArrival(view.ball, view, NET_SPEC, 5, view.surface, 0, planeX, volley);
+  const hp = predictArrival(view.ball, view, NET_SPEC, 5, view.surface, 0, planeX, volley, view.wind, view.windT);
   if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) return null;
   if (Math.abs(hp.z) > spaceOf(view.surface).zLimit + PLAYER.auto.offset) return null;
   return hp;

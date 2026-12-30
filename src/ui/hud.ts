@@ -12,6 +12,8 @@ export type ScoreTexts = { points: string; games: string; sets: string };
 export type Hud = {
   onEvents(events: MatchEvent[]): void;
   update(s: MatchState): void;
+  /** V6: small wind arrow in the scoreboard (null/calm = hidden; indoor and effect off pass null). */
+  setWind(w: { x: number; z: number } | null): void;
   /** Names follow the match mode when the TV menu switches between 1 and 2 players (?nomi= still wins). */
   setMode(twoPlayer: boolean): void;
 };
@@ -32,6 +34,14 @@ export function scoreTexts(s: MatchState, me: Player = 0): ScoreTexts {
     } else points = raw; // 'Parità'
   }
   return { points, games: `${m.games[me]}-${m.games[opp]}`, sets: `${m.sets[me]}-${m.sets[opp]}` };
+}
+
+/**
+ * V6: wind arrow in the TV scoreboard, degrees clockwise from "up" (toward the net, +x on court): the camera behind
+ * the near player looks along +x, so +x is up and +z is to the right.
+ */
+export function windArrowDeg(w: { x: number; z: number }): number {
+  return (Math.atan2(w.z, w.x) * 180) / Math.PI;
 }
 
 const HIT: Record<string, Feedback> = {
@@ -118,6 +128,8 @@ export function tvUiHidden(menuOpen: boolean, showUi: boolean): boolean {
 export function createHud(twoPlayer = false): Hud {
   const sbEl = document.querySelector<HTMLElement>('#scoreboard')!;
   const clockEl = document.querySelector<HTMLElement>('#sb-clock')!;
+  const windEl = document.querySelector<HTMLElement>('#sb-wind');
+  const windArrow = document.querySelector<HTMLElement>('#sb-wind-arrow');
   const nameEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-name-0')!, document.querySelector<HTMLElement>('#sb-name-1')!];
   let names = scoreboardNames(location.search, twoPlayer);
   const applyNames = (): void => {
@@ -167,6 +179,8 @@ export function createHud(twoPlayer = false): Hud {
   let lastBar = -1;
   let lastHint = '';
   let lastStam: [number, number] = [-1, -1];
+  let lastWindDeg = NaN;
+  let lastWindTxt = '';
   let two = twoPlayer;
 
   // F5: colour wash (low opacity) and short screen vibration of the canvas, by shot quality.
@@ -211,6 +225,24 @@ export function createHud(twoPlayer = false): Hud {
       two = twoPlayerMode;
       names = scoreboardNames(location.search, twoPlayerMode);
       applyNames();
+    },
+    setWind(w) {
+      if (!windEl || !windArrow) return;
+      const speed = w ? Math.hypot(w.x, w.z) : 0;
+      const on = speed >= 0.15; // calm: no arrow
+      windEl.classList.toggle('hidden', !on);
+      if (!on || !w) return;
+      const deg = Math.round(windArrowDeg(w) * 10) / 10;
+      if (deg !== lastWindDeg) {
+        lastWindDeg = deg;
+        windArrow.style.transform = `rotate(${deg}deg)`;
+      }
+      const txt = `Vento ${speed.toFixed(1)} m/s`;
+      if (txt !== lastWindTxt) {
+        lastWindTxt = txt;
+        windEl.title = txt;
+        windEl.setAttribute('aria-label', txt);
+      }
     },
     update(s) {
       const m = s.score;

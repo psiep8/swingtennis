@@ -1452,3 +1452,24 @@ Controlli:
 - **Test**: `tests/v5.test.ts` adeguato ai token nuovi e all'assenza del velo agganciato; stessi confini (bandiera, telone, ombrellone e rete dentro i limiti, palma, polvere, audio); 456/456 verdi, build pulita.
 - **Prova browser ripetuta** dopo la revisione (cemento forte/calmo, indoor): stessi hook e attributi, velo senza hook, 0 errori GL, 79 programmi; volume vento 0,144 (forte), 0,0003 (calmo), 0 (indoor). Erba non ripetuta: gli stessi hook sono già provati con `cloud-shadow-1` concatenato su cemento.
 - **Bastano test e prova browser?** Sì per formule, limiti numerici, iniezione di uniform/shader, concatenazione con ombra nuvole e hook esistenti, aggancio nel sorgente, sprite audio, compilazione GLSL vera in partita, volume del vento per forte/calmo/indoor e assenza di errori GL. No per la resa: non dicono se il movimento si vede bene dalla TV (afflosciamento e onda della bandiera, rigonfiamento del telone, frange dell'ombrellone, fronde della palma, fremito della rete), se il giro vento/foglie suona bene, se la folata rossa sulla terra è rara ma visibile, né gli fps su TV/telefono. Serve una prova a occhio e orecchio di 2–3 minuti (`?superficie=cemento&vento=forte&seedmeteo=14` contro `vento=calmo`, una partita su terra) e fps misurati sulla TV.
+
+## V6: vento sulla pallina (30/12)
+
+Cosa è stato fatto:
+
+- **Forza dell'aria** (`src/sim/ball.ts`): `acceleration(v, w, wind?)`, `step(..., wind?)` e `stepWithNet(..., wind?)` accettano un vento opzionale; resistenza e Magnus si calcolano sulla velocità relativa `v − vento`. Senza vento (o con vettore zero) i risultati sono identici a prima, verificato con uguaglianza esatta.
+- **Scala No / Leggero / Reale** (`WIND_BALL` in `config.ts`: 0 / 0,35 / 1; `windBallScale` e `windBallModeFromParam` in `sim/wind.ts`): indoor sempre 0; spento di default.
+- **Un solo vento per palla, IA, mira e previsioni**: lo stato partita ha il dato semplice `wind: { seed, day, scale } | null` (`BallWindSpec`), campionato con `ballWindAt` (palla) e `ballWindFn` (previsioni). `matchShots.ts` (mira e `ballView`), `shot.ts` (risolutore con vento e tempo `t0`), `ai.ts` (`predictArrival`/`predictLanding` con vento e tempo), `autoMove.ts`, `autoDepth.ts`, `intent.ts` e `match.ts` passano lo stesso campo. Test: il risolutore con vento fa cadere la palla sul bersaglio sotto lo stesso vento, e previsione e volo reale coincidono al millimetro.
+- **Replay**: il vento nello stato è dato semplice, così gli snapshot della cronologia (`structuredClone`) lo copiano. Con una funzione dentro lo stato il gioco si fermava al primo passo (`DataCloneError` nella cronologia replay): trovato con la prova browser, corretto con il dato semplice e aggiunto un test di regressione su `saveMatch`/`loadMatch`.
+- **Impostazione e freccia**: riga «Vento sulla palla» nel menu Impostazioni (No / Leggero / Reale, default No, salvata con le altre impostazioni) e parametro `?ventopalla=no|leggero|reale`; freccia piccola nel punteggio (`#sb-wind`, tessera gialla «Vento ▲» accanto al tempo, visibile in partita quando l'effetto è attivo e il vento è almeno 0,15 m/s, ruotata verso la direzione del vento; nascosta se spento, indoor o calma).
+- **`main.ts`**: `syncBallWind()` imposta `match.wind` da seme, giornata e scala; chiamata all'avvio, al cambio impostazioni e a ogni nuova partita; `hud.setWind(ballWind ? windNow : null)` ogni fotogramma.
+
+Controlli:
+
+- `npm test`: **461/461** (`tests/v6.test.ts` 5 test: vento zero identico, testa/coda/laterale, risolutore + previsioni + volo coerenti, partita deterministica + snapshot replay, impostazione/menu/freccia); `tests/menu.test.ts` aggiornato per la nuova riga; `npm run build` pulito.
+- Prova browser (Edge headless, dev server, 960×540), 4 casi:
+  - cemento forte `?ventopalla=reale`: `match.wind = { seed: 14, day: 'forte', scale: 1 }`, rapporto col campo di vento 1; freccia visibile («Vento 7,4 m/s», ruotata −56,6°); menu Impostazioni mostra «Vento sulla palla Reale»; 0 errori e 0 eccezioni; schermata guardata: tessera «Vento ▼» visibile in partita sopra il punteggio.
+  - leggero: scala 0,35, rapporto 0,35, freccia visibile, riga «Leggero».
+  - spento (default): `match.wind = null`, freccia nascosta, riga «No».
+  - indoor forte con reale: `match.wind = null`, freccia nascosta, riga «Reale».
+- Non verificato: effetto a occhio sulla traiettoria in una partita vera (vento forte contro calmo), sensazione con la freccia, fps. Da provare a mano.

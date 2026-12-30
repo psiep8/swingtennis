@@ -94,11 +94,17 @@ body {
   user-select: none;
 }
 
+.sb-tags {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5em;
+  margin-left: 0.9em;
+}
+
 .sb-clock {
   display: flex;
   align-items: baseline;
   gap: 0.5em;
-  margin-left: 0.9em;
   padding: 0.3em 0.7em 0.28em;
   font-size: 0.8em;
   color: var(--ink-text);
@@ -115,6 +121,30 @@ body {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
+}
+
+/* V6: small wind arrow tag next to the clock (visible in play, while the wind affects the ball) */
+#sb-wind {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  padding: 0.3em 0.7em 0.28em;
+  font-size: 0.8em;
+  font-weight: 700;
+  color: var(--ink-text);
+  background: var(--ball);
+  border-radius: 0.45em 0.45em 0 0;
+}
+
+#sb-wind.hidden {
+  display: none;
+}
+
+#sb-wind-arrow {
+  display: inline-block;
+  font-style: normal;
+  line-height: 1;
+  transition: transform 0.35s linear;
 }
 
 .sb-card {

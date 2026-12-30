@@ -71,7 +71,7 @@ import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed
 import { CLAY_WEAR, CLOUDS, FOOT_SLIP, GRASS_WEAR, INDICATORS, MATCH, NET, PACE, PLAYER, QUALITY, RENDER, SHOT, STAMINA, SWING } from './config.ts';
 import { aimCue, powerCue, timingCue } from './sim/indicators.ts';
 import { phoneGesture } from './sim/phoneSwing.ts';
-import { windAt, windDayFromParam, windSeedFromParam, type WindDay } from './sim/wind.ts';
+import { windAt, windBallModeFromParam, windBallScale, windDayFromParam, windSeedFromParam, type BallWindSpec, type WindDay } from './sim/wind.ts';
 import { updateWind } from './render/windUniforms.ts';
 import { weatherFor, weatherModeFromParam, type WeatherDay, type WeatherMode, type WeatherState } from './sim/weather.ts';
 import { baseCloudNoise, sunCoverSmoothed } from './sim/cloudField.ts';
@@ -201,7 +201,8 @@ function loadUiSettings(): MenuSettings {
     const raw = JSON.parse(localStorage.getItem(UI_KEY) ?? 'null') as Partial<MenuSettings> | null;
     if (raw && typeof raw.volume === 'number' && VIEW_ORDER.includes(raw.view as MenuViewId)) {
       const indicators: MenuSettings['indicators'] = raw.indicators === 'min' || raw.indicators === 'none' ? raw.indicators : 'full';
-      return { volume: clampVolume(raw.volume), view: raw.view as MenuViewId, indicators };
+      const windBall: MenuSettings['windBall'] = raw.windBall === 'light' || raw.windBall === 'real' ? raw.windBall : 'off';
+      return { volume: clampVolume(raw.volume), view: raw.view as MenuViewId, indicators, windBall };
     }
   } catch {
     // private mode or broken data: fall back to the defaults
@@ -209,6 +210,8 @@ function loadUiSettings(): MenuSettings {
   return { ...DEFAULT_SETTINGS };
 }
 let uiSettings: MenuSettings = loadUiSettings();
+const windBallQuery = windBallModeFromParam(query.get('ventopalla'));
+if (windBallQuery) uiSettings = { ...uiSettings, windBall: windBallQuery }; // V6: ?ventopalla=no|leggero|reale
 let menuSig = '';
 audio.setVolume(uiSettings.volume / 100);
 document.body.dataset.indicators = uiSettings.indicators;
@@ -222,6 +225,7 @@ function applyMenuSettings(s: MenuSettings, choices?: MenuChoices): void {
   if (sig === menuSig) return;
   menuSig = sig;
   uiSettings = { ...s };
+  syncBallWind(); // V6: the wind on the ball setting applies at once
   audio.setVolume(s.volume / 100);
   document.body.dataset.indicators = s.indicators;
   try {
@@ -633,6 +637,15 @@ match.real = realMode;
 if (collaudo) Object.assign(match, newMatchState(CHECK_RALLY.seed, difficulty, setsToWin, surface, twoPlayer, realMode));
 // Backhand animation hands: ?rovescio=1|2 (default two hands).
 match.backhand = query.get('rovescio') === '1' ? 1 : 2;
+// V6: wind on the ball = the same field as flags, dust and audio, sampled at the ball position and sim time.
+// Plain data (seed, day, scale) so the rewind buffer can clone the match state; off or indoor: null.
+let ballWind: BallWindSpec | null = null;
+function syncBallWind(): void {
+  const k = windBallScale(uiSettings.windBall, surface);
+  ballWind = k > 0 ? { seed: windSeed, day: windDay, scale: k } : null;
+  match.wind = ballWind;
+}
+syncBallWind();
 const rewind = new MatchRewindBuffer();
 const MAX_STEPS = 12;
 
@@ -763,6 +776,7 @@ function resetMatch(c: MenuChoices, guided = false): void {
   // G6 training never ends on the match score: it runs for its own 60 seconds.
   Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, guided ? 99 : setsToWin, surface, twoPlayer));
   match.real = realMode; // M6: Real mode survives a restart
+  syncBallWind(); // V6: newMatchState has wind: null, apply the wind-on-ball setting again
   fxBounceId = match.bounceId;
   pointsPlayed = 0;
   natureView.setPattern(nextPatternSeed()); // Tappa 10: new match, new random blend of the ground photos
@@ -1485,6 +1499,7 @@ stage.renderer.setAnimationLoop(() => {
 
   hud.onEvents(events);
   hud.update(match);
+  hud.setWind(ballWind ? windNow : null); // V6: wind arrow in the scoreboard (only when the wind affects the ball)
   // Tappa 3: clean broadcast TV in play in TV direction only (H or ?comandi=1 brings bar, hints, clock and phone panel back);
   // the manual views keep the bottom bar and hints as before.
   document.body.classList.toggle('tv', regia === 'tv' && tvUiHidden(menuView.open, showUi));

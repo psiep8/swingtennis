@@ -255,7 +255,7 @@ test('menu: manual pause offers Riprendi, Impostazioni, Comandi and Esci', () =>
   assert.equal(press(m, 'down', 'down', 'down', 'ok').command, 'to-setup');
   assert.equal(press(m, 'down', 'down', 'down', 'right').command, 'to-setup');
   // Closing the sub-menu with Escape / Indietro returns to the pause, keeping the settings.
-  assert.equal(menuBack(newSettingsMenu(base, { volume: 60, view: 'pov', indicators: 'full' })).screen, 'paused');
+  assert.equal(menuBack(newSettingsMenu(base, { volume: 60, view: 'pov', indicators: 'full', windBall: 'off' })).screen, 'paused');
   assert.equal(menuBack(newControlsMenu(base, DEFAULT_SETTINGS, 'settings')).screen, 'settings');
   assert.equal(menuBack(newControlsMenu(base, DEFAULT_SETTINGS, 'paused')).screen, 'paused');
 });
@@ -264,7 +264,7 @@ test('menu: pause opens Impostazioni (volume, vista, indicatori, qualita) and Co
   const p = newPausedMenu(base);
   const s = press(p, 'down', 'ok').state;
   assert.equal(s.screen, 'settings');
-  assert.deepEqual(menuRows(s).map((r) => r.id), ['volume', 'view', 'indicators', 'quality', 'controls', 'back']);
+  assert.deepEqual(menuRows(s).map((r) => r.id), ['volume', 'view', 'indicators', 'windBall', 'quality', 'controls', 'back']);
   assert.equal(menuRows(s).find((r) => r.id === 'indicators')!.label, 'Indicatori');
   const indRow = menuRows(s).find((r) => r.id === 'indicators')!;
   assert.equal(indRow.kind === 'option' && indRow.value, 'Completi');
@@ -282,25 +282,29 @@ test('menu: pause opens Impostazioni (volume, vista, indicatori, qualita) and Co
   assert.equal(ind.state.settings.indicators, 'min');
   assert.equal(press(ind.state, 'right').state.settings.indicators, 'none');
   assert.equal(press(ind.state, 'left').state.settings.indicators, 'full');
-  assert.equal(press(s, 'down', 'down', 'down', 'right').state.choices.quality, 'bassa');
+  assert.equal(press(s, 'down', 'down', 'down', 'down', 'right').state.choices.quality, 'bassa');
+  // V6: wind-on-ball row cycles No / Leggero / Reale.
+  assert.equal(press(s, 'down', 'down', 'down', 'right').state.settings.windBall, 'light');
+  assert.equal(press(s, 'down', 'down', 'down', 'left').state.settings.windBall, 'real');
   // Controls row opens the Comandi screen from the settings; back returns to the settings.
-  const c = press(s, 'down', 'down', 'down', 'down', 'ok').state;
+  const c = press(s, 'down', 'down', 'down', 'down', 'down', 'ok').state;
   assert.equal(c.screen, 'controls');
   assert.deepEqual(menuRows(c).map((r) => r.id), ['back']);
   const back = press(c, 'ok').state;
   assert.equal(back.screen, 'settings');
   assert.equal(back.settings.volume, s.settings.volume);
   // Indietro from the settings goes back to the pause.
-  assert.equal(press(s, 'down', 'down', 'down', 'down', 'down', 'ok').state.screen, 'paused');
+  assert.equal(press(s, 'down', 'down', 'down', 'down', 'down', 'down', 'ok').state.screen, 'paused');
   // Pause entry Comandi goes straight to the controls and back to the pause.
   const c0 = press(p, 'down', 'down', 'ok').state;
   assert.equal(c0.screen, 'controls');
   assert.equal(press(c0, 'ok').state.screen, 'paused');
   // Choices and settings are preserved when going back and forth.
-  const changed = press(s, 'left', 'down', 'right', 'down', 'right', 'down', 'right').state;
+  const changed = press(s, 'left', 'down', 'right', 'down', 'right', 'down', 'right', 'down', 'right').state;
   assert.equal(changed.settings.volume, 80);
   assert.equal(changed.settings.view, 'media');
   assert.equal(changed.settings.indicators, 'min');
+  assert.equal(changed.settings.windBall, 'light');
   assert.equal(changed.choices.quality, 'bassa');
   assert.equal(menuBack(changed).settings.volume, 80);
 });

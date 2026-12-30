@@ -1,5 +1,6 @@
 // Types of the match state, its inputs and its events. Pure TS, no DOM.
 import type { Ball, SurfaceName } from './ball.ts';
+import type { BallWindSpec } from './wind.ts';
 import type { Rng } from './rng.ts';
 import type { Match, Player } from './scoring.ts';
 import type { AiState, Difficulty } from './ai.ts';
@@ -80,6 +81,7 @@ export type MatchState = {
   t: number;
   rng: Rng;
   real: boolean; // M6: Real mode (?modalita=reale): pro speeds/spin and racket impact; false = Arcade (default)
+  wind: BallWindSpec | null; // V6: wind on the ball (same field as flags and predictions); null = off/indoor
   phase: MatchPhase;
   prev: Ball; // ball state before the last step, for render interpolation
   ball: Ball;

@@ -3,6 +3,10 @@
 export type Vec3 = { x: number; y: number; z: number };
 export type Ball = { p: Vec3; v: Vec3; w: Vec3 };
 export type Surface = { restitution: number; friction: number };
+/** V6: wind vector (m/s) at the ball; drag and Magnus act on the air speed relative to it. */
+export type WindVec = { x: number; z: number };
+/** V6: wind field sampler for predictions: vector (m/s) at time t and court point (x, z). */
+export type WindFn = (t: number, x: number, z: number) => WindVec;
 
 export const BALL_RADIUS = 0.0335;
 export const BALL_MASS = 0.0577;
@@ -35,15 +39,17 @@ const cross = (a: Vec3, b: Vec3): Vec3 => ({
   z: a.x * b.y - a.y * b.x,
 });
 
-export function acceleration(v: Vec3, w: Vec3): Vec3 {
-  const speed = len(v);
+export function acceleration(v: Vec3, w: Vec3, wind?: WindVec): Vec3 {
+  // V6: drag and Magnus act on the air speed relative to the wind (v - wind); no wind = the old vectors.
+  const rv = wind ? { x: v.x - wind.x, y: v.y, z: v.z - wind.z } : v;
+  const speed = len(rv);
   const a = { x: 0, y: -GRAVITY, z: 0 };
   if (speed < 1e-6) return a;
   const k = (0.5 * AIR_DENSITY * AREA) / BALL_MASS;
-  a.x -= k * DRAG_COEFF * speed * v.x;
-  a.y -= k * DRAG_COEFF * speed * v.y;
-  a.z -= k * DRAG_COEFF * speed * v.z;
-  const m = cross(w, v); // Magnus direction
+  a.x -= k * DRAG_COEFF * speed * rv.x;
+  a.y -= k * DRAG_COEFF * speed * rv.y;
+  a.z -= k * DRAG_COEFF * speed * rv.z;
+  const m = cross(w, rv); // Magnus direction
   const mLen = len(m);
   if (mLen > 1e-6) {
     const spinSpeed = (BALL_RADIUS * mLen) / speed; // only spin across the flight path lifts
@@ -78,14 +84,14 @@ export function bounce(ball: Ball, s: Surface): void {
 }
 
 /** Advance one fixed step (midpoint integration). Returns true on a bounce. */
-export function step(ball: Ball, surface: Surface, dt = DT): boolean {
-  const a1 = acceleration(ball.v, ball.w);
+export function step(ball: Ball, surface: Surface, dt = DT, wind?: WindVec): boolean {
+  const a1 = acceleration(ball.v, ball.w, wind);
   const mid = {
     x: ball.v.x + (a1.x * dt) / 2,
     y: ball.v.y + (a1.y * dt) / 2,
     z: ball.v.z + (a1.z * dt) / 2,
   };
-  const a2 = acceleration(mid, ball.w);
+  const a2 = acceleration(mid, ball.w, wind);
   ball.p.x += mid.x * dt;
   ball.p.y += mid.y * dt;
   ball.p.z += mid.z * dt;
@@ -336,11 +342,12 @@ export function stepWithNet(
   rnd: () => number = () => 0.5,
   dt = DT,
   bounds: CourtBounds | null = null,
+  wind?: WindVec,
 ): StepResult {
   const p0x = ball.p.x;
   const p0y = ball.p.y;
   const p0z = ball.p.z;
-  const bounced = step(ball, surface, dt);
+  const bounced = step(ball, surface, dt, wind);
   let netHit: NetHit = 'none';
   // Test the whole net zone (slab around x = 0) and not only plane crossings, so the posts also deflect
   // balls that never reach x = 0. Inside netCrossing every contact (post, tape, mesh) is distance-checked.

@@ -11,7 +11,7 @@ import { homeXOf, planeOffsetOf, planStance, stepDepth } from './autoDepth.ts';
 import { brakeSpeed, farDistance, hitRunSpeed, moveRates, planSlide, settleTime, slipsOnCut, stepManual, stepSpeed, type MoveRates } from './footwork.ts';
 import type { Player } from './scoring.ts';
 
-export type AutoMoveView = Pick<AiView, 'ball' | 'ballId' | 'incoming' | 'isServe' | 'server' | 'serveSide' | 'bounces'> & {
+export type AutoMoveView = Pick<AiView, 'ball' | 'ballId' | 'incoming' | 'isServe' | 'server' | 'serveSide' | 'bounces' | 'wind' | 'windT'> & {
   surface: SurfaceName;
 };
 
@@ -234,7 +234,7 @@ export function stepAutoMove(auto: AutoMoveState, playerZ: number, move: -1 | 0 
     auto.repredictT -= dt;
     if (auto.repredictT <= 0) {
       auto.repredictT = 0.2; // refresh while the ball flies (the bounce changes the path)
-      applyPrediction(auto, playerZ, predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side), v, zLim, cfg.speed, rates, dt);
+      applyPrediction(auto, playerZ, predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side, undefined, false, v.wind, v.windT), v, zLim, cfg.speed, rates, dt);
     }
   }
   const nextZ = stepLateral(auto, playerZ, move, v, dt, zLim, 1, rates, active);
@@ -291,7 +291,7 @@ export function stepAutoMoveAll(
         }
         const plane = auto.stanceX + planeOff;
         const past = side === 0 ? v.ball.p.x < plane : v.ball.p.x > plane; // already bounced behind the racket plane
-        const hp = v.bounces >= 1 && past ? null : predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side, plane, false);
+        const hp = v.bounces >= 1 && past ? null : predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side, plane, false, v.wind, v.windT);
         if (applyPrediction(auto, playerZ, hp, v, zLim, maxV, rates, dt)) auto.targetX = auto.stanceX;
         else {
           auto.targetX = homeX;

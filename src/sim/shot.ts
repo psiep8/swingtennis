@@ -1,6 +1,6 @@
 // Solved shots: find a launch velocity that lands the real ball sim on a target spot.
 // Given contact point, target, speed and spin: bisection on elevation, then correct azimuth.
-import { BALL_RADIUS, SURFACES, netHeight, stepWithNet, type Ball, type NetSpec, type Vec3 } from './ball.ts';
+import { BALL_RADIUS, DT, SURFACES, netHeight, stepWithNet, type Ball, type NetSpec, type Vec3, type WindFn } from './ball.ts';
 import { NET_SPEC } from '../config.ts';
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -16,6 +16,9 @@ export type ShotRequest = {
    *  accepts only arcs that pass clean above the tape by that much (serves). Without it a cord clip does not stop
    *  the trial shot, like a cord in a rally. */
   minClear?: number;
+  /** V6: wind field on the ball (same field as the match); null/absent = no wind. t0 = launch sim time (s). */
+  wind?: WindFn | null;
+  t0?: number;
 };
 
 const DEG = Math.PI / 180;
@@ -36,7 +39,7 @@ function launch(azimuth: number, elevation: number, speed: number): Vec3 {
  *  crosses the plane). The air is measured at x = 0 on the step that changes side, before any tape contact. */
 type Flight = { bounce: { x: number; z: number } | null; air: number | null };
 
-function sampleFlight(contact: Vec3, v: Vec3, spin: Vec3, surface: SurfaceName, net: NetSpec = NET_SPEC): Flight {
+function sampleFlight(contact: Vec3, v: Vec3, spin: Vec3, surface: SurfaceName, net: NetSpec = NET_SPEC, wind: WindFn | null = null, t0 = 0): Flight {
   const b: Ball = { p: { ...contact }, v: { ...v }, w: { ...spin } };
   const s = SURFACES[surface];
   const reach = BALL_RADIUS + net.bandHeight / 2; // ball radius + tape radius
@@ -45,7 +48,7 @@ function sampleFlight(contact: Vec3, v: Vec3, spin: Vec3, surface: SurfaceName, 
     const px = b.p.x;
     const py = b.p.y;
     const pz = b.p.z;
-    const r = stepWithNet(b, s, net);
+    const r = stepWithNet(b, s, net, undefined, DT, null, wind ? wind(t0 + i * DT, b.p.x, b.p.z) : undefined);
     if (r.net === 'net') return { bounce: null, air }; // the net body stops it: it never lands in
     if (r.net === 'cord') {
       air = -reach; // the tape is touched (the ball plays on after the clip)
@@ -69,25 +72,27 @@ export function predictBounce(
   spin: Vec3,
   surface: SurfaceName,
   net: NetSpec = NET_SPEC,
+  wind: WindFn | null = null,
+  t0 = 0,
 ): { x: number; z: number } | null {
-  return sampleFlight(contact, v, spin, surface, net).bounce;
+  return sampleFlight(contact, v, spin, surface, net, wind, t0).bounce;
 }
 
 /** M6 fix: air (m) between the ball surface and the top tape when a launched ball crosses the net plane: negative if
  *  it clips the tape, null if it never crosses. The serve solver keeps it at or above REAL.serveClear. */
-export function netAir(contact: Vec3, v: Vec3, spin: Vec3, surface: SurfaceName, net: NetSpec = NET_SPEC): number | null {
-  return sampleFlight(contact, v, spin, surface, net).air;
+export function netAir(contact: Vec3, v: Vec3, spin: Vec3, surface: SurfaceName, net: NetSpec = NET_SPEC, wind: WindFn | null = null, t0 = 0): number | null {
+  return sampleFlight(contact, v, spin, surface, net, wind, t0).air;
 }
 
 /** Launch velocity that makes the ball land on `target`, or null when out of reach. */
 export function solveShot(req: ShotRequest): Vec3 | null {
-  const { contact, target, speed, spin, surface, high = false, minClear } = req;
+  const { contact, target, speed, spin, surface, high = false, minClear, wind = null, t0 = 0 } = req;
   const dx = target.x - contact.x;
   const dz = target.z - contact.z;
   const dist = Math.hypot(dx, dz);
   if (dist < 0.2 || speed <= 1) return null;
   const baseAz = Math.atan2(dz, dx);
-  const flight = (elevation: number, az: number): Flight => sampleFlight(contact, launch(az, elevation, speed), spin, surface);
+  const flight = (elevation: number, az: number): Flight => sampleFlight(contact, launch(az, elevation, speed), spin, surface, NET_SPEC, wind, t0);
 
   // Lateral correction: the landing z error moves about linearly with azimuth (d(landing z) / d(azimuth) =
   // dist * cos(azimuth), which changes sign with the shot direction). The bounce z is read once per DT step, so the

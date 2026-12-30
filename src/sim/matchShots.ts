@@ -3,6 +3,7 @@ import type { Vec3 } from './ball.ts';
 import { AI, COURT, PLAYER, REAL, SERVE, SHOT, SHOT_TABLE, SPEED } from '../config.ts';
 import { incomingDifficulty, prepFactor } from './ballDifficulty.ts';
 import { racketImpact } from './impact.ts';
+import { ballWindFn } from './wind.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { gaussian, range } from './rng.ts';
 import { solveShot } from './shot.ts';
@@ -76,7 +77,7 @@ export function aimSigma(
 export function ballView(s: MatchState, incoming: boolean): AutoMoveView {
   return {
     ball: s.ball, ballId: s.ballId, incoming, isServe: s.isServe, server: s.score.server,
-    serveSide: s.serveSide, bounces: s.bounces, surface: s.surface,
+    serveSide: s.serveSide, bounces: s.bounces, surface: s.surface, wind: ballWindFn(s.wind), windT: s.t,
   };
 }
 
@@ -111,10 +112,11 @@ function launch(
   s: MatchState, contact: Vec3, target: { x: number; z: number }, speed: number, spin: Vec3,
   high = false, vyMul = 1, minClear?: number,
 ): boolean {
-  let v = solveShot({ contact, target, speed, spin, surface: s.surface, high, minClear });
+  const wind = ballWindFn(s.wind);
+  let v = solveShot({ contact, target, speed, spin, surface: s.surface, high, minClear, wind, t0: s.t });
   for (let i = 0; !v && i < 3 && minClear === undefined; i++) {
     speed *= 1.12;
-    v = solveShot({ contact, target, speed, spin, surface: s.surface, high });
+    v = solveShot({ contact, target, speed, spin, surface: s.surface, high, wind, t0: s.t });
   }
   if (!v) return false;
   if (vyMul !== 1) v = { x: v.x, y: v.y * vyMul, z: v.z };

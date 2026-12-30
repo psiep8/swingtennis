@@ -3,9 +3,48 @@
 // Direction: base angle from the seed, slowly drifting ±30° over 1–3 minutes.
 // Speed: slow mean between the day's min and max + travelling gusts (4 non-multiple sine periods), reaching the
 // day's gust peak. The gust front moves along the wind at travelSpeed, so upwind trees feel it first.
-import { WIND } from '../config.ts';
+import { WIND, WIND_BALL } from '../config.ts';
+import type { SurfaceName, WindFn, WindVec } from './ball.ts';
 
 export type WindDay = 'calmo' | 'brezza' | 'forte';
+
+/** V6: wind on the ball setting (pause menu row «Vento sulla palla» and ?ventopalla=no|leggero|reale). */
+export type WindBallMode = 'off' | 'light' | 'real';
+
+/** ?ventopalla= value; null when missing or unknown. */
+export function windBallModeFromParam(raw: string | null | undefined): WindBallMode | null {
+  const s = raw?.trim().toLowerCase();
+  if (s === 'no' || s === 'off' || s === 'nessuno') return 'off';
+  if (s === 'leggero' || s === 'light') return 'light';
+  if (s === 'reale' || s === 'real') return 'real';
+  return null;
+}
+
+/** V6: scale of the wind vector on the ball (0 = no effect, identical trajectories; indoor always 0). */
+export function windBallScale(mode: WindBallMode, surface: SurfaceName): number {
+  return surface === 'indoor' ? 0 : WIND_BALL[mode];
+}
+
+/** V6: wind on the ball stored in the match state: plain data, so rewind snapshots (structuredClone) can copy it. */
+export type BallWindSpec = { seed: number; day: WindDay; scale: number };
+
+/** V6: sampler for predictions from the match spec (null = no wind). The field is built once per sampler. */
+export function ballWindFn(spec: BallWindSpec | null | undefined): WindFn | null {
+  if (!spec || spec.scale <= 0) return null;
+  const f = windField(spec.seed, spec.day);
+  const scale = spec.scale;
+  return (t: number, x: number, z: number): WindVec => {
+    const w = windFromField(f, t, x, z);
+    return { x: w.x * scale, z: w.z * scale };
+  };
+}
+
+/** V6: wind vector on the ball at sim time t and point (x, z) (undefined = no wind). */
+export function ballWindAt(spec: BallWindSpec | null | undefined, t: number, x: number, z: number): WindVec | undefined {
+  if (!spec || spec.scale <= 0) return undefined;
+  const w = windAt(spec.seed, t, x, z, spec.day);
+  return { x: w.x * spec.scale, z: w.z * spec.scale };
+}
 
 /** ?vento= value (calmo, brezza, forte); null when missing or unknown. */
 export function windDayFromParam(raw: string | null | undefined): WindDay | null {
@@ -87,13 +126,17 @@ export function windGustShape(f: WindField, t: number, x: number, z: number, dir
   return shape * shape;
 }
 
-/** Wind vector (m/s) at point (x, z) and time t. Same inputs give the same result. */
-export function windAt(seed: number, t: number, x: number, z: number, day: WindDay = 'brezza'): { x: number; z: number } {
-  const f = windField(seed, day);
+/** Wind vector from an already built field (same formula as windAt, without rebuilding the field every step). */
+function windFromField(f: WindField, t: number, x: number, z: number): { x: number; z: number } {
   const dir = windDirAt(f, t);
   const mean = windMeanAt(f, t);
   const g = windGustShape(f, t, x, z, dir);
   const speed = mean + (f.gustPeak - mean) * g;
   return { x: dir.x * speed, z: dir.z * speed };
+}
+
+/** Wind vector (m/s) at point (x, z) and time t. Same inputs give the same result. */
+export function windAt(seed: number, t: number, x: number, z: number, day: WindDay = 'brezza'): { x: number; z: number } {
+  return windFromField(windField(seed, day), t, x, z);
 }
 

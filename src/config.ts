@@ -236,6 +236,11 @@ export const WIND = {
   },
 } as const;
 
+// V6 (CONTINUAZIONE.md, Parte B §7): vento sulla pallina, spento di default.
+// Scala del vento applicata alla palla (resistenza e Magnus sulla velocità relativa v − vento):
+// no = 0 (traiettorie identiche a prima), leggero = 35%, reale = 100%. Indoor: sempre 0.
+export const WIND_BALL = { off: 0, light: 0.35, real: 1 } as const;
+
 // V5 (CONTINUAZIONE.md, Parte B §6): bandiere, teloni, ombrelloni, palme, rete, polvere e suono del vento.
 // Tutto legge lo stesso campo di vento (windUniforms / wind.ts): stesse formule in src/sim/windProps.ts e nel GLSL
 // di src/render/windProps.ts. Indoor e calma: vento zero, quindi oggetti fermi e suono spento.

@@ -6,6 +6,7 @@ import { isRealMode } from '../sim/impact.ts';
 import { AI, type IndicatorsMode } from '../config.ts';
 import { QUALITY_TIERS, isQuality, type QualityTier } from '../render/quality.ts';
 import type { MenuKey } from '../net/protocol.ts';
+import type { WindBallMode } from '../sim/wind.ts';
 
 export type MenuQuality = 'auto' | QualityTier;
 // 27/12: the giant "readable" ball (12 cm) and its menu row are gone; the game always plays with the real ball.
@@ -14,11 +15,11 @@ export type MenuChoices = { players: 1 | 2; difficulty: Difficulty; real: boolea
 export type MenuScreen = 'setup' | 'over' | 'pause' | 'paused' | 'settings' | 'controls';
 export type MenuCommand = 'start' | 'training' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | null;
 export type MenuViewId = 'lontana' | 'media' | 'vicina' | 'pov' | 'tv';
-export type MenuSettings = { volume: number; view: MenuViewId; indicators: IndicatorsMode };
+export type MenuSettings = { volume: number; view: MenuViewId; indicators: IndicatorsMode; windBall: WindBallMode };
 export type MenuBack = 'paused' | 'settings' | 'controls';
 
 export type MenuRow =
-  | { kind: 'option'; id: 'players' | 'difficulty' | 'mode' | 'surface' | 'quality' | 'volume' | 'view' | 'indicators'; label: string; value: string; disabled: boolean }
+  | { kind: 'option'; id: 'players' | 'difficulty' | 'mode' | 'surface' | 'quality' | 'volume' | 'view' | 'indicators' | 'windBall'; label: string; value: string; disabled: boolean }
   | { kind: 'action'; id: 'start' | 'training' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | 'settings' | 'controls' | 'back' | 'abandon'; label: string };
 
 export type MenuState = {
@@ -32,12 +33,15 @@ export type MenuState = {
   from?: MenuBack; // sub-screen only: where Escape / "Indietro" goes back to
 };
 
-export const DEFAULT_SETTINGS: MenuSettings = { volume: 90, view: 'lontana', indicators: 'full' };
+export const DEFAULT_SETTINGS: MenuSettings = { volume: 90, view: 'lontana', indicators: 'full', windBall: 'off' };
 export const VIEW_ORDER: MenuViewId[] = ['lontana', 'media', 'vicina', 'pov', 'tv'];
 const VIEW_LABEL: Record<MenuViewId, string> = { lontana: 'Lontana', media: 'Media', vicina: 'Vicina', pov: 'POV occhi', tv: 'Regia TV' };
 // G2: in-field indicators setting — full (ring, arc, reticle, flash, trail, text), min (ring and text), none.
 export const INDICATOR_ORDER: IndicatorsMode[] = ['full', 'min', 'none'];
 export const INDICATOR_LABEL: Record<IndicatorsMode, string> = { full: 'Completi', min: 'Minimi', none: 'Nessuno' };
+// V6: wind on the ball, off by default (no = identical trajectories to before).
+export const WINDBALL_ORDER: WindBallMode[] = ['off', 'light', 'real'];
+export const WINDBALL_LABEL: Record<WindBallMode, string> = { off: 'No', light: 'Leggero', real: 'Reale' };
 
 /** Clamp a saved or cycled volume (0..100) and snap it to steps of 10 like the settings rows. */
 export function clampVolume(v: number): number {
@@ -179,6 +183,7 @@ export function menuRows(m: MenuState): MenuRow[] {
       { kind: 'option', id: 'volume', label: 'Volume', value: `${s.volume}%`, disabled: false },
       { kind: 'option', id: 'view', label: 'Vista', value: VIEW_LABEL[s.view], disabled: false },
       { kind: 'option', id: 'indicators', label: 'Indicatori', value: INDICATOR_LABEL[s.indicators], disabled: false },
+      { kind: 'option', id: 'windBall', label: 'Vento sulla palla', value: WINDBALL_LABEL[s.windBall], disabled: false },
       { kind: 'option', id: 'quality', label: 'Qualità', value: QUALITY_LABEL[m.choices.quality], disabled: false },
       { kind: 'action', id: 'controls', label: 'Comandi' },
       { kind: 'action', id: 'back', label: 'Indietro' },
@@ -235,7 +240,7 @@ export function newSettingsMenu(choices: MenuChoices, settings: MenuSettings = D
     settings: { ...settings },
     row: 0,
     title: 'Impostazioni',
-    subtitle: 'Volume, vista, indicatori e qualità si applicano subito.',
+    subtitle: 'Volume, vista, indicatori, vento sulla palla e qualità si applicano subito.',
     from,
   };
 }
@@ -348,6 +353,7 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
     else if (cur.id === 'volume') settings.volume = clampVolume(settings.volume + dir * 10);
     else if (cur.id === 'view') settings.view = cycle(VIEW_ORDER, settings.view, dir);
     else if (cur.id === 'indicators') settings.indicators = cycle(INDICATOR_ORDER, settings.indicators, dir);
+    else if (cur.id === 'windBall') settings.windBall = cycle(WINDBALL_ORDER, settings.windBall, dir);
   } else if (key === 'ok') {
     row = (row + 1) % rows.length; // OK on a choice confirms it and moves to the next row
   }

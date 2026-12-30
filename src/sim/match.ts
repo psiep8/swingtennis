@@ -1,6 +1,7 @@
 // Full tennis match: serve, faults, lets, rally, points, games, sets, tie-break and an AI opponent.
 // Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
-import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
+import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName, type WindVec } from './ball.ts';
+import { ballWindAt, ballWindFn } from './wind.ts';
 import { AI, ASSIST, FEED, INTENT, MATCH, NET_SPEC, PAD, PLAYER, REAL, SERVE, SHOT, STAMINA, boundsFor, spaceOf } from '../config.ts';
 import { gaussian, newRng, next, range } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
@@ -19,6 +20,11 @@ import type { SwingType } from '../net/protocol.ts';
 
 export type * from './matchTypes.ts';
 export { launchServe } from './matchShots.ts';
+
+/** V6: wind vector on the ball this step (undefined when the wind on the ball is off or indoor). */
+function windOnBall(s: MatchState): WindVec | undefined {
+  return ballWindAt(s.wind, s.t, s.ball.p.x, s.ball.p.z);
+}
 
 /** Hand the collected events to the presentation layer and clear the queue. */
 export function drainMatchEvents(s: MatchState): MatchEvent[] {
@@ -110,6 +116,7 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     t: 0,
     rng: newRng(seed),
     real,
+    wind: null, // V6: set by the game when «Vento sulla palla» is on (outdoor)
     phase: 'serve',
     prev: cloneBall({ p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } }),
     ball: { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } },
@@ -400,7 +407,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
 
   if (s.phase === 'dead' || s.phase === 'over') {
     // Ball rolls and bounces while the call is shown; then the next point (or a new match) starts.
-    stepWithNet(s.ball, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt, boundsFor(s.surface));
+    stepWithNet(s.ball, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt, boundsFor(s.surface), windOnBall(s));
     s.deadT -= dt;
     if (s.deadT <= 0) {
       if (s.phase === 'over') restartMatch(s);
@@ -623,7 +630,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   }
 
   const incomingAi = s.lastHitBy === 0 && b.v.x > 0;
-  const view1 = { ball: b, ballId: s.ballId, incoming: incomingAi, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces };
+  const view1 = { ball: b, ballId: s.ballId, incoming: incomingAi, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces, wind: ballWindFn(s.wind), windT: s.t };
   let p1Start = false; // player 1 starts a swing this step
   if (s.twoPlayer) {
     // Player 1 is a human: the autopilot moves the character, the second phone swings.
@@ -675,7 +682,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.stamina[1] = drainRun(s.stamina[1], d1, d1 / dt, s.surface);
   }
 
-  const res = stepWithNet(b, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt, boundsFor(s.surface));
+  const res = stepWithNet(b, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt, boundsFor(s.surface), windOnBall(s));
   if (res.net !== 'none') {
     // Report the contact to the renderer (the net dents and springs back, the tape dips and whips, the post leans).
     const pv = s.prev;
