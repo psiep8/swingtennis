@@ -141,3 +141,26 @@ test('audio: the indoor music between points is an 8 s loop with a steady 120 BP
     assert.ok(beat(entry(name), 0.5) < ac - 0.3, `${name} has no artificial beat`);
   }
 });
+
+test('audio: one-shot events are the real recordings in assets/audio/real, sample for sample', () => {
+  const oneShots = Object.keys(AUDIO_SPRITE).filter((k) => !/^(amb_|wind_|music_)/.test(k));
+  assert.equal(oneShots.length, 32, '32 real one-shot events');
+  for (const k of oneShots) {
+    const clipPath = new URL(`../assets/audio/real/${k}.wav`, import.meta.url);
+    assert.ok(existsSync(clipPath), `${k}: real clip ${k}.wav exists`);
+    const clip = readFileSync(clipPath);
+    assert.equal(clip.readUInt32LE(24), 32000, `${k}: 32 kHz clip`);
+    assert.equal(clip.readUInt16LE(22), 1, `${k}: mono clip`);
+    const n = clip.readUInt32LE(40) / 2;
+    const [offMs, durMs] = AUDIO_SPRITE[k]!;
+    assert.equal(Math.round((durMs / 1000) * 32000), n, `${k}: sprite duration matches the real clip`);
+    const a = Math.round((offMs / 1000) * 32000);
+    let maxDiff = 0;
+    for (let i = 0; i < n; i++) {
+      const d = Math.abs(wavBuf.readInt16LE(44 + (a + i) * 2) - clip.readInt16LE(44 + i * 2));
+      if (d > maxDiff) maxDiff = d;
+    }
+    // Only the float round-trip (16-bit -> float -> 16-bit) may differ, by at most one step.
+    assert.ok(maxDiff <= 1, `${k}: sprite holds the real recording (max sample diff ${maxDiff})`);
+  }
+});

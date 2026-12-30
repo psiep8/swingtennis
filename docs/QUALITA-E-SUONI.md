@@ -17,7 +17,7 @@
 
 ## Suoni
 
-Tutti i suoni sono nostri, sintetizzati con `tools/make-audio.mjs` e `tools/audio-venues.mjs` (nessun file di terzi, CC0), in un unico audio sprite: `public/audio/tennis.ogg` (con riserva `.m4a` e `.wav`), riprodotto con Howler.js (`src/audio/game-audio.ts`, `src/audio/sprite.ts`). I livelli e gli effetti per stadio stanno in `src/audio/mix.ts`.
+Gli effetti e il pubblico (colpi, rimbalzi, nastro, rete, passi, applausi: 32 voci) sono **registrazioni reali** CC0 o CC BY 4.0, tagliate in `assets/audio/real/*.wav` (fonti, autori e licenze in `assets/CREDITS.md`). Gli anelli di ambienza per stadio, il giro vento e foglie e la musica tra i punti sono sintetizzati da noi con `tools/make-audio.mjs` e `tools/audio-venues.mjs` (CC0). Tutto sta in un unico audio sprite: `public/audio/tennis.ogg` (con riserva `.m4a` e `.wav`), riprodotto con Howler.js (`src/audio/game-audio.ts`, `src/audio/sprite.ts`). I livelli e gli effetti per stadio stanno in `src/audio/mix.ts`.
 
 - Il primo clic o tasto sblocca l'audio (i browser non fanno partire i suoni prima di un gesto). Il telefono suona già un bip corto a ogni colpo.
 - **Attenzione**: Howler vuole gli intervalli dello sprite in millisecondi (`[inizio, durata]`); in secondi ogni suono dura meno di un millisecondo e non si sente niente. `tools/make-audio.mjs` li scrive in millisecondi e `tests/audio.test.ts` lo controlla.
@@ -31,7 +31,7 @@ Tutti i suoni sono nostri, sintetizzati con `tools/make-audio.mjs` e `tools/audi
 - **Musica tra i punti**: nel Palazzetto, quando la palla è ferma o la partita è finita, parte una musichetta d'organo inventata (8 secondi, 120 battiti al minuto, quattro battute); sfuma appena inizia il punto successivo.
 - Ogni riproduzione varia l'intonazione di ±4% e sceglie una variante a caso, così i suoni non sono mai identici.
 - **Esultanza**: a fine punto gli spettatori negli spalti e i cartoncini saltano per circa 1 secondo (più in alto dopo scambi lunghi, game, set e match). Nelle prime 3 file della tribuna bassa i tifosi 3D si alzano in piedi e applaudono per circa 1,5–2,5 secondi (prima uno dopo l'altro), poi si risiedono; la loro testa segue sempre la palla.
-- Rigenerare i suoni: `node tools/make-audio.mjs` (riscrive `public/audio/tennis.*` e `src/audio/sprite.ts`; serve `ffmpeg` nel PATH per `.ogg` e `.m4a`).
+- Rigenerare i suoni: `node tools/make-audio.mjs` (unisce i clip reali di `assets/audio/real/` e gli anelli sintetizzati, riscrive `public/audio/tennis.*` e `src/audio/sprite.ts`; serve `ffmpeg` nel PATH per `.ogg` e `.m4a`). I passi hanno un guadagno per superficie (`stepLevel`/`STEP_GAIN` in `mix.ts`).
 - `tests/audio.test.ts` controlla anche l'aspetto dei suoni: cicale sulla terra, uccelli sull'erba, banda bassa più forte sul cemento, giro musicale a 120 battiti al minuto e nessun clic sul punto di ricongiungimento del loop.
 
 ## Stadi: correzioni

@@ -375,7 +375,38 @@ Il mare del Circolo dei Pini (`src/render/sea.ts`: acqua, banco d'orizzonte, ter
 
 ## Audio
 
-Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` e `tools/audio-venues.mjs` (nessun file di terzi, quindi CC0): un unico audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 38 suoni — corde (colpo perfetto, buono, debole, slice), rimbalzo per superficie (cemento, terra, erba, indoor), nastro e rete, passi per superficie, tre applausi, quattro giri di ambienza per stadio (cemento: boato ampio; terra: brusio caldo e cicale; erba: uccelli; indoor: brusio cupo), il giro vento e foglie `wind_loop` (V5, volume legato alle raffiche) e la musica d'organo tra i punti del Palazzetto. Il riverbero del Palazzetto è una coda sintetica generata in codice (ConvolverNode). Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.
+Un solo audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 38 suoni, riprodotto con Howler.js (`src/audio/game-audio.ts`, `src/audio/sprite.ts`).
+
+### Effetti e pubblico: registrazioni reali
+
+32 voci (colpi, rimbalzi, nastro, rete, passi, applausi) sono registrazioni reali scaricate come anteprime HQ da Freesound e tagliate in `assets/audio/real/*.wav` (32 kHz mono 16 bit): dissolvenze ai bordi, normalizzazione e compressione morbida (tanh) per il mix; le varianti «debole» dei colpi derivano dai colpi reali (velocità 0,86×, passa-basso 900 Hz), i rimbalzi indoor e il corpo dei rimbalzi derivano dal rimbalzo reale su cemento (velocità 0,94× per l'indoor, passa-basso 3,2 kHz), il resto è tagliato così com'è. Licenze verificate sulle pagine Freesound il 30/12/2026: 16 registrazioni **CC0 1.0**, 2 registrazioni **CC BY 4.0**.
+
+| Voci nello sprite | Registrazione | Autore | Licenza |
+|---|---|---|---|
+| hit_p0, hit_w0 | [Tennis-Ball-Hit](https://freesound.org/people/kletton97/sounds/710041/) | kletton97 | CC0 1.0 |
+| hit_p1, hit_w1 | [Tennis Ball being hit](https://freesound.org/people/jacklilley/sounds/338122/) | jacklilley | CC0 1.0 |
+| hit_p2, hit_g0, hit_w2 | [Tennis Forehand](https://freesound.org/people/jamesdrake89/sounds/662256/) | jamesdrake89 | CC0 1.0 |
+| hit_g1, hit_g2 | [Tennis Forehand 2](https://freesound.org/people/jamesdrake89/sounds/662263/) | jamesdrake89 | CC0 1.0 |
+| hit_s0 | [Tennis Slices 2](https://freesound.org/people/jamesdrake89/sounds/662269/) | jamesdrake89 | CC0 1.0 |
+| hit_s1 | [Tennis Slices 4](https://freesound.org/people/jamesdrake89/sounds/662268/) | jamesdrake89 | CC0 1.0 |
+| b_hard0, b_hard1, b_indoor0, b_indoor1 | [TennisBallBounce.wav](https://freesound.org/people/drivr3joe/sounds/533410/) | drivr3joe | CC0 1.0 |
+| b_clay0, b_clay1 | [tennis_drills.wav](https://freesound.org/people/itsadrizzit/sounds/439339/) | itsadrizzit | CC0 1.0 |
+| b_grass0, b_grass1 | [Tennis Bounce Ball on Grass](https://freesound.org/people/jamesdrake89/sounds/662258/) | jamesdrake89 | CC0 1.0 |
+| cord0, net0 | [Net Impact Tennis Ball Smacks Bounces](https://freesound.org/people/amsaenz03/sounds/788265/) | amsaenz03 | CC0 1.0 |
+| st_hard0, st_hard1 | [Running Shoes (1)](https://freesound.org/people/OwlStorm/sounds/151226/) | OwlStorm | CC0 1.0 |
+| st_clay0, st_clay1 | [Running in place Dirt Tennis Shoes.wav](https://freesound.org/people/worthahep88/sounds/319224/) | worthahep88 | CC0 1.0 |
+| st_grass0, st_grass1 | [Foley Footsteps Grass Foley Makers](https://freesound.org/people/FoleyMakers/sounds/800337/) | FoleyMakers | CC0 1.0 |
+| st_indoor0 | [Footsteps, Tile, Male Tennis Shoes, Slow Pace.wav](https://freesound.org/people/SpliceSound/sounds/170498/) | SpliceSound | CC0 1.0 |
+| st_indoor1 | [Loud Sneaker Shoe Squeak Step Sound FX - Nova Sound.wav](https://freesound.org/people/NovaSoundTechnology/sounds/698409/) | NovaSoundTechnology | **CC BY 4.0** |
+| cheer0 | [Small applause](https://freesound.org/people/Breviceps/sounds/462362/) | Breviceps | CC0 1.0 |
+| cheer1 | [Medium Crowd Clapping 1](https://freesound.org/people/jentlemen/sounds/432330/) | jentlemen | CC0 1.0 |
+| cheer2 | [Roar of the crowd.wav](https://freesound.org/people/CGEffex/sounds/99966/) | CGEffex | **CC BY 4.0** |
+
+Attribuzione **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/): «Loud Sneaker Shoe Squeak Step Sound FX - Nova Sound» di NovaSoundTechnology (https://freesound.org/s/698409/), tagliato, compresso e normalizzato; «Roar of the crowd» di CGEffex (https://freesound.org/s/99966/), tagliato, sfumato e normalizzato. Le altre 16 registrazioni sono **CC0 1.0** (https://creativecommons.org/publicdomain/zero/1.0/).
+
+### Anelli e musica: sintetizzati da noi
+
+Gli altri 6 suoni sono nostri, sintetizzati con `tools/make-audio.mjs` e `tools/audio-venues.mjs` (nessun file di terzi, quindi CC0): quattro giri di ambienza per stadio (cemento: boato ampio; terra: brusio caldo e cicale; erba: uccelli; indoor: brusio cupo), il giro vento e foglie `wind_loop` (V5, volume legato alle raffiche) e la musica d'organo tra i punti del Palazzetto. Il riverbero del Palazzetto è una coda sintetica generata in codice (ConvolverNode). Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.
 
 ## Libreria condivisa
 

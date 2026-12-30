@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AUDIO_SPRITE } from '../src/audio/sprite.ts';
-import { VENUE_MIX, cheerLevel, crowdLevel, musicLevel } from '../src/audio/mix.ts';
+import { STEP_GAIN, VENUE_MIX, cheerLevel, crowdLevel, musicLevel, stepLevel } from '../src/audio/mix.ts';
 
 const SURFACES = ['hard', 'clay', 'grass', 'indoor'] as const;
 const PHASES = ['serve', 'serveFlight', 'rally', 'dead', 'over'] as const;
@@ -58,4 +58,16 @@ test('mix: cheer volume per level stays in range and the garden claps softer tha
     assert.ok(cheerLevel('grass', level) < cheerLevel('clay', level), 'grass softer than clay');
     assert.ok(cheerLevel('clay', level) < cheerLevel('hard', level), 'hard louder than clay');
   }
+});
+
+test('mix: footsteps grow with running speed, cap at 0.45 and balance the real clips per surface', () => {
+  for (const s of SURFACES) {
+    assert.ok(stepLevel(s, 0) > 0, `${s}: audible at low speed`);
+    assert.ok(stepLevel(s, 3) > stepLevel(s, 1) && stepLevel(s, 1) > stepLevel(s, 0), `${s}: louder faster`);
+    assert.ok(stepLevel(s, 30) <= 0.45 + 1e-9 && stepLevel(s, 30) >= 0.44, `${s}: capped at 0.45`);
+    assert.equal(stepLevel(s, -2), stepLevel(s, 0), `${s}: negative speed treated as zero`);
+  }
+  // The clay and indoor recordings have more body than the dry hard and grass ones: lower gain on them.
+  assert.ok(STEP_GAIN.clay < STEP_GAIN.hard && STEP_GAIN.indoor < STEP_GAIN.hard, 'fuller clips get less gain');
+  assert.ok(STEP_GAIN.grass >= STEP_GAIN.hard, 'dry grass steps get a little lift');
 });

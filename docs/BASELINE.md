@@ -1482,3 +1482,18 @@ Controlli:
 - **Test**: `tests/v6.test.ts` aggiornato ai nuovi controlli (la vista porta il vento; niente argomenti extra in autopilota e aggancio; niente stato doppio in `main.ts`); `npm test` 462/462 verdi (comprende un test nuovo non mio arrivato dalle modifiche LAN in corso nella stessa cartella), `npx tsc --noEmit` pulito, `npm run build` pulito.
 - **Prova browser ripetuta** dopo la revisione (dev server ora HTTP, 4 casi): reale (scala 1, freccia visibile, riga «Reale»), leggero (0,35, riga «Leggero»), spento (null, freccia nascosta, riga «No»), indoor (null, freccia nascosta, riga «Reale»); 0 eccezioni, 0 errori GL.
 - **Bastano test e prova browser?** Sì per uguaglianza col vento zero, effetto di testa/coda/laterale, coerenza risolutore/previsioni/volo, determinismo, snapshot del replay, impostazione/menu/freccia, aggancio nel sorgente e assenza di eccezioni in partita. No per la sensazione di gioco: non dicono se lo spostamento della palla è credibile con vento forte o «leggero», se la freccia si legge dal divano, né gli fps. Da provare a mano.
+
+## Suoni veri (30/12)
+
+Cosa è stato fatto:
+
+- **Registrazioni reali** (`assets/audio/real/*.wav`, 32 voci, 960 KB): colpi (perfetto, buono, debole, slice), rimbalzi per superficie, nastro e rete, passi per superficie, tre applausi. Tagliate dalle anteprime HQ di Freesound (18 registrazioni), portate a 32 kHz mono 16 bit con dissolvenze, normalizzate e compresse leggermente (tanh) per riavvicinare il corpo dei suoni sintetici; le varianti «debole» derivano dai colpi reali (velocità 0,86×, passa-basso 900 Hz), i rimbalzi indoor dal rimbalzo reale su cemento (0,94×, passa-basso 3,2 kHz). Licenze verificate sulle pagine Freesound il 30/12/2026: 16 registrazioni CC0 1.0, 2 CC BY 4.0 (NovaSoundTechnology per lo scricchiolio indoor, CGEffex per il boato grande); autori, titoli e link in `assets/CREDITS.md`.
+- **Anelli sintetizzati invariati** (`tools/audio-venues.mjs`): ambienza dei quattro stadi, `wind_loop` e `music_indoor` restano nostri (CC0); il riverbero del Palazzetto resta la coda sintetica in `game-audio.ts`.
+- **Generatore** (`tools/make-audio.mjs`, 141 righe): legge i 32 clip reali e li unisce ai 6 anelli sintetizzati; sprite di 38 suoni, 52,58 s; rigenera `public/audio/tennis.wav/.ogg/.m4a` e `src/audio/sprite.ts`.
+- **Volumi** (`src/audio/mix.ts`, `src/audio/game-audio.ts`): nuovo `stepLevel(surface, speed)` con guadagni per superficie (`STEP_GAIN`: terra 0,8, indoor 0,8, cemento 1,05, erba 1,1) perché i clip reali hanno corpi diversi; passi 0,17 + 0,036·v, tetto 0,45. Colpi: perfetto 0,92, buono 0,84 (era 0,78), debole 0,68, slice 0,68; rimbalzi 0,6 + 0,4·k (tetto 1,0); nastro 0,85, rete 0,8; applausi normalizzati a RMS 0,085/0,085/0,10 con i volumi per stadio invariati (0,65/0,82/0,95).
+
+Controlli:
+
+- `npm test`: **464/464** (`tests/audio.test.ts` nuovo test: ogni voce one-shot dello sprite coincide campione per campione con `assets/audio/real/<nome>.wav`; `tests/audioMix.test.ts` nuovo test su `stepLevel`/`STEP_GAIN`); `npx tsc --noEmit` pulito; `npm run build` pulito.
+- Prova browser (Edge headless, dev server HTTP, 960×540): `window.audio.stats()` dopo un tasto vero → `loaded: true`, `unlocked: true`, `reverbOn: true`; chiamati 4 colpi (perfetto/buono/debole/slice), 8 rimbalzi (2 per superficie), nastro e rete, 5 passi su tutte le superfici, 3 applausi: contatori aggiornati, ambienza cambiata hard → indoor → hard, 0 eccezioni e 0 errori di console.
+- Non verificato: l'ascolto a orecchio (bilanciamento, realismo, volume dei passi e del pubblico in partita, sovrapposizione fra suoni). Il browser headless conferma solo caricamento e riproduzione senza errori. Da provare a mano.

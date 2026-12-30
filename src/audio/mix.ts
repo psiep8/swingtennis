@@ -51,3 +51,12 @@ export function windAudioLevel(surface: SurfaceName, speed: number): number {
   const u = Math.min(1, Math.max(0, (speed - A.minSpeed) / (A.fullSpeed - A.minSpeed)));
   return A.max * Math.pow(u, 1.15);
 }
+
+// Real footstep clips (assets/audio/real/st_*.wav) differ in body per surface: hard and grass are short and dry,
+// clay and the indoor squeak are fuller. These gains even them out before the speed-dependent playback level.
+export const STEP_GAIN: Record<SurfaceName, number> = { hard: 1.05, clay: 0.8, grass: 1.1, indoor: 0.8 };
+
+/** Footstep volume (Howler 0..1) for a running speed (m/s) on a surface. */
+export function stepLevel(surface: SurfaceName, speed: number): number {
+  return Math.min(0.45, (0.17 + Math.max(0, speed) * 0.036) * STEP_GAIN[surface]);
+}

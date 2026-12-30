@@ -35,7 +35,7 @@ Le tappe grafiche (`docs/REALISMO-TAPPE.md`) erano già state fatte prima.
 | Anello del tempo, arco di potenza, mirino | **da fare** | c'è il lampo colorato dopo il colpo, non un segnale prima |
 | Joystick analogico, memoria del gesto | **da fare** | |
 | Vento, meteo, indumenti | **da fare** | nessun codice presente |
-| Suoni veri | **da fare** | audio invariato, sintetizzato |
+| Suoni veri | **fatta** | 32 effetti e pubblico reali (CC0/CC BY 4.0) in `assets/audio/real/`; anelli, vento e musica sintetizzati; volumi in `mix.ts`/`game-audio.ts`; fonti in `assets/CREDITS.md` |
 
 ## 3. Numeri che guidano le priorità
 

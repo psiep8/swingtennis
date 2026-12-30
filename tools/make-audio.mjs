@@ -1,7 +1,9 @@
-// Generates the game audio sprite (all sounds synthesized here, so ours and CC0) into public/audio/tennis.wav
-// (+ .ogg and .m4a for the browser) and the sprite map in src/audio/sprite.ts.
+// Builds the game audio sprite into public/audio/tennis.wav (+ .ogg and .m4a for the browser) and the sprite map
+// in src/audio/sprite.ts. One-shot sounds (strings, bounces, net, footsteps, crowd) are real CC0 / CC BY 4.0
+// recordings, trimmed and levelled in assets/audio/real/ (sources and licences in assets/CREDITS.md).
+// Venue ambience loops, the wind loop and the indoor music are synthesized here (ours, CC0) by audio-venues.mjs.
 // Usage: node tools/make-audio.mjs
-import { writeFileSync, mkdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +11,7 @@ import { venueLoops } from './audio-venues.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'public', 'audio');
+const REAL_DIR = join(ROOT, 'assets', 'audio', 'real');
 const SR = 32000; // Hz: enough for percussive sounds, half the size of 44.1 kHz
 const GAP = 0.03; // silence between sprite entries (s)
 
@@ -45,164 +48,33 @@ function normalize(x, peak) {
   if (m > 0) for (let i = 0; i < x.length; i++) x[i] = (x[i] / m) * peak;
   return x;
 }
-// Damped sine thump.
-function thump(sec, f0, tau, gain = 1) {
-  const n = len(sec);
-  const a = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const t = i / SR;
-    a[i] = gain * Math.sin(2 * Math.PI * f0 * t) * Math.exp(-t / tau);
-  }
-  return a;
-}
-// Filtered noise burst with exponential decay.
-function burst(sec, freq, q, tau, gain, seed, attack = 0.001) {
-  const n = len(sec);
-  const a = bandpass(noise(n, rng(seed)), freq, q);
-  for (let i = 0; i < n; i++) {
-    const t = i / SR;
-    a[i] *= gain * (t < attack ? t / attack : Math.exp(-(t - attack) / tau));
-  }
-  return a;
-}
-function adder(out) {
-  return (s, g = 1, off = 0) => {
-    const o = Math.round(off * SR);
-    for (let i = 0; i < s.length && i + o < out.length; i++) out[i + o] += s[i] * g;
-  };
-}
 
-// ---- Strings: intensity (p = sweet spot, g = good, w = weak/frame) and slice ----
-function hit(kind, v) {
-  const out = new Float32Array(len(0.24));
-  const add = adder(out);
-  if (kind === 'p') {
-    add(thump(0.2, [205, 188, 222][v], 0.032, 1));
-    add(burst(0.12, [2400, 2100, 2700][v], 1.4, 0.016, 1.25, 10 + v));
-    add(burst(0.06, 4200, 2.0, 0.008, 0.5, 20 + v));
-    return normalize(out, 0.95);
+// Real one-shots are already 32 kHz, 16-bit mono clips (trimmed, faded, levelled; see assets/CREDITS.md).
+function readClip(name) {
+  const file = join(REAL_DIR, `${name}.wav`);
+  const buf = readFileSync(file);
+  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.readUInt16LE(22) !== 1 || buf.readUInt32LE(24) !== SR || buf.readUInt16LE(34) !== 16) {
+    throw new Error(`${file}: expected a 32 kHz 16-bit mono WAV`);
   }
-  if (kind === 'g') {
-    add(thump(0.22, [168, 152, 180][v], 0.04, 1));
-    add(burst(0.14, [1600, 1400, 1750][v], 1.2, 0.022, 0.95, 30 + v));
-    return normalize(out, 0.8);
-  }
-  if (kind === 'w') {
-    add(thump(0.2, 118 + v * 9, 0.045, 1));
-    add(burst(0.12, 620 + v * 60, 0.9, 0.03, 0.75, 40 + v));
-    return normalize(out, 0.62);
-  }
-  add(burst(0.14, [3300, 2900][v], 2.0, 0.02, 1.0, 50 + v));
-  add(thump(0.1, 140, 0.02, 0.45));
-  return normalize(out, 0.72);
-}
-
-// ---- Bounces per surface ----
-function bounce(surface, v) {
-  const out = new Float32Array(len(0.32));
-  const add = adder(out);
-  if (surface === 'hard') {
-    add(thump(0.22, 150 + v * 12, 0.032, 1));
-    add(burst(0.1, 1250 + v * 100, 1.3, 0.012, 0.9, 60 + v));
-  } else if (surface === 'clay') {
-    add(thump(0.24, 96 + v * 8, 0.04, 1));
-    add(burst(0.2, 650 + v * 70, 1.0, 0.03, 0.8, 70 + v));
-  } else if (surface === 'grass') {
-    add(thump(0.2, 82 + v * 6, 0.026, 1));
-    add(burst(0.16, 380 + v * 40, 0.8, 0.03, 0.75, 80 + v));
-  } else {
-    add(thump(0.3, 245 + v * 10, 0.065, 1));
-    add(thump(0.2, 492 + v * 20, 0.03, 0.4));
-    add(burst(0.08, 1500, 1.4, 0.01, 0.6, 90 + v));
-  }
-  return normalize(out, 0.8);
-}
-
-// ---- Net: cord (tape) and body ----
-function net(kind) {
-  const out = new Float32Array(len(0.42));
-  const add = adder(out);
-  if (kind === 'cord') {
-    add(burst(0.3, 2900, 1.6, 0.055, 1, 101));
-    add(thump(0.2, 135, 0.03, 0.8));
-    add(burst(0.2, 1100, 1.0, 0.05, 0.5, 102));
-    return normalize(out, 0.8);
-  }
-  add(thump(0.3, 72, 0.05, 1));
-  add(burst(0.3, 300, 0.8, 0.055, 0.9, 103));
-  return normalize(out, 0.75);
-}
-
-// ---- Footsteps per surface ----
-function step(surface, v) {
-  const out = new Float32Array(len(0.16));
-  const add = adder(out);
-  if (surface === 'hard') add(burst(0.09, 1400 + v * 150, 1.2, 0.02, 1, 110 + v));
-  else if (surface === 'clay') {
-    add(burst(0.13, 850 + v * 80, 1.0, 0.03, 1, 120 + v));
-    add(burst(0.06, 2400, 1.6, 0.012, 0.5, 130 + v));
-  } else if (surface === 'grass') add(burst(0.13, 480 + v * 40, 0.8, 0.035, 1, 140 + v));
-  else {
-    add(burst(0.1, 2300, 2.0, 0.018, 1, 150 + v));
-    for (let i = 0; i < len(0.07); i++) {
-      const t = i / SR;
-      out[i] += 0.4 * Math.sin(2 * Math.PI * (1500 - (500 * t) / 0.07) * t) * Math.exp(-t / 0.025);
-    }
-  }
-  return normalize(out, 0.5);
-}
-
-// ---- Cheers: applause + crowd roar (+ whistles on the big one) ----
-function cheer(sec, density, roar, seed) {
-  const n = len(sec);
+  const n = buf.readUInt32LE(40) / 2;
   const out = new Float32Array(n);
-  const r = rng(seed);
-  const claps = Math.round(sec * density);
-  for (let k = 0; k < claps; k++) {
-    const t0 = Math.pow(r(), 1.6) * (sec - 0.08);
-    const env = Math.min(1, t0 / 0.12) * Math.exp(-Math.max(0, t0 - 0.35) / (sec * 0.42));
-    const at = Math.floor(t0 * SR);
-    const f = 1400 + r() * 2200;
-    const d = len(0.014 + r() * 0.012);
-    const buf = burst(0.03, f, 1.3, 0.004 + r() * 0.003, 1, Math.floor(r() * 1e6));
-    const g = (0.25 + r() * 0.5) * env * (0.35 + 0.65 * roar);
-    for (let i = 0; i < d && at + i < n; i++) out[at + i] += buf[i] * g;
-  }
-  const roarN = bandpass(noise(n, r), 780, 0.9);
-  const r2 = bandpass(noise(n, r), 1250, 1.1);
-  for (let i = 0; i < n; i++) {
-    const t = i / SR;
-    const env = Math.min(1, t / 0.18) * Math.exp(-Math.max(0, t - 0.3) / (sec * 0.33));
-    out[i] += (roarN[i] + 0.6 * r2[i]) * env * 0.5 * roar;
-  }
-  if (roar > 0.85) {
-    for (let w = 0; w < 2; w++) {
-      const at = Math.floor((0.25 + r() * 0.6) * SR);
-      const d = len(0.28);
-      for (let i = 0; i < d && at + i < n; i++) {
-        const t = i / SR;
-        const f = 2300 + 300 * Math.sin((Math.PI * t) / 0.28);
-        out[at + i] += 0.09 * Math.sin(2 * Math.PI * f * t) * Math.sin((Math.PI * t) / 0.28);
-      }
-    }
-  }
-  return normalize(out, 0.9);
+  for (let i = 0; i < n; i++) out[i] = buf.readInt16LE(44 + i * 2) / 32768;
+  return out;
 }
 
 // ---- Assemble the sprite ----
 const sounds = [];
 const add = (name, data) => sounds.push([name, data]);
-for (let v = 0; v < 3; v++) add(`hit_p${v}`, hit('p', v));
-for (let v = 0; v < 3; v++) add(`hit_g${v}`, hit('g', v));
-for (let v = 0; v < 3; v++) add(`hit_w${v}`, hit('w', v));
-for (let v = 0; v < 2; v++) add(`hit_s${v}`, hit('s', v));
-for (const s of ['hard', 'clay', 'grass', 'indoor']) for (let v = 0; v < 2; v++) add(`b_${s}${v}`, bounce(s, v));
-add('cord0', net('cord'));
-add('net0', net('body'));
-for (const s of ['hard', 'clay', 'grass', 'indoor']) for (let v = 0; v < 2; v++) add(`st_${s}${v}`, step(s, v));
-add('cheer0', cheer(1.3, 90, 0.45, 301));
-add('cheer1', cheer(2.0, 130, 0.7, 302));
-add('cheer2', cheer(2.9, 170, 1.0, 303));
+const SURFACES = ['hard', 'clay', 'grass', 'indoor'];
+// Same order and names as the old synthesized sprite: Howler sprite entries stay [offset, duration] in milliseconds.
+const ONE_SHOTS = [
+  'hit_p0', 'hit_p1', 'hit_p2', 'hit_g0', 'hit_g1', 'hit_g2', 'hit_w0', 'hit_w1', 'hit_w2', 'hit_s0', 'hit_s1',
+];
+for (const s of SURFACES) for (let v = 0; v < 2; v++) ONE_SHOTS.push(`b_${s}${v}`);
+ONE_SHOTS.push('cord0', 'net0');
+for (const s of SURFACES) for (let v = 0; v < 2; v++) ONE_SHOTS.push(`st_${s}${v}`);
+ONE_SHOTS.push('cheer0', 'cheer1', 'cheer2');
+for (const name of ONE_SHOTS) add(name, readClip(name));
 const loops = venueLoops({ SR, len, rng, noise, bandpass, normalize });
 for (const name of ['amb_hard', 'amb_clay', 'amb_grass', 'amb_indoor', 'wind_loop', 'music_indoor']) add(name, loops[name]);
 
@@ -257,9 +129,9 @@ for (const [ext, args] of [
 const lines = Object.entries(sprite).map(([k, v]) => `  ${/^[a-z_]+$/.test(k) ? k : JSON.stringify(k)}: [${v[0]}, ${v[1]}],`);
 writeFileSync(
   join(ROOT, 'src', 'audio', 'sprite.ts'),
-  `// Generated by tools/make-audio.mjs (our own synthesized sounds, CC0). Do not edit by hand.\nexport const AUDIO_FILE = 'audio/tennis';\nexport const AUDIO_SPRITE: Record<string, [number, number]> = {\n${lines.join('\n')}\n};\n`,
+  `// Generated by tools/make-audio.mjs (real one-shots from assets/audio/real, CC0 / CC BY 4.0, plus our synthesized loops; see assets/CREDITS.md). Do not edit by hand.\nexport const AUDIO_FILE = 'audio/tennis';\nexport const AUDIO_SPRITE: Record<string, [number, number]> = {\n${lines.join('\n')}\n};\n`,
 );
-console.log(`${sounds.length} sounds, ${total / SR} s:`);
+console.log(`${sounds.length} sounds (${ONE_SHOTS.length} real recordings + ${sounds.length - ONE_SHOTS.length} synthesized loops), ${total / SR} s:`);
 for (const ext of ['wav', 'ogg', 'm4a']) {
   try {
     console.log(`  public/audio/tennis.${ext}: ${(statSync(join(OUT_DIR, `tennis.${ext}`)).size / 1024).toFixed(0)} KB`);
