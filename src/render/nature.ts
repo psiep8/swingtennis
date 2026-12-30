@@ -520,6 +520,10 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
   if (tuftsGltf) {
     const parts: { key: string; geo: THREE.BufferGeometry }[] = [];
     let mat: THREE.MeshStandardMaterial | null = null;
+    // V3 bug fix: the GLB geometries are quantized (0..16383) and sized by the node scale (~6e-5) with a -0.5
+    // offset. InstancedMesh uses the geometry directly, so bake the node transform first: without it every grass
+    // card was kilometres tall and its green texture covered the whole sky of the Club del giardino.
+    tuftsGltf.scene.updateMatrixWorld(true);
     tuftsGltf.scene.traverse((n) => {
       const m = n as THREE.Mesh;
       if (!m.isMesh) return;
@@ -557,7 +561,7 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
         mat.customProgramCacheKey = () => 'grass-tufts-wear';
       }
       // V1 fix: the GLB mesh is called mesh_0 and its parent node tuft-a..d, so the parent name picks the list.
-      parts.push({ key: n.parent?.name || m.name || '', geo: m.geometry });
+      parts.push({ key: n.parent?.name || m.name || '', geo: m.geometry.clone().applyMatrix4(m.matrixWorld) });
     });
     if (mat && parts.length > 0) {
       const tuftMat = mat as THREE.MeshStandardMaterial;

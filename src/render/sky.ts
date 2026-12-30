@@ -5,13 +5,13 @@
 //
 // Sun alignment (Tappa 1): the key light sits where the photo's sun is. Sun positions were measured from the
 // brightest pixels of each .hdr (equirect mapping of three.js; see docs/REALISMO-TAPPE.md):
-//   day.hdr    Kloofendal 48d Partly Cloudy (2K, landscape): sun elevation 47.9 deg, azimuth 35.9 deg (image)
+//   day.hdr    Kloofendal 43d Clear (2K, landscape): sun elevation 42.9 deg, azimuth 36.2 deg (image)
 //   afternoon.hdr Qwantani Late Afternoon (2K, landscape):   sun elevation 19.1 deg, azimuth 36.1 deg (image)
 //   dusk.hdr   The Sky Is On Fire (1K, landscape):           no sun (after sunset); warm glow at azimuth 61.2 deg, elevation 3.2 deg
 //   night.hdr  Qwantani Moonrise (1K, pure sky):             moon elevation 13.9 deg, azimuth 36.1 deg (seen through the glass wall)
 // World azimuth is measured from +x toward +z (the far camera at -x sees +x in the centre and +z on the right).
 // Rotating the sky by an angle about +y moves the sun azimuth in the world by minus that angle:
-//   grass:  day.hdr rotated -23.8 deg  -> sun at azimuth 59.7 deg, elevation 47.9 deg; key = the photo sun.
+//   grass:  day.hdr rotated -23.8 deg  -> sun at azimuth 60.0 deg, elevation 42.9 deg; key = the photo sun.
 //   clay:   afternoon.hdr rotated -18.9 deg -> sun at azimuth 55.0 deg; key azimuth = photo sun azimuth, elevation
 //           raised from 19.25 to 33 deg (warm afternoon light, long shadows from the pines on the clay).
 //   hard:   dusk.hdr rotated +46.2 deg -> glow at azimuth 15.0 deg; the key light is the floodlights of the venue.
@@ -105,14 +105,15 @@ export const SKIES: Record<SurfaceName, SkySpec> = {
     shadow: { halfW: 25, halfH: 31 },
     key: { source: 'sun', azimuth: 55.0, elevation: 33.0, color: 0xffd7a0, intensity: 3.45, distance: 60 },
   },
-  // Club del giardino: sunny midday with white cumulus clouds (landscape HDRI, 2K, Kloofendal 48d Partly Cloudy),
-  // sun high on the right. Tappa 11: the HDRI ground is always hidden by the parkland hills and the British village.
+  // Club del giardino: clean midday sky (landscape HDRI, 2K, Kloofendal 43d Clear): the clouds are no longer baked
+  // into the photo (V3): the weather dome draws and moves them. Sun high on the right (measured 42.9 deg, azimuth
+  // 36.2 deg; rotated -23.8 deg -> world azimuth 60.0 deg). The HDRI ground is hidden by the parkland and village.
   grass: {
-    file: 'day.hdr', source: 'kloofendal_48d_partly_cloudy', rotation: -23.8 * D2R,
-    background: 0.58, environment: 0.46, exposure: 0.92, toneMapping: 'aces',
+    file: 'day.hdr', source: 'kloofendal_43d_clear', rotation: -23.8 * D2R,
+    background: 0.55, environment: 0.45, exposure: 0.90, toneMapping: 'aces',
     fog: 0xb4cde6, fogNear: 80, fogFar: 900, // Tappa 11: long haze: hills at 380-540 m stay soft rolling downs, not a flat wall
-    sun: { azimuth: 35.9, elevation: 47.9 },
-    key: { source: 'sun', azimuth: 59.7, elevation: 47.9, color: 0xfff8e6, intensity: 2.6, distance: 60 },
+    sun: { azimuth: 36.2, elevation: 42.9 },
+    key: { source: 'sun', azimuth: 60.0, elevation: 42.9, color: 0xfff8e6, intensity: 2.6, distance: 60 },
   },
   // Palazzetto notturno: moonlit starry night seen through the glazed near wall (pure sky, 1K).
   indoor: {
@@ -127,6 +128,13 @@ export const SKIES: Record<SurfaceName, SkySpec> = {
 };
 
 export const skyFor = (surface: SurfaceName): SkySpec => SKIES[surface];
+
+/** Unit direction of the photo's sun in world space (after the sky rotation); null when the photo has no sun. */
+export function skySunDir(spec: SkySpec): [number, number, number] | null {
+  if (!spec.sun) return null;
+  const az = spec.sun.azimuth - (spec.rotation * 180) / Math.PI;
+  return dirFromAzEl(((az % 360) + 360) % 360, spec.sun.elevation);
+}
 
 /** Colour and base opacity of the veil by elevation only (degrees); azimuth glow comes in veilAt. */
 function veilRow(veil: NonNullable<SkySpec['veil']>, elevation: number): [number, number, number, number] {

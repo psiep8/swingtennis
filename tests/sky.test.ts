@@ -76,8 +76,8 @@ test('Tappa 1 light: tone mapping curve per venue and key light on the photo sun
   assert.equal(SKIES.indoor.key.source, 'hall');
 });
 
-test('26/12 sky e luce: cumuli sull\'erba, tramonto arancio-rosso sul hard senza scaldare il campo, pomeriggio caldo sulla terra', () => {
-  assert.equal(SKIES.grass.source, 'kloofendal_48d_partly_cloudy', 'grass: partly cloudy photo with white cumulus');
+test('V3 cielo pulito: HDRI serena sull\'erba con sole misurato, tramonto arancio-rosso sul hard senza scaldare il campo, pomeriggio caldo sulla terra', () => {
+  assert.equal(SKIES.grass.source, 'kloofendal_43d_clear', 'grass: clean sky photo; the clouds are drawn and moved by the weather dome');
   assert.equal(SKIES.hard.source, 'the_sky_is_on_fire', 'hard: sunset photo');
   assert.equal(SKIES.clay.source, 'qwantani_late_afternoon', 'clay: warm late afternoon photo');
   // Hard: the orange-red sunset is a veil over the visible sky only; the light stays on the floodlights with low
@@ -85,10 +85,12 @@ test('26/12 sky e luce: cumuli sull\'erba, tramonto arancio-rosso sul hard senza
   assert.equal(SKIES.hard.key.source, 'floodlights');
   assert.ok(SKIES.hard.environment <= 0.25, 'hard: low warm sky ambient so the blue court does not shift warm');
   assert.ok(SKIES.hard.veil, 'hard: orange-red sunset veil');
-  // Grass: high midday photo sun measured at 35.9 deg / 47.9 deg; the key light stays on it.
-  assert.ok(SKIES.grass.sun!.elevation > 45 && SKIES.grass.sun!.elevation < 50, 'grass: high midday sun (measured 47.9 deg)');
+  // Grass: clean midday photo sun measured at 36.2 deg / 42.9 deg; the key light stays on it.
+  assert.ok(SKIES.grass.sun!.elevation > 40 && SKIES.grass.sun!.elevation < 46, 'grass: midday sun (measured 42.9 deg)');
+  assert.ok(Math.abs(SKIES.grass.sun!.azimuth - 36.2) < 0.2, 'grass: photo sun azimuth measured 36.2 deg');
   const gAz = SKIES.grass.sun!.azimuth - (SKIES.grass.rotation * 180) / Math.PI;
-  assert.ok(Math.abs(gAz - SKIES.grass.key.azimuth) < 0.2, 'grass: key azimuth on the new photo sun');
+  assert.ok(Math.abs(gAz - SKIES.grass.key.azimuth) < 0.2, 'grass: key azimuth on the clean sky photo sun');
+  assert.equal(SKIES.grass.file, 'day.hdr', 'grass still loads public/sky/day.hdr (clean Kloofendal 43d Clear)');
   // Hard: the photo glow (azimuth 61.2 deg) turned +46.2 deg sits at world azimuth 15 deg, behind the far skyline.
   assert.ok(SKIES.hard.veil && Math.abs(SKIES.hard.veil.azimuth - 15) < 0.5, 'hard: glow behind the far end');
   assert.ok(Math.abs(61.2 - (SKIES.hard.rotation * 180) / Math.PI - 15) < 0.2, 'hard: photo glow aligned to the veil');

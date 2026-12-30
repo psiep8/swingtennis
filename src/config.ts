@@ -236,6 +236,67 @@ export const WIND = {
   },
 } as const;
 
+// V3 (CONTINUAZIONE.md, Parte B §5): meteo variabile e nuvole.
+// Tre stati (copertura 0..1): sereno 0,05-0,20, poco nuvoloso 0,25-0,45, nuvoloso 0,50-0,80.
+// Ogni stato dura 2-6 minuti (120-360 s), la transizione tra due stati 30-90 s (smoothstep, nessun salto).
+// La giornata è estratta dal seme (più serena, più instabile, più ventosa) e pesa sulla scelta degli stati.
+// Nuvole più veloci del vento a terra (minimo 8,5 m/s > 8 m/s del giorno forte) e nella stessa direzione.
+// Luce con sole coperto: chiave 30% (25-40%), ambiente +15% (110-120%), esposizione +7% (105-108%),
+// ombre da raggio 2 a 5, colore chiave caldo -> neutro/freddo, nebbia azzurra -> grigio-azzurra, transizione 4,5 s.
+export const WEATHER = {
+  states: {
+    sereno: { min: 0.05, max: 0.2 },
+    pocoNuvoloso: { min: 0.25, max: 0.45 },
+    nuvoloso: { min: 0.5, max: 0.8 },
+  },
+  holdSeconds: [120, 360],
+  transitionSeconds: [30, 90],
+  cloudSpeed: { min: 10, max: 20, dayMul: { serena: 0.85, instabile: 1, ventosa: 1.3 } },
+  forcedPeriod: 320, // s: lenta oscillazione della copertura con ?meteo=sereno|nuvoloso
+  forcedAmp: 0.05,
+  light: {
+    keyMin: 0.3, // frazione dell'intensità chiave con sole coperto
+    envMax: 1.15, // frazione in più dell'ambiente HDRI (nessuna rigenerazione della mappa)
+    exposureMax: 1.07,
+    shadowBase: 2,
+    shadowMax: 5,
+    smoothSeconds: 4.5, // finestra di transizione della luce (2-5 s)
+    smoothSamples: 13,
+    keyCool: 0xe2ecf8, // colore chiave neutro/freddo con sole coperto
+    fogCovered: { clay: 0x9aa8b8, grass: 0x8fa2b6 },
+    bgCovered: 0.9,
+  },
+} as const;
+
+// V3: cupola di nuvole sopra la HDRI pulita (src/render/cloudDome.ts).
+export const CLOUDS = {
+  noiseSize: 128, // texture rumore; bassa usa la metà (64 px = metà risoluzione) e metà segmenti
+  tiers: {
+    bassa: { layers: 1, halfRes: true },
+    media: { layers: 1, halfRes: false },
+    alta: { layers: 2, halfRes: false },
+    ultra: { layers: 2, halfRes: false },
+  },
+  segmentsFull: [48, 24],
+  segmentsLow: [24, 12],
+  domeRadius: 650,
+  thetaLength: 0.56, // frazione di PI dal zenit: la cupola scende appena sotto l'orizzonte
+  thresholdClear: 0.85, // soglia del rumore R con copertura 0 (quasi nessuna nuvola)
+  thresholdCovered: 0.1, // soglia con copertura 1 (cielo coperto)
+  softness: 0.16,
+  horizonClamp: 0.08,
+  slopeScale: 0.13,
+  tileMeters: 950, // metri di una piastrella di nuvole: deriva in uv = velocità × tempo / tileMeters
+  veilScale: 1.85,
+  veilOffset: [0.37, 0.61],
+  veilOpacity: 0.56,
+  veilSoftness: 0.24,
+  horizonFadeMin: 0.015,
+  horizonFadeMax: 0.11,
+  hardOpacity: 0.42, // cemento serale: nuvole scure leggere, luce dei fari invariata
+  sunRegionDeg: 6, // apertura attorno al sole campionata per copertoSole (media sulla massa nuvolosa)
+} as const;
+
 // V2 (CONTINUAZIONE.md, Parte B §4, fase A): indumenti sui modelli attuali.
 // Sei molle smorzate (orlo maglia davanti/dietro, manica destra/sinistra, gamba destra/sinistra).
 // freq in Hz, damping = smorzamento (0.35-0.5), max = spostamento massimo della molla in metri;

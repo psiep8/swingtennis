@@ -28,7 +28,7 @@ import { dressNature } from './render/nature.ts';
 import { dressVenue } from './render/stands.ts';
 import { venueFor } from './render/venues/index.ts';
 import { applyVenue } from './render/venue.ts';
-import { dressSky } from './render/sky.ts';
+import { dressSky, skyFor, skySunDir } from './render/sky.ts';
 import { dressApron, loadPbr } from './render/pbr.ts';
 import { dressBackdrop } from './render/backdrop.ts';
 import { setTreeDetail } from './render/treeQuality.ts';
@@ -68,11 +68,15 @@ import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
 import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed } from './net/presence.ts';
-import { CLAY_WEAR, FOOT_SLIP, GRASS_WEAR, INDICATORS, MATCH, NET, PACE, PLAYER, QUALITY, RENDER, SHOT, STAMINA, SWING } from './config.ts';
+import { CLAY_WEAR, CLOUDS, FOOT_SLIP, GRASS_WEAR, INDICATORS, MATCH, NET, PACE, PLAYER, QUALITY, RENDER, SHOT, STAMINA, SWING } from './config.ts';
 import { aimCue, powerCue, timingCue } from './sim/indicators.ts';
 import { phoneGesture } from './sim/phoneSwing.ts';
 import { windAt, windDayFromParam, windSeedFromParam, type WindDay } from './sim/wind.ts';
 import { updateWind } from './render/windUniforms.ts';
+import { weatherFor, weatherModeFromParam, type WeatherDay, type WeatherMode, type WeatherState } from './sim/weather.ts';
+import { baseCloudNoise, sunCoverSmoothed } from './sim/cloudField.ts';
+import { createWeatherView } from './render/cloudDome.ts';
+import { applyWeatherLight } from './render/weatherLight.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -111,6 +115,9 @@ const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.qual
 // V0: wind day from ?vento=calmo|brezza|forte (default brezza) and seed from ?seedmeteo=123. Without ?seedmeteo the
 // seed changes at every new match (Math.random is fine here, outside src/sim). Indoor hall: always still.
 const windDay: WindDay = windDayFromParam(query.get('vento')) ?? 'brezza';
+// V3: ?meteo=sereno|nuvoloso|variabile (default variabile). Same seed as the wind (?seedmeteo=123 fixes both);
+// without ?seedmeteo the seed changes at every new match, so two matches in a row get different weather.
+const weatherMode: WeatherMode = weatherModeFromParam(query.get('meteo')) ?? 'variabile';
 const fixedWindSeed = windSeedFromParam(query.get('seedmeteo'));
 const newWindSeed = (): number => ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1;
 let windSeed = fixedWindSeed ?? newWindSeed();
@@ -124,6 +131,16 @@ const court = courtView.group;
 const netView = courtView.net; // net, tape and posts: they bend when the ball hits them
 stage.scene.add(court);
 applyVenue(stage, court, surface);
+// V3: cloud dome over the clean HDRI (hidden indoor) and the values shown by the dev probe.
+const weatherView = createWeatherView(stage, surface, forcedQuality ?? 'media');
+const cloudBase = baseCloudNoise();
+const initialTier = forcedQuality ?? 'media';
+const weatherState = {
+  time: 0, seed: windSeed, mode: weatherMode, copertura: 0, velocitaNubi: 0, direzioneNubi: 0,
+  giornata: 'serena' as WeatherDay, stato: 'sereno' as WeatherState, sunCover: 0,
+  keyMul: 1, envMul: 1, exposureMul: 1, shadowRadius: 2,
+  tier: initialTier, layers: CLOUDS.tiers[initialTier].layers,
+};
 const fx = createEffects(stage.scene, surface);
 // G2: in-field indicators (time ring, power arc, error reticle, impact flash) and the small note near the player.
 const shotCues = createShotCues(stage.scene);
@@ -279,6 +296,9 @@ const stadiumView: StadiumView | null = stadiumOn
 const quality = createQualityControl(forcedQuality, (tier) => {
   stage.setQuality(tier);
   post.setTier(tier); // render chain of the tier: plain / N8AO / N8AO + TAA + bloom (post.ts)
+  weatherView.setQuality(tier); // V3: 1 layer on bassa/media, 2 layers on alta/ultra; half-res texture on bassa
+  weatherState.tier = tier;
+  weatherState.layers = CLOUDS.tiers[tier].layers;
   stadiumView?.setQuality(tier);
   setTreeDetail(tier);
   natureView.setTufts(QUALITY[tier].tufts);
@@ -907,6 +927,7 @@ if (collaudo && menuView.open) menuView.close(); // M7 collaudo (?collaudo=1): n
 if (import.meta.env.DEV) {
   Object.assign(window, {
     renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, shotCues, keys, pad, debug,
+    weather: weatherState, weatherView,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView, felt,
     nature: natureView, // dev probes: setPattern(seed) / setWear(w) on the ground materials
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing; opts: F7 power, calibrated
@@ -1495,6 +1516,18 @@ stage.renderer.setAnimationLoop(() => {
   const slowDt = replay ? frameDt * replay.speed : frameDt;
   if (!menuView.open) netView.update(slowDt, stage.camera);
   felt.update(slowDt, stage.renderer.domElement.height);
+  // V3: weather sky (cloud dome) and sun-cover light, at the same match time as the replay (same sky as live).
+  const weatherNow = weatherFor(surface, windSeed, dbgT, weatherMode);
+  const sunTuple = surface === 'grass' || surface === 'clay' ? skySunDir(skyFor(surface)) : null;
+  const weatherSun = sunTuple ? { x: sunTuple[0], y: sunTuple[1], z: sunTuple[2] } : null;
+  const sunCover = sunCoverSmoothed(cloudBase, surface, windSeed, dbgT, weatherSun, weatherMode);
+  weatherView.update(weatherNow, dbgT, sunCover);
+  const lightMix = applyWeatherLight(stage, skyFor(surface), surface, sunCover);
+  Object.assign(weatherState, {
+    time: dbgT, seed: windSeed, mode: weatherMode, copertura: weatherNow.copertura, velocitaNubi: weatherNow.velocitaNubi,
+    direzioneNubi: weatherNow.direzioneNubi, giornata: weatherNow.giornata, stato: weatherNow.stato, sunCover,
+    keyMul: lightMix.keyMul, envMul: lightMix.envMul, exposureMul: lightMix.exposureMul, shadowRadius: lightMix.shadowRadius,
+  });
   post.render();
   // P6 debug overlay: on top of the rendered frame, after every view has posed the character rigs.
   if (debug.visible) {
