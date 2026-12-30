@@ -4,6 +4,9 @@
 // Every state dwells 2-6 minutes and fades to the next in 30-90 s with a smoothstep; the next state is random
 // (never the same one twice) and biased by the day (serena / instabile / ventosa), drawn from the seed at t = 0.
 // Cloud direction follows the ground wind of the same seed (windDirAt); cloud speed is higher than ground wind.
+// V4 fix: cloud drift heading is the wind base direction of the seed (direzioneNubiBase), while the ground wind
+// swings ±30° around it. Before, the whole accumulated drift turned with the swinging ground wind and after a few
+// minutes the clouds (and their shadows) slid sideways at hundreds of m/s.
 import { WEATHER } from '../config.ts';
 import { windDirAt, windField } from './wind.ts';
 import type { SurfaceName } from './ball.ts';
@@ -16,6 +19,7 @@ export type Weather = {
   copertura: number; // 0..1
   velocitaNubi: number; // m/s (faster than the ground wind)
   direzioneNubi: number; // radians, from +x toward +z (same direction as the ground wind)
+  direzioneNubiBase: number; // V4: radians, fixed heading of the cloud drift (wind base direction of the seed)
   giornata: WeatherDay;
   stato: WeatherState; // current/target state (during a fade, old before halfway, new after)
 };
@@ -106,6 +110,7 @@ export function weatherAt(seed: number, t: number, mode: WeatherMode = 'variabil
   const wf = windField(s);
   const d = windDirAt(wf, tt);
   const direzioneNubi = Math.atan2(d.z, d.x);
+  const direzioneNubiBase = wf.dir0; // V4: stable drift heading (ground wind oscillates around it)
   const velocitaNubi = lerp(WEATHER.cloudSpeed.min, WEATHER.cloudSpeed.max, rnd(s, 501)) * WEATHER.cloudSpeed.dayMul[giornata];
 
   if (mode === 'sereno' || mode === 'nuvoloso') {
@@ -115,15 +120,15 @@ export function weatherAt(seed: number, t: number, mode: WeatherMode = 'variabil
     const period = WEATHER.forcedPeriod * (0.85 + 0.3 * rnd(s, 503));
     const mid = (band.min + band.max) / 2;
     const copertura = clamp(mid + WEATHER.forcedAmp * Math.sin((2 * Math.PI * tt) / period + phase), band.min, band.max);
-    return { copertura, velocitaNubi, direzioneNubi, giornata, stato };
+    return { copertura, velocitaNubi, direzioneNubi, direzioneNubiBase, giornata, stato };
   }
 
   const sc = scheduledCoverage(s, giornata, tt);
-  return { copertura: clamp(sc.copertura, 0, 1), velocitaNubi, direzioneNubi, giornata, stato: sc.stato };
+  return { copertura: clamp(sc.copertura, 0, 1), velocitaNubi, direzioneNubi, direzioneNubiBase, giornata, stato: sc.stato };
 }
 
 /** Weather for a surface: indoor is always still and clear (zero coverage); outdoor uses weatherAt. */
 export function weatherFor(surface: SurfaceName, seed: number, t: number, mode: WeatherMode = 'variabile'): Weather {
   if (surface !== 'indoor') return weatherAt(seed, t, mode);
-  return { copertura: 0, velocitaNubi: 0, direzioneNubi: 0, giornata: dayOf(seed >>> 0), stato: 'sereno' };
+  return { copertura: 0, velocitaNubi: 0, direzioneNubi: 0, direzioneNubiBase: 0, giornata: dayOf(seed >>> 0), stato: 'sereno' };
 }

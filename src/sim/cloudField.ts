@@ -1,7 +1,7 @@
 // V3 (CONTINUAZIONE.md, Parte B §5.2-5.3): one cloud field shared by the sky shader and the sun-cover light
 // sample. Pure TS: deterministic tileable noise texture, CPU bilinear sampling, drift and sun coverage.
 // The shader in src/render/cloudDome.ts mirrors cloudUV + cloudOpacity on the GPU.
-import { CLOUDS, WEATHER } from '../config.ts';
+import { CLOUDS, CLOUD_SHADOWS, WEATHER } from '../config.ts';
 import { weatherFor, type Weather, type WeatherMode } from './weather.ts';
 import type { SurfaceName } from './ball.ts';
 
@@ -146,10 +146,14 @@ export function cloudOpacity(noise: number, coverage: number): number {
   return u * u * (3 - 2 * u);
 }
 
-/** UV drift in tiles: cloud direction/speed from the weather, faster than the wind on the ground. */
+/**
+ * UV drift in tiles: cloud speed from the weather, faster than the wind on the ground. Heading is the seed's base
+ * wind direction (V4 fix): the ground wind oscillates ±30° around it, so using the instant direction made the
+ * whole accumulated drift swing sideways faster and faster as t grew.
+ */
 export function cloudDrift(weather: Weather, t: number): CloudDrift {
   const k = (weather.velocitaNubi * Math.max(0, t)) / CLOUDS.tileMeters;
-  return { x: Math.cos(weather.direzioneNubi) * k, z: Math.sin(weather.direzioneNubi) * k };
+  return { x: Math.cos(weather.direzioneNubiBase) * k, z: Math.sin(weather.direzioneNubiBase) * k };
 }
 
 /** Opacity of the base cumulus layer at one sky direction. */
@@ -202,6 +206,40 @@ export function sunCoverNow(tex: CloudTextureData, weather: Weather, t: number, 
     sum += baseCloudOpacity(coarse, dir, drift, weather.copertura);
   }
   return clamp01(sum / 9);
+}
+
+/**
+ * V4: cloud-shadow UV at a world point (x, z) on the ground. The cloud that shades it sits planeHeight along the sun
+ * direction (same plane as the dome projection, so the cloud over the sun shades the court origin). Mirrors the
+ * shader in src/render/cloudShadow.ts.
+ */
+export function cloudShadowUV(x: number, z: number, sunDir: CloudDir, drift: CloudDrift): [number, number] {
+  const sy = Math.max(sunDir.y, CLOUD_SHADOWS.minSunY);
+  const h = CLOUD_SHADOWS.planeHeight;
+  return [(x + (sunDir.x / sy) * h) / CLOUDS.tileMeters - drift.x, (z + (sunDir.z / sy) * h) / CLOUDS.tileMeters - drift.z];
+}
+
+/**
+ * V4: opacity of the cloud shadow for a noise sample and coverage. The ramp is centred on the dome cloud edge
+ * (th + softness/2) and wider than in the sky (edgeSoftness): a soft penumbra that still reaches full shadow under
+ * the thick cloud bodies. Mirrors the shader in src/render/cloudShadow.ts.
+ */
+export function cloudShadowOpacity(noise: number, coverage: number): number {
+  const cov = clamp01(coverage);
+  const th = lerp(CLOUDS.thresholdClear, CLOUDS.thresholdCovered, cov);
+  const lo = th + CLOUDS.softness * 0.5 - CLOUD_SHADOWS.edgeSoftness * 0.5;
+  const u = clamp01((noise - lo) / CLOUD_SHADOWS.edgeSoftness);
+  return u * u * (3 - 2 * u);
+}
+
+/**
+ * V4: direct-light multiplier of the cloud shadow at world point (x, z): 1 in the sun, 1 - maxDark under a thick
+ * cloud. Same noise, threshold and drift as the cloud dome base layer; deterministic in seed/time.
+ */
+export function cloudShade(tex: CloudTextureData, weather: Weather, t: number, sunDir: CloudDir | null, x: number, z: number): number {
+  if (!sunDir || weather.copertura <= 0) return 1;
+  const [u, v] = cloudShadowUV(x, z, sunDir, cloudDrift(weather, t));
+  return 1 - CLOUD_SHADOWS.maxDark * cloudShadowOpacity(sampleCloud(tex, u, v)[0], weather.copertura);
 }
 
 /**

@@ -297,6 +297,21 @@ export const CLOUDS = {
   sunRegionDeg: 6, // apertura attorno al sole campionata per copertoSole (media sulla massa nuvolosa)
 } as const;
 
+// V4 (CONTINUAZIONE.md, Parte B §5.4 + §8): ombre delle nuvole sul campo. Una sola ombra morbida, campionata
+// dallo stesso rumore R dei cumuli (stessa deriva della cupola), moltiplica SOLO la luce diretta di terreno, erba,
+// cemento, spalti, alberi, giocatori e palla. Il piano delle nuvole è quello della cupola (slopeScale × tileMeters):
+// la nuvola che copre il sole nel cielo è la stessa che ombreggia il centro del campo.
+// Sotto una nuvola piena resta il 30% della luce diretta (1 - maxDark = WEATHER.light.keyMin); quando l'ombra è
+// attiva la chiave non cala più in modo globale (niente doppio scurimento). Qualità: bassa nessuna (resta la luce
+// globale V3), media texture a metà risoluzione (64 px, ombra più semplice), alta e ultra texture piena (128 px).
+export const CLOUD_SHADOWS = {
+  maxDark: 0.7,
+  planeHeight: CLOUDS.slopeScale * CLOUDS.tileMeters, // m: piano nuvole coerente con la cupola
+  minSunY: 0.12, // limite di inclinazione per l'offset dell'ombra (sole basso all'orizzonte)
+  edgeSoftness: 0.24, // penombra dell'ombra (in unità di rumore, centrata sul bordo della nuvola in cielo)
+  tiers: { bassa: 0, media: 1, alta: 2, ultra: 2 }, // 0 spento, 1 texture a metà risoluzione, 2 texture piena
+} as const;
+
 // V2 (CONTINUAZIONE.md, Parte B §4, fase A): indumenti sui modelli attuali.
 // Sei molle smorzate (orlo maglia davanti/dietro, manica destra/sinistra, gamba destra/sinistra).
 // freq in Hz, damping = smorzamento (0.35-0.5), max = spostamento massimo della molla in metri;

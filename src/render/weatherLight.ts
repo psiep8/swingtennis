@@ -3,8 +3,11 @@
 // environmentIntensity 100% -> 115% (spec 110-120%; the HDRI environment map is NEVER regenerated),
 // exposure +7% (spec +5-8%), shadow radius 2 -> 5 (sharper -> softer), fog azure -> grey-blue.
 // Evening hard arena keeps its floodlights unchanged; indoor is untouched.
+// V4 (§5.4): when the cloud shadow is active on the materials (cloudShadow = true), the key light no longer dims
+// globally (keyMul = 1): the per-pixel cloud shadow already removes the direct light, so no double darkening.
 import * as THREE from 'three';
 import { WEATHER } from '../config.ts';
+import { cloudShadowActive } from './cloudShadow.ts';
 import type { Stage } from './scene.ts';
 import type { SkySpec } from './sky.ts';
 import type { SurfaceName } from '../sim/ball.ts';
@@ -24,8 +27,8 @@ export type WeatherLightMix = {
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
-/** Pure light mix for a sun cover value; active only for sun venues (grass, clay). */
-export function weatherLightMix(spec: SkySpec, surface: SurfaceName, cover: number): WeatherLightMix {
+/** Pure light mix for a sun cover value; active only for sun venues (grass, clay). `cloudShadow`: per-pixel shading. */
+export function weatherLightMix(spec: SkySpec, surface: SurfaceName, cover: number, cloudShadow = false): WeatherLightMix {
   const c = clamp01(cover);
   const baseKey = new THREE.Color(spec.key.color);
   const baseFog = new THREE.Color(spec.fog);
@@ -40,7 +43,7 @@ export function weatherLightMix(spec: SkySpec, surface: SurfaceName, cover: numb
   return {
     active: true,
     cover: c,
-    keyMul: lerp(1, L.keyMin, c),
+    keyMul: cloudShadow ? 1 : lerp(1, L.keyMin, c), // V4: no global dim when the cloud shadow shades the materials
     envMul: lerp(1, L.envMax, c),
     exposureMul: lerp(1, L.exposureMax, c),
     shadowRadius: lerp(L.shadowBase, L.shadowMax, c),
@@ -52,7 +55,7 @@ export function weatherLightMix(spec: SkySpec, surface: SurfaceName, cover: numb
 
 /** Apply the weather light mix to the stage; returns the numbers used (for dev probes). */
 export function applyWeatherLight(stage: Stage, spec: SkySpec, surface: SurfaceName, cover: number): WeatherLightMix {
-  const m = weatherLightMix(spec, surface, cover);
+  const m = weatherLightMix(spec, surface, cover, cloudShadowActive());
   if (!m.active) return m;
   const { key, renderer, scene } = stage;
   key.intensity = spec.key.intensity * m.keyMul;

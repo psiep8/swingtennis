@@ -77,6 +77,7 @@ import { weatherFor, weatherModeFromParam, type WeatherDay, type WeatherMode, ty
 import { baseCloudNoise, sunCoverSmoothed } from './sim/cloudField.ts';
 import { createWeatherView } from './render/cloudDome.ts';
 import { applyWeatherLight } from './render/weatherLight.ts';
+import { createCloudShadows } from './render/cloudShadow.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -135,11 +136,13 @@ applyVenue(stage, court, surface);
 const weatherView = createWeatherView(stage, surface, forcedQuality ?? 'media');
 const cloudBase = baseCloudNoise();
 const initialTier = forcedQuality ?? 'media';
+const cloudShadows = createCloudShadows(surface, initialTier); // V4: cloud shadows on lit materials
 const weatherState = {
   time: 0, seed: windSeed, mode: weatherMode, copertura: 0, velocitaNubi: 0, direzioneNubi: 0,
   giornata: 'serena' as WeatherDay, stato: 'sereno' as WeatherState, sunCover: 0,
   keyMul: 1, envMul: 1, exposureMul: 1, shadowRadius: 2,
   tier: initialTier, layers: CLOUDS.tiers[initialTier].layers,
+  cloudShadows: false, cloudShadowLevel: 0, cloudShadowTexture: 0, cloudShadowMaterials: 0, cloudShadowStrength: 0,
 };
 const fx = createEffects(stage.scene, surface);
 // G2: in-field indicators (time ring, power arc, error reticle, impact flash) and the small note near the player.
@@ -291,12 +294,14 @@ const [ballView, playerView, aiView, , venueView, natureView] = await Promise.al
 const stadiumView: StadiumView | null = stadiumOn
   ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes })
   : null;
+cloudShadows.attach(stage.scene); // V4: every lit material of the finished scene (ground, stands, trees, crowd, players, ball)
 // Quality can change at runtime (auto pick, button, key Q): update renderer, bloom, crowd, grass tufts, clay marks
 // and the tree set (full trees on alta/ultra, light ones on media/bassa: treeQuality.ts).
 const quality = createQualityControl(forcedQuality, (tier) => {
   stage.setQuality(tier);
   post.setTier(tier); // render chain of the tier: plain / N8AO / N8AO + TAA + bloom (post.ts)
   weatherView.setQuality(tier); // V3: 1 layer on bassa/media, 2 layers on alta/ultra; half-res texture on bassa
+  cloudShadows.setQuality(tier); // V4: no cloud shadow on bassa, half-res texture on media, full on alta/ultra
   weatherState.tier = tier;
   weatherState.layers = CLOUDS.tiers[tier].layers;
   stadiumView?.setQuality(tier);
@@ -927,7 +932,7 @@ if (collaudo && menuView.open) menuView.close(); // M7 collaudo (?collaudo=1): n
 if (import.meta.env.DEV) {
   Object.assign(window, {
     renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, shotCues, keys, pad, debug,
-    weather: weatherState, weatherView,
+    weather: weatherState, weatherView, cloudShadows,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView, felt,
     nature: natureView, // dev probes: setPattern(seed) / setWear(w) on the ground materials
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing; opts: F7 power, calibrated
@@ -1522,11 +1527,14 @@ stage.renderer.setAnimationLoop(() => {
   const weatherSun = sunTuple ? { x: sunTuple[0], y: sunTuple[1], z: sunTuple[2] } : null;
   const sunCover = sunCoverSmoothed(cloudBase, surface, windSeed, dbgT, weatherSun, weatherMode);
   weatherView.update(weatherNow, dbgT, sunCover);
+  cloudShadows.update(weatherNow, dbgT, weatherSun); // V4: same cloud field and drift, direct light only
   const lightMix = applyWeatherLight(stage, skyFor(surface), surface, sunCover);
   Object.assign(weatherState, {
     time: dbgT, seed: windSeed, mode: weatherMode, copertura: weatherNow.copertura, velocitaNubi: weatherNow.velocitaNubi,
     direzioneNubi: weatherNow.direzioneNubi, giornata: weatherNow.giornata, stato: weatherNow.stato, sunCover,
     keyMul: lightMix.keyMul, envMul: lightMix.envMul, exposureMul: lightMix.exposureMul, shadowRadius: lightMix.shadowRadius,
+    cloudShadows: cloudShadows.active, cloudShadowLevel: cloudShadows.level, cloudShadowTexture: cloudShadows.textureSize,
+    cloudShadowMaterials: cloudShadows.patched, cloudShadowStrength: cloudShadows.strength,
   });
   post.render();
   // P6 debug overlay: on top of the rendered frame, after every view has posed the character rigs.
