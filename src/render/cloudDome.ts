@@ -18,7 +18,8 @@ export type WeatherView = {
   update(weather: Weather, time: number, sunCover: number): void;
 };
 
-function dataTexture(tex: CloudTextureData): THREE.DataTexture {
+/** Linear, repeat-wrapped RGBA data texture of a cloud field (shared by the cloud dome and the cloud shadows). */
+export function cloudTexture(tex: CloudTextureData): THREE.DataTexture {
   const t = new THREE.DataTexture(tex.data, tex.size, tex.size, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
@@ -142,8 +143,8 @@ function cloudColors(surface: SurfaceName, weather: Weather, sunCover: number): 
 export function createWeatherView(stage: Stage, surface: SurfaceName, initialTier: QualityTier): WeatherView {
   const base = baseCloudNoise();
   const lowData = downsampleCloudTexture(base);
-  const highTex = dataTexture(base);
-  const lowTex = dataTexture(lowData);
+  const highTex = cloudTexture(base);
+  const lowTex = cloudTexture(lowData);
 
   const geo = (seg: readonly [number, number]): THREE.SphereGeometry =>
     new THREE.SphereGeometry(CLOUDS.domeRadius, seg[0], seg[1], 0, Math.PI * 2, 0, Math.PI * CLOUDS.thetaLength);

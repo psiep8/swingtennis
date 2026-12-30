@@ -1,17 +1,17 @@
-// V4 (CONTINUAZIONE.md, Parte B §5.4 + §8): ombre delle nuvole sul campo.
-// Un solo helper aggiunge l'ombra a ogni materiale standard illuminato (terra, erba, cemento, spalti, alberi,
-// giocatori, palla): dopo la luce di three.js moltiplica SOLO la luce diretta (diffusa e speculare) per il campo
-// nuvole alla posizione nel mondo. Lo stesso rumore, la stessa deriva e la stessa soglia della cupola (formule
-// rispecchiate da src/sim/cloudField.ts). Gli onBeforeCompile già presenti (usura erba, chiazze terra, stoffa, vento)
-// restano e vengono concatenati. Spenta su bassa (resta la luce globale V3), su cemento (fari) e indoor.
+// V4 (CONTINUAZIONE.md, Parte B §5.4 + §8): cloud shadows on the court.
+// One helper adds the shadow to every lit standard material (ground, grass, clay, stands, trees, crowd, players, ball):
+// after three.js lighting it scales ONLY direct light (diffuse + specular) by the cloud field at the world position.
+// Same noise, drift and threshold as the cloud dome (formulas mirrored by src/sim/cloudField.ts); existing
+// onBeforeCompile hooks (grass/clay wear, cloth, wind) are kept. Off on bassa (V3 global light stays), hard and indoor.
 import * as THREE from 'three';
 import { CLOUDS, CLOUD_SHADOWS } from '../config.ts';
-import { baseCloudNoise, cloudDrift, downsampleCloudTexture, type CloudTextureData } from '../sim/cloudField.ts';
+import { baseCloudNoise, cloudDrift, downsampleCloudTexture, type CloudDir } from '../sim/cloudField.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { QualityTier } from './quality.ts';
 import type { Weather } from '../sim/weather.ts';
+import { cloudTexture } from './cloudDome.ts';
 
-// GLSL float literal: always keeps a decimal point (vec2 / 950 is invalid, vec2 / 950.0 is valid).
+// GLSL float literal: keeps a decimal point (vec2 / 950 is invalid, vec2 / 950.0 is valid).
 const f = (v: number): string => {
   const s = (Math.round(v * 10000) / 10000).toString();
   return s.includes('.') ? s : `${s}.0`;
@@ -20,28 +20,23 @@ const f = (v: number): string => {
 export type CloudShadowView = {
   attach(root: THREE.Object3D): number; // patch every lit standard material under root; returns how many are new
   setQuality(tier: QualityTier): void;
-  update(weather: Weather, time: number, sunDir: { x: number; y: number; z: number } | null): void;
-  readonly active: boolean;
-  readonly level: number; // 0 off, 1 half-res texture, 2 full texture
-  readonly textureSize: number;
-  readonly strength: number; // 0 off, 1 on (shared uniform, for dev probes)
-  readonly coverage: number; // cloud coverage used by the shadow shader (for dev probes)
-  readonly patched: number;
+  update(weather: Weather, time: number, sunDir: CloudDir | null): void;
+  readonly level: number; // 0 off, 1 half-res texture (media), 2 full texture (alta/ultra)
+  readonly patched: number; // materials patched by attach() so far
 };
 
-const UNIFORMS_DECL = [
-  'uniform sampler2D uCloudShTex;',
-  'uniform vec2 uCloudShDrift;',
-  'uniform vec3 uCloudShSun;',
-  'uniform float uCloudShCoverage;',
-  'uniform float uCloudShStrength;',
-].join('\n');
+/** One shared set of uniforms for every material; main.ts updates it once per frame (like the wind uniforms). */
+export const cloudShadowUniforms = {
+  uCloudShTex: { value: null as THREE.Texture | null },
+  uCloudShDrift: { value: new THREE.Vector2() },
+  uCloudShSun: { value: new THREE.Vector3(0, 1, 0) },
+  uCloudShCoverage: { value: 0 },
+  uCloudShStrength: { value: 0 },
+};
 
-export const CLOUD_SHADOW_VERT_DECL = `varying vec3 vCloudWPos;`;
-
-/** Vertex code added after `#include <worldpos_vertex>`: world position after skinning, instancing and batching. */
-export function cloudShadowVertexGlsl(): string {
-  return `vec4 cwCloud = vec4(transformed, 1.0);
+const VERT_DECL = 'varying vec3 vCloudWPos;';
+// World position after skinning, instancing and batching; written after `#include <worldpos_vertex>`.
+const VERT_GLSL = `vec4 cwCloud = vec4(transformed, 1.0);
 #ifdef USE_BATCHING
   cwCloud = batchingMatrix * cwCloud;
 #endif
@@ -49,12 +44,14 @@ export function cloudShadowVertexGlsl(): string {
   cwCloud = instanceMatrix * cwCloud;
 #endif
 vCloudWPos = (modelMatrix * cwCloud).xyz;`;
-}
 
-/** Fragment declarations + the shadow function; mirrors cloudShadowUV/cloudOpacity in src/sim/cloudField.ts. */
-export function cloudShadowFragmentDecl(): string {
-  return `varying vec3 vCloudWPos;
-${UNIFORMS_DECL}
+// Mirrors cloudShadowUV / cloudShadowOpacity in src/sim/cloudField.ts; inserted after `#include <common>`.
+const FRAGMENT_DECL = `varying vec3 vCloudWPos;
+uniform sampler2D uCloudShTex;
+uniform vec2 uCloudShDrift;
+uniform vec3 uCloudShSun;
+uniform float uCloudShCoverage;
+uniform float uCloudShStrength;
 float cloudShadeAt(vec3 wp) {
   float sy = max(uCloudShSun.y, ${f(CLOUD_SHADOWS.minSunY)});
   vec2 shOff = (uCloudShSun.xz / sy) * ${f(CLOUD_SHADOWS.planeHeight)};
@@ -66,25 +63,15 @@ float cloudShadeAt(vec3 wp) {
   float shOp = shU * shU * (3.0 - 2.0 * shU);
   return 1.0 - ${f(CLOUD_SHADOWS.maxDark)} * uCloudShStrength * shOp;
 }`;
-}
 
-/** Fragment code added after `#include <lights_fragment_end>`: scale ONLY direct light (diffuse + specular). */
-export const CLOUD_SHADOW_APPLY = `if (uCloudShStrength > 0.001) {
+// After `#include <lights_fragment_end>`: scale ONLY direct light (diffuse + specular); ambient is untouched.
+const FRAGMENT_APPLY = `if (uCloudShStrength > 0.001) {
   float cloudSh = cloudShadeAt(vCloudWPos);
   reflectedLight.directDiffuse *= cloudSh;
   reflectedLight.directSpecular *= cloudSh;
 }`;
 
-/** One shared set of uniforms for every material; main.ts updates it once per frame (like the wind uniforms). */
-export const cloudShadowUniforms = {
-  uCloudShTex: { value: null as THREE.Texture | null },
-  uCloudShDrift: { value: new THREE.Vector2() },
-  uCloudShSun: { value: new THREE.Vector3(0, 1, 0) },
-  uCloudShCoverage: { value: 0 },
-  uCloudShStrength: { value: 0 },
-};
-
-const patched = new WeakSet<THREE.Material>();
+const patchedMaterials = new WeakSet<THREE.Material>();
 
 /** True when the active tier shades direct light per pixel (so the key light must not dim globally too). */
 export function cloudShadowActive(): boolean {
@@ -98,18 +85,18 @@ export function cloudShadowActive(): boolean {
  */
 export function applyCloudShadow(mat: THREE.Material): boolean {
   const m = mat as THREE.MeshStandardMaterial & { isMeshPhysicalMaterial?: boolean };
-  if ((!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) || patched.has(mat)) return false;
-  patched.add(mat);
+  if ((!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) || patchedMaterials.has(mat)) return false;
+  patchedMaterials.add(mat);
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey(); // read before replacing onBeforeCompile (three's default prints it)
   mat.onBeforeCompile = (shader, renderer) => {
     Object.assign(shader.uniforms, cloudShadowUniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${CLOUD_SHADOW_VERT_DECL}`)
-      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n${cloudShadowVertexGlsl()}`);
+      .replace('#include <common>', `#include <common>\n${VERT_DECL}`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n${VERT_GLSL}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${cloudShadowFragmentDecl()}`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${CLOUD_SHADOW_APPLY}`);
+      .replace('#include <common>', `#include <common>\n${FRAGMENT_DECL}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${FRAGMENT_APPLY}`);
     if (prev) prev.call(mat, shader, renderer);
   };
   mat.customProgramCacheKey = () => `${prevKey}|cloud-shadow-1`;
@@ -117,76 +104,48 @@ export function applyCloudShadow(mat: THREE.Material): boolean {
   return true;
 }
 
-function dataTexture(tex: CloudTextureData): THREE.DataTexture {
-  const t = new THREE.DataTexture(tex.data, tex.size, tex.size, THREE.RGBAFormat, THREE.UnsignedByteType);
-  t.wrapS = THREE.RepeatWrapping;
-  t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = false;
-  t.colorSpace = THREE.NoColorSpace;
-  t.needsUpdate = true;
-  return t;
-}
-
 /**
  * Cloud shadow controller of the stage: attaches materials, picks the texture of the quality tier (bassa off,
  * media 64 px, alta/ultra 128 px) and updates the shared uniforms from the match weather once per frame.
- * Hard (floodlights) and indoor are never shaded: the sun direction is null and the strength stays 0.
+ * Hard (floodlights) and indoor have level 0: sunDir is null and no texture is built.
  */
 export function createCloudShadows(surface: SurfaceName, initialTier: QualityTier): CloudShadowView {
-  const base = baseCloudNoise();
-  const high = dataTexture(base);
-  const low = dataTexture(downsampleCloudTexture(base));
   const sunVenue = surface === 'grass' || surface === 'clay';
-  let tier: QualityTier = initialTier;
-  let patchedCount = 0;
-  let active = false;
+  const levelOf = (t: QualityTier): number => (sunVenue ? CLOUD_SHADOWS.tiers[t] : 0);
+  let level = levelOf(initialTier);
+  let patched = 0;
+  const textures: Partial<Record<'low' | 'high', THREE.DataTexture>> = {};
+  const textureFor = (lvl: number): THREE.DataTexture =>
+    lvl >= 2 ? (textures.high ??= cloudTexture(baseCloudNoise())) : (textures.low ??= cloudTexture(downsampleCloudTexture(baseCloudNoise())));
 
-  const view: CloudShadowView = {
+  return {
     attach(root) {
       let added = 0;
       root.traverse((o) => {
         const m = (o as THREE.Mesh).material;
-        if (Array.isArray(m)) {
-          for (const x of m) if (applyCloudShadow(x)) added++;
-        } else if (m && applyCloudShadow(m)) added++;
+        for (const x of Array.isArray(m) ? m : m ? [m] : []) if (applyCloudShadow(x)) added++;
       });
-      patchedCount += added;
+      patched += added;
       return added;
     },
     setQuality(next) {
-      tier = next;
+      level = levelOf(next);
     },
     update(weather, time, sunDir) {
-      const level = sunVenue ? CLOUD_SHADOWS.tiers[tier] : 0;
-      active = level > 0 && sunDir !== null;
-      cloudShadowUniforms.uCloudShStrength.value = active ? 1 : 0;
-      if (!active || !sunDir) return;
-      cloudShadowUniforms.uCloudShTex.value = level >= 2 ? high : low;
+      const on = level > 0 && sunDir !== null;
+      cloudShadowUniforms.uCloudShStrength.value = on ? 1 : 0;
+      if (!on || !sunDir) return;
+      cloudShadowUniforms.uCloudShTex.value = textureFor(level);
       const d = cloudDrift(weather, time);
       cloudShadowUniforms.uCloudShDrift.value.set(d.x, d.z);
       cloudShadowUniforms.uCloudShSun.value.set(sunDir.x, sunDir.y, sunDir.z);
       cloudShadowUniforms.uCloudShCoverage.value = weather.copertura;
     },
-    get active() {
-      return active;
-    },
     get level() {
-      return sunVenue ? CLOUD_SHADOWS.tiers[tier] : 0;
-    },
-    get textureSize() {
-      return (cloudShadowUniforms.uCloudShTex.value as THREE.DataTexture | null)?.image?.width ?? 0;
-    },
-    get strength() {
-      return cloudShadowUniforms.uCloudShStrength.value;
-    },
-    get coverage() {
-      return cloudShadowUniforms.uCloudShCoverage.value;
+      return level;
     },
     get patched() {
-      return patchedCount;
+      return patched;
     },
   };
-  return view;
 }

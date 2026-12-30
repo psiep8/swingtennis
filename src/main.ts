@@ -133,16 +133,18 @@ const netView = courtView.net; // net, tape and posts: they bend when the ball h
 stage.scene.add(court);
 applyVenue(stage, court, surface);
 // V3: cloud dome over the clean HDRI (hidden indoor) and the values shown by the dev probe.
-const weatherView = createWeatherView(stage, surface, forcedQuality ?? 'media');
-const cloudBase = baseCloudNoise();
 const initialTier = forcedQuality ?? 'media';
+const weatherView = createWeatherView(stage, surface, initialTier);
+const cloudBase = baseCloudNoise();
 const cloudShadows = createCloudShadows(surface, initialTier); // V4: cloud shadows on lit materials
+// V3/V4: photo sun of the venue, constant per match (null on hard/indoor: floodlights and hall have no sun).
+const sunTuple = skySunDir(skyFor(surface));
+const weatherSun = sunTuple ? { x: sunTuple[0], y: sunTuple[1], z: sunTuple[2] } : null;
 const weatherState = {
   time: 0, seed: windSeed, mode: weatherMode, copertura: 0, velocitaNubi: 0, direzioneNubi: 0,
   giornata: 'serena' as WeatherDay, stato: 'sereno' as WeatherState, sunCover: 0,
   keyMul: 1, envMul: 1, exposureMul: 1, shadowRadius: 2,
   tier: initialTier, layers: CLOUDS.tiers[initialTier].layers,
-  cloudShadows: false, cloudShadowLevel: 0, cloudShadowTexture: 0, cloudShadowMaterials: 0, cloudShadowStrength: 0,
 };
 const fx = createEffects(stage.scene, surface);
 // G2: in-field indicators (time ring, power arc, error reticle, impact flash) and the small note near the player.
@@ -1523,8 +1525,6 @@ stage.renderer.setAnimationLoop(() => {
   felt.update(slowDt, stage.renderer.domElement.height);
   // V3: weather sky (cloud dome) and sun-cover light, at the same match time as the replay (same sky as live).
   const weatherNow = weatherFor(surface, windSeed, dbgT, weatherMode);
-  const sunTuple = surface === 'grass' || surface === 'clay' ? skySunDir(skyFor(surface)) : null;
-  const weatherSun = sunTuple ? { x: sunTuple[0], y: sunTuple[1], z: sunTuple[2] } : null;
   const sunCover = sunCoverSmoothed(cloudBase, surface, windSeed, dbgT, weatherSun, weatherMode);
   weatherView.update(weatherNow, dbgT, sunCover);
   cloudShadows.update(weatherNow, dbgT, weatherSun); // V4: same cloud field and drift, direct light only
@@ -1533,8 +1533,6 @@ stage.renderer.setAnimationLoop(() => {
     time: dbgT, seed: windSeed, mode: weatherMode, copertura: weatherNow.copertura, velocitaNubi: weatherNow.velocitaNubi,
     direzioneNubi: weatherNow.direzioneNubi, giornata: weatherNow.giornata, stato: weatherNow.stato, sunCover,
     keyMul: lightMix.keyMul, envMul: lightMix.envMul, exposureMul: lightMix.exposureMul, shadowRadius: lightMix.shadowRadius,
-    cloudShadows: cloudShadows.active, cloudShadowLevel: cloudShadows.level, cloudShadowTexture: cloudShadows.textureSize,
-    cloudShadowMaterials: cloudShadows.patched, cloudShadowStrength: cloudShadows.strength,
   });
   post.render();
   // P6 debug overlay: on top of the rendered frame, after every view has posed the character rigs.

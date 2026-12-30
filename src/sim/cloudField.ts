@@ -138,12 +138,16 @@ export function cloudUV(dir: CloudDir, drift: CloudDrift, scale = 1): [number, n
   return [(dir.x / y) * k - drift.x, (dir.z / y) * k - drift.z];
 }
 
+/** Smooth 0 → 1 ramp: 0 at or below lo, 1 at or above lo + width. */
+function ramp(n: number, lo: number, width: number): number {
+  const u = clamp01((n - lo) / width);
+  return u * u * (3 - 2 * u);
+}
+
 /** Cloud opacity from a noise sample and coverage (0..1); mirrors coverAlpha in cloudDome.ts. */
 export function cloudOpacity(noise: number, coverage: number): number {
-  const cov = clamp01(coverage);
-  const th = lerp(CLOUDS.thresholdClear, CLOUDS.thresholdCovered, cov);
-  const u = clamp01((noise - th) / CLOUDS.softness);
-  return u * u * (3 - 2 * u);
+  const th = lerp(CLOUDS.thresholdClear, CLOUDS.thresholdCovered, clamp01(coverage));
+  return ramp(noise, th, CLOUDS.softness);
 }
 
 /**
@@ -225,11 +229,8 @@ export function cloudShadowUV(x: number, z: number, sunDir: CloudDir, drift: Clo
  * the thick cloud bodies. Mirrors the shader in src/render/cloudShadow.ts.
  */
 export function cloudShadowOpacity(noise: number, coverage: number): number {
-  const cov = clamp01(coverage);
-  const th = lerp(CLOUDS.thresholdClear, CLOUDS.thresholdCovered, cov);
-  const lo = th + CLOUDS.softness * 0.5 - CLOUD_SHADOWS.edgeSoftness * 0.5;
-  const u = clamp01((noise - lo) / CLOUD_SHADOWS.edgeSoftness);
-  return u * u * (3 - 2 * u);
+  const th = lerp(CLOUDS.thresholdClear, CLOUDS.thresholdCovered, clamp01(coverage));
+  return ramp(noise, th + CLOUDS.softness * 0.5 - CLOUD_SHADOWS.edgeSoftness * 0.5, CLOUD_SHADOWS.edgeSoftness);
 }
 
 /**

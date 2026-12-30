@@ -18,13 +18,9 @@ import { windDirAt, windField } from '../src/sim/wind.ts';
 import { SKIES, skySunDir } from '../src/render/sky.ts';
 import { weatherLightMix } from '../src/render/weatherLight.ts';
 import {
-  CLOUD_SHADOW_APPLY,
-  CLOUD_SHADOW_VERT_DECL,
   applyCloudShadow,
   cloudShadowActive,
-  cloudShadowFragmentDecl,
   cloudShadowUniforms,
-  cloudShadowVertexGlsl,
   createCloudShadows,
 } from '../src/render/cloudShadow.ts';
 
@@ -250,13 +246,15 @@ test('V4 cloud shadow helper: concatenates existing onBeforeCompile hooks and sc
   assert.ok(shader.fragmentShader.includes('// old-hook'), 'existing shader edits kept');
   assert.ok(shader.uniforms.uCloudShTex === cloudShadowUniforms.uCloudShTex, 'shared uniform objects (one update per frame)');
   assert.ok(shader.uniforms.uCloudShStrength === cloudShadowUniforms.uCloudShStrength);
-  assert.ok(shader.vertexShader.includes(CLOUD_SHADOW_VERT_DECL), 'world position varying declared');
-  assert.ok(shader.vertexShader.includes('vCloudWPos = (modelMatrix * cwCloud).xyz;'), 'world position written after worldpos_vertex');
-  assert.ok(shader.vertexShader.indexOf('vCloudWPos =') > shader.vertexShader.indexOf('#include <worldpos_vertex>'));
-  assert.ok(shader.fragmentShader.includes('float cloudShadeAt(vec3 wp)'), 'shadow function injected');
-  assert.ok(shader.fragmentShader.includes('reflectedLight.directDiffuse *= cloudSh'), 'direct diffuse scaled');
-  assert.ok(shader.fragmentShader.includes('reflectedLight.directSpecular *= cloudSh'), 'direct specular scaled');
-  assert.ok(!/reflectedLight\.indirect(Diffuse|Specular)\s*\*=/.test(shader.fragmentShader), 'indirect (ambient) light untouched');
+  const vsrc = shader.vertexShader;
+  const fsrc = shader.fragmentShader;
+  assert.ok(vsrc.includes('varying vec3 vCloudWPos'), 'world position varying declared');
+  assert.ok(vsrc.includes('vCloudWPos = (modelMatrix * cwCloud).xyz;'), 'world position written after worldpos_vertex');
+  assert.ok(vsrc.indexOf('vCloudWPos =') > vsrc.indexOf('#include <worldpos_vertex>'));
+  assert.ok(fsrc.includes('float cloudShadeAt(vec3 wp)'), 'shadow function injected');
+  assert.ok(fsrc.includes('reflectedLight.directDiffuse *= cloudSh'), 'direct diffuse scaled');
+  assert.ok(fsrc.includes('reflectedLight.directSpecular *= cloudSh'), 'direct specular scaled');
+  assert.ok(!/reflectedLight\.indirect(Diffuse|Specular)\s*\*=/.test(fsrc), 'indirect (ambient) light untouched');
   const key = mat.customProgramCacheKey();
   assert.ok(key.includes(beforeKey) && key.includes('cloud-shadow-1'), 'program cache key combined with the old one');
 
@@ -265,21 +263,18 @@ test('V4 cloud shadow helper: concatenates existing onBeforeCompile hooks and sc
   const phys = new THREE.MeshPhysicalMaterial();
   assert.equal(applyCloudShadow(phys), true, 'physical material (grass/clay surface) patched');
 
-  // GLSL mirrors the pure formulas and handles instancing / batching / skinning (world position after transformed).
-  const decl = cloudShadowFragmentDecl();
+  // The injected GLSL mirrors the pure formulas and handles instancing / batching / skinning (world position after transformed).
   for (const token of ['uCloudShTex', 'uCloudShDrift', 'uCloudShSun', 'uCloudShCoverage', 'uCloudShStrength', 'texture2D(uCloudShTex, shUv).r',
     `* ${CLOUD_SHADOWS.planeHeight}`, `/ ${CLOUDS.tileMeters}.0 - uCloudShDrift`, `mix(${CLOUDS.thresholdClear}, ${CLOUDS.thresholdCovered}, clamp(uCloudShCoverage`, `1.0 - ${CLOUD_SHADOWS.maxDark} *`,
     `shLo = shTh + ${CLOUDS.softness * 0.5} - ${CLOUD_SHADOWS.edgeSoftness * 0.5}`, `(shN - shLo) / ${CLOUD_SHADOWS.edgeSoftness}`, 'shOp = shU * shU * (3.0 - 2.0 * shU)']) {
-    assert.ok(decl.includes(token), `fragment declaration contains ${token}`);
+    assert.ok(fsrc.includes(token), `fragment shader contains ${token}`);
   }
-  assert.ok(!/\/\s*\d+(?![\d.])/.test(decl), 'no integer literal divisors: GLSL needs floats (e.g. / 950.0)');
-  const vert = cloudShadowVertexGlsl();
+  assert.ok(!/\/\s*\d+(?![\d.])/.test(fsrc), 'no integer literal divisors: GLSL needs floats (e.g. / 950.0)');
   for (const token of ['transformed', 'USE_BATCHING', 'batchingMatrix', 'USE_INSTANCING', 'instanceMatrix', 'modelMatrix']) {
-    assert.ok(vert.includes(token), `vertex helper contains ${token}`);
+    assert.ok(vsrc.includes(token), `vertex shader contains ${token}`);
   }
-  assert.ok(CLOUD_SHADOW_APPLY.includes('if (uCloudShStrength > 0.001)'), 'sampling skipped when offline (bassa)');
-  assert.ok(!CLOUD_SHADOW_APPLY.includes('indirect'));
-  assert.ok(CLOUD_SHADOW_VERT_DECL.includes('varying vec3 vCloudWPos'));
+  assert.ok(fsrc.includes('if (uCloudShStrength > 0.001)'), 'sampling skipped when offline (bassa)');
+  assert.ok(!fsrc.includes('indirect'), 'ambient light stays out of the shadow code');
 
   const src = read('src/render/cloudShadow.ts');
   assert.ok(src.includes('const prev = mat.onBeforeCompile'), 'old hook saved');
@@ -293,22 +288,20 @@ test('V4 cloud shadow helper: concatenates existing onBeforeCompile hooks and sc
 
 test('V4 cloud shadow wiring: tier selects texture (bassa off, media 64 px, alta/ultra 128 px), main attaches the scene', () => {
   const w = weatherAt(5, 100, 'variabile');
+  const texWidth = (): number => (cloudShadowUniforms.uCloudShTex.value as unknown as { image: { width: number } }).image.width;
   const view = createCloudShadows('grass', 'bassa');
   assert.equal(view.level, 0);
   view.update(w, 100, grassSun);
-  assert.equal(view.active, false, 'bassa: no per-pixel shadow (V3 global light)');
-  assert.equal(cloudShadowUniforms.uCloudShStrength.value, 0);
+  assert.equal(cloudShadowUniforms.uCloudShStrength.value, 0, 'bassa: no per-pixel shadow (V3 global light)');
   assert.equal(cloudShadowActive(), false);
+  assert.equal(cloudShadowUniforms.uCloudShTex.value, null, 'bassa: no texture built');
 
   view.setQuality('media');
   view.update(w, 100, grassSun);
   assert.equal(view.level, 1);
-  assert.equal(view.active, true);
   assert.equal(cloudShadowActive(), true);
-  assert.equal((cloudShadowUniforms.uCloudShTex.value as THREE.DataTexture).image.width, 64, 'media: half-res shadow texture');
+  assert.equal(texWidth(), 64, 'media: half-res shadow texture');
   assert.equal(cloudShadowUniforms.uCloudShStrength.value, 1);
-  assert.equal(view.strength, 1, 'view exposes the live strength');
-  assert.equal(view.coverage, w.copertura, 'view exposes the live coverage');
   assert.equal(cloudShadowUniforms.uCloudShCoverage.value, w.copertura);
   const dr = cloudDrift(w, 100);
   assert.ok(Math.abs(cloudShadowUniforms.uCloudShDrift.value.x - dr.x) < 1e-12 && Math.abs(cloudShadowUniforms.uCloudShDrift.value.y - dr.z) < 1e-12);
@@ -317,24 +310,31 @@ test('V4 cloud shadow wiring: tier selects texture (bassa off, media 64 px, alta
   view.setQuality('alta');
   view.update(w, 100, grassSun);
   assert.equal(view.level, 2);
-  assert.equal((cloudShadowUniforms.uCloudShTex.value as THREE.DataTexture).image.width, 128, 'alta: full shadow texture');
+  assert.equal(texWidth(), 128, 'alta: full shadow texture');
   view.setQuality('ultra');
   assert.equal(view.level, 2);
   view.update(w, 100, grassSun);
-  assert.equal(view.active, true);
+  assert.equal(cloudShadowActive(), true);
 
-  // Hard (floodlights) and indoor never get cloud shadows.
+  // No sun (null direction) switches the shadow off even on a sun venue.
+  view.update(w, 100, null);
+  assert.equal(cloudShadowUniforms.uCloudShStrength.value, 0, 'no sun: off');
+  assert.equal(cloudShadowActive(), false);
+
+  // Hard (floodlights) and indoor never get cloud shadows (level 0, no texture built).
+  cloudShadowUniforms.uCloudShTex.value = null;
   for (const s of ['hard', 'indoor'] as const) {
     const v = createCloudShadows(s, 'ultra');
     v.update(w, 100, grassSun);
-    assert.equal(v.active, false, `${s}: no cloud shadow`);
-    assert.equal(v.level, 0, `${s}: level 0`);
+    assert.equal(v.level, 0, `${s}: no cloud shadow`);
     assert.equal(cloudShadowUniforms.uCloudShStrength.value, 0);
+    assert.equal(cloudShadowUniforms.uCloudShTex.value, null, `${s}: no shadow texture built`);
   }
   // Clay works like grass (sun venue).
   const clay = createCloudShadows('clay', 'alta');
   clay.update(w, 100, grassSun);
-  assert.equal(clay.active, true, 'clay: cloud shadows active');
+  assert.equal(clay.level, 2, 'clay: cloud shadows active');
+  assert.equal(texWidth(), 128);
   cloudShadowUniforms.uCloudShStrength.value = 0; // restore the shared uniforms for other tests
 
   // attach(): every lit material in the scene is patched once.
@@ -346,12 +346,17 @@ test('V4 cloud shadow wiring: tier selects texture (bassa off, media 64 px, alta
   root.add(new THREE.Mesh(new THREE.BoxGeometry(), phys));
   const att = createCloudShadows('grass', 'media');
   assert.equal(att.attach(root), 2, 'standard + physical patched, basic skipped');
+  assert.equal(att.patched, 2);
   assert.equal(att.attach(root), 0, 'second attach patches nothing new');
+  assert.equal(att.patched, 2);
 
   const mainSrc = read('src/main.ts');
+  assert.ok(mainSrc.includes("const initialTier = forcedQuality ?? 'media';"), 'tier picked once');
   assert.ok(mainSrc.includes('const cloudShadows = createCloudShadows(surface, initialTier);'), 'created with the weather view');
   assert.ok(mainSrc.includes('cloudShadows.attach(stage.scene);'), 'scene attached after venue and players load');
   assert.ok(mainSrc.includes('cloudShadows.setQuality(tier);'), 'quality tier updates the shadow');
   assert.ok(mainSrc.includes('cloudShadows.update(weatherNow, dbgT, weatherSun);'), 'updated every frame from match time (same shadow in replays)');
-  assert.ok(mainSrc.includes('cloudShadows: cloudShadows.active, cloudShadowLevel: cloudShadows.level'), 'dev probe exposes the shadow state');
+  assert.ok(mainSrc.includes('weather: weatherState, weatherView, cloudShadows,'), 'dev probe exposes the shadow view');
+  assert.ok(!mainSrc.includes('cloudShadowStrength'), 'no duplicated shadow fields in the weather state');
+  assert.ok(mainSrc.indexOf('const sunTuple = skySunDir(skyFor(surface));') < mainSrc.indexOf('const weatherNow = weatherFor('), 'photo sun computed once, not every frame');
 });
