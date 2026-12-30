@@ -195,12 +195,7 @@ export function movePose(inp: AnimInput): Pose {
   let lean = 0.16 + 0.05 * wave;
   let torsoRoll = 0;
   let twist = 0.06 * Math.sin(inp.t * 2.6);
-  let step = 0; // lateral phase of the steps (-1..1), sways the ready arms
-  let stepPhase = 0; // G7: -1..1 fallback step phase without the step engine (sin of the arm cadence)
-  // G7: the procedural leg phase uses a fixed cadence (time * speed-dependent frequency jumped when the speed changed:
-  // at t = 12 s a 24 m/s² acceleration moved the sprint arms 0.4 m in one frame). In game the legs and the stride
-  // phase come from the step engine; the arms follow feet.phase (right foot forward at phase 0, left half a cycle later).
-  const cadence = RUN_ARMS.cadence;
+  let step = 0; // lateral phase of the steps (-1..1), drives the ready arms
   const lift = HOP_LIFT * wave; // M2: 3-5 cm off the floor
   const landU = inp.land && inp.land > 0 ? clamp(inp.land / HOP_LAND, 0, 1) : 0; // wide landing after the hop
   // G7 fase 2: smooth bump (0 at touchdown, peak midway, 0 at the end). ease(landU) jumped from 0 to 1 on the landing
@@ -213,7 +208,7 @@ export function movePose(inp: AnimInput): Pose {
     // Running forward or pedalling backwards: alternating stride, the recovery knee bends.
     const k = kx;
     const sprint = dirX > 0 ? Math.max(0, (k - 0.7) / 0.3) : 0; // M2 true sprint above 4.5 m/s: longer, faster, lower
-    const ph = inp.t * cadence * dirX;
+    const ph = inp.t * (7 + 4 * k + 2.5 * sprint) * dirX;
     const sp = Math.sin(ph);
     const stride = (dirX > 0 ? 0.55 + 0.2 * sprint : 0.36) * small; // shorter stride going backwards, smaller on grass
     legR = { hip: 0.3 + stride * sp * k, roll: 0, knee: 0.55 + (0.14 + (0.6 + 0.3 * sprint) * Math.max(0, -sp)) * k };
@@ -221,10 +216,9 @@ export function movePose(inp: AnimInput): Pose {
     lean += (dirX > 0 ? 0.16 + 0.08 * sprint : 0.02) * k;
     twist = 0;
     step = 0.8 * sp * k;
-    stepPhase = sp;
   } else {
     const k = lateral ? kz : 0;
-    const ph = inp.t * cadence;
+    const ph = inp.t * (6.5 + 4 * k);
     const sp = Math.sin(ph);
     const cross = lateral && Math.abs(vz) > CROSS_STEP_SPEED;
     // Side shuffle: small steps under 4 m/s; above, wider and faster. The legs stay on their own side
@@ -246,11 +240,10 @@ export function movePose(inp: AnimInput): Pose {
     torsoRoll = dirZ * (0.1 + (cross ? 0.04 : 0)) * k;
     twist = 0.06 * Math.sin(inp.t * 2.6) * (1 - k);
     step = sp * k;
-    stepPhase = sp;
   }
-  // G7: the sprint arm swing follows the real step cycle when the step engine phase is known (game): right foot
-  // forward (phase 0) -> left hand forward (+1); otherwise the fallback step phase of the procedural legs.
-  const swing = inp.feet && inp.feet.phase !== undefined ? Math.cos(2 * Math.PI * inp.feet.phase) : stepPhase;
+  // G7: the sprint arm swing follows the step cycle of the step engine (right foot forward at phase 0 -> left hand
+  // forward, +1); without it (pure poses) a fixed arm cadence, continuous whatever the speed does.
+  const swing = inp.feet ? Math.cos(2 * Math.PI * inp.feet.phase) : Math.sin(inp.t * RUN_ARMS.cadence);
   if (landK > 0) lean += 0.1 * landK;
   let rootY: number;
   const torso: Torso = { lean, twist, roll: torsoRoll };
@@ -284,7 +277,7 @@ export function movePose(inp: AnimInput): Pose {
   // G7 fase 2: arms follow step phase and speed (ready hold under 2 m/s, sprint swing above, back to the racket
   // when the preparation starts). The head keeps looking at the ball (body-relative position when known).
   const arms = runArms({ vx, vz, swing, step, wave, landK, prep: inp.prep, prepT: inp.prepT }, torso, rootY);
-  const b = inp.ballRel ?? { x: inp.ballX ?? 3, z: inp.ballZ };
+  const b = inp.ballRel ?? { x: 3, z: inp.ballZ };
   const bf = Math.max(b.x, 0.25);
   const headYaw = clamp(Math.atan2(b.z, bf) - twist, -0.7, 0.7);
   const headPitch = clamp(Math.atan2(inp.ballY - 1.65, Math.hypot(bf, b.z)), -0.35, 0.45);

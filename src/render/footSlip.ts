@@ -128,14 +128,10 @@ export function createFootWatcher({ gait, strokes, tol = DOWN_TOL }: { gait: Cli
       // M3: same urgency the view uses for the load before the first step (ball distance in the player's frame)
       const urgent = urgencyOf(Math.hypot(p.ballRelX ?? 0, p.ballZ));
       const feet = stride.update({ t: p.t, x: p.x, z: p.z, vx, vz, yaw, surface: p.surface, grass: p.surface === 'grass', hop, land, urg: urgent });
-      const brx = p.ballRelX ?? 0;
-      const cy = Math.cos(yaw);
-      const sy = Math.sin(yaw);
       const anim: AnimInput = {
         t: p.t, vz: bv.right, vx: bv.forward, feet, swingT: p.swingT, swingKind, swingSide: 1, stroke: p.stroke,
         ballY: p.ballY, ballZ: p.ballZ, serveT: p.serveT, hop, land, mood: 'none', moodT: 0,
         slide: p.slide, slideDir: p.slideDir, surface: p.surface,
-        ballRel: { x: brx * cy + p.ballZ * sy, z: -brx * sy + p.ballZ * cy },
       };
       const pose = poseFor(anim);
       const poseA = anklesOfPose(pose);

@@ -318,7 +318,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       yaw = s.yaw; lastX = s.lastX; lastZ = s.lastZ; lastT = s.lastT; vx = s.vx; vz = s.vz;
       prevSwingT = s.prevSwingT; prevIncoming = s.prevIncoming; hop = s.hop; land = s.land;
       swingKind = s.swingKind; swingSide = s.swingSide; stroke = s.stroke; serveArmed = s.serveArmed;
-      prep = s.prep ?? false; prepT = s.prepT ?? -1;
+      prep = s.prep; prepT = s.prepT;
       stride.restore(s.stride);
       human.cloth.reset(); yawRate = 0; prevTwist = 0; twistRate = 0;
       if (!driver && strokes) driver = createMocapDriver(strokes);

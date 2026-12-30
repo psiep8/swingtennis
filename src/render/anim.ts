@@ -51,8 +51,7 @@ export type AnimInput = {
   slide?: boolean; // F9: the player is sliding toward a far ball (lunge pose)
   slideDir?: number; // F9: lateral slide direction (+ = toward +z), valid while slide
   surface?: SurfaceName; // F9: court surface (grass = low stance, small steps)
-  feet?: { r: Vec3; l: Vec3; hipY: number; phase?: number }; // M2 step engine: ankle targets (feet frame), hip height, G7 step cycle phase 0..1
-  ballX?: number; // G7: ball forward distance in character space (m); default 3 (far in front)
+  feet?: { r: Vec3; l: Vec3; hipY: number; phase: number }; // M2 step engine: ankle targets (feet frame), hip height, G7 step cycle phase 0..1
   ballRel?: { x: number; z: number }; // G7: ball relative to the body heading (x forward, z right, m): the head looks at it
   prep?: boolean; // G7: the shot preparation is in progress (the hands return to the racket)
   prepT?: number; // G7: seconds since `prep` last changed (transition time); negative/absent = no transition
@@ -213,9 +212,9 @@ export function spreadLegs(legR: LegPose, legL: LegPose, minGap = 0.06): { legR:
   return { legR: r, legL: l };
 }
 
-/** G7 fase 2: arms while running, tied to the stride phase (`swing` = sin of the step phase, -1..1) and the speed. */
-export type RunArmInput = {
-  vz: number; vx?: number; swing: number; step?: number; wave?: number; landK?: number; prep?: boolean; prepT?: number;
+/** G7 fase 2: arms while running, tied to the step phase (`swing` -1..1) and the speed. */
+type RunArmInput = {
+  vz: number; vx: number; swing: number; step: number; wave: number; landK: number; prep?: boolean; prepT?: number;
 };
 /**
  * Pure arm targets -> IK arms for the locomotion pose. Under RUN_ARMS.sprintSpeed the ready hold is unchanged; above
@@ -225,9 +224,7 @@ export type RunArmInput = {
  */
 export function runArms(inp: RunArmInput, torso: Torso, rootY: number): { armR: ArmPose; armL: ArmPose } {
   const A = RUN_ARMS;
-  const step = inp.step ?? 0;
-  const wave = inp.wave ?? 0;
-  const landK = inp.landK ?? 0;
+  const { step, wave, landK } = inp;
   // Ready hold (as before): racket head up in front, free hand in front of the left hip.
   const readyR: Vec3 = { x: A.readyR.x - 0.06 * step, y: A.readyR.y + 0.04 * wave - 0.06 * landK, z: A.readyR.z + 0.04 * step + 0.08 * landK };
   const readyL: Vec3 = { x: A.readyL.x + 0.1 * step, y: A.readyL.y + 0.05 * wave - 0.06 * landK, z: A.readyL.z - 0.06 * step - 0.08 * landK };
@@ -237,7 +234,7 @@ export function runArms(inp: RunArmInput, torso: Torso, rootY: number): { armR: 
   const R = A.sprintR;
   const sprintL: Vec3 = { x: L.x + L.swingX * sw, y: L.y + L.swingY * sw, z: L.z + L.swingZ * sw };
   const sprintR: Vec3 = { x: R.x + R.swingX * sw, y: R.y + R.swingY * sw, z: R.z + R.swingZ * sw };
-  const speed = Math.hypot(inp.vx ?? 0, inp.vz);
+  const speed = Math.hypot(inp.vx, inp.vz);
   const sprintW = ease((speed - A.sprintSpeed) / (A.sprintFull - A.sprintSpeed));
   // Preparation blend: rises from 0 to 1 in prepTime s when prep starts, falls 1 to 0 when it ends.
   const prepW = inp.prepT === undefined || inp.prepT < 0 ? 0 : inp.prep ? ease(inp.prepT / A.prepTime) : 1 - ease(inp.prepT / A.prepTime);

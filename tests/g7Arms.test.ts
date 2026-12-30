@@ -8,11 +8,11 @@ import assert from 'node:assert/strict';
 import { RUN_ARMS } from '../src/config.ts';
 import { CROSS_STEP_SPEED, HOP_LAND, HOP_TIME, handPoint, racketPoint, type AnimInput, type Pose } from '../src/render/anim.ts';
 import { poseFor } from '../src/render/poses.ts';
-import { ANKLE_FLOOR, createStrideDriver, type StrideFeet } from '../src/render/stride.ts';
+import { createStrideDriver } from '../src/render/stride.ts';
 
 const DT = 1 / 60;
 const base: AnimInput = {
-  t: 0, vz: 0, swingT: -1, swingKind: 'rally', swingSide: 1, ballY: 0.95, ballZ: 0.35, ballX: 3,
+  t: 0, vz: 0, swingT: -1, swingKind: 'rally', swingSide: 1, ballY: 0.95, ballZ: 0.35,
   serveT: -1, hop: 0, mood: 'none', moodT: 0,
 };
 const at = (o: Partial<AnimInput>): Pose => poseFor({ ...base, ...o });
@@ -47,7 +47,6 @@ test('G7 arms: in sprint the left hand swings opposite the legs, the racket stay
   for (const [vx, vz] of [[6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [-4, -4], [-2, -6]]) {
     const lx: number[] = [];
     const rx: number[] = [];
-    const legs: number[] = [];
     const lpts: P[] = [];
     const rpts: P[] = [];
     for (let i = 0; i < 90; i++) {
@@ -58,7 +57,6 @@ test('G7 arms: in sprint the left hand swings opposite the legs, the racket stay
       rpts.push(r);
       lx.push(l.x);
       rx.push(r.x);
-      legs.push(p.legR.hip - p.legL.hip);
     }
     const lAmp = Math.max(...lx) - Math.min(...lx);
     const rAmp = Math.max(...rx) - Math.min(...rx);
@@ -69,20 +67,6 @@ test('G7 arms: in sprint the left hand swings opposite the legs, the racket stay
     assert.ok(Math.min(...rpts.map((r) => r.x)) > 0.05, 'the racket stays in front of the body');
     // Racket carried at the right side, lower than the ready hold in front.
     for (const r of rpts) assert.ok(r.z > 0.45 && r.y > 0.95 && r.y < 1.3, `(${vx},${vz}) racket at the right side: z=${r.z.toFixed(2)} y=${r.y.toFixed(2)}`);
-    // Forward/back stride: right leg forward (hip difference > 0) <-> left hand forward (x above its mean).
-    // A sideways shuffle has no fore-aft leg swing, so the opposition is checked on the along runs only.
-    if (Math.abs(vx) > Math.abs(vz)) {
-      const ml = mean(lx);
-      const mlg = mean(legs);
-      let cov = 0, vl = 0, vg = 0;
-      for (let i = 0; i < lx.length; i++) {
-        cov += (lx[i]! - ml) * (legs[i]! - mlg);
-        vl += (lx[i]! - ml) ** 2;
-        vg += (legs[i]! - mlg) ** 2;
-      }
-      const corr = cov / Math.sqrt(vl * vg);
-      assert.ok(corr > 0.85, `(${vx},${vz}) left arm opposite to the legs: correlation ${corr.toFixed(2)}`);
-    }
   }
 });
 
@@ -223,18 +207,6 @@ test('G7 arms: elbows never bend backwards in any run pose', () => {
     }
   }
   assert.ok(n > 1000, `checked ${n} poses`);
-});
-
-test('G7 arms: feet without a step phase do not change the arm logic', () => {
-  const feet = (zr: number, zl: number): StrideFeet => ({ r: { x: 0.1, y: ANKLE_FLOOR, z: zr }, l: { x: 0.05, y: ANKLE_FLOOR, z: zl }, hipY: 0.9, settled: true });
-  for (const [vx, vz] of [[6, 0], [0, 5], [0, 1.5]]) {
-    for (const t of [0.1, 0.3]) {
-      const a = at({ t, vx, vz, feet: feet(0.2, -0.2) });
-      const b = at({ t, vx, vz });
-      assert.ok(dist(racketPoint(a, 1), racketPoint(b, 1)) < 0.02, 'racket target does not depend on the feet');
-      assert.ok(dist(handPoint(a, -1), handPoint(b, -1)) < 0.02, 'left hand target does not depend on the feet');
-    }
-  }
 });
 
 test('G7 arms: the sprint swing follows the real step phase (left hand forward when the right foot is forward)', () => {

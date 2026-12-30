@@ -43,7 +43,7 @@ test('replay state: stride driver snapshot/restore continues exactly like the sa
 });
 
 test('replay state: leg mixer snapshot/restore keeps the cross-fade (key, previous frame, progress)', () => {
-  const feet = (zr: number, zl: number): StrideFeet => ({ r: { x: 0.1, y: 0.1, z: zr }, l: { x: 0.05, y: 0.1, z: zl }, hipY: 0.9, settled: true });
+  const feet = (zr: number, zl: number): StrideFeet => ({ r: { x: 0.1, y: 0.1, z: zr }, l: { x: 0.05, y: 0.1, z: zl }, hipY: 0.9, settled: true, phase: 0 });
   const base = { t: 0, vz: 0, swingT: -1, swingKind: 'rally' as const, swingSide: 1 as const, ballY: 0.95, ballZ: 0.2, serveT: -1, hop: 0, mood: 'none' as const, moodT: 0 };
   const f1 = strideFrame(poseFor({ ...base, feet: feet(0.2, -0.2) }));
   const f2 = strideFrame(poseFor({ ...base, vz: 3, feet: feet(0.35, -0.15) }));
