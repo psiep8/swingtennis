@@ -12,14 +12,14 @@ export type MenuQuality = 'auto' | QualityTier;
 // M6: real = modalità Reale (velocità e spin pro, impatto racchetta); false = Arcade.
 export type MenuChoices = { players: 1 | 2; difficulty: Difficulty; real: boolean; surface: SurfaceName; quality: MenuQuality };
 export type MenuScreen = 'setup' | 'over' | 'pause' | 'paused' | 'settings' | 'controls';
-export type MenuCommand = 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | null;
+export type MenuCommand = 'start' | 'training' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | null;
 export type MenuViewId = 'lontana' | 'media' | 'vicina' | 'pov' | 'tv';
 export type MenuSettings = { volume: number; view: MenuViewId; indicators: IndicatorsMode };
 export type MenuBack = 'paused' | 'settings' | 'controls';
 
 export type MenuRow =
   | { kind: 'option'; id: 'players' | 'difficulty' | 'mode' | 'surface' | 'quality' | 'volume' | 'view' | 'indicators'; label: string; value: string; disabled: boolean }
-  | { kind: 'action'; id: 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | 'settings' | 'controls' | 'back' | 'abandon'; label: string };
+  | { kind: 'action'; id: 'start' | 'training' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | 'settings' | 'controls' | 'back' | 'abandon'; label: string };
 
 export type MenuState = {
   screen: MenuScreen;
@@ -196,6 +196,7 @@ export function menuRows(m: MenuState): MenuRow[] {
     { kind: 'option', id: 'surface', label: 'Superficie', value: SURFACES.find((s) => s.id === c.surface)!.label, disabled: false },
     { kind: 'option', id: 'quality', label: 'Qualità', value: QUALITY_LABEL[c.quality], disabled: false },
     { kind: 'action', id: 'character', label: 'Personaggio' }, // F10: opens the character creator
+    { kind: 'action', id: 'training', label: 'Allenamento guidato · 1 minuto' }, // G6: one-minute guided drills
     { kind: 'action', id: 'start', label: 'Inizia a giocare' },
   ];
 }
@@ -320,6 +321,7 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
   if (cur.kind === 'action') {
     if (key === 'ok' || key === 'right') {
       if (cur.id === 'character') command = 'character';
+      else if (cur.id === 'training') command = 'training';
       else if (cur.id === 'start') command = 'start';
       else if (cur.id === 'resume') command = 'resume';
       else if (cur.id === 'abandon') command = 'to-setup';

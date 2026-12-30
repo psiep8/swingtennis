@@ -1279,3 +1279,23 @@ Controlli:
 Da sapere:
 
 - Le basi scelte sono un primo compromesso: restano un po' sotto i riferimenti ATP (topspin 100 di base, ~100–115 km/h in partita) perché più veloci rendevano il collaudo M7 e l'aggancio automatico instabili; il banco e la prova a mano diranno se alzare.
+
+## G6: allenamento guidato di 1 minuto (30/12)
+
+Cosa è stato fatto:
+
+- **`src/sim/training.ts`** (nuovo, puro, nessun DOM / `Math.random`): sessione di 60 s in tre esercizi da 20 s sullo stesso motore della partita:
+  1. **Tempo** — 3 colpi di scambio (servizio escluso) con «Buono» o «Perfetto»;
+  2. **Preparazione** — 2 colpi «Perfetto» (carica presto);
+  3. **Scambio** — 1 punto vinto.
+  `newTraining`, `stepTraining(stato, dt, eventi)` (gli eventi contano per l'esercizio in corso, poi il tempo avanza; ogni 20 s l'obiettivo è valutato e si passa al successivo; a 60 s `done`), `trainingStars`, `trainingTitle`, `trainingSummary`, `clockText`. Totali di sessione: colpi buoni, perfetti, punti vinti.
+- **`src/ui/menu.ts`**: riga «Allenamento guidato · 1 minuto» nel menu iniziale (fra Personaggio e Inizia a giocare) e comando `training`; aggiornato `tests/menu.test.ts` (righe e indici del menu, nuovo test del comando).
+- **`src/main.ts`**: comando `training` → `startTraining()`: partita in solitaria Arcade a difficoltà Facile (ritmo 0,75) sullo stesso campo e qualità, senza fine partita sul punteggio (si gioca per 60 s); timer fermo mentre il menu è aperto; niente replay automatico durante l'allenamento; allo scadere si apre la schermata finale «Allenamento: N/3 obiettivi» con «Rigioca» (ripete l'allenamento) e «Cambia impostazioni» (ripropone le scelte di prima dell'allenamento). In sviluppo il timer e gli eventi passano da `stepTraining` ogni frame.
+- **`src/ui/trainingView.ts`** + `index.html` (`#training`) + `src/style.css`: pannello arcade in alto al centro con titolo esercizio, tempo rimasto mm:ss, obiettivo, «Fatto: n/target», consiglio del coach e riepilogo a fine sessione. Nascosto fuori dall'allenamento e con il menu aperto.
+- Il menu Impostazioni esistente (Volume, Vista, Indicatori, Qualità, Comandi, tutto applicato a caldo e salvato) resta quello delle fasi precedenti.
+
+Controlli:
+
+- `npm test`: **414/414** (`tests/g6.test.ts` 5 test; `tests/menu.test.ts` aggiornato e con il test del comando `training`).
+- `npm run build` (`tsc --noEmit` + Vite): pulito.
+- Non guardato in campo con una persona vera né provato con telefoni / pad veri (utente non al PC): da provare a mano durata, leggibilità del pannello dal divano e ritmo dei tre esercizi.

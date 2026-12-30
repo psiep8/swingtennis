@@ -60,6 +60,8 @@ import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, shotFeed
 import { createPairing } from './ui/pairing.ts';
 import { createMenuView } from './ui/menuView.ts';
 import { createCreatorView } from './ui/creatorView.ts';
+import { createTrainingView } from './ui/trainingView.ts';
+import { newTraining, stepTraining, trainingTitle, type TrainingState } from './sim/training.ts';
 import { loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
 import { choicesFromQuery, clampVolume, DEFAULT_SETTINGS, menuUrl, MENU_KEY_BY_CODE, VIEW_ORDER, type MenuChoices, type MenuCommand, type MenuSettings, type MenuViewId } from './ui/menu.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
@@ -289,6 +291,11 @@ let showUi = query.get('comandi') === '1';
 menuSig = `${JSON.stringify(uiSettings)}|${quality.auto ? 'auto' : quality.current}`;
 const menuView = createMenuView(onMenuCommand, (s, c) => applyMenuSettings(s, c), uiSettings); // TV menu: setup, pause and settings, end of match, phone pause
 const creatorView = createCreatorView(); // F10: character creator screen on top of the setup menu
+const trainingView = createTrainingView(); // G6: guided one-minute training overlay
+let training: TrainingState | null = null; // G6: active guided training session (null outside it)
+let trainingMenuShown = false; // G6: end-of-training summary already opened
+let lastTraining = false; // G6: «Rigioca» after the training repeats the training
+let beforeTraining: MenuChoices | null = null; // G6: choices to offer in «Cambia impostazioni» after the training
 let phoneNeed: PhoneNeed = [false, false]; // phone slots the running match waits for while they are missing
 let pauseKey = ''; // last phone-pause screen shown (missing slots + mode): rebuilt only when it changes
 
@@ -679,17 +686,22 @@ function currentChoices(): MenuChoices {
 }
 
 /** Start or restart a match in place with these choices (same court). */
-function resetMatch(c: MenuChoices): void {
+function resetMatch(c: MenuChoices, asTraining = false): void {
   twoPlayer = c.players === 2;
   difficulty = c.difficulty;
   realMode = c.real; // M6: the mode comes from the menu choices and stays the same on Rigioca
+  training = null; // G6: a normal match leaves the guided training
+  trainingMenuShown = false;
+  lastTraining = asTraining;
+  if (!asTraining) beforeTraining = null;
   if (c.quality === 'auto') quality.autoPick();
   else quality.set(c.quality);
   hud.setMode(twoPlayer);
   updateHint();
   phoneNeed = needAtStart(twoPlayer, link.status().slots);
   pauseKey = '';
-  Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer));
+  // G6 training never ends on the match score: it runs for its own 60 seconds.
+  Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, asTraining ? 99 : setsToWin, surface, twoPlayer));
   match.real = realMode; // M6: Real mode survives a restart
   fxBounceId = match.bounceId;
   pointsPlayed = 0;
@@ -737,7 +749,18 @@ function resetMatch(c: MenuChoices): void {
   sendState(null, 'none');
 }
 
-/** The TV menu asked for something: start, rematch or back to the choices. */
+/** G6: start the guided one-minute training: solo, Arcade, Facile pace, same court and quality. */
+function startTraining(): void {
+  if (!beforeTraining) beforeTraining = currentChoices();
+  const c: MenuChoices = { ...currentChoices(), players: 1, difficulty: 'easy', real: false };
+  resetMatch(c, true);
+  training = newTraining();
+  trainingMenuShown = false;
+  menuView.close();
+  stopReplay();
+}
+
+/** The TV menu asked for something: start, training, rematch or back to the choices. */
 function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): void {
   if (cmd === 'resume') {
     resumeFromPause();
@@ -756,7 +779,11 @@ function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): v
   }
   if (cmd === 'to-setup') {
     stopReplay();
-    menuView.openSetup(currentChoices(), uiSettings);
+    menuView.openSetup(beforeTraining ?? currentChoices(), uiSettings);
+    return;
+  }
+  if (cmd === 'training' || (cmd === 'rematch' && lastTraining)) {
+    startTraining();
     return;
   }
   if (cmd === 'keyboard') {
@@ -1143,9 +1170,12 @@ stage.renderer.setAnimationLoop(() => {
       pointsPlayed++;
       applySurfaceWear();
       moods = { player: e.winner === 0 ? 'celebrate' : 'down', ai: e.winner === 1 ? 'celebrate' : 'down', t: match.t };
-      replayPending = true;
-      replayTail = REC_TAIL;
-      replayForNet = e.reason === 'net';
+      // G6: the guided training does not stop for the slow-motion replay: the 60 seconds keep flowing.
+      if (!training) {
+        replayPending = true;
+        replayTail = REC_TAIL;
+        replayForNet = e.reason === 'net';
+      }
       // Tappa 4: long rallies and winners get the big cheer (more roars and standing ovations); a short point lost
       // on a miss gets the "error" mix (more hands on head and "ooh").
       const miss = e.reason === 'out' || e.reason === 'net' || e.reason === 'doubleFault';
@@ -1171,6 +1201,18 @@ stage.renderer.setAnimationLoop(() => {
       // every set has its own grass grain.
       if (e.type === 'set' && surface === 'grass' && match.score.winner === null) natureView.setPattern(nextPatternSeed());
     }
+  }
+  // G6: guided training clock, overlay and end-of-training screen (the clock stops while the menu is open).
+  if (training) {
+    if (!training.done && !menuView.open) stepTraining(training, frameDt, events);
+    trainingView.show(menuView.open ? null : training);
+    if (training.done && !trainingMenuShown && !menuView.open) {
+      trainingMenuShown = true;
+      stopReplay();
+      menuView.openOver(currentChoices(), trainingTitle(training), uiSettings);
+    }
+  } else {
+    trainingView.show(null);
   }
   // Net contact just happened live: the net dents, the tape dips or the post leans (in replay the recorded contacts play).
   if (!replay && match.netPing.id !== lastLiveNet) {

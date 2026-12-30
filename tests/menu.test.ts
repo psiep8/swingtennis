@@ -93,10 +93,10 @@ test('menu: menuUrl writes the choices with avvio=1 and keeps unrelated paramete
   assert.deepEqual(choicesFromQuery(menuUrl(arcade, '')), arcade);
 });
 
-test('menu: setup rows list players, difficulty, mode, surface, quality, character and start (no ball row)', () => {
+test('menu: setup rows list players, difficulty, mode, surface, quality, character, training and start (no ball row)', () => {
   const rows = menuRows(newSetupMenu(base));
-  assert.deepEqual(rows.map((r) => r.id), ['players', 'difficulty', 'mode', 'surface', 'quality', 'character', 'start']);
-  assert.deepEqual(rows.map((r) => (r.kind === 'option' ? r.value : r.label)), ['1 giocatore', 'Normale', 'Arcade', 'Cemento', 'Auto', 'Personaggio', 'Inizia a giocare']);
+  assert.deepEqual(rows.map((r) => r.id), ['players', 'difficulty', 'mode', 'surface', 'quality', 'character', 'training', 'start']);
+  assert.deepEqual(rows.map((r) => (r.kind === 'option' ? r.value : r.label)), ['1 giocatore', 'Normale', 'Arcade', 'Cemento', 'Auto', 'Personaggio', 'Allenamento guidato · 1 minuto', 'Inizia a giocare']);
   assert.ok(!rows.some((r) => (r.id as string) === 'ball'), 'the giant ball option is gone from the menu');
   assert.deepEqual(rows[2], { kind: 'option', id: 'mode', label: 'Modalità', value: 'Arcade', disabled: false });
   assert.deepEqual(menuRows(newSetupMenu({ ...base, real: true }))[2], { kind: 'option', id: 'mode', label: 'Modalità', value: 'Reale', disabled: false });
@@ -122,18 +122,18 @@ test('menu: left/right cycles every option and wraps around', () => {
 
 test('menu: up/down move with wrap; OK on an option confirms and goes to the next row', () => {
   const m = newSetupMenu(base);
-  assert.equal(press(m, 'up').state.row, 6);
+  assert.equal(press(m, 'up').state.row, 7);
   assert.equal(press(m, 'down', 'down').state.row, 2);
   assert.equal(press(m, 'ok').state.row, 1);
-  assert.equal(menuSelect(m, 99).row, 6);
+  assert.equal(menuSelect(m, 99).row, 7);
   assert.equal(menuSelect(m, -3).row, 0);
 });
 
 test('menu: OK or right on «Inizia a giocare» starts the match with the chosen values', () => {
   const m = newSetupMenu(base);
   // difficulty=hard, mode=Reale, surface=clay, quality=bassa, then down past character to the start row.
-  const r = press(m, 'down', 'right', 'down', 'right', 'down', 'right', 'down', 'right', 'down', 'down');
-  assert.equal(r.state.row, 6);
+  const r = press(m, 'down', 'right', 'down', 'right', 'down', 'right', 'down', 'right', 'down', 'down', 'down');
+  assert.equal(r.state.row, 7);
   assert.equal(r.command, null);
   assert.deepEqual(r.state.choices, { players: 1, difficulty: 'hard', real: true, surface: 'clay', quality: 'bassa' });
   assert.equal(press(r.state, 'ok').command, 'start');
@@ -150,6 +150,16 @@ test('menu: the «Personaggio» row opens the character creator (F10)', () => {
   assert.equal(r.state.row, 5);
   assert.equal(press(r.state, 'ok').command, 'character');
   assert.equal(press(r.state, 'right').command, 'character');
+});
+
+test('menu: the «Allenamento guidato» row starts the one-minute training (G6)', () => {
+  const m = newSetupMenu(base);
+  const r = press(m, 'down', 'down', 'down', 'down', 'down', 'down');
+  assert.equal(r.state.row, 6);
+  assert.equal(press(r.state, 'ok').command, 'training');
+  assert.equal(press(r.state, 'right').command, 'training');
+  const row = menuRows(r.state)[6];
+  assert.ok(row?.kind === 'action' && row.label.includes('Allenamento'));
 });
 
 test('menu: with 2 players the difficulty row is disabled («Non serve») and does not change', () => {

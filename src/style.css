@@ -1341,3 +1341,76 @@ body.playing #pair {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- G6: guided one-minute training overlay (top centre, arcade panel) ---- */
+#training {
+  position: fixed;
+  top: 2.2vh;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  min-width: min(460px, 74vw);
+  max-width: 84vw;
+  padding: clamp(8px, 1.1vh, 14px) clamp(12px, 1.4vw, 22px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--paper);
+  background: rgba(19, 36, 40, 0.92);
+  border: 2px solid var(--ball);
+  border-radius: 14px;
+  box-shadow: 0 6px 0 rgba(10, 20, 22, 0.55), 0 10px 26px rgba(10, 20, 22, 0.45);
+  pointer-events: none;
+  text-align: center;
+  text-shadow: 0 2px 0 rgba(10, 20, 22, 0.7);
+}
+
+#training.hidden {
+  display: none;
+}
+
+#training .tr-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: clamp(14px, 1.3vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--ball);
+}
+
+#tr-clock {
+  font-variant-numeric: tabular-nums;
+  color: #fff6dc;
+}
+
+#tr-goal {
+  font-size: clamp(13px, 1.15vw, 19px);
+  font-weight: 700;
+}
+
+#tr-progress {
+  font-size: clamp(12px, 1vw, 16px);
+  font-weight: 700;
+  color: #fff6dc;
+  opacity: 0.92;
+}
+
+#tr-tip {
+  font-size: clamp(11px, 0.9vw, 15px);
+  opacity: 0.85;
+}
+
+#tr-summary {
+  font-size: clamp(12px, 1vw, 16px);
+  font-weight: 700;
+  color: var(--ball);
+}
+
+#tr-summary:empty,
+#tr-goal:empty,
+#tr-progress:empty,
+#tr-tip:empty {
+  display: none;
+}

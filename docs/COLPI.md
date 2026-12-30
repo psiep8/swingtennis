@@ -188,3 +188,8 @@ Rifatto tutto il servizio (logica, HUD, movimenti del corpo). File nuovi: `src/s
 - **Ritmo**: `PACE` 0,75 Facile / 0,85 Normale / 1 Reale, applicato al tempo della simulazione in `main.ts` (anche alla memoria del gesto).
 - **Qualità a 4 fattori**: tempo 0,40, posizione 0,35, equilibrio 0,15, altezza 0,10; palla difficile −8% × `p`. Palla veloce / topspin / alta / slice bassa / sul corpo alzano l'errore di mira `(1 + 0,3 × p)`; preparazione presto ×0,90 nell'errore, tocco ×1,10.
 - **Verifiche**: `tests/g4.test.ts`, `tests/g5.test.ts`; `npm test` 408/408, build pulita. Da provare a mano.
+
+## G6: allenamento guidato di 1 minuto (30/12)
+
+- Voce «Allenamento guidato · 1 minuto» nel menu iniziale: partita solitaria Arcade Facile con pannello in alto (tempo, esercizio, obiettivo, Fatto n/target, consiglio). Tre esercizi da 20 s: 3 colpi Buono/Perfetto, 2 colpi Perfetto, 1 punto vinto; allo scadere «Allenamento: N/3 obiettivi» con Rigioca (ripete l'allenamento) e Cambia impostazioni.
+- **Verifiche**: `tests/g6.test.ts`, `tests/menu.test.ts`; `npm test` 414/414, build pulita. Da provare a mano.
