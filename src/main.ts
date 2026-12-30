@@ -113,17 +113,13 @@ applyVenue(stage, court, surface);
 const fx = createEffects(stage.scene, surface);
 // G2: in-field indicators (time ring, power arc, error reticle, impact flash) and the small note near the player.
 const shotCues = createShotCues(stage.scene);
-type HitFx = { at: number; text: string; tone: string; color: string; speedKmh: number };
+type HitFx = { at: number; text: string; color: string; speedKmh: number };
 let lastHitFx: HitFx | null = null;
 const noteEl = document.querySelector<HTMLElement>('#shot-note')!;
 const noteText = noteEl.querySelector('b')!;
 const noteSpeed = noteEl.querySelector('span')!;
 const notePos = new THREE.Vector3();
 let noteShown: HitFx | null = null;
-function hexRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-}
 /** G2: text (Perfetto / Buono / Debole / Presto / Tardi) and km/h in small near the player, for noteTime s. */
 function updateShotNote(fxHit: HitFx | null): void {
   if (!fxHit) {
@@ -145,7 +141,7 @@ function updateShotNote(fxHit: HitFx | null): void {
     noteShown = fxHit;
     noteText.textContent = fxHit.text;
     noteSpeed.textContent = `${fxHit.speedKmh} km/h`;
-    noteEl.dataset.tone = fxHit.tone;
+    noteText.style.color = fxHit.color; // G2: same colour as the ring flash and the ball trail
   }
   noteEl.classList.remove('hidden');
 }
@@ -1070,11 +1066,8 @@ stage.renderer.setAnimationLoop(() => {
         // near the player for noteTime s (serves keep the old feedback).
         if (e.by === 0 && !e.serve && sf) {
           const fb = feedbackForMatchEvent(e, 0);
-          lastHitFx = { at: nowMs(), text: fb?.text ?? '', tone: fb?.tone ?? 'good', color: sf.color, speedKmh: e.speedKmh };
-          if (uiSettings.indicators === 'full') {
-            const [r, g, b] = hexRgb(sf.color);
-            fx.trailTone(r, g, b, INDICATORS.flashTime);
-          }
+          lastHitFx = { at: nowMs(), text: fb?.text ?? '', color: sf.color, speedKmh: e.speedKmh };
+          if (uiSettings.indicators === 'full') fx.trailTone(sf.color, INDICATORS.flashTime);
         }
       }
     } else if (e.type === 'call') {

@@ -442,11 +442,6 @@ body {
   opacity: 0.95;
 }
 
-#shot-note[data-tone='perfect'] b { color: #3fe3ff; }
-#shot-note[data-tone='good'] b { color: #58e07a; }
-#shot-note[data-tone='weak'] b { color: #ffb43f; }
-#shot-note[data-tone='bad'] b { color: #ff4f79; }
-
 /* G2 setting «Indicatori: Nessuno»: no screen colour wash either. */
 body[data-indicators='none'] #shot-tint {
   display: none;

@@ -103,6 +103,9 @@ test('G2 time ring: stages and shapes follow the release windows; the ring shrin
   const own = structuredClone(live);
   own.lastHitBy = 0;
   assert.equal(timingCue(own).show, false, 'no ring when the ball is not coming from the opponent');
+  const swinging = structuredClone(live);
+  swinging.swingT = 0.02;
+  assert.equal(timingCue(swinging).show, false, 'no ring once the swing has started');
   // Colour-blind check: the palette carries green (ready), yellow (soon / late), red (very late) on distinct stages.
   for (const k of ['wait', 'soon', 'ready', 'late', 'veryLate'] as const) assert.match(CUE_COLORS.ring[k], /^#[0-9a-f]{6}$/);
   assert.notEqual(CUE_COLORS.ring.ready, CUE_COLORS.ring.veryLate);
@@ -172,6 +175,19 @@ test('G2 power arc: hold time fills the arc; white -> yellow -> orange, red abov
   idle.holding = false;
   idle.swingT = -1;
   assert.equal(powerCue(idle).show, false, 'no arc without hold or swing');
+  // No arc during the serve toss (holding there charges the serve, not a rally shot); back on the serve flight.
+  const serve = structuredClone(live);
+  serve.phase = 'serve';
+  serve.holding = true;
+  serve.holdT = 0.5 * charge;
+  assert.equal(powerCue(serve).show, false, 'no arc in the serve phase while holding');
+  serve.holding = false;
+  serve.swingT = INDICATORS.flashTime * 0.5;
+  assert.equal(powerCue(serve).show, false, 'no arc flash in the serve phase');
+  const receive = structuredClone(live);
+  receive.phase = 'serveFlight';
+  receive.holding = true;
+  assert.equal(powerCue(receive).show, true, 'arc shown again on the serve flight while receiving');
   for (const k of ['white', 'yellow', 'orange', 'red'] as const) assert.match(CUE_COLORS.power[k], /^#[0-9a-f]{6}$/);
 });
 
@@ -247,6 +263,63 @@ test('G2 ground reticle: size from the predicted error (same formula as the shot
   assert.ok(Math.abs(s0 - SHOT.aim.baseError * (1 + 0.3 * 0.3 * 0.8) * stam) < 1e-9, 'perfect timing, centred, fresh: base error × power factor');
   assert.ok(s1 > s0 && s2 > s0, 'worse timing and more power both increase the error');
   for (const k of ['precise', 'medium', 'risky'] as const) assert.match(CUE_COLORS.aim[k], /^#[0-9a-f]{6}$/);
+});
+
+test('G2 ground reticle: medium error is a yellow dashed reticle', () => {
+  const live = liveHold(25, 1.5, 'normal');
+  const base = structuredClone(live);
+  base.t = base.intent.relT; // perfect timing: only the power moves the predicted error
+  const A = INDICATORS.aim;
+  let medium: ReturnType<typeof aimCue> | null = null;
+  for (let p = 0; p <= 1.0001 && !medium; p += 0.01) {
+    const c = structuredClone(base);
+    c.holdT = p * SHOT.power.chargeTime;
+    const cue = aimCue(c);
+    assert.ok(cue.show);
+    if (cue.sigma > A.precise && cue.sigma <= A.risky) medium = cue;
+  }
+  assert.ok(medium, 'some power gives an error sigma in the medium band');
+  assert.equal(medium.zone, 'medium');
+  assert.equal(medium.shape, 'dashed', 'yellow medium: dashed reticle');
+  assert.ok(medium.radius > A.rMin && medium.radius < A.rMax, 'medium reticle between the minimum and the maximum size');
+  assert.equal(CUE_COLORS.aim.medium, '#ffe66b');
+  assert.equal(CUE_COLORS.aim.medium, CUE_COLORS.ring.soon, 'same yellow as the ring early stage');
+});
+
+test('G2 armed command: released early, the ring is off and the reticle uses the latched power and timing', () => {
+  const s = incoming(25, 1.5, 'normal');
+  let armedAt = -1;
+  // Hold until 0.3 s before the ideal release, then release the key: the command waits in memory (armed).
+  for (let i = 0; i < 240 * 3 && armedAt < 0; i++) {
+    const relT = s.intent.relT;
+    const ready = s.holding && s.hooked && Number.isFinite(relT) && s.intent.targetId === s.ballId && relT - s.t <= 0.3;
+    if (ready) {
+      stepMatch(s, { ...NO_INPUT, swing: true, shot: 'topspin' }, DT);
+      if (s.intent.armed) armedAt = s.t;
+    } else stepMatch(s, HOLD, DT);
+    drainMatchEvents(s);
+  }
+  assert.ok(armedAt >= 0, 'early release leaves the command armed');
+  assert.equal(s.holding, false, 'key no longer held');
+  assert.equal(s.swingT, -1, 'the swing has not started yet');
+  const cue = aimCue(s);
+  assert.equal(cue.show, true, 'armed command still shows the ground reticle');
+  assert.equal(timingCue(s).show, false, 'ring off: the key is no longer held');
+  assert.ok(s.intent.power > 0.2, 'power latched at the early release');
+  assert.ok(s.intent.relErr < 0, 'negative release error latched at the early release');
+  // The reticle comes from the latched power / error, not from the live hold time.
+  const noHold = structuredClone(s);
+  noHold.holdT = 0;
+  assert.deepEqual(aimCue(noHold), cue, 'holdT is ignored once armed');
+  const lowPower = structuredClone(s);
+  lowPower.intent.power = 0.05;
+  assert.ok(aimCue(lowPower).sigma < cue.sigma, 'lower latched power -> smaller reticle error');
+  const onTime = structuredClone(s);
+  onTime.intent.relErr = 0;
+  assert.ok(aimCue(onTime).sigma < cue.sigma, 'better latched timing -> smaller reticle error');
+  const gone = structuredClone(s);
+  gone.intent.armed = false;
+  assert.equal(aimCue(gone).show, false, 'no reticle once the armed command is gone');
 });
 
 test('G2 menu setting Indicatori: Completi / Minimi / Nessuno, default Completi, remembered in the settings', () => {

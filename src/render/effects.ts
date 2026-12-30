@@ -25,7 +25,7 @@ export type EffectsView = {
   slideMark(x0: number, z0: number, x1: number, z1: number): void; // F9: skid mark along the slide segment
   setWear(w: number): void; // surface wear 0..1 (grass 0 = lush ... 1 = worn): how many grass blades a bounce kicks up
   clearMarks(): void; // re-dragged court (clay, new set): every bounce and skid mark on the floor disappears
-  trailTone(r: number, g: number, b: number, seconds: number): void; // G2: coloured trail (0..1 rgb) for a moment after a human hit
+  trailTone(hex: string, seconds: number): void; // G2: coloured trail ('#rrggbb') for a moment after a human hit
 };
 
 const TRAIL_N = 26;
@@ -574,10 +574,13 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
       }
       mMesh.instanceMatrix.needsUpdate = true;
     },
-    trailTone(r: number, g: number, b: number, seconds: number) {
-      tone.r = r;
-      tone.g = g;
-      tone.b = b;
+    trailTone(hex: string, seconds: number) {
+      const n = parseInt(hex.replace('#', ''), 16);
+      if (Number.isFinite(n)) {
+        tone.r = ((n >> 16) & 255) / 255;
+        tone.g = ((n >> 8) & 255) / 255;
+        tone.b = (n & 255) / 255;
+      }
       toneT = Math.max(0, seconds);
     },
   };

@@ -9,7 +9,7 @@
 import { ASSIST, INDICATORS, NET_SPEC, PLAYER, SHOT } from '../config.ts';
 import { predictArrival } from './ai.ts';
 import { hitSpot, releaseDev } from './intent.ts';
-import { aimTarget, humanAimError } from './matchShots.ts';
+import { aimTarget, ballView, humanAimError } from './matchShots.ts';
 import { hitQuality } from './rules.ts';
 import type { MatchState } from './matchTypes.ts';
 
@@ -32,7 +32,6 @@ export type TimingCue = {
   stage: TimingStage;
   shape: CueShape;
   ring: number; // 0 = outer (far), 1 = fixed circle reached (t*), stays 1 when late
-  err: number; // s: current release error (s.t - t*), negative = early
 };
 
 /**
@@ -47,7 +46,7 @@ export function timingCue(s: MatchState): TimingCue {
   const live =
     s.holding && s.swingT < 0 && (s.phase === 'rally' || s.phase === 'serveFlight') && s.lastHitBy === 1 &&
     s.ball.v.x < 0 && I.targetId === s.ballId && Number.isFinite(I.relT);
-  if (!live) return { show: false, stage: 'wait', shape: 'plain', ring: 0, err: 0 };
+  if (!live) return { show: false, stage: 'wait', shape: 'plain', ring: 0 };
   const A = ASSIST[s.difficulty];
   const W = A.perfectMs / 1000;
   const G = A.goodMs / 1000;
@@ -60,7 +59,7 @@ export function timingCue(s: MatchState): TimingCue {
   else if (err <= G) { stage = 'late'; shape = 'dashed'; }
   else { stage = 'veryLate'; shape = 'broken'; }
   const ring = clamp(1 - (I.relT - s.t) / INDICATORS.ringLead, 0, 1);
-  return { show: true, stage, shape, ring, err };
+  return { show: true, stage, shape, ring };
 }
 
 export type PowerCue = { show: boolean; power: number; zone: PowerZone };
@@ -100,10 +99,7 @@ export function aimCue(s: MatchState): AimCue {
   if (I.targetId !== s.ballId || !Number.isFinite(I.relT)) return empty;
   const shot = s.holding ? s.holdShot : I.shot;
   const tgt = aimTarget(s.aimX, s.aimY, shot);
-  const view = {
-    ball: s.ball, ballId: s.ballId, incoming: true, isServe: s.isServe, server: s.score.server,
-    serveSide: s.serveSide, bounces: s.bounces, surface: s.surface,
-  };
+  const view = ballView(s, true);
   const volley = !s.isServe;
   const hp = predictArrival(s.ball, view, NET_SPEC, 5, s.surface, 0, s.playerX + PLAYER.contactX, volley);
   if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) return empty;

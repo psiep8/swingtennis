@@ -11,7 +11,7 @@ import { stepManual2D } from './footwork.ts';
 import { chooseStroke } from './stroke.ts';
 import { hitSpot, idealRelease, inMemory, newIntent, releaseDev, resetIntent, spotDistance } from './intent.ts';
 import { drainRun, drainSlide, powerCap, recover, speedMul } from './stamina.ts';
-import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
+import { ballView, clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
 import { SERVE_T, precisionAt, serveBounceBall, serveTossBall, serveTypeOf, type ServeBall } from './serve.ts';
 import type { MatchEvent, MatchInput, MatchState, PointReason } from './matchTypes.ts';
 import type { SwingType } from '../net/protocol.ts';
@@ -456,7 +456,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   const az0 = s.ai.z;
   const auto = input.auto ?? true;
   const incomingHuman = s.lastHitBy === 1 && b.v.x < 0;
-  const view = { ball: b, ballId: s.ballId, incoming: incomingHuman, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces, surface: s.surface };
+  const view = ballView(s, incomingHuman);
   const vig0 = speedMul(s.stamina[0]); // F8: tired legs move slower and start slower
   // G1: the shot intent (preparation, armed command, hook) belongs to the keyboard / pad player (no autopilot).
   const I = s.intent;

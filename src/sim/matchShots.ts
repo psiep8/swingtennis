@@ -9,6 +9,7 @@ import { drainSwing, errorMul } from './stamina.ts';
 import { dirOf, serveGeometry, type Quality } from './rules.ts';
 import { serveAimTarget, type ServeType } from './serve.ts';
 import { AI_X, planAiShot, tuningOf } from './ai.ts';
+import type { AutoMoveView } from './autoMove.ts';
 import type { HitLabel, HitTiming, MatchEvent, MatchState } from './matchTypes.ts';
 import type { Player } from './scoring.ts';
 
@@ -62,15 +63,26 @@ export function aimSigma(s: MatchState, by: Player, q: Quality, power: number, d
   return SHOT.aim.baseError * SHOT.aim.difficulty[s.difficulty] * (1 + t * t * 3) * (1 + p * p * 0.8) * errorMul(s.stamina[by]) * discomfort * impErrMul;
 }
 
+/** View of the current ball for the predictions (predictArrival / hitSpot): `incoming` = ball flying toward player 0. */
+export function ballView(s: MatchState, incoming: boolean): AutoMoveView {
+  return {
+    ball: s.ball, ballId: s.ballId, incoming, isServe: s.isServe, server: s.score.server,
+    serveSide: s.serveSide, bounces: s.bounces, surface: s.surface,
+  };
+}
+
+/** Racket impact of a human shot in Real mode (null in Arcade). */
+function humanImpact(s: MatchState, by: Player, q: Quality, shot: SwingType, power: number): ReturnType<typeof racketImpact> | null {
+  if (!s.real) return null;
+  const dir = dirOf(by);
+  return racketImpact({
+    shot, power, qHeight: q.qHeight, qLateral: q.qLateral, vIn: s.ball.v, wIn: s.ball.w, normal: { x: dir, y: 0.3, z: 0 },
+  });
+}
+
 /** G2: the same error sigma a human shot would get now (racket impact of the Real mode included). */
 export function humanAimError(s: MatchState, by: Player, q: Quality, hs: HumanShot, shot: SwingType = 'topspin'): number {
-  const dir = dirOf(by);
-  const imp = s.real
-    ? racketImpact({
-        shot, power: by === 0 || s.twoPlayer ? clamp(hs.power, 0, 1) : 0.6,
-        qHeight: q.qHeight, qLateral: q.qLateral, vIn: s.ball.v, wIn: s.ball.w, normal: { x: dir, y: 0.3, z: 0 },
-      })
-    : null;
+  const imp = humanImpact(s, by, q, shot, by === 0 || s.twoPlayer ? clamp(hs.power, 0, 1) : 0.6);
   return aimSigma(s, by, q, hs.power, hs.dev, imp?.errMul ?? 1);
 }
 
@@ -167,12 +179,7 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
   const dir = dirOf(by);
   const kind = SHOT_TABLE[shot];
   // M6: in Real mode the racket impact (§5.4) sets the pace, the spin and the extra error of an off-centre hit.
-  const imp = s.real
-    ? racketImpact({
-        shot, power: by === 0 || s.twoPlayer ? (human?.power ?? SHOT.aim.basePower) : 0.6,
-        qHeight: q.qHeight, qLateral: q.qLateral, vIn: b.v, wIn: b.w, normal: { x: dir, y: 0.3, z: 0 },
-      })
-    : null;
+  const imp = humanImpact(s, by, q, shot, by === 0 || s.twoPlayer ? (human?.power ?? SHOT.aim.basePower) : 0.6);
   let depth: number;
   let z: number;
   let speedMul = 1;
