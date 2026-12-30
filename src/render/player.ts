@@ -7,6 +7,8 @@ import { chooseStroke, type StrokeName } from '../sim/stroke.ts';
 import { HOP_LAND, HOP_TIME, ease, type Mood } from './anim.ts';
 import { movePose, poseFor } from './poses.ts';
 import { createHuman, type LegRigPose } from './human.ts';
+import type { ClothRig } from './cloth.ts';
+import { windToModel } from './clothSprings.ts';
 import { createMocapDriver, loadStrokes, type MocapSnapshot } from './mocapPlayer.ts';
 import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver } from './mocapRun.ts';
 import { ANKLE_FLOOR, createStrideDriver, strideFrame, urgencyOf, type StrideSnapshot } from './stride.ts';
@@ -16,7 +18,7 @@ import { bodyVel, CLIP_ANKLE, createLegMixer, faceTarget, stepYaw, trackSpeed, t
 import { gripFor, type GripName } from './grip.ts';
 
 const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
-export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2; mocapUrl?: string; gaitUrl?: string; tint?: number };
+export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2; mocapUrl?: string; gaitUrl?: string; tint?: number; clothDebug?: boolean };
 
 /** What the view needs from the sim / presentation each frame. */
 export type PlayerInput = {
@@ -37,6 +39,7 @@ export type PlayerInput = {
   slide?: boolean; // F9: sliding toward a far ball (lunge pose, no run)
   slideDir?: number; // F9: lateral slide direction (+ = toward +z)
   surface?: SurfaceName; // F9: court surface (grass = low stance, small steps)
+  wind?: { x: number; z: number }; // V2: world horizontal wind speed (m/s)
 };
 
 /** M2: surface slip of the feet this frame (m/s), world position and lateral sign for the dust at the feet. */
@@ -53,6 +56,7 @@ export type PlayerView = {
   update(input: PlayerInput): void; readonly root: THREE.Group; readonly hands: THREE.Object3D; readonly stroke: StrokeName; readonly slip: FootSlip | null;
   reset(): void; snapshot(): PlayerSnapshot; restore(s: PlayerSnapshot): void;
   legs(): LegRigPose; setLegs(a: LegRigPose, b: LegRigPose, u: number): void; // shown legs (replay playback)
+  readonly cloth: ClothRig; // V2: springs + uniforms (readable in dev probes)
 };
 
 export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): Promise<PlayerView> {
@@ -66,6 +70,9 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
   const run: RunDriver | null = strokes && gait ? createRunDriver(gait, strokes) : null;
   let stride = createStrideDriver(); // M2 step engine for the legs the mocap gait does not cover
   let turnRate = 0; // body yaw rate (rad/s): the gait clip legs fade out while the body turns fast
+  let yawRate = 0; // signed yaw rate (rad/s, + = to the character's right): drives the cloth lag
+  let prevTwist = 0; // previous procedural torso twist (rad)
+  let twistRate = 0; // torso twist rate (rad/s, + = right): drives the cloth lag
   let slip: FootSlip | null = null; // surface slip of the feet this frame (for the dust)
   let legMix = createLegMixer(); // cross-fade between gait clip legs and stride legs
   let runEnter = 0; // 0..1 ramp when the mocap run replaces the procedural pose
@@ -92,6 +99,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
   return {
     root: human.root,
     hands: human.hands.root,
+    cloth: human.cloth,
     get stroke() {
       return stroke;
     },
@@ -148,7 +156,9 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       const relZ = (inp.ball.z - inp.z) * fx;
       const ballAng = Math.atan2(relZ, relX);
       const yawNew = stepYaw(yaw, faceTarget(ballAng, Math.abs(relZ), inp.incoming, inp.swingT >= 0, inp.serveT), dt);
-      if (dt > 0) turnRate = Math.abs(yawNew - yaw) / dt; // a repeated timestamp (slow motion) keeps the last rate
+      let dyaw = yawNew - yaw;
+      if (dyaw > Math.PI) dyaw -= 2 * Math.PI; else if (dyaw < -Math.PI) dyaw += 2 * Math.PI;
+      if (dt > 0) { turnRate = Math.abs(dyaw) / dt; yawRate = dyaw / dt; } // a repeated timestamp (slow motion) keeps the last rate
       yaw = yawNew;
       // M2: canonical world coordinates (forward = facing x world x, right = facing x world z)
       const wx = nowX * fx;
@@ -187,9 +197,18 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         surface: inp.surface,
       };
       const pose = poseFor(anim);
+      if (dt > 0) twistRate = Math.max(-25, Math.min(25, (pose.torsoTwist - prevTwist) / dt));
+      prevTwist = pose.torsoTwist;
       human.root.position.x = nowX;
       human.root.position.z = inp.z;
       human.root.rotation.y = (fx * Math.PI) / 2 - yaw; // model faces +z: face the net, turned by yaw
+      // V2: cloth springs. Body axes: model +Z forward, +X left (so left = -right). Rel. wind = wind - speed.
+      const windLocal = inp.wind ? windToModel(inp.wind.x, inp.wind.z, human.root.rotation.y) : { left: 0, forward: 0 };
+      human.cloth.update({
+        dt, vLeft: -bv.right, vForward: bv.forward,
+        windLeft: windLocal.left, windForward: windLocal.forward,
+        yawRate, twistRate,
+      });
       const m = driver?.update({
         t: inp.t, x: nowX, z: inp.z, facing: opts.facing, backhand: opts.backhand ?? 2,
         swingT: inp.swingT, serveT: inp.serveT, serveToss: inp.serveToss, incoming: inp.incoming, stroke, ball: inp.ball,
@@ -269,7 +288,8 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       driver = strokes ? createMocapDriver(strokes) : null;
       stride = createStrideDriver();
       legMix.reset();
-      turnRate = 0; slip = null; runEnter = 0; runLeave = 0; poseFade = MIX; freeFade = 1;
+      human.cloth.reset();
+      turnRate = 0; yawRate = 0; prevTwist = 0; twistRate = 0; slip = null; runEnter = 0; runLeave = 0; poseFade = MIX; freeFade = 1;
       yaw = 0; lastX = baseX; lastZ = 0; lastT = -1; vx = 0; vz = 0; prevSwingT = -1; prevIncoming = false;
       hop = 0; land = 0; swingKind = 'rally'; swingSide = 1; stroke = 'forehand'; serveArmed = false;
     },
@@ -286,6 +306,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       prevSwingT = s.prevSwingT; prevIncoming = s.prevIncoming; hop = s.hop; land = s.land;
       swingKind = s.swingKind; swingSide = s.swingSide; stroke = s.stroke; serveArmed = s.serveArmed;
       stride.restore(s.stride);
+      human.cloth.reset(); yawRate = 0; prevTwist = 0; twistRate = 0;
       if (!driver && strokes) driver = createMocapDriver(strokes);
       if (driver && s.mocap) driver.restore(s.mocap);
       legMix.restore(s.legMix);

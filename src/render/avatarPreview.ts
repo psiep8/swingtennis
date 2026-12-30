@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
 import { loadRacket, playerRacketFile } from './racket.ts';
 import { attachHands, type HandsInfo } from './hands.ts';
+import { setupCloth } from './cloth.ts';
 import { RACKET_COLORS, modelOf, type Character } from '../character/character.ts';
 
 const BASE = import.meta.env.BASE_URL;
@@ -27,6 +28,7 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
 
   const holder = new THREE.Group();
   scene.add(holder);
+  const clothDebug = new URLSearchParams(location.search).get('debug') === 'stoffa'; // V2: weights coloured in the creator too
   type Cached = { wrap: THREE.Group; hands: HandsInfo };
   const cache = new Map<string, Promise<Cached>>();
   let shownFile = '';
@@ -42,6 +44,8 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
       p = gltfLoader().loadAsync(`${BASE}models/${file}`).then(async (gltf) => {
         const inner = gltf.scene;
         inner.updateMatrixWorld(true);
+        // V2: cloth weights on the unscaled GLB (before the preview scale/offset), debug colours if ?debug=stoffa.
+        setupCloth(inner, { debug: clothDebug });
         const box = new THREE.Box3().setFromObject(inner);
         const s = PREVIEW_HEIGHT / (box.max.y - box.min.y);
         const wrap = new THREE.Group();

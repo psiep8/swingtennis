@@ -236,6 +236,32 @@ export const WIND = {
   },
 } as const;
 
+// V2 (CONTINUAZIONE.md, Parte B §4, fase A): indumenti sui modelli attuali.
+// Sei molle smorzate (orlo maglia davanti/dietro, manica destra/sinistra, gamba destra/sinistra).
+// freq in Hz, damping = smorzamento (0.35-0.5), max = spostamento massimo della molla in metri;
+// wind/accel/turn = guadagni della spinta (vento relativo, inerzia dell'accelerazione, rotazione del busto).
+// Limiti di spostamento (peso × (1.18 × max + 1.118 × waveMax)): gonna/orlo ≤ 3 cm, busto (0.35) ≤ 1 cm,
+// manica (0.7) ≤ 1.5 cm, pantaloncini ≤ 2.5 cm.
+export const CLOTH = {
+  weights: { torso: 0.35, sleeve: 0.7 },
+  zones: [
+    { freq: 3.1, damping: 0.42, max: 0.021, wind: 1.7, accel: 1.05, turn: 0.55 }, // hem front
+    { freq: 2.75, damping: 0.44, max: 0.021, wind: 1.7, accel: 1.05, turn: 0.55 }, // hem back
+    { freq: 3.8, damping: 0.46, max: 0.015, wind: 1.5, accel: 0.95, turn: 0.35 }, // right sleeve
+    { freq: 3.6, damping: 0.44, max: 0.015, wind: 1.5, accel: 0.95, turn: 0.35 }, // left sleeve
+    { freq: 5.0, damping: 0.42, max: 0.0185, wind: 2.2, accel: 1.3, turn: 0.3 }, // right shorts
+    { freq: 4.8, damping: 0.45, max: 0.0185, wind: 2.2, accel: 1.3, turn: 0.3 }, // left shorts
+  ],
+  waveMax: 0.0028, // m: travelling fabric ripple at waveRefSpeed
+  waveRefSpeed: 6, // m/s: relative speed that reaches the full ripple
+  waveTimeRate: 11, // rad/s: ripple time phase in the shader
+  accelClamp: 45, // m/s²: acceleration cap (no spikes on resets and snaps)
+  accelSmooth: 18, // 1/s: acceleration low-pass
+  velCap: 8, // m/s: spring velocity cap
+  maxStep: 1 / 120, // s: integration substep
+  turnClamp: 18, // rad/s: cap on yaw + torso twist rate
+} as const;
+
 // G4: game pace in single player (CONTINUAZIONE.md §7): the whole match clock runs slower on easy / normal so
 // the player has more time to react while ball trajectories, bounces and shown km/h stay real. Two players: same
 // pace for both (chosen by the difficulty setting).

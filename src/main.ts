@@ -250,6 +250,8 @@ const backhandHands = query.get('rovescio') === '1' ? 1 : 2;
 // F10: the player's character is a real Grab3D model (saved by the creator in localStorage); the opponent keeps opponent.glb.
 const profile = loadCharacter();
 const playerModel = modelOf(profile);
+// V2: ?debug=stoffa colours the cloth weights on both players and in the creator (all chosen models).
+const clothDebug = query.get('debug') === 'stoffa';
 // The MPFB athletes (characters/athlete-*.glb) deform badly with the mocap retargeter (arms behind the back,
 // skin through the clothes): until they are fixed the defaults are the Grab3D models, which pose correctly.
 // ?atleta=mpfb loads them again, to compare while fixing.
@@ -260,8 +262,8 @@ const opponentFile = mpfb ? 'characters/athlete-o.glb' : 'opponent.glb';
 const floorDetail = dressFloorDetail(court, surface);
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`, ballRadius),
-  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerFile}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
-  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/${opponentFile}`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
+  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerFile}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, clothDebug, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
+  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/${opponentFile}`, backhand: backhandHands, mocapUrl, gaitUrl, clothDebug, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chair.file, chair.tint, surface),
   stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, board: undefined }),
   naturePromise,
@@ -946,6 +948,8 @@ stage.renderer.setAnimationLoop(() => {
   const windT = Math.max(0, (frameWall - windStartWall) / 1000);
   // V0: shared wind uniforms once per frame (indoor still; leaf flutter off on the low tier).
   updateWind(windSeed, windDay, windT, surface === 'indoor', quality.current !== 'bassa');
+  // V2: same wind vector for the cloth springs of both players (indoor stays still).
+  const windNow = surface === 'indoor' ? { x: 0, z: 0 } : windAt(windSeed, windT, 0, 0, windDay);
   syncPhonePause(); // automatic pause for missing phones; closes itself when they are back
   const padMode = creatorView.open ? 'creator' : menuView.open ? 'menu' : 'game';
   handlePadEvents(pad.poll(frameDt * 1000, padMode));
@@ -1316,12 +1320,12 @@ stage.renderer.setAnimationLoop(() => {
     playerView.update({
       t: rt, x: L(r0.px, r1.px), z: L(r0.pz, r1.pz), swingT: r0.pSw, stroke: r0.pStroke,
       serveT: r0.pSv, serveToss: r0.svTo, ball: rBallSim, incoming: rPlay && r0.hitBy === 1 && r0.bvx < 0,
-      mood: r0.pMood, moodT: rMoodT, slide: r0.pSlide === 1, slideDir: r0.pSlideDir, surface,
+      mood: r0.pMood, moodT: rMoodT, slide: r0.pSlide === 1, slideDir: r0.pSlideDir, surface, wind: windNow,
     });
     aiView.update({
       t: rt, x: L(r0.ax, r1.ax), z: L(r0.az, r1.az), swingT: r0.aSw, stroke: r0.aStroke,
       serveT: r0.aSv, serveToss: r0.svTo, ball: rBallSim, incoming: rPlay && r0.hitBy === 0 && r0.bvx > 0,
-      mood: r0.aMood, moodT: rMoodT, slide: r0.aSlide === 1, slideDir: r0.aSlideDir, surface,
+      mood: r0.aMood, moodT: rMoodT, slide: r0.aSlide === 1, slideDir: r0.aSlideDir, surface, wind: windNow,
     });
     applyRecordedLegs(rt); // the legs shown in the replay are the live game's legs
     contactShadows.update(L(r0.px, r1.px), L(r0.pz, r1.pz), L(r0.ax, r1.ax), L(r0.az, r1.az));
@@ -1390,6 +1394,7 @@ stage.renderer.setAnimationLoop(() => {
       slide: slidingNow,
       slideDir: Math.sign(match.auto.slideV0) || (match.auto.vz >= 0 ? 1 : -1),
       surface,
+      wind: windNow,
     });
     aiView.update({
       t: match.t,
@@ -1407,6 +1412,7 @@ stage.renderer.setAnimationLoop(() => {
       slide: sliding2,
       slideDir: Math.sign(match.auto2.slideV0) || (match.auto2.vz >= 0 ? 1 : -1),
       surface,
+      wind: windNow,
     });
     recordViewSnap();
     // M2: dust at the feet when the surface loses grip (clay most: the planted foot drags and raises a puff of grains)

@@ -5,11 +5,12 @@ import { gltfLoader } from './gltf.ts';
 import { ARM, BODY, type ArmPose, type LegPose, type Pose, type Vec3 } from './anim.ts';
 import { loadRacket } from './racket.ts';
 import { attachHands, type HandsInfo } from './hands.ts';
+import { setupCloth, type ClothRig } from './cloth.ts';
 import type { GripName } from './grip.ts';
 import { createRetargeter, type AimTarget } from './retarget.ts';
 import type { Frame } from './mocapClips.ts';
 
-export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string; tint?: number };
+export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string; tint?: number; clothDebug?: boolean };
 export type FrameOptions = { grip?: GripName; aim?: AimTarget; ankleRest?: number };
 /** Shown pelvis and leg joints for the replay legs: Hips local transform and 8 world-space joints (hip, knee,
  *  ankle, toe for each leg). Playback interpolates the world joint points, so a fast step or a fast pivot turn
@@ -30,6 +31,7 @@ export type Human = {
   captureLegs(): LegRigPose;
   applyLegs(a: LegRigPose, b: LegRigPose, u: number): void;
   hands: HandsInfo;
+  cloth: ClothRig; // V2: six cloth springs and shader uniforms (ready, no per-frame call from the rig)
   triangles: number;
 };
 
@@ -132,6 +134,10 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   const arms = { Left: armSeg('Left'), Right: armSeg('Right') };
   const legs = { Left: legSeg('Left'), Right: legSeg('Right') };
   const toes = { Left: bones.LeftToeBase ? seg('LeftFoot', 'LeftToeBase') : null, Right: bones.RightToeBase ? seg('RightFoot', 'RightToeBase') : null };
+
+  // V2 cloth is computed on the loaded GLB in rest pose, before it goes under the scaled/rotated holder:
+  // SkinnedMesh.getVertexPosition already includes the holder transform, so after root.add it would be doubled.
+  const cloth = setupCloth(model, { debug: opts.clothDebug === true });
 
   const root = new THREE.Group();
   root.position.set(opts.x, 0, 0);
@@ -306,6 +312,7 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   return {
     root,
     hands,
+    cloth,
     triangles,
     applyFrame,
     apply,
