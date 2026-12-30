@@ -25,6 +25,7 @@ export type EffectsView = {
   slideMark(x0: number, z0: number, x1: number, z1: number): void; // F9: skid mark along the slide segment
   setWear(w: number): void; // surface wear 0..1 (grass 0 = lush ... 1 = worn): how many grass blades a bounce kicks up
   clearMarks(): void; // re-dragged court (clay, new set): every bounce and skid mark on the floor disappears
+  trailTone(r: number, g: number, b: number, seconds: number): void; // G2: coloured trail (0..1 rgb) for a moment after a human hit
 };
 
 const TRAIL_N = 26;
@@ -418,8 +419,14 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
     }
   };
 
+  // G2: the trail turns the colour of the shot quality (green / yellow / red) for `toneT` seconds after a human hit.
+  let toneT = 0;
+  const tone = { r: 1, g: 0.95, b: 0.78 };
+
   const update = (a: EffectsInput): void => {
     const { dt, camera } = a;
+    if (toneT > 0) toneT -= dt;
+    const tinted = toneT > 0;
 
     // ---- Trail ----
     for (const p of pts) p.age += dt;
@@ -456,13 +463,16 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
         trailPos[o + 3] = p.x - side.x * w;
         trailPos[o + 4] = p.y - side.y * w;
         trailPos[o + 5] = p.z - side.z * w;
-        const alpha = 0.75 * u ** 1.5 * Math.min(1, (a.speed - 5) / 8) * near;
+        const alpha = 0.75 * (tinted ? 1.4 : 1) * u ** 1.5 * Math.min(1, (a.speed - 5) / 8) * near;
         const c = i * 8;
+        const tr = tinted ? tone.r : 1.0;
+        const tg = tinted ? tone.g : 0.95;
+        const tb = tinted ? tone.b : 0.78;
         for (let k = 0; k < 2; k++) {
-          trailCol[c + k * 4] = 1.0;
-          trailCol[c + k * 4 + 1] = 0.95;
-          trailCol[c + k * 4 + 2] = 0.78;
-          trailCol[c + k * 4 + 3] = alpha;
+          trailCol[c + k * 4] = tr;
+          trailCol[c + k * 4 + 1] = tg;
+          trailCol[c + k * 4 + 2] = tb;
+          trailCol[c + k * 4 + 3] = Math.min(1, alpha);
         }
       }
       (trailGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
@@ -563,6 +573,12 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
         mMesh.setMatrixAt(i, ZERO);
       }
       mMesh.instanceMatrix.needsUpdate = true;
+    },
+    trailTone(r: number, g: number, b: number, seconds: number) {
+      tone.r = r;
+      tone.g = g;
+      tone.b = b;
+      toneT = Math.max(0, seconds);
     },
   };
 }

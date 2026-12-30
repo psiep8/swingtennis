@@ -407,51 +407,49 @@ body {
   100% { transform: translate(0, 0); }
 }
 
-/* ---- F4: charge power bar and perfect flash ---- */
-#power {
-  position: absolute;
-  left: 50%;
-  bottom: 9.5vh;
-  width: clamp(180px, 20vw, 360px);
-  height: clamp(10px, 0.8vw, 15px);
-  transform: translateX(-50%);
-  border-radius: 8px;
-  background: rgba(11, 22, 24, 0.86);
-  overflow: hidden;
-  box-shadow: var(--shadow);
+/* ---- G2: small note near the player after a hit (the DOM power bar and the full-screen flash are gone) ---- */
+#shot-note {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 rgba(10, 20, 22, 0.75), 0 4px 14px rgba(10, 20, 22, 0.6);
 }
 
-#power.hidden {
+#shot-note.hidden {
   display: none;
 }
 
-#power-fill {
-  height: 100%;
-  width: 0;
-  border-radius: 8px;
-  background: var(--ball);
+#shot-note b {
+  font-size: clamp(16px, 1.7vw, 28px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
 }
 
-#power.max #power-fill {
-  background: #ff8a4c;
+#shot-note span {
+  font-size: clamp(12px, 1.1vw, 18px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff6dc;
+  opacity: 0.95;
 }
 
-#flash {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  z-index: 4;
-  background: radial-gradient(ellipse at center, rgba(255, 244, 170, 0) 40%, rgba(255, 240, 150, 0.3) 100%);
-}
+#shot-note[data-tone='perfect'] b { color: #3fe3ff; }
+#shot-note[data-tone='good'] b { color: #58e07a; }
+#shot-note[data-tone='weak'] b { color: #ffb43f; }
+#shot-note[data-tone='bad'] b { color: #ff4f79; }
 
-#flash.go {
-  animation: flash 0.3s ease-out;
-}
-
-@keyframes flash {
-  0% { opacity: 0.9; }
-  100% { opacity: 0; }
+/* G2 setting «Indicatori: Nessuno»: no screen colour wash either. */
+body[data-indicators='none'] #shot-tint {
+  display: none;
 }
 
 /* ---- Speed, calls, replay banner ---- */
@@ -1156,13 +1154,6 @@ body.playing #pair {
 
 .sb-stam.low i {
   background: var(--arcade-pink);
-}
-
-/* ---- Misuratore di carica: bordi netti da cabinato (la barra di servizio ha il suo stile tondo, piu discreto) ---- */
-#power {
-  border: 2px solid var(--arcade-ink);
-  border-radius: 5px;
-  box-shadow: 3px 3px 0 var(--arcade-drop);
 }
 
 /* ---- Pannello telefono in stile cabinato ---- */

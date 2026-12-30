@@ -122,6 +122,23 @@ export const ASSIST = {
 // refreshes every `repredict` s; the hook is checked every `hookEvery` s while a key is held or a command is armed.
 export const INTENT = { memory: 1.2, repredict: 0.05, hookEvery: 0.1 } as const;
 
+// G2 (CONTINUAZIONE.md, Parte A §5): in-field indicators (src/sim/indicators.ts, src/render/shotCues.ts).
+//  ringLead: s before t* when the shrinking circle starts at its outer size (it meets the fixed circle at t*);
+//  flashTime: s of ring flash and coloured ball trail at impact; noteTime: s of the small text and km/h near the player;
+//  power: arc colour thresholds (white below yellow, yellow, orange, red above red = error risk);
+//  aim: reticle size from the predicted error sigma (m): radius rMin at sigma <= precise, rMax at sigma >= refMax;
+//       zone precise (green) <= precise, medium (yellow) <= risky, risky (red) above.
+/** G2: how many in-field indicators are drawn (setting «Indicatori» in the pause menu). */
+export type IndicatorsMode = 'full' | 'min' | 'none';
+
+export const INDICATORS = {
+  ringLead: 0.8,
+  flashTime: 0.3,
+  noteTime: 0.9,
+  power: { yellow: 0.45, orange: 0.75, red: 0.9 },
+  aim: { rMin: 0.22, rMax: 1.1, precise: 0.16, risky: 0.26, refMax: 0.45 },
+} as const;
+
 export const SHOT = {
   speedEasy: 21, // m/s at quality 0
   speedSweet: 27, // m/s at quality 1

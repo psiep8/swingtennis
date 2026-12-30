@@ -50,6 +50,30 @@ export type HumanShot = {
 
 const DEFAULT_HUMAN: HumanShot = { power: SHOT.aim.basePower, aimX: 0, aimY: 0, dev: 0 };
 
+/**
+ * Error sigma (m) of a human shot: base(difficoltà) × (1 + tempismo² × 3) × (1 + potenza² × 0.8) × stanchezza ×
+ * scomodità × impatto. Same formula as the real hit (aimSigma below), without drawing the random numbers: G2 uses it
+ * for the ground reticle.
+ */
+export function aimSigma(s: MatchState, by: Player, q: Quality, power: number, dev: number, impErrMul: number): number {
+  const t = Math.abs(clamp(dev, -1, 1));
+  const p = clamp(power, 0, 1);
+  const discomfort = 1 + SHOT.aim.discomfortHeight * (1 - q.qHeight) + SHOT.aim.discomfortLateral * (1 - q.qLateral);
+  return SHOT.aim.baseError * SHOT.aim.difficulty[s.difficulty] * (1 + t * t * 3) * (1 + p * p * 0.8) * errorMul(s.stamina[by]) * discomfort * impErrMul;
+}
+
+/** G2: the same error sigma a human shot would get now (racket impact of the Real mode included). */
+export function humanAimError(s: MatchState, by: Player, q: Quality, hs: HumanShot, shot: SwingType = 'topspin'): number {
+  const dir = dirOf(by);
+  const imp = s.real
+    ? racketImpact({
+        shot, power: by === 0 || s.twoPlayer ? clamp(hs.power, 0, 1) : 0.6,
+        qHeight: q.qHeight, qLateral: q.qLateral, vIn: s.ball.v, wIn: s.ball.w, normal: { x: dir, y: 0.3, z: 0 },
+      })
+    : null;
+  return aimSigma(s, by, q, hs.power, hs.dev, imp?.errMul ?? 1);
+}
+
 /** Sideways pull of a timing miss: nothing when perfect, growing to the full SHOT.timing.sideShift at ±1. */
 function sideFactor(t: number): number {
   const T = SHOT.timing;
@@ -173,9 +197,8 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
     // from the striker's view); the calibrated gesture direction in aimX adds at most 30%. Keyboard keeps its cursor.
     const aimX = clamp(hs.aimX + (hs.timingAim ? dev * SHOT.aim.timingAim : 0), -1, 1);
     const tgt = aimTarget(aimX, hs.aimY, shot);
-    // errore = base(difficoltà) × (1 + tempismo² × 3) × (1 + potenza² × 0.8) × stanchezza (F8) × scomodità
-    const discomfort = 1 + SHOT.aim.discomfortHeight * (1 - q.qHeight) + SHOT.aim.discomfortLateral * (1 - q.qLateral);
-    const sigma = SHOT.aim.baseError * SHOT.aim.difficulty[s.difficulty] * (1 + t * t * 3) * (1 + power * power * 0.8) * errorMul(s.stamina[by]) * discomfort * (imp?.errMul ?? 1);
+    // errore = base(difficoltà) × (1 + tempismo² × 3) × (1 + potenza² × 0.8) × stanchezza (F8) × scomodità × impatto
+    const sigma = aimSigma(s, by, q, power, dev, imp?.errMul ?? 1);
     const shift = dev * T.sideShift * sideFactor(t);
     depth = clamp(tgt.x + gaussian(s.rng) * sigma, 0.8, COURT.length / 2 + 3.2);
     z = clamp(dir * (tgt.z + shift) + gaussian(s.rng) * sigma, -SHOT.aimMaxZ - 0.8, SHOT.aimMaxZ + 0.8);

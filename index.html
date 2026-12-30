@@ -7,7 +7,6 @@
   </head>
   <body>
     <canvas id="game" aria-label="Campo da tennis"></canvas>
-    <div id="flash" aria-hidden="true"></div>
     <div id="shot-tint" aria-hidden="true"></div>
     <div id="hud">
       <div id="topleft">
@@ -33,8 +32,9 @@
         <div id="serve-track"><div id="serve-band"><i class="sz bad"></i><i class="sz weak"></i><i class="sz good"></i><i class="sz perfect"></i></div><i id="serve-cursor"></i></div>
         <div id="serve-hint"></div>
       </div>
-      <div id="power" class="hidden" aria-hidden="true"><div id="power-fill"></div></div>
       <div id="speed"></div>
+      <!-- G2: small note near the player after a hit (Perfetto / Buono / Debole / Presto / Tardi + km/h) -->
+      <div id="shot-note" class="hidden" data-tone="good" aria-hidden="true"><b></b><span></span></div>
       <div id="message" data-tone="good" aria-live="polite"></div>
       <div id="replay-banner" aria-live="off">REPLAY <b id="replay-speed">×0,25</b> · <span id="replay-shot"></span></div>
       <div id="bottombar">

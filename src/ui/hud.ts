@@ -1,6 +1,6 @@
 // DOM heads-up display for the match: broadcast scoreboard, server line, M5 serve precision bar, power bar, ball
 // speed, calls and F5 shot-quality feedback (faint colour wash + short screen vibration).
-import { SERVE, SHOT, STAMINA } from '../config.ts';
+import { SERVE, STAMINA } from '../config.ts';
 import type { MatchEvent, MatchState } from '../sim/match.ts';
 import { SERVE_T } from '../sim/serve.ts';
 import { playerPointLabel, pointLabel, type Player } from '../sim/scoring.ts';
@@ -43,11 +43,13 @@ const HIT: Record<string, Feedback> = {
 /** F5: shot quality feedback of a human hit: colour of the faint wash, its opacity, screen vibration and camera jolt. */
 export type ShotTone = 'perfect' | 'good' | 'weak' | 'bad';
 export type ShotFeedback = { tone: ShotTone; color: string; alpha: number; shakePx: number; cameraKick: number };
+// G2: the full-screen colour wash is now only a faint hint (the in-field ring flash and ball trail carry the cue);
+// the camera jolt, the screen vibration and the sound stay as in F5.
 export const SHOT_FEEDBACK: Record<ShotTone, ShotFeedback> = {
-  perfect: { tone: 'perfect', color: '#3fe3ff', alpha: 0.1, shakePx: 2, cameraKick: 0.22 },
-  good: { tone: 'good', color: '#58e07a', alpha: 0.12, shakePx: 3, cameraKick: 0.4 },
-  weak: { tone: 'weak', color: '#ffb43f', alpha: 0.15, shakePx: 5, cameraKick: 0.65 },
-  bad: { tone: 'bad', color: '#ff4f79', alpha: 0.18, shakePx: 7, cameraKick: 0.9 },
+  perfect: { tone: 'perfect', color: '#3fe3ff', alpha: 0.04, shakePx: 2, cameraKick: 0.22 },
+  good: { tone: 'good', color: '#58e07a', alpha: 0.05, shakePx: 3, cameraKick: 0.4 },
+  weak: { tone: 'weak', color: '#ffb43f', alpha: 0.06, shakePx: 5, cameraKick: 0.65 },
+  bad: { tone: 'bad', color: '#ff4f79', alpha: 0.07, shakePx: 7, cameraKick: 0.9 },
 };
 
 /** F5: feedback of a human hit (Presto / Tardi = bad; otherwise the hit label). Null for AI hits and other events. */
@@ -136,9 +138,6 @@ export function createHud(twoPlayer = false): Hud {
   const serveEl = document.querySelector<HTMLElement>('#serve')!;
   const cursorEl = document.querySelector<HTMLElement>('#serve-cursor')!;
   const hintEl = document.querySelector<HTMLElement>('#serve-hint')!;
-  const powerEl = document.querySelector<HTMLElement>('#power')!;
-  const powerFillEl = document.querySelector<HTMLElement>('#power-fill')!;
-  const flashEl = document.querySelector<HTMLElement>('#flash');
   const tintEl = document.querySelector<HTMLElement>('#shot-tint');
   const gameEl = document.querySelector<HTMLElement>('#game');
 
@@ -167,7 +166,6 @@ export function createHud(twoPlayer = false): Hud {
   let lastSpeed = -1;
   let lastBar = -1;
   let lastHint = '';
-  let lastPower = -1;
   let lastStam: [number, number] = [-1, -1];
   let two = twoPlayer;
 
@@ -194,12 +192,6 @@ export function createHud(twoPlayer = false): Hud {
     msgEl.classList.remove('show');
     void msgEl.offsetWidth; // restart the CSS transition
     msgEl.classList.add('show');
-    // F4: perfect timing gets a short flash around the screen.
-    if (tone === 'perfect' && flashEl) {
-      flashEl.classList.remove('go');
-      void flashEl.offsetWidth;
-      flashEl.classList.add('go');
-    }
     hideAt = performance.now() + 1400;
   };
 
@@ -306,19 +298,7 @@ export function createHud(twoPlayer = false): Hud {
           hintEl.textContent = hint;
         }
       }
-      // F4 power bar: fills while a shot key is held (holdT), stays a moment at impact showing the latched power.
-      const inPlay = s.phase === 'serve' || s.phase === 'serveFlight' || s.phase === 'rally';
-      const showPower = inPlay && (s.holding || (s.swingT >= 0 && s.swingT <= 0.2));
-      powerEl.classList.toggle('hidden', !showPower);
-      if (showPower) {
-        const p = Math.min(1, Math.max(0, s.holding ? s.holdT / SHOT.power.chargeTime : s.swingPower));
-        const pct = Math.round(p * 1000) / 10;
-        if (pct !== lastPower) {
-          lastPower = pct;
-          powerFillEl.style.width = `${pct}%`;
-        }
-        powerEl.classList.toggle('max', pct >= 80);
-      }
+      // G2: the DOM power bar is gone (the power arc at the player's feet replaces it; src/render/shotCues.ts).
       if (hideAt > 0 && performance.now() > hideAt) {
         hideAt = 0;
         msgEl.classList.remove('show');

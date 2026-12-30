@@ -8,7 +8,6 @@ import { drainMatchEvents, newMatchState, stepMatch } from './sim/match.ts';
 import type { StrokeName } from './sim/stroke.ts';
 import { MatchRewindBuffer } from './sim/matchRewind.ts';
 import type { MatchEvent, MatchInput, NetPing } from './sim/matchTypes.ts';
-import { aimTarget } from './sim/matchShots.ts';
 import { serveAimPoint } from './sim/serve.ts';
 import { CHECK_RALLY, createCheckRally } from './sim/checkRally.ts';
 import { AI_X, type Difficulty } from './sim/ai.ts';
@@ -37,6 +36,7 @@ import { dressCourtside } from './render/courtside.ts';
 import { dressFloorDetail } from './render/floorDetail.ts';
 import { chairFor } from './render/courtsideKit.ts';
 import { createEffects } from './render/effects.ts';
+import { createShotCues } from './render/shotCues.ts';
 import { createFeltFx } from './render/felt.ts';
 import {
   applyReplayCamera,
@@ -66,7 +66,8 @@ import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
 import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed } from './net/presence.ts';
-import { CLAY_WEAR, FOOT_SLIP, GRASS_WEAR, MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA } from './config.ts';
+import { CLAY_WEAR, FOOT_SLIP, GRASS_WEAR, INDICATORS, MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA } from './config.ts';
+import { aimCue, powerCue, timingCue } from './sim/indicators.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -110,6 +111,44 @@ const netView = courtView.net; // net, tape and posts: they bend when the ball h
 stage.scene.add(court);
 applyVenue(stage, court, surface);
 const fx = createEffects(stage.scene, surface);
+// G2: in-field indicators (time ring, power arc, error reticle, impact flash) and the small note near the player.
+const shotCues = createShotCues(stage.scene);
+type HitFx = { at: number; text: string; tone: string; color: string; speedKmh: number };
+let lastHitFx: HitFx | null = null;
+const noteEl = document.querySelector<HTMLElement>('#shot-note')!;
+const noteText = noteEl.querySelector('b')!;
+const noteSpeed = noteEl.querySelector('span')!;
+const notePos = new THREE.Vector3();
+let noteShown: HitFx | null = null;
+function hexRgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+/** G2: text (Perfetto / Buono / Debole / Presto / Tardi) and km/h in small near the player, for noteTime s. */
+function updateShotNote(fxHit: HitFx | null): void {
+  if (!fxHit) {
+    if (noteShown) { noteEl.classList.add('hidden'); noteShown = null; }
+    return;
+  }
+  const rect = stage.renderer.domElement.getBoundingClientRect();
+  notePos.set(match.playerX, 2.12, match.playerZ).project(stage.camera);
+  let sx = rect.left + (notePos.x * 0.5 + 0.5) * rect.width;
+  let sy = rect.top + (0.5 - notePos.y * 0.5) * rect.height;
+  // POV or off-screen head (the player is the camera): keep the note readable near the lower centre.
+  if (notePos.z > 1 || sx < rect.left || sx > rect.right || sy < rect.top || sy > rect.bottom) {
+    sx = rect.left + rect.width * 0.5;
+    sy = rect.top + rect.height * 0.72;
+  }
+  noteEl.style.left = `${sx.toFixed(1)}px`;
+  noteEl.style.top = `${sy.toFixed(1)}px`;
+  if (noteShown !== fxHit) {
+    noteShown = fxHit;
+    noteText.textContent = fxHit.text;
+    noteSpeed.textContent = `${fxHit.speedKmh} km/h`;
+    noteEl.dataset.tone = fxHit.tone;
+  }
+  noteEl.classList.remove('hidden');
+}
 const felt = createFeltFx(stage.scene); // felt fibres at the racket contact, shown in the slow-motion replays
 const contactShadows = createContactShadows(stage.scene); // G6: soft contact shadow under both players
 // F4: ground mark of the aimed target, shown while charging a shot on Easy and Normal (not on Hard).
@@ -129,7 +168,8 @@ function loadUiSettings(): MenuSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(UI_KEY) ?? 'null') as Partial<MenuSettings> | null;
     if (raw && typeof raw.volume === 'number' && VIEW_ORDER.includes(raw.view as MenuViewId)) {
-      return { volume: clampVolume(raw.volume), view: raw.view as MenuViewId };
+      const indicators: MenuSettings['indicators'] = raw.indicators === 'min' || raw.indicators === 'none' ? raw.indicators : 'full';
+      return { volume: clampVolume(raw.volume), view: raw.view as MenuViewId, indicators };
     }
   } catch {
     // private mode or broken data: fall back to the defaults
@@ -139,6 +179,7 @@ function loadUiSettings(): MenuSettings {
 let uiSettings: MenuSettings = loadUiSettings();
 let menuSig = '';
 audio.setVolume(uiSettings.volume / 100);
+document.body.dataset.indicators = uiSettings.indicators;
 function applyView(id: MenuViewId): void {
   if (id === 'tv') setRegia('tv');
   else setCamMode(id);
@@ -150,6 +191,7 @@ function applyMenuSettings(s: MenuSettings, choices?: MenuChoices): void {
   menuSig = sig;
   uiSettings = { ...s };
   audio.setVolume(s.volume / 100);
+  document.body.dataset.indicators = s.indicators;
   try {
     localStorage.setItem(UI_KEY, JSON.stringify(s));
   } catch {
@@ -800,7 +842,7 @@ if (collaudo && menuView.open) menuView.close(); // M7 collaudo (?collaudo=1): n
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, keys, pad, debug,
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, shotCues, keys, pad, debug,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView, felt,
     nature: natureView, // dev probes: setPattern(seed) / setWear(w) on the ground materials
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing; opts: F7 power, calibrated
@@ -1024,6 +1066,16 @@ stage.renderer.setAnimationLoop(() => {
       if (!replay && (e.by === 0 || twoPlayer)) {
         const sf = shotFeedbackFor(e, e.by);
         if (sf) shotShake.kick(sf.cameraKick);
+        // G2: at impact the ring flashes, the ball trail takes the shot colour and the small note + km/h appear
+        // near the player for noteTime s (serves keep the old feedback).
+        if (e.by === 0 && !e.serve && sf) {
+          const fb = feedbackForMatchEvent(e, 0);
+          lastHitFx = { at: nowMs(), text: fb?.text ?? '', tone: fb?.tone ?? 'good', color: sf.color, speedKmh: e.speedKmh };
+          if (uiSettings.indicators === 'full') {
+            const [r, g, b] = hexRgb(sf.color);
+            fx.trailTone(r, g, b, INDICATORS.flashTime);
+          }
+        }
       }
     } else if (e.type === 'call') {
       if (e.kind === 'let') {
@@ -1246,11 +1298,11 @@ stage.renderer.setAnimationLoop(() => {
     if (!menuView.open) shotShake.apply(stage.camera, frameDt);
     contactShadows.update(match.playerX, match.playerZ, match.ai.x, match.ai.z);
     // M5: while serving the yellow ring shows the aimed spot inside the service box (same rule: not on Hard).
+    // G2: in a rally the ground reticle with the error size replaces it (src/render/shotCues.ts, all difficulties).
     const humanServing = !menuView.open && match.phase === 'serve' && match.score.server === 0;
-    // G1: in a rally the aim reticle appears only when the player is hooked (the arrows steer the aim inside it).
-    const showAim = difficulty !== 'hard' && !menuView.open && (humanServing || (match.hooked && (match.phase === 'serveFlight' || match.phase === 'rally')));
+    const showAim = difficulty !== 'hard' && humanServing;
     if (showAim) {
-      const tg = humanServing ? serveAimPoint(match.aimX, match.aimY, 0, match.serveSide, match.real) : aimTarget(match.aimX, match.aimY, match.holdShot);
+      const tg = serveAimPoint(match.aimX, match.aimY, 0, match.serveSide, match.real);
       aimMark.position.x = tg.x;
       aimMark.position.z = tg.z;
       aimMark.visible = true;
@@ -1272,6 +1324,20 @@ stage.renderer.setAnimationLoop(() => {
   document.body.classList.toggle('tv', regia === 'tv' && tvUiHidden(menuView.open, showUi));
   // Arcade in-play HUD: only the scoreboard stays on screen; the phone panel returns only for the phone pause.
   document.body.classList.toggle('playing', !menuView.open && !creatorView.open);
+  // G2: in-field indicators and the small note near the player (hidden in replay and in the menus; setting Indicatori).
+  const liveCues = !replay && !menuView.open && !creatorView.open;
+  const noteAge = lastHitFx ? (nowMs() - lastHitFx.at) / 1000 : Infinity;
+  shotCues.update({
+    mode: uiSettings.indicators,
+    show: liveCues,
+    feetX: match.playerX,
+    feetZ: match.playerZ,
+    ring: timingCue(match),
+    arc: powerCue(match),
+    reticle: aimCue(match),
+    flash: lastHitFx && noteAge <= INDICATORS.flashTime ? { k: noteAge / INDICATORS.flashTime, color: lastHitFx.color } : null,
+  });
+  updateShotNote(liveCues && uiSettings.indicators !== 'none' && lastHitFx && noteAge <= INDICATORS.noteTime ? lastHitFx : null);
   // Physical scoreboard (when the venue has one): same rows as the TV HUD (set, game, points).
   venueView.board?.update(boardRows(match.score, scoreboardNames(location.search, twoPlayer)));
 
