@@ -47,7 +47,7 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
     title: 'Tastiera',
     rows: [
       ['Frecce', 'Muovi il giocatore e mira il colpo'],
-      ['Spazio / J / K / L / I', 'Tieni premuto (puoi correre con le frecce) e rilascia per colpire'],
+      ['Spazio / J / K / L / I', 'Tieni premuto: corri con le frecce; vicino alla palla le frecce mirano; rilascia (tenuto: colpo sicuro, al massimo Buono)'],
       ['1-4 / C', 'Cambia vista'],
       ['0 / T', 'Regia TV automatica'],
       ['R', 'Replay slow motion'],

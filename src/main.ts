@@ -242,7 +242,7 @@ function updateHint(): void {
   if (!hint) return;
   hint.textContent = twoPlayer
     ? '2 giocatori · Giocatore 1 (vicino): telefono, tastiera o joystick · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 viste · 0 regia TV · R replay'
-    : '← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · Esc pausa · 1–4 viste · 0 regia TV · R replay · Joystick: levetta muovi, ✕/○/□/△/L1 colpi, Condividi vista, Opzioni regia TV, R3 replay';
+    : '← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I: corri con le frecce verso la palla; vicino alla palla le frecce mirano; rilascia per colpire · Esc pausa · 1–4 viste · 0 regia TV · R replay · Joystick: levetta muovi, ✕/○/□/△/L1 colpi, Condividi vista, Opzioni regia TV, R3 replay';
 }
 updateHint();
 // Tappa 3: in play the TV hides bottom bar, hints, clock and phone panel; the H key (or ?comandi=1) shows them again.
@@ -558,6 +558,7 @@ let pendingSwing = false;
 let pendingLead = 0;
 let pendingToss = false; // M5 serve: toss the ball (key E / Enter, click, pad RB)
 let lastServeHeld: SwingType | null = null; // last held serve key, to catch the press that starts the serve swing
+let heldPrev = false; // G1: the sim saw a shot key held in the previous frame (a release without it is a short tap)
 let pendingShot: SwingType = 'topspin';
 let pendingHoldMs = 0; // F4: hold time of the released keyboard shot key (sets the power)
 let pendingPower: number | undefined; // F7: power and direction offset of a phone swing that starts now (peak was now or later)
@@ -933,15 +934,18 @@ stage.renderer.setAnimationLoop(() => {
     const accStart = acc + frameDt;
     let steps = 0;
     while (accStart - steps * DT >= DT && steps < MAX_STEPS) {
-      // G0: holding a shot key no longer freezes the player. The keys keep moving him while the shot is held (the
-      // sim slows him to PLAYER.chargeSlow); releasing swings. The arrows steer the aim only for the serve; in a
-      // rally the reticle stays where it is (it moves with the arrows again inside the hook radius, G1).
+      // G0/G1: holding a shot key never freezes the player. The keys keep moving him while the shot is held (the
+      // sim slows him to PLAYER.chargeSlow outside the hook); near the ball the sim's assist takes the last steps
+      // (match.hooked) and the arrows steer the aim cursor. The sim itself decides: outside the hook the arrows
+      // move the player, inside it they aim; in the serve they always aim. A short tap (pressed and released
+      // between two frames) is forwarded as a press with its release, so the sim sees a command, not a bare swing.
       // F7 phone: the swing itself carries its power (swing speed), its direction correction and its timing aim;
-      // a phone never holds, so the arrows move the player. Without a hold the arrows move the player.
+      // a phone never holds, so the arrows move the player.
       const holding = keyHeld !== null;
       const mv = keys.move() || pad.move();
       const mvX = keys.moveX() || pad.moveX();
       const humanServe = match.phase === 'serve' && match.score.server === 0;
+      const tap = pendingSwing && pendingPower === undefined && !pendingTimingAim && !humanServe && !holding && !heldPrev;
       const input: MatchInput = {
         move: mv,
         moveX: mvX,
@@ -949,11 +953,11 @@ stage.renderer.setAnimationLoop(() => {
         swing: pendingSwing,
         swingLead: pendingLead,
         shot: keyHeld ?? pendingShot,
-        hold: holding,
+        hold: holding || tap,
         holdMs: pendingSwing ? pendingHoldMs : undefined,
         power: pendingSwing ? pendingPower : undefined,
-        aimX: humanServe ? mv : 0,
-        aimY: humanServe ? mvX : 0,
+        aimX: mv,
+        aimY: mvX,
         swingAimX: pendingSwing ? pendingAimX : undefined,
         swingAimY: pendingSwing ? pendingAimY : undefined,
         swingTimingAim: pendingSwing ? pendingTimingAim : false,
@@ -1001,6 +1005,7 @@ stage.renderer.setAnimationLoop(() => {
     acc = accStart - steps * DT;
     if (steps === MAX_STEPS) acc = 0;
     }
+    heldPrev = keyHeld !== null;
   }
 
   const events: MatchEvent[] = drainMatchEvents(match);
@@ -1242,7 +1247,8 @@ stage.renderer.setAnimationLoop(() => {
     contactShadows.update(match.playerX, match.playerZ, match.ai.x, match.ai.z);
     // M5: while serving the yellow ring shows the aimed spot inside the service box (same rule: not on Hard).
     const humanServing = !menuView.open && match.phase === 'serve' && match.score.server === 0;
-    const showAim = difficulty !== 'hard' && !menuView.open && (humanServing || (match.holding && (match.phase === 'serveFlight' || match.phase === 'rally')));
+    // G1: in a rally the aim reticle appears only when the player is hooked (the arrows steer the aim inside it).
+    const showAim = difficulty !== 'hard' && !menuView.open && (humanServing || (match.hooked && (match.phase === 'serveFlight' || match.phase === 'rally')));
     if (showAim) {
       const tg = humanServing ? serveAimPoint(match.aimX, match.aimY, 0, match.serveSide, match.real) : aimTarget(match.aimX, match.aimY, match.holdShot);
       aimMark.position.x = tg.x;

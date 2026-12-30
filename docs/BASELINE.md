@@ -1115,3 +1115,65 @@ Lettura: muoversi mentre si carica taglia i lisci di circa un terzo (43,8% → 2
 - In G0, in scambio, il mirino non si sposta più con le frecce mentre carichi (prima sì): è voluto, perché le frecce ora muovono il giocatore; il mirino torna a muoversi con le frecce dentro il raggio di aggancio in G1. Per il servizio la mira con le frecce è invariata.
 - Banco completo (`tools/bench-shots.mjs`, `summary.md`/`summary.json`) non rigenerato: il riepilogo avrà le due colonne nuove sui lisci alla prossima rigenerazione. I numeri M0–M7 in `docs/bench/summary.md` restano quelli di prima, tranne la modalità Tastiera, che con G0 cambia: i suoi numeri aggiornati sono in questa sezione.
 - Il bot del banco non usa il mirino né la profondità (non si muove avanti/indietro) e gioca a difficoltà normal: i numeri valgono per quel bot, non per una persona.
+
+# Fase G1 — ciclo del colpo: preparazione, comando armato, aggancio, swing automatico (30/12/2026)
+
+Fase 2 di `docs/CONTINUAZIONE.md` (PARTE A §2–§3). Base: `master` a `2303f87` (G0). Fatto solo G1: servizio, modalità Reale e fasi M0–M7 non toccati. Obiettivo di G1: lisci su palle raggiungibili **< 3% in Facile** e **< 8% in Normale**.
+
+## Cosa è cambiato
+
+- **`src/sim/intent.ts`** (nuovo, puro: niente DOM, niente three.js, niente `Math.random`): ciclo del colpo per tastiera e joystick. `IntentState` (preparazione, comando armato, `t*`, aggancio, errore del rilascio), `idealRelease` (momento ideale `t*` = arrivo della palla al piano della racchetta − `PLAYER.swing.contactSweet`, 0,13 s), `hitSpot` (punto d'incontro previsto: `planStance` + `predictArrival`, palla lasciata 0,7 m di lato come l'autopilota), `spotDistance`, `releaseDev` (errore del rilascio → `dev` delle finestre F4), `inMemory` (memoria del comando armato, 1,2 s).
+- **`src/config.ts`**: `PLAYER.chargeSlow` da 0,45 a **0,75**; nuovo `ASSIST` (tabella per difficoltà, sotto) e `INTENT` (`memory` 1,2 s, `repredict` 0,05 s, `hookEvery` 0,1 s).
+- **`src/sim/match.ts`**: macchina del ciclo per il giocatore manuale (`!auto`):
+  - PREPARAZIONE: tasto tenuto; fuori dall'aggancio si corre al 75%, le frecce muovono il giocatore e il mirino resta fermo;
+  - ARMATO: rilascio **prima** di `t*` → il comando aspetta in memoria (1,2 s) e lo swing **parte da solo a `t*`**; l'errore giudicato è quello del rilascio;
+  - tenuto premuto fino a `t*`: in Facile e Normale lo swing parte da solo, **al massimo «Buono»** (`held` → `|dev|` ≥ 0,31); in Reale nessun swing automatico: lo swing parte al rilascio, in ritardo dell'errore;
+  - AGGANCIO: se il punto d'incontro previsto è entro il raggio della difficoltà, l'aiuto fa gli ultimi passi con lo **stesso motore del telefono** (`stepAutoMoveAll` con `autoMove.ts`/`footwork.ts`: stesse velocità, frenate e stanchezza; nessun vantaggio nascosto) e resta agganciato fino all'impatto; le frecce passano alla mira (`aimX`/`aimY`);
+  - tasto premuto senza palla da giocare o preparazione annullata: nessuno swing;
+  - l'impatto di uno swing del ciclo usa `releaseDev(err, difficoltà, held)` al posto di `timingDev(swingT)`: etichette, traiettoria e mira a tempo restano quelli di F4. Telefono, replay e collaudo (swing diretto senza tasto tenuto) restano quelli di prima.
+- **`src/input/keyboard.ts`**: annullamento della preparazione con Shift o un altro tasto del colpo entro 150 ms (nessuno swing).
+- **`src/main.ts`**: un clic breve inviato come tasto tenuto + rilascio (così anche il tap passa dal ciclo); frecce → `aimX`/`aimY` solo dentro l'aggancio (servizio invariato); anello della mira (mirino) visibile in scambio solo con `match.hooked` (sempre nascosto in Reale).
+- Testi: suggerimento in `index.html` e menu Comandi (`src/ui/menu.ts`); `docs/COLPI.md` aggiornato.
+- **Banco**: `tools/bench/matches.mjs` (bot tastiera G1: corre verso la linea della palla, tiene premuto `holdS` 0,3–0,55 s × 0,8 s prima del rilascio ideale, rilascia con errore gaussiano σ 22 ms max ±60 ms intorno a `t*`, non cancella mai la preparazione; contatori etichette e agganci); **`tools/bench-g1.mjs`** (nuovo): Facile, Normale, Reale, uscita in `docs/bench/g1.md` e `g1.json`.
+- **`tests/g1.test.ts`** (nuovo, 7 test); blocco «tieni premi e rilascia» di `tests/f4.test.ts` riscritto per il ciclo G1.
+
+## Tabella dell'aiuto (`ASSIST` in `src/config.ts`)
+
+| Difficoltà | Raggio di aggancio | Swing automatico tenendo premuto | Rilascio «Perfetto» | Rilascio «Buono» | Si può lisciare |
+| --- | --- | --- | --- | --- | --- |
+| Facile (`easy`) | 2,5 m | sì (al massimo Buono) | ±100 ms | ±220 ms | solo fuori portata |
+| Normale (`normal`) | 1,2 m | sì (al massimo Buono) | ±70 ms | ±160 ms | solo fuori portata |
+| Reale (`hard`) | 0,3 m | no (parte al rilascio) | ±45 ms | ±110 ms | sì (anche dentro il raggio) |
+
+## Lisci del bot a ritardo casuale (60 partite per difficoltà, seme 1, 4 superfici a giro, 1 set)
+
+`node --experimental-strip-types tools/bench-g1.mjs --matches=60 --out=docs/bench` (319 s). Stesse definizioni di G0: «colpo tentato» = swing partito con una palla avversaria in arrivo (ritorni di servizio compresi; conta anche lo swing automatico); «liscio» = tentativo che non tocca la palla; «palla raggiungibile» = palla avversaria raggiungibile in tempo da dove il giocatore sta con la legge dei passi dei tasti (accelerazione della superficie, 7 m/s, 0,15 s di reazione) e che arriva nel riquadro in altezza.
+
+| | Facile | Normale | Reale (informativo) |
+| --- | --- | --- | --- |
+| Partite finite | 60/60 | 60/60 | 60/60 |
+| Colpi tentati | 2643 | 4815 | 10667 |
+| Contatti | 2465 | 4323 | 8841 |
+| Lisci (su colpi tentati) | 178 (6,7%) | 492 (10,2%) | 1826 (17,1%) |
+| Palle raggiungibili | 2477 | 4252 | 8629 |
+| **Lisci su raggiungibili** | **39 (1,6%)** | **12 (0,3%)** | **105 (1,2%)** |
+| Bersaglio | **< 3% centrato** | **< 8% centrato** | — |
+| Etichette Perfetto / Buono / Debole | 1294 / 1155 / 16 | 2294 / 2004 / 25 | 8424 / 390 / 27 |
+| Colpi con l'aiuto agganciato | 2568 | 4067 | 981 |
+| Palle avversarie raggiunte | 75,1% | 77,4% | 74,4% |
+
+Lettura: con il ciclo G1 il bot non manca quasi più le palle raggiungibili: **1,6% in Facile** (limite 3%) e **0,3% in Normale** (limite 8%). In G0 (bot fermo rifatto: rilasciava all'arrivo, niente aggancio) la quota di palle raggiungibili non risposte era 19,0% in Normale: i numeri non sono del tutto comparabili perché il bot ora preme prima e rilascia intorno a `t*` (come chiede il ciclo), ma il salto è chiaro. I lisci che restano su tutti i colpi tentati (6,7% Facile, 10,2% Normale, 17,1% Reale) sono in gran parte palle **fuori portata** (non «raggiungibili») e, in Reale, la quota alta di tentativi viene dal bot che preme/rilascia con lo stesso ritmo anche senza aggancio. Le etichette: in Facile e Normale circa metà dei rilasci cadono dopo `t*` (tenuto premuto → Buono, `held`); in Reale il bot rilascia intorno a `t*` e prende quasi sempre Perfetto.
+
+## Controlli
+
+- `npm test`: **380/380** (373 + 7 nuovi in `tests/g1.test.ts`: finestre `releaseDev` per difficoltà e memoria; comando armato che parte da solo a `t*` con «Perfetto»; tenuto premuto = Buono in Facile/Normale, niente swing automatico in Reale; aggancio che muove il giocatore e colpisce senza frecce, palla fuori raggio lisciata in Normale e presa in Facile; palla fuori portata senza aggancio, tasto senza palla e preparazione annullata senza swing; stesso ingresso → stesso esito; velocità dell'agganciata mai sopra `PLAYER.auto.speed` e stesso punto d'incontro del telefono).
+- `npm run build` (`tsc --noEmit` + Vite): pulito.
+- Banco G1: `node --experimental-strip-types tools/bench-g1.mjs --matches=60 --out=docs/bench`, uscita 0. File: `docs/bench/g1.md`, `docs/bench/g1.json`.
+- Prova nel browser (Edge headless 1280×720, server di sviluppo su `https://127.0.0.1:5173`, `?avvio=1&qualita=bassa`, eventi tastiera veri via CDP, 0 errori di pagina; palla in arrivo iniettata nello stato: rimbalza una volta e arriva al piano a z = 1,0 m, altezza ≈ 0,65 m; giocatore fermo a z = 2,3 m, punto d'incontro a 2,0 m → fuori dal raggio di 1,2 m di Normale): `Spazio` + `←` tenuti → nei primi 17 campioni (0,317 s) `hooked` falso, `playerZ` da 2,287 a 1,512 m con le frecce (75%), `aimX` 0, mirino spento; a `playerZ` 1,425 (distanza 1,125 m ≤ 1,2 m) `hooked` vero e **mirino acceso**; da lì `←` sposta la mira (`aimX` 0 → −0,408 → −1) mentre l'aiuto porta il giocatore a z = 0,300 e lo ferma; rilascio a t = 0,925 s (t* = 0,962 s, errore −37 ms): `holding` falso, `armed` vero, `swingT` −1; al campione dopo `swingT` 0,013, `armed` falso → **swing partito da solo a t***; impatto: **«Perfetto!»** (tono `perfect`, potenza 1, mira −1, palla rimandata a 27,25 m/s).
+
+## Non verificato / da sapere
+
+- Nessuna persona, TV, telefono o joystick veri: finestre (Facile ±100/±220, Normale ±70/±160, Reale ±45/±110 ms), raggio di aggancio e feel del «tieni premi, corri, rilascia» sono da provare a mano. In particolare: la finestra di rilascio di G1 è più stretta di quella di G0 (che giudicava lo swing, ±216 ms per Perfetto a 25 m/s) e in Reale il rilascio dopo `t*` fa partire lo swing in ritardo (nessuno swing automatico).
+- Il bot del banco non usa `↑ ↓`, non cancella la preparazione e non mira: i numeri valgono per quel bot, non per una persona. La mira con le frecce dentro l'aggancio non è coperta dal banco (solo dal test e dalla prova nel browser).
+- Banco completo (`tools/bench-shots.mjs`, `docs/bench/summary.md`) non rigenerato: il riepilogo avrà le colonne nuove alla prossima rigenerazione; i numeri M0–M7 restano quelli di prima.
+- Testi del menu Comandi e suggerimento in gioco aggiornati a G1 ma non riletti a schermo in una TV vera.

@@ -60,7 +60,7 @@ export const PLAYER = {
     grass: { xMin: -18.5, zLimit: 8.2 },
     indoor: { xMin: -19.0, zLimit: 8.2 },
   },
-  chargeSlow: 0.45, // F4: movement speed multiplier while a shot key is held (the player slows down)
+  chargeSlow: 0.75, // G1: speed multiplier while a shot key is held OUTSIDE the hook radius (inside it the assist moves him)
   contactX: 0.55, // racket reaches this far in front of the player
   reachX: 0.55, // half length of the contact box
   reachZ: 1.15, // half width of the contact box
@@ -107,6 +107,20 @@ export const PLAYER = {
 /** Player movement limits of one venue (A6): PLAYER.space[surface]. */
 export type PlayerSpace = { xMin: number; zLimit: number };
 export const spaceOf = (surface: SurfaceName = 'hard'): PlayerSpace => PLAYER.space[surface];
+
+// G1 (CONTINUAZIONE.md, Parte A §2): shot assist per difficulty (Facile = easy, Normale = normal, Reale = hard).
+//  hookRadius: the autopilot's feet take the last steps when the predicted hit spot is this close to the player (m);
+//  autoSwing: holding the shot key through the ideal release still starts the swing (at most «Buono»);
+//  perfectMs / goodMs: release windows around the ideal release time (ms).
+export const ASSIST = {
+  easy: { hookRadius: 2.5, autoSwing: true, perfectMs: 100, goodMs: 220 },
+  normal: { hookRadius: 1.2, autoSwing: true, perfectMs: 70, goodMs: 160 },
+  hard: { hookRadius: 0.3, autoSwing: false, perfectMs: 45, goodMs: 110 },
+} as const;
+
+// G1 shot intent timings: an early release waits in memory up to `memory` s for its ball; the arrival prediction
+// refreshes every `repredict` s; the hook is checked every `hookEvery` s while a key is held or a command is armed.
+export const INTENT = { memory: 1.2, repredict: 0.05, hookEvery: 0.1 } as const;
 
 export const SHOT = {
   speedEasy: 21, // m/s at quality 0

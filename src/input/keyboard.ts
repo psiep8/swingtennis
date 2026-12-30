@@ -39,14 +39,33 @@ export function createKeyboard(target: Window = window): Keys {
   let swing: SwingType | null = null;
   let swingHoldMs = 0;
   let toss = false;
+  const dead = new Set<string>(); // G1: cancelled keys: their release must not swing
   const clock = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const cancel = (): void => {
+    // G1 cancel: Shift, or another shot key within 150 ms: the preparation ends with no swing.
+    if (held) dead.add(held.code);
+    held = null;
+  };
 
   const onDown = (e: KeyboardEvent) => {
     if (TOSS_KEYS.includes(e.code) && !e.repeat) toss = true;
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && held) {
+      cancel();
+      return;
+    }
     const shot = SHOT_KEYS[e.code];
     if (shot) {
       e.preventDefault();
-      if (!e.repeat && !held) held = { code: e.code, shot, t0: clock() }; // one shot key at a time: the first one charges
+      if (e.repeat) return;
+      if (held) {
+        // Another shot key while one is held: cancel if it comes within 150 ms (G1), otherwise it is ignored.
+        if (clock() - held.t0 <= 150) {
+          dead.add(e.code);
+          cancel();
+        }
+        return;
+      }
+      if (!dead.has(e.code)) held = { code: e.code, shot, t0: clock() }; // one shot key at a time: the first one charges
       return;
     }
     if (MOVE_KEYS.includes(e.code)) {
@@ -55,6 +74,10 @@ export function createKeyboard(target: Window = window): Keys {
     }
   };
   const onUp = (e: KeyboardEvent) => {
+    if (dead.delete(e.code)) {
+      down.delete(e.code);
+      return; // cancelled key: no swing on its release
+    }
     if (held && e.code === held.code) {
       // Release: this is the swing request; how long the key was held sets the power.
       swing = held.shot;
@@ -66,6 +89,7 @@ export function createKeyboard(target: Window = window): Keys {
   };
   const onBlur = () => {
     down.clear();
+    dead.clear();
     held = null; // window lost focus: drop the charge, no swing
     toss = false;
   };

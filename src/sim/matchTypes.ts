@@ -6,6 +6,7 @@ import type { AiState, Difficulty } from './ai.ts';
 import type { AutoMoveState } from './autoMove.ts';
 import type { StrokeName } from './stroke.ts';
 import type { ServePending, ServeStage, ServeType } from './serve.ts';
+import type { IntentState } from './intent.ts';
 import type { SwingType } from '../net/protocol.ts';
 
 export type MatchPhase = 'serve' | 'serveFlight' | 'rally' | 'dead' | 'over';
@@ -108,9 +109,11 @@ export type MatchState = {
   swingShot: SwingType; // shot type latched when the current swing started
   swingStroke: StrokeName; // stroke animation latched when the human swing started
   swingBack: boolean; // the human swing started with the ball already at/behind his feet: back shot (turned around)
-  holding: boolean; // F4: a shot key is held (charging the power bar and moving the aim)
+  holding: boolean; // F4: a shot key is held (charging the power bar)
   holdT: number; // seconds the shot key has been held
   holdShot: SwingType; // shot type of the held key
+  intent: IntentState; // G1: shot intent of the keyboard / pad player (preparation, armed command, hook, ideal release)
+  hooked: boolean; // G1: the assist is moving the player to the ball (so the arrow keys steer the aim cursor)
   swingPower: number; // F4: power 0..1 latched when the current swing started
   swingAimX: number; // F4: aim left/right -1..1 latched when the current swing started
   swingAimY: number; // F4: aim depth -1..1 latched when the current swing started

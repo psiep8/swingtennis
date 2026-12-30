@@ -4,6 +4,8 @@ import { BALL_RADIUS, DT, SURFACES, stepWithNet } from '../src/sim/ball.ts';
 import { NET_SPEC, PLAYER, SHOT } from '../src/config.ts';
 import { drainMatchEvents, newMatchState, stepMatch, type MatchEvent, type MatchInput, type MatchState } from '../src/sim/match.ts';
 import { aimTarget, hitBall, type HumanShot } from '../src/sim/matchShots.ts';
+import { AI_X } from '../src/sim/ai.ts';
+import { solveShot } from '../src/sim/shot.ts';
 import { moveRates } from '../src/sim/footwork.ts';
 import { feedbackForMatchEvent } from '../src/ui/hud.ts';
 
@@ -146,13 +148,14 @@ test('F4 power: the ball is faster with more power and less accurate; hold time 
   const high = meanErr(1);
   assert.ok(high > low * 1.5, `more power, more error: ${low.toFixed(3)} m vs ${high.toFixed(3)} m`);
 
-  // Through stepMatch: holding the key fills the bar and slows the player; release swings with the accumulated power.
+  // Through stepMatch: holding the key fills the bar and slows the player. G1: with no ball to play a press is only
+  // preparation: on foot the arrows do not steer the aim cursor (they move the player) and the release swings nothing.
   const s = parked();
   const held: MatchInput = { ...MANUAL, hold: true, shot: 'topspin', aimX: 1, aimY: -1 };
   for (let i = 0; i < 48; i++) stepMatch(s, { ...held, moveX: 1 }, DT); // 0.2 s held, moving forward at reduced speed
   assert.equal(s.holding, true);
   assert.ok(Math.abs(s.holdT - 0.2) < 1e-6, `hold time ${s.holdT.toFixed(3)} s`);
-  assert.ok(Math.abs(s.aimX - 0.4) < 1e-6 && Math.abs(s.aimY + 0.4) < 1e-6, `aim cursor ${s.aimX.toFixed(2)}, ${s.aimY.toFixed(2)}`);
+  assert.ok(s.aimX === 0 && s.aimY === 0, `G1: outside the hook the arrows do not steer the aim: ${s.aimX.toFixed(2)}, ${s.aimY.toFixed(2)}`);
   // M2: the keys follow the footwork law: start from rest at the start rate up to the reduced speed.
   const a = moveRates('hard', PLAYER.auto.accel, PLAYER.auto.brake).start;
   const top = PLAYER.speed * PLAYER.chargeSlow;
@@ -164,18 +167,42 @@ test('F4 power: the ball is faster with more power and less accurate; hold time 
   }
   assert.ok(Math.abs(s.playerX - x) < 1e-6, `the player slows down while charging: x ${s.playerX.toFixed(3)} vs ${x.toFixed(3)} (no charge would be ${(PLAYER.x + PLAYER.speed * 0.2).toFixed(3)})`);
   assert.ok(s.playerX < PLAYER.x + PLAYER.speed * 0.2, 'charging reaches less far than a full-speed run');
-  // Release: a swing starts with power from the hold time and the aim latched.
   stepMatch(s, { ...MANUAL, swing: true, shot: 'topspin', holdMs: 200 }, DT);
   assert.equal(s.holding, false);
-  assert.ok(s.swingT >= 0, 'the swing started on release');
-  assert.ok(Math.abs(s.swingPower - 200 / 1000 / SHOT.power.chargeTime) < 1e-6, `power ${s.swingPower.toFixed(3)}`);
-  assert.ok(Math.abs(s.swingAimX - 0.4) < 1e-6 && Math.abs(s.swingAimY + 0.4) < 1e-6, 'aim latched at swing start');
-  // Without holdMs the sim uses the hold time it counted itself (0.4 s → 0.5 power).
-  const s2 = parked();
-  for (let i = 0; i < 96; i++) stepMatch(s2, { ...MANUAL, hold: true, shot: 'flat' }, DT);
-  stepMatch(s2, { ...MANUAL, swing: true, shot: 'flat' }, DT);
-  assert.ok(Math.abs(s2.swingPower - 96 * DT / SHOT.power.chargeTime) < 1e-6, `power from sim hold time ${s2.swingPower.toFixed(3)}`);
-  assert.equal(s2.swingShot, 'flat');
+  assert.equal(s.swingT, -1, 'G1: a press with no ball to play never starts a swing');
+
+  // With a ball coming: the hook is on, the arrows steer the aim cursor; an early release arms the command, which
+  // swings by itself at the ideal release time with the power and the aim latched.
+  const t0 = newMatchState(4, 'normal');
+  t0.phase = 'rally';
+  t0.isServe = false;
+  t0.lastHitBy = 1;
+  t0.bounces = 0;
+  t0.playerX = PLAYER.x;
+  t0.playerZ = 0;
+  const contact = { x: AI_X - 0.3, y: 0.95, z: 0 };
+  const spin = { x: 0, y: 0, z: SHOT.topspin };
+  const vel = solveShot({ contact, target: { x: -10.4, z: 0 }, speed: 25, spin, surface: 'hard' });
+  assert.ok(vel, 'solver: the ball reaches the player');
+  t0.ball = { p: { ...contact }, v: vel, w: { ...spin } };
+  t0.prev = { p: { ...contact }, v: { ...vel }, w: { ...spin } };
+  for (let i = 0; i < 48; i++) stepMatch(t0, { ...MANUAL, hold: true, shot: 'flat', aimX: 1, aimY: -1 }, DT); // 0.2 s
+  assert.equal(t0.holding, true);
+  assert.equal(t0.hooked, true, 'G1: the ball line is within the hook radius: the assist is on');
+  assert.ok(Math.abs(t0.aimX - 0.4) < 1e-6 && Math.abs(t0.aimY + 0.4) < 1e-6, `G1: inside the hook the arrows steer the aim: ${t0.aimX.toFixed(2)}, ${t0.aimY.toFixed(2)}`);
+  stepMatch(t0, { ...MANUAL, swing: true, shot: 'flat', holdMs: 200 }, DT); // released early: armed
+  assert.equal(t0.holding, false);
+  assert.equal(t0.swingT, -1, 'G1: an early release does not swing at once');
+  assert.equal(t0.intent.armed, true, 'G1: the command waits in memory for the ideal release time');
+  let started = -1;
+  for (let i = 0; i < 240 * 4 && started < 0; i++) {
+    stepMatch(t0, MANUAL, DT);
+    if ((t0.swingT as number) === 0) started = i;
+  }
+  assert.ok(started > 10, `G1: the armed command starts the swing by itself later (step ${started})`);
+  assert.ok(Math.abs(t0.swingPower - 200 / 1000 / SHOT.power.chargeTime) < 1e-6, `power ${t0.swingPower.toFixed(3)}`);
+  assert.ok(Math.abs(t0.swingAimX - 0.4) < 1e-6 && Math.abs(t0.swingAimY + 0.4) < 1e-6, 'aim latched at swing start');
+  assert.equal(t0.swingShot, 'flat');
 });
 
 test('F4 timing: a real swing through stepMatch shows Presto/Tardi, pulls the ball sideways, and very wrong timing finds net or out', () => {

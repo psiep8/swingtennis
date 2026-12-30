@@ -1,7 +1,7 @@
 // Full tennis match: serve, faults, lets, rally, points, games, sets, tie-break and an AI opponent.
 // Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
 import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
-import { AI, FEED, MATCH, NET_SPEC, PLAYER, REAL, SERVE, SHOT, STAMINA, boundsFor, spaceOf } from '../config.ts';
+import { AI, ASSIST, FEED, INTENT, MATCH, NET_SPEC, PLAYER, REAL, SERVE, SHOT, STAMINA, boundsFor, spaceOf } from '../config.ts';
 import { gaussian, newRng, next, range } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { backLostX, dirOf, hitQuality, inBackReach, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
@@ -9,6 +9,7 @@ import { AI_X, chooseAiShot, newAi, resetAi, stepAi, tuningOf, type Difficulty }
 import { keysRates, newAutoMove, resetAutoMove, stepAutoMoveAll } from './autoMove.ts';
 import { stepManual2D } from './footwork.ts';
 import { chooseStroke } from './stroke.ts';
+import { hitSpot, idealRelease, inMemory, newIntent, releaseDev, resetIntent, spotDistance } from './intent.ts';
 import { drainRun, drainSlide, powerCap, recover, speedMul } from './stamina.ts';
 import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
 import { SERVE_T, precisionAt, serveBounceBall, serveTossBall, serveTypeOf, type ServeBall } from './serve.ts';
@@ -86,6 +87,8 @@ function setupServe(s: MatchState): void {
   s.holding = false;
   s.holdT = 0;
   s.holdShot = 'topspin';
+  resetIntent(s.intent); // G1: every point starts with no preparation, no armed command, no hook
+  s.hooked = false;
   s.swingPower = SHOT.aim.basePower;
   s.swingAimX = 0;
   s.swingAimY = 0;
@@ -138,6 +141,8 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     holding: false,
     holdT: 0,
     holdShot: 'topspin',
+    intent: newIntent(),
+    hooked: false,
     swingPower: SHOT.aim.basePower,
     swingAimX: 0,
     swingAimY: 0,
@@ -360,6 +365,27 @@ function stepServeAi(s: MatchState, dt: number): void {
   updateServeBall(s);
 }
 
+/** G1: start a swing of the keyboard / pad shot cycle. The release error (swErr) is judged at the contact. */
+function intentSwing(s: MatchState, shot: SwingType, power: number, err: number, held: boolean): void {
+  const b = s.ball;
+  const I = s.intent;
+  s.swingT = 0;
+  s.swingShot = shot;
+  s.swingBack = b.p.x - s.playerX <= 0;
+  s.swingPower = Math.min(clamp(power, 0, 1), powerCap(s.stamina[0]));
+  s.swingAimX = clamp(s.aimX, -1, 1);
+  s.swingAimY = clamp(s.aimY, -1, 1);
+  s.swingTimingAim = false;
+  s.swingStroke = chooseStroke({
+    serve: false, ballY: b.p.y, ballZ: b.p.z - s.playerZ, bounces: s.bounces, shot, backhand: s.backhand,
+  });
+  I.swBall = s.ballId;
+  I.swErr = err;
+  I.swHeld = held;
+  I.prep = false;
+  I.armed = false;
+}
+
 /** Advance the whole match by one fixed step. */
 export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   s.t += dt;
@@ -376,19 +402,17 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     return;
   }
 
-  // F4 — charge and aim (keyboard hold-release). While a shot key is held the power bar fills and the aim
-  // arrows move the reticle; the player moves slower (PLAYER.chargeSlow). Also tracked while waiting to serve.
+  // F4 — charge (keyboard hold-release): while a shot key is held the power bar fills. The arrow keys steer the
+  // aim cursor only for the serve and, in a rally, inside the hook (G1); on foot they move the player (G0).
+  // Also tracked while waiting to serve. F7: a phone hold sends the absolute aim instead.
   let releasedHold = 0;
   let wasHolding = false;
   if (input.hold) {
     s.holding = true;
     s.holdT = Math.min(s.holdT + dt, 2);
     if (input.shot) s.holdShot = input.shot;
-    // F4 arrows steer the aim cursor; F7 a phone hold sends the absolute aim instead.
     if (input.holdAimX !== undefined) s.aimX = clamp(input.holdAimX, -1, 1);
-    else s.aimX = clamp(s.aimX + (input.aimX ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
     if (input.holdAimY !== undefined) s.aimY = clamp(input.holdAimY, -1, 1);
-    else s.aimY = clamp(s.aimY + (input.aimY ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
   } else if (s.holding) {
     wasHolding = true;
     releasedHold = s.holdT;
@@ -434,11 +458,63 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   const auto = input.auto ?? true;
   const incomingHuman = s.lastHitBy === 1 && b.v.x < 0;
   const view = { ball: b, ballId: s.ballId, incoming: incomingHuman, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces, surface: s.surface };
-  const slow = s.holding ? PLAYER.chargeSlow : 1; // F4: the player slows down while charging a shot
   const vig0 = speedMul(s.stamina[0]); // F8: tired legs move slower and start slower
+  // G1: the shot intent (preparation, armed command, hook) belongs to the keyboard / pad player (no autopilot).
+  const I = s.intent;
+  const A = ASSIST[s.difficulty];
+  const manual = !auto;
+  const volley = !s.isServe; // a rally ball may be met in the air (volley); a serve must bounce first
+  if (manual) {
+    if (incomingHuman && I.targetId !== s.ballId) {
+      // A new ball toward the player: new timing; the old hook and an old armed command belong to the past ball.
+      I.targetId = s.ballId;
+      I.relT = NaN;
+      I.predAt = 0;
+      I.hookAt = 0;
+      I.hookId = -1;
+      I.armed = false;
+    }
+    if (!incomingHuman) {
+      I.hookId = -1; // ball going away or dead: no hook, no armed command without a ball
+      I.armed = false;
+    }
+    if (incomingHuman && I.targetId === s.ballId && (s.holding || I.armed)) {
+      // Ideal release time: the ball crossing the racket plane at playable height (refresh often near the moment).
+      if (s.t >= I.predAt || I.relT - s.t < 0.1) {
+        I.relT = idealRelease(view, s.playerX, s.t, volley);
+        I.predAt = s.t + INTENT.repredict;
+      }
+      // Hook: the predicted hit spot within the difficulty radius -> the autopilot's feet take the last steps.
+      if (I.hookId !== s.ballId && s.t >= I.hookAt) {
+        I.hookAt = s.t + INTENT.hookEvery;
+        const spot = hitSpot(view, s.playerX, volley);
+        if (spot && spotDistance(spot, s.playerX, s.playerZ) <= A.hookRadius) {
+          I.hookId = s.ballId; // stays hooked until the ball is gone (no going back)
+          const vx = s.auto.vx;
+          const vz = s.auto.vz;
+          resetAutoMove(s.auto); // clean autopilot state, keeping the running speed he already has
+          s.auto.vx = vx;
+          s.auto.vz = vz;
+          s.auto.planId = s.ballId; // already on this ball: the autopilot plans at once (no new reaction delay)
+        }
+      }
+    }
+  }
+  const hooked = manual && incomingHuman && I.hookId === s.ballId;
+  s.hooked = hooked;
+  // While a key is held (or the command is armed) outside the hook the player runs slower (PLAYER.chargeSlow).
+  const slow = manual ? (s.holding || I.armed) && !hooked ? PLAYER.chargeSlow : 1 : s.holding ? PLAYER.chargeSlow : 1;
   if (auto) {
     const slideBefore = s.auto.slideId; // F9: entering a slide costs stamina once (F8 drainSlide)
     const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, input.move, input.moveX ?? 0, view, dt, 0, slow, vig0);
+    s.playerX = pos.x;
+    s.playerZ = pos.z;
+    if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
+  } else if (hooked) {
+    // G1: hooked — the autopilot's own feet (same engine and limits as the phone) run the last steps to the ball;
+    // the arrows steer the aim cursor instead (see below).
+    const slideBefore = s.auto.slideId;
+    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, 0, 0, view, dt, 0, 1, vig0);
     s.playerX = pos.x;
     s.playerZ = pos.z;
     if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
@@ -468,7 +544,55 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.swingT += dt;
     if (s.swingT > sw.duration) s.swingT = -1;
   }
-  if (input.swing && s.swingT < 0) {
+  // G1 — keyboard / pad shot cycle (intent.ts).
+  //   PREPARAZIONE: key held (the player keeps moving, slower outside the hook);
+  //   ARMATO: released before the ideal release time -> the command waits in memory and swings at relT;
+  //   held through relT in Facile / Normale -> the swing starts anyway, at most «Buono»;
+  //   in Reale no auto swing: a late release starts the swing at once, late by the release error;
+  //   a press with no ball to play (or a cancelled preparation) never starts a swing.
+  if (manual) {
+    if (hooked && (s.holding || I.armed)) {
+      // Inside the hook the feet are the assist's: the arrows steer the aim cursor (it appears on screen).
+      s.aimX = clamp(s.aimX + (input.aimX ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
+      s.aimY = clamp(s.aimY + (input.aimY ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
+    }
+    if (s.holding && !I.prep && !I.armed && s.swingT < 0) I.prep = true; // a press starts the preparation
+    const intentRelease = input.swing && (wasHolding || s.holding);
+    const playable = incomingHuman && I.targetId === s.ballId && Number.isFinite(I.relT);
+    if (intentRelease && s.swingT < 0) {
+      const heldS = input.holdMs !== undefined ? input.holdMs / 1000 : wasHolding ? releasedHold : s.holdT;
+      const shot = input.shot ?? s.holdShot;
+      if (playable) {
+        const err = s.t - I.relT;
+        if (err < 0) {
+          // ARMATO: the command waits in memory; the swing starts by itself at the ideal release time.
+          I.armed = true;
+          I.armedAt = s.t;
+          I.relErr = err;
+          I.power = clamp(heldS / SHOT.power.chargeTime, 0, 1);
+          I.shot = shot;
+          I.prep = false;
+        } else if (A.autoSwing) {
+          // Facile / Normale and the auto swing has not fired yet: held through the ideal moment -> «Buono» max.
+          intentSwing(s, shot, heldS / SHOT.power.chargeTime, 0, true);
+        } else {
+          // Reale: no auto swing; the swing starts now, late by err seconds.
+          intentSwing(s, shot, heldS / SHOT.power.chargeTime, err, false);
+        }
+      } else I.prep = false; // no ball to play: only preparation, no empty swing
+    } else if (I.prep && !s.holding && !input.swing) {
+      I.prep = false; // preparation cancelled (Shift, another shot key, lost focus): no swing
+    }
+    if (I.armed && s.swingT < 0) {
+      if (!playable || !inMemory(I.armedAt, s.t)) I.armed = false; // ball gone, or memory time over
+      else if (s.t >= I.relT - 1e-9) intentSwing(s, I.shot, I.power, I.relErr, false);
+    }
+    if (I.prep && s.holding && s.swingT < 0 && A.autoSwing && playable && s.t >= I.relT - 1e-9) {
+      intentSwing(s, input.shot ?? s.holdShot, s.holdT / SHOT.power.chargeTime, 0, true);
+    }
+  }
+  if (input.swing && s.swingT < 0 && !(manual && (wasHolding || s.holding || I.armed))) {
+    // Direct swing request without a held key (phone swing, collaudo, scripted tests): starts at once.
     s.swingT = input.swingLead ?? 0;
     s.swingShot = input.shot ?? 'topspin'; // latched: the shot type stays for the whole swing
     s.swingBack = b.p.x - s.playerX <= 0; // the ball is already at/behind the feet: a back shot (turned around)
@@ -613,17 +737,20 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       (inFront || inBack)
     ) {
       const q = hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ);
+      // G1: a swing started by the shot cycle is judged on its RELEASE error around the ideal release time;
+      // a direct swing request (phone, collaudo, tests) keeps the contact timing of the swing itself.
+      const dev = I.swBall === s.ballId ? releaseDev(I.swErr, s.difficulty, I.swHeld) : timingDev(s.swingT);
       if (!inFront && inBack) {
         // Back shot: the ball is met behind the feet (turned around). From there, with the net 14 m away, the ball
         // must go up: a firm lob, the farther behind the weaker. The player's aim cursor still steers it sideways.
         q.q *= 1 - PLAYER.backPowerLoss * Math.min(1, Math.max(0, (s.playerX - b.p.x - PLAYER.contactX) / PLAYER.backReachX));
-        hitBall(s, 0, q, 'lob', { power: 1, aimX: s.swingAimX, aimY: 0.8, dev: timingDev(s.swingT), timingAim: s.swingTimingAim });
+        hitBall(s, 0, q, 'lob', { power: 1, aimX: s.swingAimX, aimY: 0.8, dev, timingAim: s.swingTimingAim });
       } else {
         hitBall(s, 0, q, s.swingShot, {
           power: s.swingPower,
           aimX: s.swingAimX,
           aimY: s.swingAimY,
-          dev: timingDev(s.swingT),
+          dev,
           timingAim: s.swingTimingAim,
         });
       }
