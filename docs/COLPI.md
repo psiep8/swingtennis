@@ -193,3 +193,5 @@ Rifatto tutto il servizio (logica, HUD, movimenti del corpo). File nuovi: `src/s
 
 - Voce «Allenamento guidato · 1 minuto» nel menu iniziale: partita solitaria Arcade Facile con pannello in alto (tempo, esercizio, obiettivo, Fatto n/target, consiglio). Tre esercizi da 20 s: 3 colpi Buono/Perfetto, 2 colpi Perfetto, 1 punto vinto; allo scadere «Allenamento: N/3 obiettivi» con Rigioca (ripete l'allenamento) e Cambia impostazioni.
 - **Verifiche**: `tests/g6.test.ts`, `tests/menu.test.ts`; `npm test` 414/414, build pulita. Da provare a mano.
+
+- **Revisione G6 (30/12)**: stato allenamento ridotto a tempo + 3 contatori, testo del pannello in `trainingPanel` (puro), view su 4 nodi, aggancio `main.ts` senza flag extra; `tests/g6.test.ts` 7 test (pannello e nodi HUD compresi), `npm test` 416/416.

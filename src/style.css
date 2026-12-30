@@ -1390,27 +1390,12 @@ body.playing #pair {
   font-weight: 700;
 }
 
-#tr-progress {
-  font-size: clamp(12px, 1vw, 16px);
-  font-weight: 700;
-  color: #fff6dc;
-  opacity: 0.92;
-}
-
 #tr-tip {
   font-size: clamp(11px, 0.9vw, 15px);
   opacity: 0.85;
 }
 
-#tr-summary {
-  font-size: clamp(12px, 1vw, 16px);
-  font-weight: 700;
-  color: var(--ball);
-}
-
-#tr-summary:empty,
 #tr-goal:empty,
-#tr-progress:empty,
 #tr-tip:empty {
   display: none;
 }

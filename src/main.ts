@@ -61,7 +61,7 @@ import { createPairing } from './ui/pairing.ts';
 import { createMenuView } from './ui/menuView.ts';
 import { createCreatorView } from './ui/creatorView.ts';
 import { createTrainingView } from './ui/trainingView.ts';
-import { newTraining, stepTraining, trainingTitle, type TrainingState } from './sim/training.ts';
+import { newTraining, stepTraining, trainingDone, trainingTitle, type TrainingState } from './sim/training.ts';
 import { loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
 import { choicesFromQuery, clampVolume, DEFAULT_SETTINGS, menuUrl, MENU_KEY_BY_CODE, VIEW_ORDER, type MenuChoices, type MenuCommand, type MenuSettings, type MenuViewId } from './ui/menu.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
@@ -292,9 +292,7 @@ menuSig = `${JSON.stringify(uiSettings)}|${quality.auto ? 'auto' : quality.curre
 const menuView = createMenuView(onMenuCommand, (s, c) => applyMenuSettings(s, c), uiSettings); // TV menu: setup, pause and settings, end of match, phone pause
 const creatorView = createCreatorView(); // F10: character creator screen on top of the setup menu
 const trainingView = createTrainingView(); // G6: guided one-minute training overlay
-let training: TrainingState | null = null; // G6: active guided training session (null outside it)
-let trainingMenuShown = false; // G6: end-of-training summary already opened
-let lastTraining = false; // G6: «Rigioca» after the training repeats the training
+let training: TrainingState | null = null; // G6: guided training session (also done while its end screen is open)
 let beforeTraining: MenuChoices | null = null; // G6: choices to offer in «Cambia impostazioni» after the training
 let phoneNeed: PhoneNeed = [false, false]; // phone slots the running match waits for while they are missing
 let pauseKey = ''; // last phone-pause screen shown (missing slots + mode): rebuilt only when it changes
@@ -686,14 +684,12 @@ function currentChoices(): MenuChoices {
 }
 
 /** Start or restart a match in place with these choices (same court). */
-function resetMatch(c: MenuChoices, asTraining = false): void {
+function resetMatch(c: MenuChoices, guided = false): void {
   twoPlayer = c.players === 2;
   difficulty = c.difficulty;
   realMode = c.real; // M6: the mode comes from the menu choices and stays the same on Rigioca
   training = null; // G6: a normal match leaves the guided training
-  trainingMenuShown = false;
-  lastTraining = asTraining;
-  if (!asTraining) beforeTraining = null;
+  if (!guided) beforeTraining = null;
   if (c.quality === 'auto') quality.autoPick();
   else quality.set(c.quality);
   hud.setMode(twoPlayer);
@@ -701,7 +697,7 @@ function resetMatch(c: MenuChoices, asTraining = false): void {
   phoneNeed = needAtStart(twoPlayer, link.status().slots);
   pauseKey = '';
   // G6 training never ends on the match score: it runs for its own 60 seconds.
-  Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, asTraining ? 99 : setsToWin, surface, twoPlayer));
+  Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, guided ? 99 : setsToWin, surface, twoPlayer));
   match.real = realMode; // M6: Real mode survives a restart
   fxBounceId = match.bounceId;
   pointsPlayed = 0;
@@ -755,7 +751,6 @@ function startTraining(): void {
   const c: MenuChoices = { ...currentChoices(), players: 1, difficulty: 'easy', real: false };
   resetMatch(c, true);
   training = newTraining();
-  trainingMenuShown = false;
   menuView.close();
   stopReplay();
 }
@@ -782,7 +777,7 @@ function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): v
     menuView.openSetup(beforeTraining ?? currentChoices(), uiSettings);
     return;
   }
-  if (cmd === 'training' || (cmd === 'rematch' && lastTraining)) {
+  if (cmd === 'training' || (cmd === 'rematch' && training !== null && trainingDone(training))) {
     startTraining();
     return;
   }
@@ -1202,12 +1197,11 @@ stage.renderer.setAnimationLoop(() => {
       if (e.type === 'set' && surface === 'grass' && match.score.winner === null) natureView.setPattern(nextPatternSeed());
     }
   }
-  // G6: guided training clock, overlay and end-of-training screen (the clock stops while the menu is open).
+  // G6: guided training clock, panel and end screen (clock stops while the menu is open, and at 60 s).
   if (training) {
-    if (!training.done && !menuView.open) stepTraining(training, frameDt, events);
+    if (!menuView.open && !trainingDone(training)) stepTraining(training, frameDt, events);
     trainingView.show(menuView.open ? null : training);
-    if (training.done && !trainingMenuShown && !menuView.open) {
-      trainingMenuShown = true;
+    if (trainingDone(training) && !menuView.open) {
       stopReplay();
       menuView.openOver(currentChoices(), trainingTitle(training), uiSettings);
     }

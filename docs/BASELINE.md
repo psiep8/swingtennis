@@ -1299,3 +1299,10 @@ Controlli:
 - `npm test`: **414/414** (`tests/g6.test.ts` 5 test; `tests/menu.test.ts` aggiornato e con il test del comando `training`).
 - `npm run build` (`tsc --noEmit` + Vite): pulito.
 - Non guardato in campo con una persona vera né provato con telefoni / pad veri (utente non al PC): da provare a mano durata, leggibilità del pannello dal divano e ritmo dei tre esercizi.
+
+### Revisione G6 (30/12)
+
+- **Timer e stato più semplici** (`src/sim/training.ts`): `TrainingState` = `t` (0–60 s), `progress[3]` (un contatore per esercizio) e `totals`; l'esercizio si ricava dal tempo (`Math.floor(t / 20)`, fermo a 60 s). Togliati `results`, `done`, `stage`, `elapsed`, il ciclo `while` e i riepiloghi separati; `trainingDone`, `trainingStars`, `trainingTitle` sono funzioni derivate.
+- **Pannello più semplice**: il testo vive in `trainingPanel(stato)` (puro: esercizio, orologio, obiettivo con «Fatto n/target», consiglio); `src/ui/trainingView.ts` lo copia soltanto in 4 nodi (`#tr-stage`, `#tr-clock`, `#tr-goal`, `#tr-tip`). Togliati `#tr-progress` e `#tr-summary` (non si vedevano sotto il menu finale); a fine sessione il menu mostra il titolo «Allenamento: N/3 obiettivi».
+- **Aggancio al motore più semplice** (`src/main.ts`): togliati `trainingMenuShown` e `lastTraining`; la sessione (anche conclusa) è `training`, «Rigioca» dopo l'allenamento ripete l'allenamento se `trainingDone(training)`, altrimenti parte la partita normale. Il menu aperto ferma l'orologio; l'allenamento non apre il replay automatico.
+- **Test**: `tests/g6.test.ts` ora 7 test, inclusi il pannello (testo in avvio, avanzamento, cambi esercizio, fine) e il materiale HUD in `index.html` / `src/style.css` (nodi del pannello, nessun nodo vecchio, regola `#training.hidden`). `npm test`: **416/416**; `npm run build`: pulito.
