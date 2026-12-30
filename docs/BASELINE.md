@@ -1164,6 +1164,23 @@ Fase 2 di `docs/CONTINUAZIONE.md` (PARTE A §2–§3). Base: `master` a `2303f87
 
 Lettura: con il ciclo G1 il bot non manca quasi più le palle raggiungibili: **1,6% in Facile** (limite 3%) e **0,3% in Normale** (limite 8%). In G0 (bot fermo rifatto: rilasciava all'arrivo, niente aggancio) la quota di palle raggiungibili non risposte era 19,0% in Normale: i numeri non sono del tutto comparabili perché il bot ora preme prima e rilascia intorno a `t*` (come chiede il ciclo), ma il salto è chiaro. I lisci che restano su tutti i colpi tentati (6,7% Facile, 10,2% Normale, 17,1% Reale) sono in gran parte palle **fuori portata** (non «raggiungibili») e, in Reale, la quota alta di tentativi viene dal bot che preme/rilascia con lo stesso ritmo anche senza aggancio. Le etichette: in Facile e Normale circa metà dei rilasci cadono dopo `t*` (tenuto premuto → Buono, `held`); in Reale il bot rilascia intorno a `t*` e prende quasi sempre Perfetto.
 
+### Controllo con un secondo seme (seme 2, 60 partite per difficoltà)
+
+`node --experimental-strip-types tools/bench-g1.mjs --matches=60 --seed=2 --out=…` (156 s; uscita in `docs/bench/g1-seme2.md` e `docs/bench/g1-seme2.json`):
+
+| | Facile | Normale | Reale (informativo) |
+| --- | --- | --- | --- |
+| Partite finite | 60/60 | 60/60 | 60/60 |
+| Colpi tentati / contatti | 2621 / 2445 | 4920 / 4391 | 10906 / 9101 |
+| Lisci (su colpi tentati) | 176 (6,7%) | 529 (10,8%) | 1805 (16,6%) |
+| Palle raggiungibili | 2474 | 4305 | 8933 |
+| **Lisci su raggiungibili** | **45 (1,8%)** | **14 (0,3%)** | **105 (1,2%)** |
+| Etichette Perfetto / Buono / Debole | 1276 / 1160 / 9 | 2270 / 2093 / 28 | 8664 / 412 / 25 |
+| Colpi con l'aiuto agganciato | 2552 | 4142 | 1077 |
+| Palle avversarie raggiunte | 76,2% | 76,8% | 75,2% |
+
+Lettura: il seme 2 conferma il seme 1 (Facile 1,6% → 1,8%, Normale 0,3% → 0,3%, Reale 1,2% → 1,2%): i limiti di G1 (Facile < 3%, Normale < 8%) non erano fortuna.
+
 ## Controlli
 
 - `npm test`: **383/383** (373 + 10 nuovi: 9 in `tests/g1.test.ts` — finestre `releaseDev` per difficoltà e memoria; comando armato che parte da solo a `t*` con «Perfetto»; tenuto premuto = Buono in Facile/Normale, niente swing automatico in Reale; aggancio che muove il giocatore e colpisce senza frecce, palla fuori raggio lisciata in Normale e presa in Facile; palla fuori portata senza aggancio, tasto senza palla e preparazione annullata senza swing; comando armato 1,0 s prima di `t*` che parte ancora e 1,35 s prima che scade senza swing; rilascio in ritardo: Normale +90 ms (swing già partito a `t*`, Buono), Reale +90 ms (Buono, parte al rilascio) e +150 ms (Debole «Tardi»); stesso ingresso → stesso esito; velocità dell'agganciata mai sopra `PLAYER.auto.speed` e stesso punto d'incontro del telefono — e 1 in `tests/g1keys.test.ts`: annullamento tastiera con Shift, altro tasto entro 150 ms, altro tasto dopo 150 ms ignorato, perdita di fuoco).
