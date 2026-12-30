@@ -1058,3 +1058,60 @@ Serve: un PC con il gioco (`npm run dev`), una TV o un monitor grande, casse o c
 4. **Telefono vero**: punti 6–15 di `docs/PROVA-TELEFONO.md` (QR, sensori, calibrazione, scambio, riconnessione).
 5. **Due persone insieme** (`?giocatori=2`): una partita a testa con due telefoni o tastiera contro tastiera; segnare se il ritmo regge e se i piedi dei due personaggi si intrecciano quando si incrociano.
 
+# Fase G0 — misure di partenza: lisci e finestre di tempo; si corre mentre si carica (30/12/2026)
+
+Fase 1 di `docs/CONTINUAZIONE.md` (PARTE A §8). Base: `master` a `e65c5b4`, nessuna modifica precedente. Fatto solo G0: servizio, modalità Reale e fasi M0–M7 non toccati.
+
+## Cosa è cambiato
+
+- **`src/main.ts`** (tastiera e joystick, partita): via `move: holding ? 0 : mv` e `moveX: holding ? 0 : mvX`. Mentre il tasto del colpo è tenuto premuto le frecce (o la levetta) **continuano a muovere il giocatore**; il rallentamento al 45% (`PLAYER.chargeSlow`) lo applicava già `src/sim/match.ts` (`slow = s.holding ? PLAYER.chargeSlow : 1`), ma non si vedeva perché `main.ts` azzerava il movimento. Al rilascio parte lo swing come prima.
+- **Mirino**: in scambio le frecce non spostano più `aimX`/`aimY` mentre carichi (il mirino resta dov'è). Per il servizio nulla cambia: le frecce spostano la mira nel riquadro. Il passaggio «frecce = mira quando entri nel raggio di aggancio» arriva con G1 (§3 di `CONTINUAZIONE.md`): in G0 quel raggio non esiste ancora.
+- **`tools/bench/matches.mjs`**: il bot tastiera del banco ora si muove verso la linea della palla anche mentre tiene premuto (prima stava fermo, come il gioco); parametro `holdMove` (`--holdStill` rifà la misura di prima). Nuovi contatori G0 in `simulateMatch`: colpi tentati, contatti, lisci, palle raggiungibili / non risposte / lisci su raggiungibili, palle entrate nel riquadro / non colpite. `lisci` aggiunto al riepilogo di `runMatches` e a `renderReport`; nuova `runLisci` (sim leggera, solo tastiera, stesse partite del banco: seme 1, 60 partite, 4 superfici a giro, normal, 1 set).
+- **`tools/bench-g0.mjs`** (nuovo): finestre di tempo e lisci; uscita in `docs/bench/g0.md` e `docs/bench/g0.json`.
+- **`tests/g0.test.ts`** (nuovo, 2 test): tenendo premuto e correndo si arriva su una palla larga e la si colpisce (da fermo è liscio); finestre: rilascio che colpisce, «Perfetto» di 66 ms prima dell'arrivo, rilascio all'arrivo = debole, fuori finestra = liscio.
+- Testi: suggerimento in `index.html` e riga «Spazio / J / K / L / I» nel menu Comandi (`src/ui/menu.ts`); `docs/COLPI.md` (sezione F4, aggiornata).
+
+## Finestre di tempo (`node --experimental-strip-types tools/bench-g0.mjs --out=docs/bench`)
+
+Giocatore già piazzato (z = 0, fondo campo), palla topspin lanciata dal fondo avversario con `solveShot` a 21/25/30 m/s e rimbalzo a 10,4 m dal fondo, cemento, Arcade, normal. Rilascio provato a passi di 1 ms; tempi in ms rispetto all'arrivo della palla al piano di contatto (x = −11,8 m, 0,55 m davanti ai piedi): negativi = rilascio prima dell'arrivo.
+
+| Palla m/s | Palla nel riquadro ms | Al piano m/s | Altezza al piano m | Rilascio che colpisce | Rilascio «Perfetto» |
+| --- | --- | --- | --- | --- | --- |
+| 21 | 108 | 9,9 | 0,85 | −299 … +241 ms (541 ms) | **−224 … −159 ms (66 ms)** |
+| 25 | 87 | 11,9 | 0,62 | −291 … +191 ms (483 ms) | **−216 … −150 ms (67 ms)** |
+| 30 | 75 | 14,2 | 0,48 | −283 … +158 ms (442 ms) | **−208 … −142 ms (67 ms)** |
+
+Lettura: la finestra che colpisce è larga (442–541 ms; dopo l'arrivo conta il tuffo all'indietro, `inBackReach`, per i rilasci in ritardo), ma il «Perfetto» resta una fettina di 66–67 ms — la finestra dello swing, |dev| ≤ 0,3 = 0,066 s — che cade **circa 0,14–0,22 s prima** che la palla arrivi; rilasciare quando la palla è già al piano dà «Debole». Rispetto alla tabella di `CONTINUAZIONE.md` §1 (21 m/s: −292/+212, Perfetto −217/−154) i numeri sono vicini ma non identici: lì la palla veniva costruita in un altro modo; qui il banco si rifà con un comando. La conclusione non cambia.
+
+## Lisci del bot a ritardo casuale (tastiera, 60 partite, seme 1)
+
+Bot del banco (`tools/bench/matches.mjs`), rilascio con errore casuale gaussiano (σ 22 ms, max ±60 ms), potenza e mira casuali. «Colpo tentato» = rilascio del tasto con una palla avversaria in arrivo (ritorni di servizio compresi); «liscio» = tentativo che non tocca la palla. «Palla raggiungibile» = palla avversaria che il giocatore, da dove sta e partendo fermo, può raggiungere in tempo con la stessa legge dei passi dei tasti (accelerazione della superficie, 7 m/s, 0,15 s di reazione) e che arriva nel riquadro di contatto in altezza e dentro i limiti laterali; «non risposta» = raggiungibile non rimandata indietro. «Nel riquadro» = entrata davvero nel riquadro di contatto del giocatore (`inReach`).
+
+| | Prima di G0 (fermo mentre carica) | Dopo G0 (si muove mentre carica) |
+| --- | --- | --- |
+| Partite finite | 60/60 | 60/60 |
+| Punti | 3133 | 3001 |
+| Colpi tentati | 4185 | 4572 |
+| Contatti | 2354 | 3288 |
+| **Lisci (su colpi tentati)** | **1831 (43,8%)** | **1284 (28,1%)** |
+| Palle avversarie | 4682 | 5148 |
+| Raggiunte (risposte) | 2354 (50,3%) | 3288 (63,9%) |
+| Palle raggiungibili | 3718 | 3981 |
+| **Raggiungibili non risposte** | **1397 (37,6%)** | **756 (19,0%)** |
+| Palle nel riquadro / non colpite | 2357 / 3 (0,1%) | 3290 / 2 (0,1%) |
+
+Lettura: muoversi mentre si carica taglia i lisci di circa un terzo (43,8% → 28,1%) e le palle raggiungibili non risposte da 37,6% a 19,0%; le palle avversarie raggiunte salgono da 50,3% a 63,9% (in `docs/bench/summary.md` la Tastiera aveva 50,3%: era lo stesso bot fermo mentre carica). Chi arriva nel riquadro della racchetta la palla la colpisce quasi sempre (0,1% di lisci): il problema che resta è **arrivare** sulla palla (ritardo, profondità, aggancio): è il lavoro di G1. La soglia di G1 (lisci < 3% Facile, < 8% Normale su palle raggiungibili) con G0 non è ancora centrata.
+
+## Controlli
+
+- `npm test`: **373/373** (371 + 2 nuovi in `tests/g0.test.ts`).
+- `npm run build` (`tsc --noEmit` + Vite): pulito.
+- Banco G0: `node --experimental-strip-types tools/bench-g0.mjs --out=docs/bench` (seme 1, 60 partite), uscita 0; «prima» con `--holdStill` in una cartella temporanea (stessi semi). File: `docs/bench/g0.md`, `docs/bench/g0.json`.
+- Prova nel browser (Edge headless 1280×720, server di sviluppo già attivo su `https://127.0.0.1:5173`, `?avvio=1&qualita=bassa`, eventi tastiera veri via CDP, 0 errori di pagina): in servizio `ArrowRight` 0,25 s porta `aimX` da 0 a 0,533 (mira del servizio invariata); `ArrowUp` lancia, `Spazio` a 1,02 s fa partire il servizio; palla dell'IA in arrivo (`rally`, `lastHitBy` 1): `Spazio` tenuto + freccia tenuta per 0,46 s → `holding` vero in tutti gli 11 campioni, `playerZ` da 1,60 a 0,385 m (−1,21 m in 0,46 s, in media 2,6 m/s contro i 7 m/s pieni: il rallentamento al 45% c'è), `aimX` e `aimY` fermi (0,533 e 0,15), `playerX` fermo; al rilascio `swingT` 0,07 e colpo topspin partito.
+
+## Non verificato / da sapere
+
+- Nessuna persona, TV o telefono veri: la sensazione («corro mentre carico») è da provare a mano.
+- In G0, in scambio, il mirino non si sposta più con le frecce mentre carichi (prima sì): è voluto, perché le frecce ora muovono il giocatore; il mirino torna a muoversi con le frecce dentro il raggio di aggancio in G1. Per il servizio la mira con le frecce è invariata.
+- Banco completo (`tools/bench-shots.mjs`, `summary.md`/`summary.json`) non rigenerato: il riepilogo avrà le due colonne nuove sui lisci alla prossima rigenerazione. I numeri M0–M7 in `docs/bench/summary.md` restano quelli di prima, tranne la modalità Tastiera, che con G0 cambia: i suoi numeri aggiornati sono in questa sezione.
+- Il bot del banco non usa il mirino né la profondità (non si muove avanti/indietro) e gioca a difficoltà normal: i numeri valgono per quel bot, non per una persona.

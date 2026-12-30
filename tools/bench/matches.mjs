@@ -11,9 +11,10 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DT, netHeight } from '../../src/sim/ball.ts';
-import { COURT, NET_SPEC, PLAYER, SERVE, SHOT } from '../../src/config.ts';
+import { COURT, NET_SPEC, PLAYER, SERVE, SHOT, spaceOf } from '../../src/config.ts';
 import { SERVE_T } from '../../src/sim/serve.ts';
 import { predictArrival } from '../../src/sim/ai.ts';
+import { keysRates } from '../../src/sim/autoMove.ts';
 import { newMatchState, stepMatch, drainMatchEvents } from '../../src/sim/match.ts';
 import { inReach, isInOpponentCourt } from '../../src/sim/rules.ts';
 import { newRng, next, range, gaussian } from '../../src/sim/rng.ts';
@@ -43,8 +44,26 @@ const freshChecks = () => ({
   maxLiveS: 0, maxServeS: 0, maxAbsX: 0, maxAbsZ: 0, maxY: 0,
 });
 
+/** G0: can the keyboard player, from where he stands and starting from rest, get to this incoming ball in time?
+ *  Same prediction as the autopilot, same contact box (the player only needs the ball within reachZ of his centre)
+ *  and the same footwork law as the manual keys (start rate, top speed, reaction delay). */
+function reachableOnFoot(s) {
+  const view = { isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces };
+  const hp = predictArrival(s.ball, view, NET_SPEC, 5, s.surface, 0, PLAYER.x + PLAYER.contactX, false);
+  if (!hp) return false;
+  if (hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) return false;
+  if (Math.abs(hp.z) > spaceOf(s.surface).zLimit + PLAYER.auto.offset) return false;
+  const d = Math.max(0, Math.abs(hp.z - s.playerZ) - PLAYER.reachZ);
+  const a = keysRates(s.surface, 1).start;
+  const v = PLAYER.speed;
+  const tAcc = v / a;
+  const dAcc = (v * v) / (2 * a);
+  const tNeed = d <= 0 ? 0 : d <= dAcc ? Math.sqrt((2 * d) / a) : tAcc + (d - dAcc) / v;
+  return tNeed <= hp.t - PLAYER.auto.reaction;
+}
+
 /** Play one match: bot on player 0, AI on player 1. Returns the per-point rows, per-hit rows and match totals. */
-export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchIndex, real = false, difficulty = 'normal', light = false }) {
+export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, matchIndex, real = false, difficulty = 'normal', light = false, holdMove = true }) {
   const s = newMatchState(seed, difficulty, setsToWin, surface, false, real);
   const botRng = newRng((seed ^ 0x51ed270b) >>> 0);
   const mocap = light ? null : createMocapDriver(strokes);
@@ -69,6 +88,43 @@ export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, m
     shots: emptyShotCounts(), shotsHuman: emptyShotCounts(), shotsAi: emptyShotCounts(),
     foot: null, checks: freshChecks(),
     clearsIn: [], clearsAll: [], depthsIn: [], spinTop: [], spinAll: [],
+    // G0: human swings without contact (lisci), reachable balls and balls that came within the racket box.
+    g0: {
+      swings: 0, hits: 0, lisci: 0,
+      reachableBalls: 0, reachableMissed: 0, reachableSwung: 0, reachableLisci: 0,
+      inBoxBalls: 0, inBoxMissed: 0,
+    },
+  };
+
+  // G0: one record per incoming AI ball: swings asked by the human bot, contacts, whether the ball was reachable
+  // on foot when it left the opponent's racket, and whether it entered the player's contact box (inReach).
+  const g0 = { rec: null };
+  const closeG0 = (contact) => {
+    const r = g0.rec;
+    if (!r) return;
+    g0.rec = null;
+    if (contact) {
+      r.hits++;
+      r.inBox = true; // a contact is inside the contact box by definition
+    }
+    const missed = Math.max(0, r.swings - r.hits);
+    tot.g0.hits += r.hits;
+    if (r.swings > 0) {
+      tot.g0.swings += r.swings;
+      tot.g0.lisci += missed;
+    }
+    if (r.reachable) {
+      tot.g0.reachableBalls++;
+      if (r.hits === 0) tot.g0.reachableMissed++;
+      if (r.swings > 0) {
+        tot.g0.reachableSwung += r.swings;
+        tot.g0.reachableLisci += missed;
+      }
+    }
+    if (r.inBox) {
+      tot.g0.inBoxBalls++;
+      if (r.hits === 0) tot.g0.inBoxMissed++;
+    }
   };
 
   // Bot state for the current incoming ball
@@ -147,7 +203,8 @@ export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, m
       }
     } else if (!st.released && s.swingT < 0) {
       // Keyboard: arrow keys move sideways toward the ball line (like a player at the baseline); the shot key is
-      // held (charging power, arrows steering the aim cursor) and released before the ball enters the box.
+      // held (charging power, aim from the bot) and released before the ball enters the box. G0: the keys keep
+      // moving the player while the shot key is held (the sim slows him to PLAYER.chargeSlow).
       if (s.t >= st.predAt) keyboardPredict();
       if (st.tEntry !== null) {
         const tRel = st.tEntry - (CS + st.e);
@@ -164,7 +221,7 @@ export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, m
           input.aimY = st.ay;
         }
       }
-      if (!input.hold && !input.swing && st.predZ !== null) {
+      if (st.predZ !== null && (holdMove || (!input.hold && !input.swing))) {
         const dz = st.predZ - s.playerZ;
         if (Math.abs(dz) > 0.12) input.move = dz > 0 ? 1 : -1;
       }
@@ -197,8 +254,18 @@ export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, m
     const b0 = { x: s.ball.p.x, y: s.ball.p.y, z: s.ball.p.z };
     const playBefore = s.phase === 'serveFlight' || s.phase === 'rally';
     const serveBefore = s.phase === 'serve';
+    // G0: the ball is inside the player's contact box this step; and the bot asks for a rally swing.
+    const g0Incoming = s.phase === 'rally' && s.lastHitBy === 1 && s.ball.v.x < 0;
+    if (g0.rec && g0Incoming && s.bounces >= 1 && inReach(s.ball.p.x, s.ball.p.y, s.ball.p.z, s.playerX, PLAYER.contactX, s.playerZ)) {
+      g0.rec.inBox = true;
+    }
+    const g0Swing = input.swing === true && s.swingT < 0 && g0Incoming;
     stepMatch(s, input, DT);
     stepIdx++;
+    if (g0Swing) {
+      if (!g0.rec) g0.rec = { swings: 0, hits: 0, inBox: false, reachable: false };
+      g0.rec.swings++;
+    }
     ringPut(stepIdx, s.playerX, s.playerZ);
     const phase = s.phase;
     const inPlay = phase === 'serveFlight' || phase === 'rally';
@@ -278,6 +345,7 @@ export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, m
         point.hits++;
         if (!e.serve) point.rallyHits++;
         if (e.by === 0) {
+          if (!e.serve) closeG0(true);
           tot.shotsHuman[shot] = (tot.shotsHuman[shot] ?? 0) + 1;
           if (pendingAi) {
             point.aiAnswered++;
@@ -297,6 +365,8 @@ export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, m
             pending.push({ at: stepIdx + AFTER_STEPS + SPEED_HALF, kind: 'after', rec });
           }
         } else {
+          closeG0(false);
+          g0.rec = { swings: 0, hits: 0, inBox: false, reachable: reachableOnFoot(s) };
           tot.shotsAi[shot] = (tot.shotsAi[shot] ?? 0) + 1;
           point.aiBalls++;
           pendingAi = true;
@@ -304,6 +374,7 @@ export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, m
           if (!e.serve) point.aiRallyBalls++;
         }
       } else if (e.type === 'point') {
+        closeG0(false);
         point.winner = e.winner;
         point.reason = e.reason;
         if (!POINT_REASONS.has(e.reason)) ck.otherReason++;
@@ -317,6 +388,7 @@ export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, m
         pendingAi = false;
         flights.clear();
       } else if (e.type === 'match') {
+        closeG0(false);
         over = true;
       }
     }
@@ -332,6 +404,7 @@ export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, m
     }
   }
 
+  closeG0(false);
   tot.steps = stepIdx;
   tot.simS = stepIdx * DT;
   tot.incomplete = !over;
@@ -354,6 +427,36 @@ export function simulateMatch({ mode, surface, seed, setsToWin, gait, strokes, m
   }
   tot.foot = footW ? footW.tot : null;
   return { points, hits, tot, surface, mode, seed };
+}
+
+/** G0 bench: the keyboard bot alone (same bot, seeds and surfaces as runMatches) with the lisci counters. Light sim
+ *  (no mocap, no leg watcher): only the sim numbers. */
+export function runLisci({ matchesPerMode, seed = 1, surfaces = ['hard', 'clay', 'grass', 'indoor'], difficulty = 'normal', setsToWin = 1, holdMove = true }) {
+  const g = {
+    matches: matchesPerMode, complete: 0, points: 0, swings: 0, hits: 0, lisci: 0,
+    reachableBalls: 0, reachableMissed: 0, reachableSwung: 0, reachableLisci: 0,
+    inBoxBalls: 0, inBoxMissed: 0, aiBalls: 0, reached: 0, holdMove, perMatch: [],
+  };
+  for (let i = 0; i < matchesPerMode; i++) {
+    const surface = surfaces[i % surfaces.length];
+    const mSeed = ((seed * 100003 + 500000 + i * 101 + 3) >>> 0) || 1;
+    const res = simulateMatch({ mode: 'keyboard', surface, seed: mSeed, setsToWin, gait: null, strokes: null, matchIndex: i, real: false, difficulty, light: true, holdMove });
+    const t = res.tot;
+    g.points += res.points.length;
+    g.swings += t.g0.swings; g.hits += t.g0.hits; g.lisci += t.g0.lisci;
+    g.reachableBalls += t.g0.reachableBalls; g.reachableMissed += t.g0.reachableMissed;
+    g.reachableSwung += t.g0.reachableSwung; g.reachableLisci += t.g0.reachableLisci;
+    g.inBoxBalls += t.g0.inBoxBalls; g.inBoxMissed += t.g0.inBoxMissed;
+    g.aiBalls += res.points.reduce((a, p) => a + p.aiBalls, 0);
+    g.reached += res.points.reduce((a, p) => a + p.aiAnswered, 0);
+    if (!t.incomplete) g.complete++;
+    g.perMatch.push({ i, surface, swings: t.g0.swings, lisci: t.g0.lisci, reachableBalls: t.g0.reachableBalls, reachableMissed: t.g0.reachableMissed });
+  }
+  return {
+    ...g, lisciPct: share(g.lisci, g.swings), reachedPct: share(g.reached, g.aiBalls),
+    reachableMissedPct: share(g.reachableMissed, g.reachableBalls),
+    reachableLisciPct: share(g.reachableLisci, g.reachableSwung), inBoxMissedPct: share(g.inBoxMissed, g.inBoxBalls),
+  };
 }
 
 /** Run `matchesPerMode` matches of each mode (spread over the surfaces) and summarize everything. */
@@ -478,9 +581,21 @@ export function runMatches({ modes, matchesPerMode, surfaces, outDir, seed = 1, 
       maxAbsZ: round(Math.max(0, ...runs.map((r) => r.tot.checks.maxAbsZ)), 2),
       maxY: round(Math.max(0, ...runs.map((r) => r.tot.checks.maxY)), 2),
     };
+    // G0: lisci of the human bot, reachable balls and balls within racket reach (see simulateMatch).
+    const g0sum = (f) => sum((t) => f(t.g0));
+    const g0sw = g0sum((g) => g.swings);
+    const g0reach = g0sum((g) => g.reachableBalls);
+    const g0reachSw = g0sum((g) => g.reachableSwung);
+    const g0in = g0sum((g) => g.inBoxBalls);
+    const lisci = {
+      swings: g0sw, hits: g0sum((g) => g.hits), lisci: g0sum((g) => g.lisci), lisciPct: share(g0sum((g) => g.lisci), g0sw),
+      reachableBalls: g0reach, reachableMissed: g0sum((g) => g.reachableMissed), reachableMissedPct: share(g0sum((g) => g.reachableMissed), g0reach),
+      reachableSwung: g0reachSw, reachableLisci: g0sum((g) => g.reachableLisci), reachableLisciPct: share(g0sum((g) => g.reachableLisci), g0reachSw),
+      inBoxBalls: g0in, inBoxMissed: g0sum((g) => g.inBoxMissed), inBoxMissedPct: share(g0sum((g) => g.inBoxMissed), g0in),
+    };
     summary.modes[modeName] = {
       mode: modeName, real, difficulty, matches: matchesPerMode, matchesComplete: runs.filter((r) => !r.tot.incomplete).length,
-      setsToWin, elapsedS: round((Date.now() - t0) / 1000, 1), checks,
+      setsToWin, elapsedS: round((Date.now() - t0) / 1000, 1), checks, lisci,
       points: allPoints.length,
       pointsWonPct: share(allPoints.filter((p) => p.winner === 0).length, allPoints.length),
       pointReasons: reasons,

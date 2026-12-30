@@ -1,7 +1,7 @@
 # Colpi e animazioni (Tappa 3)
 
 > Nota (24/12, tappa F6): le volée ora si giocano. Vedi la sezione «Volée, schiacciata e gioco a rete» in fondo.
-> Nota (24/12, tappa F4): tieni premuto il tasto del colpo per caricare, mira con le frecce e rilascia per colpire. Vedi «Mira, potenza e tempismo» in fondo.
+> Nota (24/12, tappa F4; aggiornata il 30/12 con G0): tieni premuto il tasto del colpo per caricare, corri con le frecce e rilascia per colpire (dal 30/12 le frecce muovono il giocatore anche mentre carichi; il mirino si muove con le frecce solo per il servizio, finché G1 non aggiunge il raggio di aggancio). Vedi «Mira, potenza e tempismo» in fondo.
 
 Dieci colpi, ognuno con preparazione, impatto e finale. Il tipo di colpo lo decide la simulazione quando parte lo swing (`src/sim/stroke.ts`, campo `swingStroke` / `aiStroke` in `match.ts`); il personaggio lo segue usando i punti chiave della racchetta in `src/render/strokes.ts`. Il nome resta fissato per tutta l'animazione, anche nel replay.
 
@@ -42,7 +42,7 @@ In `docs/screenshots/strokes/` ogni tavola mostra il colpo a preparazione, impat
 - **Dove arriva il giocatore**: con `↑` (o `W`) si arriva fino a **−1,0 m dalla rete** (`PLAYER.xMax` in `src/config.ts`); prima ci si fermava alla linea di servizio (−6,4 m).
 - **Volée senza rimbalzo**: la racchetta colpisce anche una palla che non è ancora rimbalzata (`bounces === 0`), purché non sia un servizio (il servizio va lasciato rimbalzare) e purché la palla sia dalla propria parte del campo: non si colpisce oltre la rete. L'animazione è `volleyFh` o `volleyBh` (regola 3 di `chooseStroke`).
 - **Schiacciata**: palla sopra 1,80 m all'inizio dello swing → `smash`, anche a rete in volée.
-- **Carica e mira (F4)**: valgono anche per la volée. Tieni premuto il tasto del colpo, mira con le frecce e rilascia; l'impatto dolce resta a 0,13 s dal rilascio (vedi «Mira, potenza e tempismo» in fondo).
+- **Carica e mira (F4)**: valgono anche per la volée. Tieni premuto il tasto del colpo, corri con le frecce e rilascia; l'impatto dolce resta a 0,13 s dal rilascio (vedi «Mira, potenza e tempismo» in fondo).
 - **IA a rete** (`AI.net` in `src/config.ts`, logica in `src/sim/ai.ts`):
   - se una palla dell'umano rimbalza corta sul lato IA (entro 7,4 m dalla rete), l'IA sceglie di attaccare la rete;
   - sceglie il punto d'incontro più avanzato che riesce a raggiungere in tempo (volée in aria o colpo dopo il rimbalzo) e colpisce lì; quando la palla è andata via corre al posto di rete (2,2 m dalla rete);
@@ -62,11 +62,13 @@ In `docs/screenshots/strokes/` ogni tavola mostra il colpo a preparazione, impat
 
 Vale per chi gioca con la tastiera (Posto 1; in due giocatori anche il Posto 2 ha potenza e tempo, senza mira). Anche il telefono usa gli stessi campi: vedi «Telefono: potenza, mira e tempismo (F7)» in fondo. Il joystick arriverà con F3.
 
-- **Tieni premuto, mira, rilascia**: tieni premuto `Spazio` (topspin), `J` (slice), `K` (piatto), `L` (pallonetto) o `I` (palla corta). Mentre tieni premuto:
+- **Tieni premuto, corri, rilascia** (G0, 30/12): tieni premuto `Spazio` (topspin), `J` (slice), `K` (piatto), `L` (pallonetto) o `I` (palla corta). Mentre tieni premuto:
   - la barra di potenza in basso si riempie in 0,8 s (`SHOT.power.chargeTime`); a 0,8 s è al massimo;
-  - le frecce (`← →` angolo, `↑ ↓` profondità) spostano il mirino invece del personaggio; il personaggio rallenta (45% della velocità, `PLAYER.chargeSlow`);
+  - **le frecce (`← →`, `↑ ↓`) continuano a muovere il giocatore** (prima lo fermavano): il personaggio va al 45% della velocità (`PLAYER.chargeSlow`, in `src/sim/match.ts`); in `src/main.ts` non c'è più `move: holding ? 0 : mv`;
+  - il mirino resta dov'è (le frecce non lo spostano più durante il colpo). Prima del 30/12 le frecce spostavano il mirino e il personaggio restava fermo: era la causa principale dei lisci (43,8% dei colpi tentati dal bot in 60 partite, 50,3% di palle avversarie raggiunte). Dopo G0: lisci 28,1%, raggiunte 63,9% (numeri in `docs/BASELINE.md`, fase G0). Il mirino tornerà a muoversi con le frecce quando si entra nel raggio di aggancio (G1, `docs/CONTINUAZIONE.md` §3);
   - sul campo compare un anello giallo nel punto mirato (solo a difficoltà Facile e Normale; a Difficile niente anello).
   Quando lasci il tasto parte lo swing: il tempo tra rilascio e impatto decide il tempismo, la potenza e la mira restano quelli del momento del rilascio. Un clic breve (`Spazio` giù e su) è un colpo normale con potenza 0,5.
+  Per il servizio le frecce continuano a spostare la mira (invariato).
 - **Mira** (`aimTarget` in `src/sim/matchShots.ts`): il mirino parte al centro; la profondità parte da quella naturale del colpo (la media tra profondità minima e massima del tipo di colpo) e si sposta di ±1,8 m con `↑ ↓` (da 1,2 a 11,0 m dalla rete); l'angolo si sposta di ±3,1 m con `← →`. Il bersaglio non è casuale: lo decide la mira.
 - **Potenza**: da 0 (tocco) a 1 (0,8 s). A 0,5 la velocità è quella di sempre; a 1 è il 20% più veloce, a 0 il 20% più lento (`velocità × (1 + 0,4 × (potenza − 0,5))`). Più potenza = più veloce ma più errore; meno potenza = più sicura ma più attaccabile. La barra diventa arancione sopra l'80%.
 - **Errore**: `errore = base(0,085) × difficoltà × (1 + tempismo² × 3) × (1 + potenza² × 0,8) × scomodità`. Difficoltà: Facile 0,85, Normale 1, Difficile 1,15. Scomodità: `1 + 0,5 × (1 − qualità in altezza) + 0,5 × (1 − qualità laterale)`. La stanchezza arriverà con F8 (per ora il fattore è 1). L'errore è una deviazione gaussiana attorno al punto mirato: con tempismo perfetto e stessa mira la palla cade entro 0,5 m dal punto mirato a ogni prova (misurato: al massimo 0,30 m a potenza 0,5, 0,41 m a potenza 0,8).

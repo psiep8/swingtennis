@@ -100,9 +100,14 @@ export function renderReport(sum, meta = {}) {
       `${p(m.rallyHitsExclServe)} (${iqr(m.rallyHitsExclServe)})`, `${p(m.hitsInclServe)} (${iqr(m.hitsInclServe)})`,
       `${p(m.humanDistMPerPoint)} (${iqr(m.humanDistMPerPoint)})`, `${p(m.aiDistMPerPoint)} (${iqr(m.aiDistMPerPoint)})`,
       pct(m.reachedPct), pct(m.reachedRallyPct),
+      // G0: lisci (swings with no contact) and reachable balls left unanswered (older summaries have no `lisci`).
+      m.lisci ? `${m.lisci.lisci} (${pct(m.lisci.lisciPct)})` : '—',
+      m.lisci ? `${m.lisci.reachableMissed} (${pct(m.lisci.reachableMissedPct)})` : '—',
     ]);
   }
-  out.push(table(['Modalità', 'Partite', 'Punti', 'Punti vinti', 'Colpi scambio (senza servizio) p50 (p25–p75)', 'Colpi nel punto (con servizio) p50 (p25–p75)', 'Metri umano/punto p50 (p25–p75)', 'Metri IA/punto p50 (p25–p75)', 'Palle avversarie raggiunte', 'Raggiunte in scambio'], mRows));
+  out.push(table(['Modalità', 'Partite', 'Punti', 'Punti vinti', 'Colpi scambio (senza servizio) p50 (p25–p75)', 'Colpi nel punto (con servizio) p50 (p25–p75)', 'Metri umano/punto p50 (p25–p75)', 'Metri IA/punto p50 (p25–p75)', 'Palle avversarie raggiunte', 'Raggiunte in scambio', 'Lisci del bot (su colpi tentati)', 'Palle raggiungibili non risposte'], mRows));
+  out.push('');
+  out.push('G0 (dal 30/12): «lisci» = colpi di scambio del bot umano che non toccano la palla (vedi `docs/bench/g0.md`); «palle raggiungibili non risposte» = palle avversarie che il bot poteva raggiungere correndo in tempo (stessa legge dei passi dei tasti) e che non ha rimandato indietro.');
   out.push('');
   const sRows = [];
   for (const [mode, m] of Object.entries(sum.matches.modes)) {

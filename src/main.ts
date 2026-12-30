@@ -933,16 +933,18 @@ stage.renderer.setAnimationLoop(() => {
     const accStart = acc + frameDt;
     let steps = 0;
     while (accStart - steps * DT >= DT && steps < MAX_STEPS) {
-      // F4 keyboard: holding a shot key charges and aims (arrows steer the reticle, the player stands still);
-      // releasing it swings. F7 phone: the swing itself carries its power (swing speed), its direction correction and
-      // its timing aim; a phone never holds, so the arrows move the player. Without a hold the arrows move the player.
+      // G0: holding a shot key no longer freezes the player. The keys keep moving him while the shot is held (the
+      // sim slows him to PLAYER.chargeSlow); releasing swings. The arrows steer the aim only for the serve; in a
+      // rally the reticle stays where it is (it moves with the arrows again inside the hook radius, G1).
+      // F7 phone: the swing itself carries its power (swing speed), its direction correction and its timing aim;
+      // a phone never holds, so the arrows move the player. Without a hold the arrows move the player.
       const holding = keyHeld !== null;
       const mv = keys.move() || pad.move();
       const mvX = keys.moveX() || pad.moveX();
       const humanServe = match.phase === 'serve' && match.score.server === 0;
       const input: MatchInput = {
-        move: holding ? 0 : mv,
-        moveX: holding ? 0 : mvX,
+        move: mv,
+        moveX: mvX,
         auto: phoneAuto,
         swing: pendingSwing,
         swingLead: pendingLead,
@@ -950,8 +952,8 @@ stage.renderer.setAnimationLoop(() => {
         hold: holding,
         holdMs: pendingSwing ? pendingHoldMs : undefined,
         power: pendingSwing ? pendingPower : undefined,
-        aimX: keyHeld !== null || humanServe ? mv : 0,
-        aimY: keyHeld !== null || humanServe ? mvX : 0,
+        aimX: humanServe ? mv : 0,
+        aimY: humanServe ? mvX : 0,
         swingAimX: pendingSwing ? pendingAimX : undefined,
         swingAimY: pendingSwing ? pendingAimY : undefined,
         swingTimingAim: pendingSwing ? pendingTimingAim : false,
