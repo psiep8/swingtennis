@@ -54,8 +54,7 @@ export function tarpLine(surface: SurfaceName): { x: number; z: number } {
  * post: the zip ties hold the cloth nearly flat there and leave a fan of short creases; midway between two posts the
  * cloth billows freely (`tie` 1).
  */
-function clothOffset(s: number, v: number, seed: number, postDist: number): number {
-  const tie = Math.min(1, postDist * 1.25);
+function clothOffset(s: number, v: number, seed: number, postDist: number, tie: number): number {
   const drape = 0.042 * Math.sin(s * 2.4 + seed) + 0.026 * Math.sin(s * 0.9 + 1.3 + seed * 0.7);
   const mid = 0.018 * Math.sin(s * 5.6 + seed * 1.9) + 0.011 * Math.sin(s * 9.1 + v * 2.4 + seed);
   const gather = 0.016 * Math.sin(s * 15.0 + 1.7 * Math.sin(s * 1.3 + seed)) * (1 - v) * (1 - v);
@@ -85,7 +84,7 @@ function buildCloth(sides: E[], height: number): THREE.BufferGeometry {
       const tie = Math.min(1, postDist * 1.25);
       for (let r = 0; r <= ROWS; r++) {
         const v = r / ROWS;
-        const w = clothOffset(s, v, across * 0.07, postDist);
+        const w = clothOffset(s, v, across * 0.07, postDist, tie);
         pos.push(x + e.nx * w, 0.01 + (height - sag) * v, z + e.nz * w);
         uv.push(s / TILE, (v * height) / TILE);
         tarp.push(s, tie * Math.sin(Math.PI * v));

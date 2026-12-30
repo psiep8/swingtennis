@@ -105,7 +105,6 @@ export function addFlags(court: THREE.Group, spec: VenueSpec, backOff: number, y
     const im = new THREE.InstancedMesh(flagGeometry(cell, n), mat, mine.length);
     mine.forEach((s, i) => im.setMatrixAt(i, M.makeTranslation(s.x, yBase + 3.7, s.z)));
     im.instanceMatrix.needsUpdate = true;
-    im.castShadow = false;
     im.receiveShadow = true;
     im.name = 'bowl-flags';
     im.computeBoundingSphere();

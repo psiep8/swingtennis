@@ -79,7 +79,7 @@ export type FootDust = {
   /** k = game frames elapsed (dt * 60) times the slip strength (0..1): the emission rate follows it. */
   emit(x: number, z: number, dir: number, k: number): void;
   /** V5: small wind-blown puff (rare red dust on clay), stretched and carried along the wind vector (wx, wz) m/s. */
-  gust(x: number, z: number, wx: number, wz: number, k: number): void;
+  gust(x: number, z: number, wx: number, wz: number): void;
   update(dt: number, camera: THREE.Camera, wind?: { x: number; z: number }): void;
 };
 
@@ -138,9 +138,8 @@ export function createFootDust(scene: THREE.Scene): FootDust {
     }
   };
 
-  const gust = (x: number, z: number, wx: number, wz: number, k: number): void => {
-    const n = Math.max(1, Math.round(3 * k));
-    for (let i = 0; i < n; i++) {
+  const gust = (x: number, z: number, wx: number, wz: number): void => {
+    for (let i = 0; i < 3; i++) {
       const j = rnd(-0.18, 0.18);
       // deeper red than foot powder: dry clay lifted by the wind, low and stretched along the wind
       spawn(x + rnd(-0.35, 0.35), rnd(0.10, 0.22), z + rnd(-0.35, 0.35), wx * rnd(0.35, 0.6) + j, rnd(0.1, 0.35), wz * rnd(0.35, 0.6) + j,

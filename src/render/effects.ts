@@ -37,7 +37,6 @@ const MAX_MARKS = 32;
 type Particle = {
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
   life: number; max: number; s0: number; s1: number; g: number; drag: number;
-  windK: number; // V5: how far the particle is carried toward the wind speed (0..1)
   r: number; gcol: number; b: number; alive: boolean;
 };
 type Mark = { x: number; z: number; life: number; max: number; w: number; len: number; rot: number; r: number; gcol: number; b: number; alive: boolean };
@@ -183,7 +182,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
 
   // ---- Particles (billboard quads) ----
   const particles: Particle[] = [];
-  for (let i = 0; i < MAX_P; i++) particles.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, s0: 0.1, s1: 0.1, g: 0, drag: 0, windK: 0.35, r: 1, gcol: 1, b: 1, alive: false });
+  for (let i = 0; i < MAX_P; i++) particles.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, s0: 0.1, s1: 0.1, g: 0, drag: 0, r: 1, gcol: 1, b: 1, alive: false });
   const pGeo = new THREE.PlaneGeometry(1, 1);
   const pTex = surface === 'clay' ? grainTexture() : radialTexture(1, true); // clay dust is grit, not soft balls
   const pMesh = new THREE.InstancedMesh(pGeo, new THREE.MeshBasicMaterial({ map: pTex, transparent: true, depthWrite: false }), MAX_P);
@@ -230,10 +229,9 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
   scene.add(mMesh);
   let mNext = 0;
 
-  const emit = (p: Omit<Particle, 'alive' | 'life' | 'max' | 'windK'> & { life: number; windK?: number }) => {
+  const emit = (p: Omit<Particle, 'alive' | 'life' | 'max'> & { life: number }) => {
     const t = particles[pNext];
     Object.assign(t, p);
-    t.windK = p.windK ?? 0.35;
     t.max = p.life;
     t.alive = true;
     pMesh.setColorAt(pNext, C.setRGB(p.r, p.gcol, p.b, THREE.SRGBColorSpace));
@@ -277,7 +275,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
         emit({
           x: x + j() * 0.04, y: 0.03, z: z + j() * 0.04,
           vx: j() * 0.9, vy: rnd(1.2, 3.0) * k, vz: j() * 0.9,
-          life: rnd(0.3, 0.55), s0: rnd(0.014, 0.022), s1: 0.012, g: -5.5, drag: 0.5, windK: 0.08,
+          life: rnd(0.3, 0.55), s0: rnd(0.014, 0.022), s1: 0.012, g: -5.5, drag: 0.5,
           r: rnd(0.74, 0.86), gcol: rnd(0.33, 0.42), b: rnd(0.2, 0.26),
         });
       }
@@ -504,9 +502,9 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
         continue;
       }
       const damp = Math.max(0, 1 - p.drag * dt);
-      // V5: dust is carried toward the wind speed (light grains more, heavy grit less)
-      p.vx += (wx - p.vx) * p.windK * Math.min(1, dt * 2);
-      p.vz += (wz - p.vz) * p.windK * Math.min(1, dt * 2);
+      // V5: dust drifts toward the wind speed at the court (heavy grit falls too fast for it to matter)
+      p.vx += (wx - p.vx) * 0.3 * Math.min(1, dt * 2);
+      p.vz += (wz - p.vz) * 0.3 * Math.min(1, dt * 2);
       p.vx *= damp;
       p.vz *= damp;
       p.vy = p.vy * damp + p.g * dt;
@@ -568,7 +566,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
       gustT -= dustPuffRate(Math.hypot(wx, wz)) * dt;
       if (gustT <= 0) {
         gustT = 1;
-        footDust.gust(rnd(-11, 11), rnd(-5.5, 5.5), wx, wz, 1);
+        footDust.gust(rnd(-11, 11), rnd(-5.5, 5.5), wx, wz);
       }
       footDust.update(dt, camera, wind);
     }

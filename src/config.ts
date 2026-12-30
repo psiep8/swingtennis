@@ -233,7 +233,6 @@ export const WIND = {
     hedge: { bend: 0, branch: 0, flutter: 0.35 }, // sprigs only; the clipped core stays still
     oleander: { bend: 0.45, branch: 0.35, flutter: 0.18 },
     grass: { bend: 0, branch: 0, flutter: 0.12 },
-    palm: { bend: 0.4, branch: 0.6, flutter: 0.35 }, // V5: stelo appena, fronde forti, punta
   },
 } as const;
 
@@ -250,8 +249,9 @@ export const WIND_PROPS = {
     freqCalm: 1.6, // Hz: oscillazione lenta con brezza
     freqFull: 4.2, // Hz: oscillazione rapida con vento forte
   },
-  tarp: { billowMin: 0.01, billowMax: 0.04, fullSpeed: 9, waveLen: 2.6, travel: 1.6 }, // m: rigonfiamento 1–4 cm
+  tarp: { billowMin: 0.01, billowMax: 0.04, fullSpeed: 9, speedMin: 0.7, speedMax: 1.6, waveLen: 2.6 }, // m: rigonfiamento 1–4 cm
   umbrella: { vibeMax: 0.025, fullSpeed: 10 }, // m: frange e bordo vibrano, palo fermo
+  palm: { height: 1.72, bend: 0.4, branch: 0.6, flutter: 0.35 }, // m: stelo appena, fronde forti, punta
   net: { shiverMax: 0.0025, fullSpeed: 9 }, // m: al massimo 2,5 mm (specifica 2–3 mm)
   dust: { minSpeed: 3, fullSpeed: 9, maxRate: 0.07 }, // folate di polvere rossa al secondo (una ogni ~14 s al massimo)
   audioWind: { max: 0.3, minSpeed: 0.7, fullSpeed: 9.5 }, // volume del loop vento/foglie rispetto al vento

@@ -241,7 +241,8 @@ export function buildNetPieces(): NetPieces {
   const veilMat = new THREE.MeshBasicMaterial({ map: veilTexture(5), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
   // V5: tiny wind shiver (at most 2.5 mm, graphic only: the simulation never sees it); the top tape moves most.
   const netWind = netWindGlsl();
-  for (const m of [cordMat, tape.material, strapMat, veilMat]) applyPropWind(m, 'net', netWind);
+  // V5: net shiver (2.5 mm) on the visible cloth parts; the far veil (a few pixels at 8+ m) stays unpatched.
+  for (const m of [cordMat, tape.material, strapMat]) applyPropWind(m, 'net', netWind);
   const veil = softPiece(buildVeil(), veilMat, 'netVeil');
   veil.mesh.renderOrder = 2;
   veil.mesh.visible = false;

@@ -17,12 +17,15 @@ export const WIND_GLSL_DECL = [
 
 const f = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 
+// Weighted gust sine sum (same terms for the vegetation vertex code and the windSpeedAt function).
+const gustExpr = (): string =>
+  WIND.periods
+    .map((sec, i) => `${f(WIND.weights[i]!)} * sin(6.2831853 * wtt / ${f(sec)} + ${['uGustPhases.x', 'uGustPhases.y', 'uGustPhases.z', 'uGustPhases.w'][i]})`)
+    .join(' + ');
+
 /** Vertex code added after `#include <begin_vertex>`: only instanced meshes (all the vegetation). */
 export function windVertexGlsl(p: WindProfile): string {
-  const w = WIND.weights;
-  const per = WIND.periods;
-  const phases = ['uGustPhases.x', 'uGustPhases.y', 'uGustPhases.z', 'uGustPhases.w'];
-  const gust = per.map((sec, i) => `${f(w[i]!)} * sin(6.2831853 * wtt / ${f(sec)} + ${phases[i]})`).join(' + ');
+  const gust = gustExpr();
   return `#ifdef USE_INSTANCING
 {
   mat3 wm = mat3(instanceMatrix);
@@ -63,13 +66,9 @@ export function windCacheKey(p: WindProfile): string {
  * Same formula as windAt in src/sim/wind.ts; used by flags, tarpaulins, umbrellas, palms and the net (V5).
  */
 export function windSpeedGlsl(): string {
-  const w = WIND.weights;
-  const per = WIND.periods;
-  const phases = ['uGustPhases.x', 'uGustPhases.y', 'uGustPhases.z', 'uGustPhases.w'];
-  const gust = per.map((sec, i) => `${f(w[i]!)} * sin(6.2831853 * wtt / ${f(sec)} + ${phases[i]})`).join(' + ');
   return `float windSpeedAt(vec2 wp) {
   float wtt = uTime - dot(wp, uWindDir) / ${f(WIND.travelSpeed)};
-  float wraw = ${gust};
+  float wraw = ${gustExpr()};
   float wshape = clamp(${f(WIND.gustShapeBias)} + ${f(WIND.gustShapeGain)} * wraw, 0.0, 1.0);
   wshape *= wshape;
   return uWindSpeed + uGust * wshape;

@@ -4,6 +4,7 @@
 import { WIND_PROPS } from '../config.ts';
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+const unit = (speed: number, full: number): number => clamp01(Math.max(0, speed) / full);
 const smooth = (a: number, b: number, v: number): number => {
   const t = clamp01((v - a) / (b - a));
   return t * t * (3 - 2 * t);
@@ -29,19 +30,17 @@ export function flagPose(speed: number): FlagPose {
 /** Billow of the tarpaulin cloth along its normal (m): 1 cm at rest, up to 4 cm at full wind. */
 export function tarpBillow(speed: number): number {
   const P = WIND_PROPS.tarp;
-  return P.billowMin + (P.billowMax - P.billowMin) * clamp01(Math.max(0, speed) / P.fullSpeed);
+  return P.billowMin + (P.billowMax - P.billowMin) * unit(speed, P.fullSpeed);
 }
 
 /** Vibration of the umbrella rim and fringes (m); the pole does not move (weight zero at the centre). */
 export function umbrellaVibe(speed: number): number {
-  const P = WIND_PROPS.umbrella;
-  return P.vibeMax * clamp01(Math.max(0, speed) / P.fullSpeed);
+  return WIND_PROPS.umbrella.vibeMax * unit(speed, WIND_PROPS.umbrella.fullSpeed);
 }
 
 /** Shiver of the net (m): at most 2.5 mm (spec 2-3 mm), graphic only. */
 export function netShiver(speed: number): number {
-  const P = WIND_PROPS.net;
-  return P.shiverMax * clamp01(Math.max(0, speed) / P.fullSpeed);
+  return WIND_PROPS.net.shiverMax * unit(speed, WIND_PROPS.net.fullSpeed);
 }
 
 /** Rare red dust puffs per second on clay: zero below the threshold, at most maxRate at full wind. */

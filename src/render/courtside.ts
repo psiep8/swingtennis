@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { drawAdPanel, panelMaterial } from './ads.ts';
+import { WIND_PROPS } from '../config.ts';
 import { venueFor } from './venues/index.ts';
 import { addCourtKit, bagSpots } from './courtsideKit.ts';
 import { cameraSpots, layoutFor, type At } from './courtsideLayouts.ts';
@@ -47,7 +48,7 @@ type Prop = (typeof FILES)[number];
 const HEIGHT: Partial<Record<Prop, number>> = {
   umbrella: 2.45,
   planter: 0.8,
-  palm: 1.72,
+  palm: WIND_PROPS.palm.height,
   monstera: 1.38,
   camera: 2.05,
   'ballkid-a': 1.46,
@@ -155,7 +156,7 @@ function instanceProp(parent: THREE.Group, proto: THREE.Group | null, name: Prop
     // V5: umbrellas (rim and fringes vibrate, pole still) and palms (fronds bend with the wind, pot still: separate
     // material). Monstera and every indoor prop stay still (indoor wind is zero).
     if (name === 'umbrella') applyPropWind(part.mat, 'umbrella', umbrellaWindGlsl());
-    else if (name === 'palm' && !/pot/i.test(part.mat.name)) applyPropWind(part.mat, 'palm', palmWindGlsl(HEIGHT.palm!));
+    else if (name === 'palm' && !/pot/i.test(part.mat.name)) applyPropWind(part.mat, 'palm', palmWindGlsl());
     parent.add(im);
   }
 }

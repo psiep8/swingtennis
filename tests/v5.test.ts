@@ -46,7 +46,7 @@ test('V5 flags: point downwind, wave with the speed and hang down along the pole
 
   const glsl = flagWindGlsl(1.7, 1.05);
   for (const t of ['#ifdef USE_INSTANCING', 'instanceMatrix[3].xz', 'windSpeedAt(', `smoothstep(${P.calmFull.toFixed(1)}, ${P.droopAt.toFixed(1)}, fspd)`,
-    'pow(fu, 1.25)', `${P.waveMax} * pow`, 'float fom = 6.2831853 * (', 'uTime', 'normalize(uWindDir', '(1.0 - fdrop) * fwave', 'transformed = vec3']) {
+    'pow(fu, 1.25)', `${P.waveMax} * pow`, 'float fom = 6.2831853 * (', 'uTime', '(1.0 - fdrop)', 'uWindDir.x * px - uWindDir.y * fz', 'transformed = vec3']) {
     assert.ok(glsl.includes(t), `flag GLSL contains ${t}`);
   }
   const flags = read('src/render/flags.ts');
@@ -85,7 +85,7 @@ test('V5 tarps, umbrellas and net: small wind motion inside the spec limits, sha
   }
   assert.ok(umb.includes('length(position.xz)'), 'umbrella weight by radius: pole (small radius) fixed');
   const net = netWindGlsl();
-  for (const t of ['windSpeedAt(', 'smoothstep(0.0, 0.95, position.y)', 'transformed.x +=', 'transformed.z +=', '.0025 * clamp', 'uTime']) {
+  for (const t of ['windSpeedAt(', 'smoothstep(0.0, 0.95, position.y)', 'transformed.x +=', 'sin(uTime * 6.5 + position.z * 2.7 + position.y * 4.0)', '.0025 * clamp']) {
     assert.ok(net.includes(t), `net GLSL contains ${t}`);
   }
 
@@ -107,10 +107,8 @@ test('V5 tarps, umbrellas and net: small wind motion inside the spec limits, sha
   assert.ok(shader.vertexShader.includes('float windSpeedAt(vec2 wp)'), 'shared speed function injected');
   assert.ok(shader.vertexShader.includes('attribute vec2 aTarp;'));
   assert.ok(shader.vertexShader.indexOf('attribute vec2 aTarp;') < shader.vertexShader.indexOf('void main'));
-  assert.ok(shader.vertexShader.includes('objectNormal * (aTarp.y * tbillow * twav)'));
+  assert.ok(shader.vertexShader.includes('transformed += objectNormal * (aTarp.y * tbillow * (0.55 + 0.45 * sin(tph)))'));
   assert.ok(mat.customProgramCacheKey().includes(beforeKey) && mat.customProgramCacheKey().includes('|windprop-tarp'));
-  // Works on unlit materials too (the far net veil is MeshBasicMaterial).
-  applyPropWind(new THREE.MeshBasicMaterial(), 'net', net);
 
   // Speed function mirrors the shared wind field (same constants as wind.ts / windShader.ts).
   const speed = windSpeedGlsl();
@@ -123,21 +121,24 @@ test('V5 tarps, umbrellas and net: small wind motion inside the spec limits, sha
   assert.ok(tarps.includes("setAttribute('aTarp'") && tarps.includes('applyPropWind(cloth, \'tarp\'') && tarps.includes('attribute vec2 aTarp;'));
   assert.ok(tarps.includes('tie * Math.sin(Math.PI * v)'), 'billow weight zero at posts, bottom and rail');
   const netMesh = read('src/render/netMesh.ts');
-  assert.ok(netMesh.includes('for (const m of [cordMat, tape.material, strapMat, veilMat]) applyPropWind(m, \'net\', netWind)'));
+  assert.ok(netMesh.includes('for (const m of [cordMat, tape.material, strapMat]) applyPropWind(m, \'net\', netWind)'));
+  assert.ok(!netMesh.includes('veilMat]) applyPropWind'), 'far veil left unpatched (a 2.5 mm shiver is invisible at 8+ m)');
 });
 
 test('V5 palm and indoor: fronds bend by height, pot and hall stay still, monstera has no wind', () => {
-  const P = WIND.profiles.palm;
+  const P = WIND_PROPS.palm;
+  assert.equal(P.height, 1.72, 'palm height: one value for HEIGHT.palm and the GLSL normalisation');
   assert.ok(P.bend > 0 && P.bend < P.branch, 'stem barely, fronds stronger');
   assert.ok(P.flutter > 0.2, 'frond tips flutter');
-  const glsl = palmWindGlsl(1.72);
+  const glsl = palmWindGlsl();
   for (const t of ['#ifdef USE_INSTANCING', 'position.y / 1.72', 'ph * ph', WIND.bend.toFixed(5), `${P.bend} * ph`, `${P.branch} * ph`, 'uWindFlutter', 'max(psc2', 'transformed += ((']) {
     assert.ok(glsl.includes(t), `palm GLSL contains ${t}`);
   }
   assert.ok(glsl.includes('* pspd * pspd'), 'bend scales with the squared speed: zero when the wind is zero');
   const cs = read('src/render/courtside.ts');
   assert.ok(cs.includes("if (name === 'umbrella') applyPropWind(part.mat, 'umbrella', umbrellaWindGlsl());"));
-  assert.ok(cs.includes("else if (name === 'palm' && !/pot/i.test(part.mat.name)) applyPropWind(part.mat, 'palm', palmWindGlsl(HEIGHT.palm!));"));
+  assert.ok(cs.includes('palm: WIND_PROPS.palm.height,'));
+  assert.ok(cs.includes("else if (name === 'palm' && !/pot/i.test(part.mat.name)) applyPropWind(part.mat, 'palm', palmWindGlsl());"));
   assert.ok(!/monstera[^\n]*applyPropWind/.test(cs), 'monstera is never hooked to the wind');
   assert.ok(!/judge[^\n]*applyPropWind/.test(cs) && !/bench[^\n]*applyPropWind/.test(cs));
   // Indoor: shared uniforms have speed 0 and gust 0 (updateWind), so every prop formula gives no movement.
@@ -189,9 +190,10 @@ test('V5 clay dust and wind audio follow the same wind field (rare red puffs, lo
   }
 
   const fx = read('src/render/effects.ts');
-  for (const t of ['dustPuffRate(', 'footDust.gust(', 'footDust.update(dt, camera, wind)', 'p.vx += (wx - p.vx) * p.windK', 'windK: 0.08', 'update(a: EffectsInput, wind?: { x: number; z: number })']) {
+  for (const t of ['dustPuffRate(', 'footDust.gust(rnd(-11, 11), rnd(-5.5, 5.5), wx, wz)', 'footDust.update(dt, camera, wind)', 'p.vx += (wx - p.vx) * 0.3', 'update(a: EffectsInput, wind?: { x: number; z: number })']) {
     assert.ok(fx.includes(t), `effects.ts uses ${t}`);
   }
+  assert.ok(!fx.includes('windK'), 'no per-particle wind coefficient: one coupling for all dust');
   const fd = read('src/render/footDust.ts');
   assert.ok(fd.includes('gust, update') && fd.includes('wind?: { x: number; z: number }') && fd.includes('p.vx += (wx - p.vx) * 0.55'));
   const main = read('src/main.ts');
