@@ -141,6 +141,21 @@ test('V0: gust shape gives real lulls and raffiche (0..1, squared formula)', () 
   }
 });
 
+test('V0: wind time is relative to startup, because epoch seconds freeze in the float32 shader uniform', () => {
+  const epochSec = 1_798_642_000; // Date.now() / 1000 in 2026
+  assert.equal(Math.fround(epochSec + 1 / 60), Math.fround(epochSec), 'epoch seconds cannot advance one frame in float32');
+  for (const t of [1 / 60, 10, 3600, 86400]) {
+    assert.ok(Math.fround(t + 1 / 60) > Math.fround(t), `relative time ${t} s must advance every frame in float32`);
+  }
+  const main = read('src/main.ts');
+  assert.ok(main.includes('const windStartWall = nowMs();'), 'startup timestamp taken once');
+  assert.ok(main.includes('const windT = Math.max(0, (frameWall - windStartWall) / 1000);'), 'relative, non-negative wind time');
+  assert.ok(main.includes('updateWind(windSeed, windDay, windT,'), 'uniforms use the relative time');
+  assert.ok(main.includes('updateWindArrow(windT)'), 'debug arrow uses the same relative time');
+  assert.ok(!main.includes('updateWind(windSeed, windDay, frameWall / 1000'), 'no epoch time in the wind uniforms');
+  assert.ok(!main.includes('updateWindArrow(frameWall / 1000)'), 'no epoch time in the debug arrow');
+});
+
 test('V0-V1: vegetation shader uses the shared wind uniforms, instancing and world-space bend', () => {
   const shader = windVertexGlsl(WIND.profiles.pine);
   for (const u of ['uWindDir', 'uWindSpeed', 'uGust', 'uTime', 'uGustPhases', 'uWindTravel', 'uWindFlutter']) {

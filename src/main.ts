@@ -119,6 +119,9 @@ const fixedWindSeed = (() => {
 })();
 const nextWindSeed = (): number => fixedWindSeed ?? ((((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1));
 let windSeed = nextWindSeed();
+// V0: wind time counts from startup, not from the epoch: epoch seconds (~1.8e9) have a float32 step of ~128 s, so the
+// shader uniform would not advance between frames and the wind would freeze.
+const windStartWall = nowMs();
 const ballRadius = RENDER.ballRealRadius; // the real 6.7 cm ball (27/12: the giant 12 cm "readable" ball was removed from the menu)
 const surface: SurfaceName = startChoices.surface;
 const courtView = createCourt(surface);
@@ -949,8 +952,10 @@ stage.renderer.setAnimationLoop(() => {
   const pace = PACE[match.difficulty];
   quality.tick(frameDt);
   const frameWall = nowMs();
+  // V0: relative time from startup, clamped at 0 (the same value feeds the uniforms and the debug arrow).
+  const windT = Math.max(0, (frameWall - windStartWall) / 1000);
   // V0: shared wind uniforms once per frame (indoor still; leaf flutter off on the low tier).
-  updateWind(windSeed, windDay, frameWall / 1000, surface === 'indoor', quality.current !== 'bassa');
+  updateWind(windSeed, windDay, windT, surface === 'indoor', quality.current !== 'bassa');
   syncPhonePause(); // automatic pause for missing phones; closes itself when they are back
   const padMode = creatorView.open ? 'creator' : menuView.open ? 'menu' : 'game';
   handlePadEvents(pad.poll(frameDt * 1000, padMode));
@@ -1502,5 +1507,5 @@ stage.renderer.setAnimationLoop(() => {
       speed: replay ? replay.speed : 1, phase: match.phase, players: [playerView, aiView], ball: dbgBall, hit: dbgHit,
     });
   }
-  updateWindArrow(frameWall / 1000); // V0: debug wind arrow, only with the debug overlay
+  updateWindArrow(windT); // V0: debug wind arrow samples the same relative time, only with the debug overlay
 });
