@@ -87,8 +87,9 @@ test('V6 solver, predictions and view share the same wind field', () => {
 
   // predictLanding with the wind equals the real simulated bounce under the same field (same time, same positions).
   const ball: Ball = { p: { ...contact }, v: { ...vWind }, w: { ...req.spin } };
-  const view = { ball, ballId: 1, incoming: false, isServe: false, server: 0 as const, serveSide: 0 as const, bounces: 0, surface: 'hard' as const };
-  const pred = predictLanding(ball, view, NET_SPEC, 5, 'hard', 1, wf, t0);
+  const view = { ball, ballId: 1, incoming: false, isServe: false, server: 0 as const, serveSide: 0 as const, bounces: 0, surface: 'hard' as const, wind: wf, windT: t0 };
+  const viewNoWind = { ...view, wind: null };
+  const pred = predictLanding(ball, view, NET_SPEC, 5, 'hard', 1);
   assert.ok(pred, 'prediction under wind');
   const sim: Ball = { p: { ...contact }, v: { ...vWind }, w: { ...req.spin } };
   let bounce: { x: number; z: number; t: number } | null = null;
@@ -98,21 +99,29 @@ test('V6 solver, predictions and view share the same wind field', () => {
   }
   assert.ok(bounce, 'simulated bounce');
   assert.ok(Math.abs(pred.x - bounce.x) < 1e-6 && Math.abs(pred.z - bounce.z) < 1e-6 && Math.abs(pred.t - bounce.t) < 1e-9, 'prediction matches the wind flight exactly');
-  const predNoWind = predictLanding(ball, view, NET_SPEC, 5, 'hard', 1);
+  const predNoWind = predictLanding(ball, viewNoWind, NET_SPEC, 5, 'hard', 1);
   assert.ok(predNoWind);
   assert.ok(Math.hypot(predNoWind.x - bounce.x, predNoWind.z - bounce.z) > 0.3, 'a prediction without wind is off');
 
   // predictArrival follows the same wind (arrival at the far hitting plane shifts).
-  const arrWind = predictArrival(ball, view, NET_SPEC, 5, 'hard', 1, 12.0, false, wf, t0);
-  const arrNo = predictArrival(ball, view, NET_SPEC, 5, 'hard', 1, 12.0, false);
+  const arrWind = predictArrival(ball, view, NET_SPEC, 5, 'hard', 1, 12.0, false);
+  const arrNo = predictArrival(ball, viewNoWind, NET_SPEC, 5, 'hard', 1, 12.0, false);
   assert.ok(arrWind);
   if (arrNo) assert.ok(Math.abs(arrWind.t - arrNo.t) > 0.005 || Math.abs(arrWind.z - arrNo.z) > 0.05, 'arrival prediction moves with the wind');
 
-  // Wiring: the same wind reaches the AI, the autopilot, the intent hook and the match views.
+  // Wiring: the view carries the wind, so AI, autopilot and intent hook read it without extra parameters.
   const ai = read('src/sim/ai.ts');
-  for (const t of ['wind: WindFn | null', 'wind: WindFn | null = null,', 'v.wind, v.windT', 'wind ? wind(t0 + (i - 1) * DT, b.p.x, b.p.z) : undefined']) assert.ok(ai.includes(t), `ai.ts: ${t}`);
-  for (const f of ['src/sim/autoMove.ts', 'src/sim/autoDepth.ts']) assert.ok(read(f).includes('v.wind, v.windT'), `${f} passes the view wind`);
-  assert.ok(read('src/sim/intent.ts').includes('view.wind, view.windT'), 'intent hook passes the view wind');
+  for (const t of [
+    "Pick<AiView, 'isServe' | 'server' | 'serveSide' | 'bounces' | 'wind' | 'windT'>",
+    'const wind = v.wind ?? null;',
+    'const t0 = v.windT ?? 0;',
+    'wind ? wind(t0 + (i - 1) * DT, b.p.x, b.p.z) : undefined',
+  ]) assert.ok(ai.includes(t), `ai.ts: ${t}`);
+  assert.equal((ai.match(/const wind = v\.wind \?\? null;/g) ?? []).length, 2, 'both predictions read the wind from the view');
+  assert.ok(read('src/sim/autoMove.ts').includes("'wind' | 'windT'"), 'AutoMoveView carries wind and time');
+  assert.ok(!read('src/sim/autoDepth.ts').includes('.wind'), 'autopilot predictions: no extra wind arguments');
+  assert.ok(read('src/sim/autoDepth.ts').includes('predictArrival(v.ball, v, NET_SPEC, 3, v.surface, side, stance + planeOff, false)'), 'autoDepth calls predictArrival without wind args');
+  assert.ok(read('src/sim/intent.ts').includes('predictArrival(view.ball, view, NET_SPEC, 5, view.surface, 0, planeX, volley)'), 'intent hook calls predictArrival without wind args');
   const ms = read('src/sim/matchShots.ts');
   assert.ok(ms.includes('wind: ballWindFn(s.wind), windT: s.t'), 'ballView gets the match wind as a sampler');
   assert.ok(ms.includes('const wind = ballWindFn(s.wind);') && (ms.match(/wind, t0: s\.t/g) ?? []).length === 2, 'solver gets the match wind');
@@ -212,12 +221,12 @@ test('V6 setting and HUD: off by default, light/real/indoor rules, menu row and 
   for (const t of ['setWind(w)', 'rotate(${deg}deg)', 'Vento ${speed.toFixed(1)} m/s', 'windEl.classList.toggle(\'hidden\', !on)']) assert.ok(hud.includes(t), `hud.ts: ${t}`);
   assert.ok(read('src/style.css').includes('#sb-wind.hidden'), 'wind chip hidden style');
   const main = read('src/main.ts');
+  assert.ok(!main.includes('ballWind'), 'no duplicate wind state in main: match.wind is the only source');
   for (const t of [
     'windBallModeFromParam(query.get(\'ventopalla\'))',
     'const k = windBallScale(uiSettings.windBall, surface);',
-    'ballWind = k > 0 ? { seed: windSeed, day: windDay, scale: k } : null;',
-    'match.wind = ballWind;',
-    'hud.setWind(ballWind ? windNow : null);',
+    'match.wind = k > 0 ? { seed: windSeed, day: windDay, scale: k } : null;',
+    'hud.setWind(match.wind ? windNow : null);',
     'syncBallWind();',
   ]) assert.ok(main.includes(t), `main.ts: ${t}`);
 });

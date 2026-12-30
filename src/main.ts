@@ -71,7 +71,7 @@ import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed
 import { CLAY_WEAR, CLOUDS, FOOT_SLIP, GRASS_WEAR, INDICATORS, MATCH, NET, PACE, PLAYER, QUALITY, RENDER, SHOT, STAMINA, SWING } from './config.ts';
 import { aimCue, powerCue, timingCue } from './sim/indicators.ts';
 import { phoneGesture } from './sim/phoneSwing.ts';
-import { windAt, windBallModeFromParam, windBallScale, windDayFromParam, windSeedFromParam, type BallWindSpec, type WindDay } from './sim/wind.ts';
+import { windAt, windBallModeFromParam, windBallScale, windDayFromParam, windSeedFromParam, type WindDay } from './sim/wind.ts';
 import { updateWind } from './render/windUniforms.ts';
 import { weatherFor, weatherModeFromParam, type WeatherDay, type WeatherMode, type WeatherState } from './sim/weather.ts';
 import { baseCloudNoise, sunCoverSmoothed } from './sim/cloudField.ts';
@@ -639,11 +639,9 @@ if (collaudo) Object.assign(match, newMatchState(CHECK_RALLY.seed, difficulty, s
 match.backhand = query.get('rovescio') === '1' ? 1 : 2;
 // V6: wind on the ball = the same field as flags, dust and audio, sampled at the ball position and sim time.
 // Plain data (seed, day, scale) so the rewind buffer can clone the match state; off or indoor: null.
-let ballWind: BallWindSpec | null = null;
 function syncBallWind(): void {
   const k = windBallScale(uiSettings.windBall, surface);
-  ballWind = k > 0 ? { seed: windSeed, day: windDay, scale: k } : null;
-  match.wind = ballWind;
+  match.wind = k > 0 ? { seed: windSeed, day: windDay, scale: k } : null;
 }
 syncBallWind();
 const rewind = new MatchRewindBuffer();
@@ -1499,7 +1497,7 @@ stage.renderer.setAnimationLoop(() => {
 
   hud.onEvents(events);
   hud.update(match);
-  hud.setWind(ballWind ? windNow : null); // V6: wind arrow in the scoreboard (only when the wind affects the ball)
+  hud.setWind(match.wind ? windNow : null); // V6: wind arrow in the scoreboard (only when the wind affects the ball)
   // Tappa 3: clean broadcast TV in play in TV direction only (H or ?comandi=1 brings bar, hints, clock and phone panel back);
   // the manual views keep the bottom bar and hints as before.
   document.body.classList.toggle('tv', regia === 'tv' && tvUiHidden(menuView.open, showUi));

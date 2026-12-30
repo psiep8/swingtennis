@@ -85,7 +85,8 @@ export type AiView = {
   windT?: number; // V6: sim time at which the prediction starts (s)
 };
 
-type FlightView = Pick<AiView, 'isServe' | 'server' | 'serveSide' | 'bounces'>;
+// V6: the view carries the match wind (sampler + start time), so every prediction below uses the same field.
+type FlightView = Pick<AiView, 'isServe' | 'server' | 'serveSide' | 'bounces' | 'wind' | 'windT'>;
 type Arrival = { t: number; y: number; z: number };
 
 /** A bounce is good: in the service box on a serve, in the opponent court otherwise. */
@@ -108,11 +109,11 @@ export function predictArrival(
   side: Player = 1,
   planeX?: number,
   volley = false,
-  wind: WindFn | null = null,
-  t0 = 0,
 ): Arrival | null {
   const b: Ball = { p: { ...ball.p }, v: { ...ball.v }, w: { ...ball.w } };
   const s = SURFACES[surface];
+  const wind = v.wind ?? null;
+  const t0 = v.windT ?? 0;
   let bounces = v.bounces;
   const steps = Math.round(maxT / DT);
   const plane = planeX ?? (side === 1 ? AI_CONTACT_X : PLAYER.x + PLAYER.contactX);
@@ -143,11 +144,11 @@ export function predictLanding(
   maxT = 5,
   surface: SurfaceName = 'hard',
   side: Player = 1,
-  wind: WindFn | null = null,
-  t0 = 0,
 ): { t: number; x: number; z: number } | null {
   const b: Ball = { p: { ...ball.p }, v: { ...ball.v }, w: { ...ball.w } };
   const s = SURFACES[surface];
+  const wind = v.wind ?? null;
+  const t0 = v.windT ?? 0;
   const steps = Math.round(maxT / DT);
   const hitter: Player = side === 1 ? 0 : 1;
   for (let i = 1; i <= steps; i++) {
@@ -171,7 +172,7 @@ function planNetStance(ai: AiState, v: AiView, cfg: AiTuning, surface: SurfaceNa
   const zLim = spaceOf(surface).zLimit; // A6: per-venue sideways limit
   const accelT = cfg.speed / (2 * cfg.accel); // extra time to accelerate from rest to top speed (s)
   for (let sx = N.standX; sx <= AI_X + 1e-6; sx += 0.35) {
-    const hp = predictArrival(v.ball, v, NET_SPEC, 2.5, surface, 1, sx - PLAYER.contactX, true, v.wind, v.windT);
+    const hp = predictArrival(v.ball, v, NET_SPEC, 2.5, surface, 1, sx - PLAYER.contactX, true);
     if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight || Math.abs(hp.z) > zLim + 0.3) continue;
     if (Math.abs(hp.z - ai.z) > cfg.speed * hp.t + PLAYER.reachZ) continue; // too wide to get there
     const dist = Math.abs(sx - ai.x);
@@ -218,7 +219,7 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
       if (ai.repredictT <= 0) {
         ai.repredictT = 0.2; // refresh while the ball flies (the bounce changes the path)
         // First flight only: where the ball would bounce. A short ball invites the AI to attack the net.
-        const landing = v.bounces === 0 ? predictLanding(v.ball, v, NET_SPEC, 5, surface, 1, v.wind, v.windT) : null;
+        const landing = v.bounces === 0 ? predictLanding(v.ball, v, NET_SPEC, 5, surface) : null;
         if (ai.tactic === 'baseline') {
           const shortBall = landing !== null ? landing.x < AI.net.shortBounceX : v.bounces >= 1 && v.ball.p.x > 0.8 && v.ball.p.x < AI.net.shortBounceX;
           if (shortBall) ai.tactic = 'approach';
@@ -234,7 +235,7 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
           const over = (landing !== null && landing.x > ai.x + 1.0) || (v.bounces >= 1 && v.ball.p.x > ai.x + 0.3);
           if (!plan && over) ai.tactic = 'retreat';
         } else if (ai.tactic === 'baseline') {
-          hp = predictArrival(v.ball, v, NET_SPEC, 5, surface, 1, AI_CONTACT_X, false, v.wind, v.windT);
+          hp = predictArrival(v.ball, v, NET_SPEC, 5, surface, 1, AI_CONTACT_X, false);
         }
         // Playable: arrives in the racket zone and stays inside the run-off (with a small margin).
         if (hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= zLim + 0.3) {

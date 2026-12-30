@@ -1473,3 +1473,12 @@ Controlli:
   - spento (default): `match.wind = null`, freccia nascosta, riga «No».
   - indoor forte con reale: `match.wind = null`, freccia nascosta, riga «Reale».
 - Non verificato: effetto a occhio sulla traiettoria in una partita vera (vento forte contro calmo), sensazione con la freccia, fps. Da provare a mano.
+
+## Revisione V6 (30/12)
+
+- **Previsioni più semplici** (`ai.ts`): `predictArrival` e `predictLanding` non prendono più vento e tempo come ultimi parametri (arrivavano a 10 parametri): li leggono dalla vista (`v.wind`, `v.windT`, ora in `FlightView`). Tolti gli argomenti extra da `ai.ts`, `autoMove.ts`, `autoDepth.ts`, `intent.ts`; `AutoMoveView` porta già vento e tempo.
+- **Niente stato doppio** (`main.ts`): tolta la variabile `ballWind`; `match.wind` è l'unica fonte (impostata da `syncBallWind`, letta da `hud.setWind(match.wind ? windNow : null)`).
+- **Casi tolti**: `netAir` torna senza vento e tempo (non usato con vento; il solver usa `sampleFlight`); `predictBounce` li tiene perché serve al test del risolutore.
+- **Test**: `tests/v6.test.ts` aggiornato ai nuovi controlli (la vista porta il vento; niente argomenti extra in autopilota e aggancio; niente stato doppio in `main.ts`); `npm test` 462/462 verdi (comprende un test nuovo non mio arrivato dalle modifiche LAN in corso nella stessa cartella), `npx tsc --noEmit` pulito, `npm run build` pulito.
+- **Prova browser ripetuta** dopo la revisione (dev server ora HTTP, 4 casi): reale (scala 1, freccia visibile, riga «Reale»), leggero (0,35, riga «Leggero»), spento (null, freccia nascosta, riga «No»), indoor (null, freccia nascosta, riga «Reale»); 0 eccezioni, 0 errori GL.
+- **Bastano test e prova browser?** Sì per uguaglianza col vento zero, effetto di testa/coda/laterale, coerenza risolutore/previsioni/volo, determinismo, snapshot del replay, impostazione/menu/freccia, aggancio nel sorgente e assenza di eccezioni in partita. No per la sensazione di gioco: non dicono se lo spostamento della palla è credibile con vento forte o «leggero», se la freccia si legge dal divano, né gli fps. Da provare a mano.

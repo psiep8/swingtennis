@@ -24,7 +24,7 @@ export const planeOffsetOf = (side: Player): number => (side === 0 ? PLAYER.cont
 export function planStance(auto: AutoMoveState, playerX: number, v: AutoMoveView, side: Player, homeX: number, planeOff: number, space: PlayerSpace): void {
   const cfg = PLAYER.auto;
   auto.stanceX = homeX;
-  const landing = predictLanding(v.ball, v, NET_SPEC, 5, v.surface, side, v.wind, v.windT);
+  const landing = predictLanding(v.ball, v, NET_SPEC, 5, v.surface, side);
   if (!landing) return; // out or into the net: let it go
   if (side === 0 ? landing.x >= 0 : landing.x <= 0) return; // bounces on the other side
   const sgn = side === 0 ? -1 : 1; // the incoming ball travels along this x sign after the bounce
@@ -34,7 +34,7 @@ export function planStance(auto: AutoMoveState, playerX: number, v: AutoMoveView
   const box = Math.sqrt((2 * PLAYER.reachX) / rates.brake); // time on the brake curve over the racket box
   // Where the ball crosses the racket plane at `stance`, if it is playable and he gets inside the racket box in time.
   const arrivalAt = (stance: number): { y: number } | null => {
-    const hp = predictArrival(v.ball, v, NET_SPEC, 3, v.surface, side, stance + planeOff, false, v.wind, v.windT);
+    const hp = predictArrival(v.ball, v, NET_SPEC, 3, v.surface, side, stance + planeOff, false);
     if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight || Math.abs(hp.z) > space.zLimit + cfg.offset) return null;
     return settleTime(playerX, auto.vx, stance, cfg.speed, rates, DT) - box <= hp.t + 0.05 ? hp : null;
   };

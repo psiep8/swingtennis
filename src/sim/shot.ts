@@ -80,8 +80,8 @@ export function predictBounce(
 
 /** M6 fix: air (m) between the ball surface and the top tape when a launched ball crosses the net plane: negative if
  *  it clips the tape, null if it never crosses. The serve solver keeps it at or above REAL.serveClear. */
-export function netAir(contact: Vec3, v: Vec3, spin: Vec3, surface: SurfaceName, net: NetSpec = NET_SPEC, wind: WindFn | null = null, t0 = 0): number | null {
-  return sampleFlight(contact, v, spin, surface, net, wind, t0).air;
+export function netAir(contact: Vec3, v: Vec3, spin: Vec3, surface: SurfaceName, net: NetSpec = NET_SPEC): number | null {
+  return sampleFlight(contact, v, spin, surface, net).air;
 }
 
 /** Launch velocity that makes the ball land on `target`, or null when out of reach. */
