@@ -245,14 +245,15 @@ test('G2 ground reticle: size from the predicted error (same formula as the shot
   right.aimX = 0.8;
   assert.ok(aimCue(left).z < cueGood.z && cueGood.z < aimCue(right).z, 'aim cursor steers the reticle left / right');
   assert.ok(Math.abs(cueGood.x - 9.05) < 0.01, 'topspin aimed at the middle lands deep near the far baseline');
-  // Hidden when not hooked, or hooked but neither holding nor armed.
-  const noHook = structuredClone(live);
-  noHook.hooked = false;
-  assert.equal(aimCue(noHook).show, false, 'no reticle without the hook');
+  // G7: hidden while the aim is not active, visible as soon as it is (inside the hook, even without holding).
+  const noAim = structuredClone(live);
+  noAim.hooked = false;
+  noAim.aimActive = false;
+  assert.equal(aimCue(noAim).show, false, 'no reticle when the aim is not active');
   const notAiming = structuredClone(live);
   notAiming.holding = false;
   notAiming.intent.armed = false;
-  assert.equal(aimCue(notAiming).show, false, 'no reticle when not holding and nothing armed');
+  assert.equal(aimCue(notAiming).show, true, 'reticle visible as soon as the aim is active, even without holding');
   // humanAimError itself: monotonic in timing and power, same base as the shot.
   const q1 = { q: 1, qTime: 1, qHeight: 1, qLateral: 1 };
   const hs = { power: 0.3, aimX: 0, aimY: 0, dev: 0 };
@@ -319,7 +320,11 @@ test('G2 armed command: released early, the ring is off and the reticle uses the
   assert.ok(aimCue(onTime).sigma < cue.sigma, 'better latched timing -> smaller reticle error');
   const gone = structuredClone(s);
   gone.intent.armed = false;
-  assert.equal(aimCue(gone).show, false, 'no reticle once the armed command is gone');
+  assert.equal(aimCue(gone).show, true, 'G7: inside the hook the reticle stays visible as soon as the aim is active');
+  const noAim = structuredClone(gone);
+  noAim.hooked = false;
+  noAim.aimActive = false;
+  assert.equal(aimCue(noAim).show, false, 'no reticle once the aim is no longer active');
 });
 
 test('G2 menu setting Indicatori: Completi / Minimi / Nessuno, default Completi, remembered in the settings', () => {

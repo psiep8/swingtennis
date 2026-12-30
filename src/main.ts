@@ -1137,17 +1137,18 @@ stage.renderer.setAnimationLoop(() => {
       // G3: keyboard arrows are digital; the joystick is analog (left stick always moves, right stick always aims).
       const kv = keys.move();
       const kvX = keys.moveX();
-      const mv = Math.max(-1, Math.min(1, kv + pad.move()));
-      const mvX = Math.max(-1, Math.min(1, kvX + pad.moveX()));
+      // G7: keyboard arrows and joystick sticks travel separately; the sim decides when the arrows aim or move.
+      const mv = kv;
+      const mvX = kvX;
       const pAimX = pad.aim();
       const pAimY = pad.aimY();
-      const aimInX = pAimX !== 0 ? pAimX : kv; // right stick aims; keyboard arrows aim in the serve and inside the hook
-      const aimInY = pAimY !== 0 ? pAimY : kvX;
       const humanServe = match.phase === 'serve' && match.score.server === 0;
       const tap = pendingSwing && pendingPower === undefined && !pendingTimingAim && !humanServe && !holding && !heldPrev;
       const input: MatchInput = {
         move: mv,
         moveX: mvX,
+        padMove: pad.move(),
+        padMoveX: pad.moveX(),
         auto: phoneAuto,
         swing: pendingSwing,
         swingLead: pendingLead,
@@ -1155,8 +1156,10 @@ stage.renderer.setAnimationLoop(() => {
         hold: holding || tap,
         holdMs: pendingSwing ? pendingHoldMs : undefined,
         power: pendingSwing ? pendingPower : undefined,
-        aimX: aimInX,
-        aimY: aimInY,
+        aimX: kv,
+        aimY: kvX,
+        aimPadX: pAimX,
+        aimPadY: pAimY,
         sprint: pad.sprint(),
         swingErr: pendingSwing ? pendingSwingErr : undefined,
         swingAimX: pendingSwing ? pendingAimX : undefined,

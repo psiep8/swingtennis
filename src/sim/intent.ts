@@ -71,6 +71,14 @@ export function spotDistance(spot: HitSpot, playerX: number, playerZ: number): n
   return Math.hypot(spot.x - playerX, spot.z - playerZ);
 }
 
+/** G7: is the incoming ball predicted to cross the racket plane inside the lateral reach of the player, at the
+ *  `restZ` where he will be once he stops (his current z plus the braking slide)? Height and court limits are
+ *  checked by planeArrival. */
+export function inRacketBoxNow(view: AutoMoveView, playerX: number, restZ: number, volley: boolean): boolean {
+  const hp = planeArrival(view, playerX + PLAYER.contactX, volley);
+  return hp !== null && Math.abs(hp.z - restZ) <= PLAYER.reachZ;
+}
+
 /**
  * Ideal release time on the match clock: the moment the swing must start so that the impact lands on the sweet
  * spot (contactSweet before the ball crosses the player's racket plane). NaN when the ball will not cross that

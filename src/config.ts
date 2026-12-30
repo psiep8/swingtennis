@@ -127,6 +127,10 @@ export const ASSIST = {
 // refreshes every `repredict` s; the hook is checked every `hookEvery` s while a key is held or a command is armed.
 export const INTENT = { memory: 1.2, repredict: 0.05, hookEvery: 0.1 } as const;
 
+// G7 (PROMPT-G7, Fase 1): keyboard aim window. The arrow keys keep moving the player; they steer the aim cursor inside
+// the hook or in the last `keysWindow` s before the ball crosses the racket plane, when the ball is in the racket box.
+export const AIM = { keysWindow: 0.35 } as const;
+
 // G2 (CONTINUAZIONE.md, Parte A §5): in-field indicators (src/sim/indicators.ts, src/render/shotCues.ts).
 //  ringLead: s before t* when the shrinking circle starts at its outer size (it meets the fixed circle at t*);
 //  flashTime: s of ring flash and coloured ball trail at impact; noteTime: s of the small text and km/h near the player;

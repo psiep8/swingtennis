@@ -87,16 +87,17 @@ export type AimCue = {
 };
 
 /**
- * Ground reticle while the keyboard / pad player aims inside the hook (holding or armed command): the aimed target
- * from the aim cursor and the predicted error size from the same formula as hitBall (no random draw). The predicted
- * contact uses the ball crossing the racket plane and the assist's spot (PLAYER.auto.offset to the side).
+ * Ground reticle while the aim is active (G7: inside the hook, in the last window before contact with a reachable
+ * ball, or with the right stick): the aimed target from the aim cursor and the predicted error size from the same
+ * formula as hitBall (no random draw). The predicted contact uses the ball crossing the racket plane and the
+ * assist's spot (PLAYER.auto.offset to the side).
  */
 export function aimCue(s: MatchState): AimCue {
   const empty: AimCue = {
     show: false, x: 0, z: 0, sigma: 0, radius: INDICATORS.aim.rMin, zone: 'precise', shape: 'solid',
   };
   const I = s.intent;
-  if (!s.hooked || !(s.holding || I.armed)) return empty;
+  if (!s.aimActive) return empty;
   if (I.targetId !== s.ballId || !Number.isFinite(I.relT)) return empty;
   const shot = s.holding ? s.holdShot : I.shot;
   const tgt = aimTarget(s.aimX, s.aimY, shot);

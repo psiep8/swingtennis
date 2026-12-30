@@ -45,6 +45,12 @@ export type P2Input = {
 export type MatchInput = {
   move: number; // G3: player 0 sideways -1..1 (+1 = to his right, +z); joystick is continuous, keys are -1/0/1
   moveX?: number; // G3: player 0 along the court -1..1 (+1 = forward toward the net, -1 = back)
+  /** G7: joystick left stick, analog: always moves the player (even inside the hook). */
+  padMove?: number;
+  padMoveX?: number;
+  /** G7: joystick right stick, analog: always steers the aim cursor (even outside the hook). */
+  aimPadX?: number;
+  aimPadY?: number;
   /** Autopilot for player 0 (Wii style) when no key is pressed. Default true (phone play); false = keyboard only, no automatic movement. */
   auto?: boolean;
   swing: boolean;
@@ -122,6 +128,7 @@ export type MatchState = {
   holdShot: SwingType; // shot type of the held key
   intent: IntentState; // G1: shot intent of the keyboard / pad player (preparation, armed command, hook, ideal release)
   hooked: boolean; // G1: the assist is moving the player to the ball (so the arrow keys steer the aim cursor)
+  aimActive: boolean; // G7: the aim cursor can be steered this step (hook, last window before contact, right stick)
   swingPower: number; // F4: power 0..1 latched when the current swing started
   swingAimX: number; // F4: aim left/right -1..1 latched when the current swing started
   swingAimY: number; // F4: aim depth -1..1 latched when the current swing started
