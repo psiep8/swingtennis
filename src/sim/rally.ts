@@ -203,7 +203,8 @@ function hit(s: RallyState): void {
   const qHeight = 1 - clamp(Math.abs(b.p.y - PLAYER.sweetHeight) / PLAYER.heightRange, 0, 1);
   const qLateral = 1 - clamp(Math.abs(b.p.z - s.playerZ) / PLAYER.reachZ, 0, 1);
   const w = SHOT.quality;
-  const q = clamp(w.time * qTime + w.height * qHeight + w.lateral * qLateral, 0, 1);
+  // G5: practice rally — balance is 1 (no speed penalty here), position = lateral reach.
+  const q = clamp(w.time * qTime + w.position * qLateral + w.balance + w.height * qHeight, 0, 1);
 
   // Aim on the far court with the shot type latched at swing start. Weak shots scatter and can land out.
   const shot = s.swingShot;

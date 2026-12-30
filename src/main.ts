@@ -66,7 +66,7 @@ import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
 import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed } from './net/presence.ts';
-import { CLAY_WEAR, FOOT_SLIP, GRASS_WEAR, INDICATORS, MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA, SWING } from './config.ts';
+import { CLAY_WEAR, FOOT_SLIP, GRASS_WEAR, INDICATORS, MATCH, NET, PACE, PLAYER, QUALITY, RENDER, SHOT, STAMINA, SWING } from './config.ts';
 import { aimCue, powerCue, timingCue } from './sim/indicators.ts';
 import { phoneGesture } from './sim/phoneSwing.ts';
 
@@ -880,6 +880,9 @@ if (import.meta.env.DEV) {
 stage.renderer.setAnimationLoop(() => {
   timer.update();
   const frameDt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
+  // G4 pace: in single player the match clock runs at PACE[difficulty] (Facile 0.75, Normale 0.85, Reale 1.0);
+  // ball trajectories, bounces and shown km/h stay real. Two players share the same pace.
+  const pace = PACE[match.difficulty];
   quality.tick(frameDt);
   const frameWall = nowMs();
   syncPhonePause(); // automatic pause for missing phones; closes itself when they are back
@@ -946,11 +949,11 @@ stage.renderer.setAnimationLoop(() => {
       // G3 gesture memory: a gesture within the memory window is hooked to the ideal contact time t* + contactSweet,
       // and its real error stays in the swing (err) for the timing judgement and the timing aim.
       const latest = rewind.latestWallMs();
-      const peakSim = Number.isFinite(latest) ? match.t + (sw.t - latest) / 1000 : match.t;
+      const peakSim = Number.isFinite(latest) ? match.t + ((sw.t - latest) / 1000) * pace : match.t;
       const g = phoneGesture(match, peakSim);
       if (g && g.inMemory) {
         const contactSim = g.relT + PLAYER.swing.contactSweet;
-        const targetWall = Number.isFinite(latest) ? latest + (contactSim - match.t) * 1000 : nowSw;
+        const targetWall = Number.isFinite(latest) ? latest + ((contactSim - match.t) * 1000) / pace : nowSw;
         const memSpec = { ...spec, err: g.err };
         if (targetWall < latest && rewind.applySwingAt(match, targetWall, nowSw, SWING.memoryRewindMs, memSpec, player) === 'applied') {
           phoneSwung = true;
@@ -965,7 +968,7 @@ stage.renderer.setAnimationLoop(() => {
       else {
         // Peak now or later, or history too short: start the swing at the next step. If the peak is still ahead,
         // the swing starts earlier in its arc (lower lead), so the ball can also be met before the peak.
-        const lead = Math.max(0, PLAYER.swing.contactSweet - Math.max(0, sw.t - nowSw) / 1000);
+        const lead = Math.max(0, PLAYER.swing.contactSweet - (Math.max(0, sw.t - nowSw) / 1000) * pace);
         if (second) {
           pendingSwing2 = true;
           pendingLead2 = lead;
@@ -997,7 +1000,7 @@ stage.renderer.setAnimationLoop(() => {
     } else {
     // With a phone on slot 0 the character moves by itself (Wii style); on the keyboard alone every move is manual.
     const phoneAuto = link.status().slots.includes(0);
-    const accStart = acc + frameDt;
+    const accStart = acc + frameDt * pace;
     let steps = 0;
     while (accStart - steps * DT >= DT && steps < MAX_STEPS) {
       // G3: an armed phone gesture starts its swing at the ideal release time t* (first step at or after t*).

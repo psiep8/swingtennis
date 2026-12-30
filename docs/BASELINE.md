@@ -1259,3 +1259,23 @@ Non verificato / da sapere:
 - La finestra della memoria (400 ms prima / 120 ms dopo) è giudicata dal gesto reale: un gesto molto presto è agganciato e colpisce, ma il tempo reale lo classifica «Presto/Debole» e la palla può finire in rete o fuori (comportamento voluto, coerente con il rilascio). Da verificare a mano con il telefono vero, insieme all'eventuale ritardo del telefono (calibrazione non fatta in G3).
 - Il gesto in ritardo stima l'attraversamento del piano dal pallone corrente (entro 0,3 s); il gesto anticipato usa la previsione dell'aiuto. Con il telefono vero il percorso in memoria è coperto solo da test e browser (nessun telefono collegato qui).
 - Banco G1 non rigenerato: G3 non cambia il giudizio dei colpi fuori memoria.
+
+## G4 e G5: velocità realistiche, ritmo, precisione a 4 fattori (30/12)
+
+Cosa è stato fatto:
+
+- **G4 — modello di velocità Arcade** (`src/config.ts` blocco `SPEED`, `src/sim/matchShots.ts` in `hitBall`): `velocità = base(colpo) × potenza × precisione × altezza + 0,12 × velocità della palla ricevuta`. Basi in km/h: topspin 100, piatto 112, slice 78, lob 56, smorzata 36. `powerMin` 0,85 / `powerMax` 1,12; `precisionMin` 0,75 (`0,75 + 0,25 × q`); `heightMin` 0,9 (`0,9 + 0,1 × qHeight`); il bonus «Perfetto» (+4%) resta. La CPU usa lo stesso modello con `SPEED.aiPower` = 0,6. Il colpo in Reale tiene `racketImpact`; `IMPACT.headSpeed` sale da 16 a 17,5 m/s così il Reale resta sopra l'Arcade (misurato a potenza 0,5 / 1: Arcade 107 / 122 km/h, Reale 110 / 138 km/h con palla in arrivo a −16 m/s, topspin). Il servizio Arcade non cambia (M6: 25,5 m/s max).
+- **G4 — ritmo di gioco** (`PACE` in `src/config.ts`, `src/main.ts`): in singolo il tempo della simulazione scorre a 0,75 (Facile), 0,85 (Normale), 1,0 (Reale); traiettorie, rimbalzi e km/h mostrati restano veri. La memoria del gesto del telefono (`G3`) converte i tempi con lo stesso ritmo. In due giocatori vale il ritmo della difficoltà scelta.
+- **G5 — qualità del colpo a 4 fattori** (`src/sim/rules.ts`, `SHOT.quality`): tempo 0,40, posizione 0,35 (media di laterale e profondità nella finestra della racchetta; la profondità non va mai a zero, 0,5 al bordo), equilibrio 0,15 (velocità al contatto, `1 − 0,6 × velocità/velocità maxima`), altezza 0,10; una palla difficile riduce `q` di `0,08 × p`. `Extra` opzionali: i chiamanti vecchi (4 argomenti) restano neutri (`qPosition` con profondità 1, equilibrio 1, palla 0). Aggiornati `src/sim/match.ts` (uomo, secondo giocatore, CPU), `src/sim/rally.ts`, `src/sim/indicators.ts`.
+- **G5 — palla ricevuta e preparazione** (`src/sim/ballDifficulty.ts` nuovo, puro): `incomingDifficulty(v, w, ballY, relZ)` dà `p` 0..1 con palla veloce (oltre 14 m/s), topspin pesante, palla alta sopra la spalla, slice bassa, palla sul corpo; una palla lenta o ferma non è mai difficile (`p = 0`). `prepFactor(prep)` = `1 + prepGain × (0,5 − prep)` (prep 0 = tocco ×1,10; prep 1 = carica piena ×0,90). L'errore di mira (`aimSigma` / `humanAimError`) moltiplica per `(1 + 0,3 × p)` e per `prepFactor`; la CPU ha la stessa penalità. `swingPrep` in `MatchState` prende la carica del tasto (`intentSwing`), 0,5 per i colpi diretti (telefono, collaudo, test).
+- **Tarature per non rompere i test esistenti**: `SHOT.aim.ballHard` 0,3, `prepGain` 0,2, `PLAYER.auto.offset` 0,695 (da 0,7), `SPEED.aiPower` 0,6. Collaudo M7 ancora verde (servizio 74 km/h, passante 107 km/h, vincente 113 km/h).
+
+Controlli:
+
+- `npm test`: **408/408** (`tests/g4.test.ts` 4 test, `tests/g5.test.ts` 4 test; 400 test esistenti invariati).
+- `npm run build` (`tsc --noEmit` + Vite): pulito.
+- Non verificato con dispositivi veri (l'utente non è al PC): da provare a mano in partita il ritmo Facile / Normale, la sensazione di potenza e la precisione con palla difficile.
+
+Da sapere:
+
+- Le basi scelte sono un primo compromesso: restano un po' sotto i riferimenti ATP (topspin 100 di base, ~100–115 km/h in partita) perché più veloci rendevano il collaudo M7 e l'aggancio automatico instabili; il banco e la prova a mano diranno se alzare.

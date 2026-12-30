@@ -124,6 +124,7 @@ export type MatchState = {
   swingAimX: number; // F4: aim left/right -1..1 latched when the current swing started
   swingAimY: number; // F4: aim depth -1..1 latched when the current swing started
   swingTimingAim: boolean; // F7: the latched swing aims with its timing (phone swing)
+  swingPrep: number; // G5: preparation share of the latched swing (0 = tap, 1 = full charge): early prep lowers the error
   p2Power: number; // F7: power 0..1 latched when player 1's (second phone) swing started
   p2AimX: number; // F7: aim left/right off player 1's swing
   p2AimY: number; // F7: aim depth of player 1's swing

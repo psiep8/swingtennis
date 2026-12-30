@@ -1,6 +1,7 @@
 // Shots of a match: event helper, solved launch, serve and racket contact. Pure TS, no DOM.
 import type { Vec3 } from './ball.ts';
-import { AI, COURT, PLAYER, REAL, SERVE, SHOT, SHOT_TABLE } from '../config.ts';
+import { AI, COURT, PLAYER, REAL, SERVE, SHOT, SHOT_TABLE, SPEED } from '../config.ts';
+import { incomingDifficulty, prepFactor } from './ballDifficulty.ts';
 import { racketImpact } from './impact.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { gaussian, range } from './rng.ts';
@@ -47,6 +48,9 @@ export type HumanShot = {
   dev: number; // signed timing error: -1 earliest contact, 0 sweet, +1 latest
   /** F7: phone swing — contact timing aims the shot (early = left, late = right, sweet = centre). */
   timingAim?: boolean;
+  /** G5: incoming ball difficulty (0..1) and preparation share (0 = instant tap, 1 = full charge); default neutral. */
+  ballDiff?: number;
+  prep?: number;
 };
 
 const DEFAULT_HUMAN: HumanShot = { power: SHOT.aim.basePower, aimX: 0, aimY: 0, dev: 0 };
@@ -56,11 +60,16 @@ const DEFAULT_HUMAN: HumanShot = { power: SHOT.aim.basePower, aimX: 0, aimY: 0, 
  * scomodità × impatto. Same formula as the real hit (aimSigma below), without drawing the random numbers: G2 uses it
  * for the ground reticle.
  */
-export function aimSigma(s: MatchState, by: Player, q: Quality, power: number, dev: number, impErrMul: number): number {
+export function aimSigma(
+  s: MatchState, by: Player, q: Quality, power: number, dev: number, impErrMul: number,
+  extra: { ballDiff?: number; prep?: number } = {},
+): number {
   const t = Math.abs(clamp(dev, -1, 1));
   const p = clamp(power, 0, 1);
   const discomfort = 1 + SHOT.aim.discomfortHeight * (1 - q.qHeight) + SHOT.aim.discomfortLateral * (1 - q.qLateral);
-  return SHOT.aim.baseError * SHOT.aim.difficulty[s.difficulty] * (1 + t * t * 3) * (1 + p * p * 0.8) * errorMul(s.stamina[by]) * discomfort * impErrMul;
+  // G5: a difficult incoming ball widens the error; an early preparation narrows it, a last-moment hit widens it.
+  const hard = 1 + SHOT.aim.ballHard * clamp(extra.ballDiff ?? 0, 0, 1);
+  return SHOT.aim.baseError * SHOT.aim.difficulty[s.difficulty] * (1 + t * t * 3) * (1 + p * p * 0.8) * errorMul(s.stamina[by]) * discomfort * impErrMul * hard * prepFactor(extra.prep);
 }
 
 /** View of the current ball for the predictions (predictArrival / hitSpot): `incoming` = ball flying toward player 0. */
@@ -83,7 +92,7 @@ function humanImpact(s: MatchState, by: Player, q: Quality, shot: SwingType, pow
 /** G2: the same error sigma a human shot would get now (racket impact of the Real mode included). */
 export function humanAimError(s: MatchState, by: Player, q: Quality, hs: HumanShot, shot: SwingType = 'topspin'): number {
   const imp = humanImpact(s, by, q, shot, by === 0 || s.twoPlayer ? clamp(hs.power, 0, 1) : 0.6);
-  return aimSigma(s, by, q, hs.power, hs.dev, imp?.errMul ?? 1);
+  return aimSigma(s, by, q, hs.power, hs.dev, imp?.errMul ?? 1, { ballDiff: hs.ballDiff, prep: hs.prep });
 }
 
 /** Sideways pull of a timing miss: nothing when perfect, growing to the full SHOT.timing.sideShift at ±1. */
@@ -180,17 +189,22 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
   const kind = SHOT_TABLE[shot];
   // M6: in Real mode the racket impact (§5.4) sets the pace, the spin and the extra error of an off-centre hit.
   const imp = humanImpact(s, by, q, shot, by === 0 || s.twoPlayer ? (human?.power ?? SHOT.aim.basePower) : 0.6);
+  // G5: difficulty of the incoming ball at contact (same for the human and the AI).
+  const bd = incomingDifficulty(b.v, b.w, b.p.y, b.p.z - (by === 0 ? s.playerZ : s.ai.z)).p;
+  const inSpeed = Math.hypot(b.v.x, b.v.z);
   let depth: number;
   let z: number;
   let speedMul = 1;
   let vyMul = 1;
+  let powerUsed: number = SPEED.aiPower; // power factor of the new Arcade speed model (human: the swing power)
   let label: HitLabel;
   let timing: HitTiming | undefined;
   if (by === 1 && !s.twoPlayer) {
     const err = 1 - q.q;
     const cfg = tuningOf(s.difficulty);
     const base = planAiShot(cfg, s.rng, b.p.z, { humanAtNet: s.playerX > AI.net.humanNetX, playerZ: s.playerZ, shot });
-    const tired = errorMul(s.stamina[1]) * (imp?.errMul ?? 1); // F8: a tired AI misses more; M6: off-centre adds error
+    // F8: a tired AI misses more; M6: off-centre adds error; G5: a hard incoming ball adds error (same formula).
+    const tired = errorMul(s.stamina[1]) * (imp?.errMul ?? 1) * (1 + SHOT.aim.ballHard * bd);
     depth = clamp(base.x * dir + gaussian(s.rng) * SHOT.errorX * err * cfg.aimErrorScale * tired, 0.8, COURT.length / 2 + 3.2);
     z = clamp(base.z + gaussian(s.rng) * SHOT.errorZ * err * cfg.aimErrorScale * tired, -SHOT.aimMaxZ - 0.8, SHOT.aimMaxZ + 0.8);
     label = labelOf(q.q);
@@ -205,11 +219,12 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
     const aimX = clamp(hs.aimX + (hs.timingAim ? dev * SHOT.aim.timingAim : 0), -1, 1);
     const tgt = aimTarget(aimX, hs.aimY, shot);
     // errore = base(difficoltà) × (1 + tempismo² × 3) × (1 + potenza² × 0.8) × stanchezza (F8) × scomodità × impatto
-    const sigma = aimSigma(s, by, q, power, dev, imp?.errMul ?? 1);
+    const sigma = aimSigma(s, by, q, power, dev, imp?.errMul ?? 1, { ballDiff: bd, prep: hs.prep });
     const shift = dev * T.sideShift * sideFactor(t);
     depth = clamp(tgt.x + gaussian(s.rng) * sigma, 0.8, COURT.length / 2 + 3.2);
     z = clamp(dir * (tgt.z + shift) + gaussian(s.rng) * sigma, -SHOT.aimMaxZ - 0.8, SHOT.aimMaxZ + 0.8);
-    speedMul = 1 + SHOT.power.speedGain * (power - 0.5);
+    powerUsed = power;
+    speedMul = 1;
     if (t <= T.perfectDev) {
       label = 'perfect';
       speedMul *= 1 + T.perfectSpeed;
@@ -225,7 +240,13 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
       vyMul = dev < 0 ? 1 - T.lowerK * sev : 1 + T.raiseK * sev;
     }
   }
-  const speed = imp ? imp.speed : (SHOT.speedEasy + (SHOT.speedSweet - SHOT.speedEasy) * q.q) * kind.speed * speedMul;
+  // G4 Arcade speed model (§7): base(shot) × power × precision × height + 0.12 × incoming ball speed. Real keeps the
+  // racket impact speed (which already accounts for the incoming ball, power and off-centre contact).
+  const powerF = SPEED.powerMin + (SPEED.powerMax - SPEED.powerMin) * clamp(powerUsed, 0, 1);
+  const precF = SPEED.precisionMin + (1 - SPEED.precisionMin) * clamp(q.q, 0, 1);
+  const heightF = SPEED.heightMin + (1 - SPEED.heightMin) * clamp(q.qHeight, 0, 1);
+  const arcadeSpeed = ((SPEED.baseKmh[shot] / 3.6) * powerF * precF * heightF) * speedMul + SPEED.incoming * inSpeed;
+  const speed = imp ? imp.speed : arcadeSpeed;
   // M6: Real mode topspin ≈ 2700 rpm (283 rad/s) on topspin/kick drives; arcade keeps the shot table spin.
   const spinTop = imp && shot === 'topspin' ? REAL.rallyTopspin : imp && shot === 'flat' ? REAL.rallyFlat : kind.spin;
   // Ball toward +x: -z spin is topspin. Table values use the topspin convention, so negate z for that direction.

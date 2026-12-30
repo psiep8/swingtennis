@@ -181,3 +181,10 @@ Rifatto tutto il servizio (logica, HUD, movimenti del corpo). File nuovi: `src/s
 - **Joystick**: levetta sinistra analogica per muoversi (mezza levetta = mezza velocità, zona morta 0,2 e curva leggera), levetta destra analogica per mirare (su = profondo), D-pad digitale che vince, grilletto destro RT = scatto (+15% in corsa manuale), RB o levetta su = lancio del servizio. Vibrazione breve (45 ms) all'impatto dei colpi del Posto 1, dove il browser la supporta. Nel menu la levetta naviga oltre 0,5; prima volta: premere un tasto del joystick perché il PC lo veda.
 - **Memoria del gesto (telefono)**: un gesto fino a 400 ms prima del contatto ideale, o fino a 120 ms dopo, viene agganciato al momento ideale t*; il tempo che giudica e mira resta quello reale del gesto (prima = sinistra, dopo = destra). Anello storico a 400 ms, rewind memoria 300 ms; i gesti più vecchi seguono il percorso di prima.
 - **Verifiche**: `tests/g3.test.ts` (9 test), `npm test` 400/400, build pulita; prova nel browser con pad finto e `window.swing` (levette, scatto, mira, vibrazione, gesto anticipato «Presto!» a sinistra, gesto in ritardo «Perfetto!»). Da provare a mano su pad, telefono e TV veri.
+
+## G4 e G5: velocità, ritmo, precisione (30/12)
+
+- **Velocità Arcade**: `base(colpo) × potenza × precisione × altezza + 0,12 × palla ricevuta` (`SPEED` in `config.ts`); basi 100 topspin, 112 piatto, 78 slice, 56 lob, 36 smorzata; potenza 0,85–1,12; precisione 0,75–1; altezza 0,9–1. Reale resta sul colpo di racchetta (`IMPACT.headSpeed` 17,5).
+- **Ritmo**: `PACE` 0,75 Facile / 0,85 Normale / 1 Reale, applicato al tempo della simulazione in `main.ts` (anche alla memoria del gesto).
+- **Qualità a 4 fattori**: tempo 0,40, posizione 0,35, equilibrio 0,15, altezza 0,10; palla difficile −8% × `p`. Palla veloce / topspin / alta / slice bassa / sul corpo alzano l'errore di mira `(1 + 0,3 × p)`; preparazione presto ×0,90 nell'errore, tocco ×1,10.
+- **Verifiche**: `tests/g4.test.ts`, `tests/g5.test.ts`; `npm test` 408/408, build pulita. Da provare a mano.

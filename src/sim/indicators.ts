@@ -7,6 +7,7 @@
 //   aimCue     — the ground reticle at the aimed target: its size is the predicted error of the shot, from the same
 //                formula as hitBall (aimSigma in matchShots.ts) with no random draw.
 import { ASSIST, INDICATORS, NET_SPEC, PLAYER, SHOT } from '../config.ts';
+import { incomingDifficulty } from './ballDifficulty.ts';
 import { predictArrival } from './ai.ts';
 import { hitSpot, releaseDev } from './intent.ts';
 import { aimTarget, ballView, humanAimError } from './matchShots.ts';
@@ -107,7 +108,9 @@ export function aimCue(s: MatchState): AimCue {
   const q = hitQuality(PLAYER.swing.contactSweet, hp.y, hp.z, spot ? spot.z : s.playerZ);
   const dev = I.armed ? releaseDev(I.relErr, s.difficulty, false) : releaseDev(s.t - I.relT, s.difficulty, false);
   const power = I.armed ? I.power : clamp(s.holdT / SHOT.power.chargeTime, 0, 1);
-  const sigma = humanAimError(s, 0, q, { power, aimX: s.aimX, aimY: s.aimY, dev }, shot);
+  // G5: the reticle shows the same extra error the hit will get (incoming ball difficulty and preparation share).
+  const ballDiff = incomingDifficulty(s.ball.v, s.ball.w, hp.y, hp.z - (spot ? spot.z : s.playerZ)).p;
+  const sigma = humanAimError(s, 0, q, { power, aimX: s.aimX, aimY: s.aimY, dev, ballDiff, prep: power }, shot);
   const A = INDICATORS.aim;
   const zone: AimZone = sigma <= A.precise ? 'precise' : sigma <= A.risky ? 'medium' : 'risky';
   const radius = A.rMin + (A.rMax - A.rMin) * clamp((sigma - A.precise) / (A.refMax - A.precise), 0, 1);

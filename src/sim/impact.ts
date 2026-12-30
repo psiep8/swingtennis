@@ -11,7 +11,7 @@ export const IMPACT = {
   edgePow: 2, // falloff curve: eA(r) = eA − (eA − eAEdge) · r^edgePow
   grip: 0.5, // string-bed friction (tangential grip): same law as bounce(), on the string plane
   inertia: 0.4, // ball inertia factor (0.4 = solid sphere, same as bounce)
-  headSpeed: 16, // m/s of racket head at power 0.5 on a neutral drive (SHOT_TABLE.speed = 1) [P]
+  headSpeed: 17.5, // m/s of racket head at power 0.5 on a neutral drive (SHOT_TABLE.speed = 1) [P] — G4: 17.5 keeps Real a step above the new Arcade speeds (≈111 km/h topspin at power 0.5, 138 at power 1)
   powerMin: 0.7, // power factor at power 0
   powerGain: 0.6, // power factor at power 1: 0.7 + 0.6 · power (0.7 → 1.3)
   brush: 0.25, // tangential (low-to-high) racket speed as a fraction of the normal one

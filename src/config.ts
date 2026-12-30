@@ -92,7 +92,7 @@ export const PLAYER = {
     hitSpeed: 2.8, // M1: lateral speed at contact on a wide ball (m/s); then he brakes and stops hitSpeed^2 / (2 * brake) past the spot
     hitZone: 0.7, // M1: he already comes in at hitSpeed over this many metres before the spot (covers the racket box edge, 0.45 m)
     settle: 0.06, // M1: a ball is comfortable when the player can stop at the spot this long before contact (s)
-    offset: 0.7, // m: the player stands this far to the side of the ball line, not on the body
+    offset: 0.695, // m: the player stands this far to the side of the ball line, not on the body
     // Depth autopilot (F6 completion): a short rally ball makes the player step in; after the shot he goes home.
     shortX: 6.6, // a rally ball bouncing nearer the net than this on the player's side is short (m, service box = 6.4)
     shortMarginMin: 0.35, // first try: meet the ball this far behind its bounce (m)
@@ -157,7 +157,9 @@ export const SHOT = {
   errorX: 1.0,
   perfectAt: 0.8,
   goodAt: 0.5,
-  quality: { time: 0.45, height: 0.35, lateral: 0.2 },
+  // G5 (CONTINUAZIONE.md, Parte A §6): shot quality q from four factors: time 0.40, position (lateral + depth from the
+  // ideal contact point) 0.35, balance (speed at contact) 0.15, height 0.10; a difficult incoming ball lowers it.
+  quality: { time: 0.4, position: 0.35, balance: 0.15, height: 0.1, ballPenalty: 0.08 },
   // F4 — aim, power and timing for the human player (keyboard hold-release; the phone uses these from F7).
   aim: {
     depthRange: 1.8, // aimY -1..+1 moves the target this much shallower/deeper around the shot's natural depth (m)
@@ -172,6 +174,8 @@ export const SHOT = {
     difficulty: { easy: 0.85, normal: 1, hard: 1.15 }, // base(difficoltà) multiplier of the player's error
     discomfortHeight: 0.5, // scomodità: +50% error when the height score is 0
     discomfortLateral: 0.5, // scomodità: +50% error when the lateral score is 0
+    ballHard: 0.3, // G5: error multiplier gain from the incoming ball difficulty (0..1): ×(1 + 0.3 × p)
+    prepGain: 0.2, // G5: preparation factor: ×(1 + 0.2 × (0.5 − prep)) (prep 0 = instant tap ×1.1, 1 = full charge ×0.9)
   },
   power: {
     chargeTime: 0.8, // s to fill the bar from 0 to 1
@@ -188,7 +192,26 @@ export const SHOT = {
   },
 } as const;
 
-// Shot types. speed multiplies the quality speed, spin is around z in topspin convention (+ = topspin, rad/s),
+// G4 (CONTINUAZIONE.md, Parte A §7): realistic Arcade ball speeds. The shot solver still decides WHERE the ball
+// lands; speed = base(shot) × power × precision × height + incoming × incoming ball speed (all in m/s, base in km/h).
+// Real mode keeps the racket impact (impact.ts) which already includes the incoming ball; the base values are tuned
+// so Arcade stays a little below Real at the same power and the power range stays clearly visible on the meter.
+export const SPEED = {
+  baseKmh: { topspin: 100, flat: 112, slice: 78, lob: 56, drop: 36 } as Record<SwingType, number>,
+  powerMin: 0.85, // power factor at power 0
+  powerMax: 1.12, // power factor at power 1
+  precisionMin: 0.75, // precision factor = 0.75 + 0.25 × q
+  heightMin: 0.9, // height factor = 0.9 + 0.1 × qHeight
+  incoming: 0.12, // + 0.12 × incoming ball horizontal speed (m/s)
+  aiPower: 0.6, // AI swing power value (0..1, no power bar): drives the same power factor as a human swing
+} as const;
+
+// G4: game pace in single player (CONTINUAZIONE.md §7): the whole match clock runs slower on easy / normal so
+// the player has more time to react while ball trajectories, bounces and shown km/h stay real. Two players: same
+// pace for both (chosen by the difficulty setting).
+export const PACE = { easy: 0.75, normal: 0.85, hard: 1 } as const;
+
+// Shot types. speed multiplies the Real-mode racket head speed, spin is around z in topspin convention (+ = topspin, rad/s),
 // depthMin..depthMax is the target landing distance from the net (m). Starting values: tune by playing.
 // The lob uses the high branch of the shot solver (steep launch, angles beyond the range peak).
 export const SHOT_TABLE: Record<SwingType, { speed: number; spin: number; depthMin: number; depthMax: number }> = {

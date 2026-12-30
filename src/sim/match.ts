@@ -12,6 +12,7 @@ import { chooseStroke } from './stroke.ts';
 import { hitSpot, idealRelease, inMemory, newIntent, releaseDev, resetIntent, spotDistance } from './intent.ts';
 import { drainRun, drainSlide, powerCap, recover, speedMul } from './stamina.ts';
 import { ballView, clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
+import { incomingDifficulty } from './ballDifficulty.ts';
 import { SERVE_T, precisionAt, serveBounceBall, serveTossBall, serveTypeOf, type ServeBall } from './serve.ts';
 import type { MatchEvent, MatchInput, MatchState, PointReason } from './matchTypes.ts';
 import type { SwingType } from '../net/protocol.ts';
@@ -93,6 +94,7 @@ function setupServe(s: MatchState): void {
   s.swingAimX = 0;
   s.swingAimY = 0;
   s.swingTimingAim = false;
+  s.swingPrep = 0.5;
   s.p2Power = SHOT.aim.basePower;
   s.p2AimX = 0;
   s.p2AimY = 0;
@@ -149,6 +151,7 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     swingAimX: 0,
     swingAimY: 0,
     swingTimingAim: false,
+    swingPrep: 0.5,
     p2Power: SHOT.aim.basePower,
     p2AimX: 0,
     p2AimY: 0,
@@ -380,6 +383,7 @@ function intentSwing(s: MatchState, shot: SwingType, power: number, err: number,
   s.swingAimX = clamp(s.aimX, -1, 1);
   s.swingAimY = clamp(s.aimY, -1, 1);
   s.swingTimingAim = false;
+  s.swingPrep = clamp(power, 0, 1); // G5: the charge share reached before the swing is the preparation share
   s.swingStroke = chooseStroke({
     serve: false, ballY: b.p.y, ballZ: b.p.z - s.playerZ, bounces: s.bounces, shot, backhand: s.backhand,
   });
@@ -600,6 +604,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.swingAimX = input.swingAimX !== undefined ? clamp(input.swingAimX, -1, 1) : s.aimX;
     s.swingAimY = input.swingAimY !== undefined ? clamp(input.swingAimY, -1, 1) : s.aimY;
     s.swingTimingAim = input.swingTimingAim === true;
+    s.swingPrep = 0.5; // G5: direct swings (phone, collaudo, tests) have no keyboard preparation
     if (input.swingErr !== undefined) {
       // G3: phone gesture memory — the shot is judged on the real gesture error vs the ideal contact time
       // (like a release: releaseDev), while the swing itself is hooked to that ideal contact.
@@ -747,7 +752,11 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       s.swingT >= sw.contactStart && s.swingT <= sw.contactEnd &&
       (inFront || inBack)
     ) {
-      const q = hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ);
+      // G5: quality from four factors (time, position incl. depth, balance at contact, height) and the incoming ball.
+      const bd0 = incomingDifficulty(b.v, b.w, b.p.y, b.p.z - s.playerZ).p;
+      const q = hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ, {
+        ballX: b.p.x, playerX: s.playerX, speed: Math.hypot(s.auto.vx, s.auto.vz), ballDiff: bd0,
+      });
       // G1: a swing started by the shot cycle is judged on its RELEASE error around the ideal release time;
       // a direct swing request (phone, collaudo, tests) keeps the contact timing of the swing itself.
       const dev = I.swBall === s.ballId ? releaseDev(I.swErr, s.difficulty, I.swHeld) : timingDev(s.swingT);
@@ -755,7 +764,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
         // Back shot: the ball is met behind the feet (turned around). From there, with the net 14 m away, the ball
         // must go up: a firm lob, the farther behind the weaker. The player's aim cursor still steers it sideways.
         q.q *= 1 - PLAYER.backPowerLoss * Math.min(1, Math.max(0, (s.playerX - b.p.x - PLAYER.contactX) / PLAYER.backReachX));
-        hitBall(s, 0, q, 'lob', { power: 1, aimX: s.swingAimX, aimY: 0.8, dev, timingAim: s.swingTimingAim });
+        hitBall(s, 0, q, 'lob', { power: 1, aimX: s.swingAimX, aimY: 0.8, dev, timingAim: s.swingTimingAim, prep: s.swingPrep });
       } else {
         hitBall(s, 0, q, s.swingShot, {
           power: s.swingPower,
@@ -763,6 +772,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
           aimY: s.swingAimY,
           dev,
           timingAim: s.swingTimingAim,
+          prep: s.swingPrep,
         });
       }
       return;
@@ -775,7 +785,11 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       inReach(b.p.x, b.p.y, b.p.z, s.ai.x, -PLAYER.contactX, s.ai.z)
     ) {
       // Player 1 in two-player mode is human too: same F4 aim, power and timing, from the second phone (F7).
-      hitBall(s, 1, hitQuality(s.ai.swingT, b.p.y, b.p.z, s.ai.z), s.aiShot, {
+      // G5: same four-factor quality (depth from the far plane, balance, incoming ball difficulty).
+      const bd1 = incomingDifficulty(b.v, b.w, b.p.y, b.p.z - s.ai.z).p;
+      hitBall(s, 1, hitQuality(s.ai.swingT, b.p.y, b.p.z, s.ai.z, {
+        ballX: b.p.x, planeX: s.ai.x - PLAYER.contactX, speed: Math.hypot(s.ai.vx, s.ai.vz), ballDiff: bd1,
+      }), s.aiShot, {
         power: s.p2Power,
         aimX: s.p2AimX,
         aimY: s.p2AimY,

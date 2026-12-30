@@ -47,17 +47,38 @@ export function isInOpponentCourt(hitter: Player, x: number, z: number): boolean
   return depth >= -BALL_RADIUS && depth <= halfLength + BALL_RADIUS && Math.abs(z) <= singlesHalf + BALL_RADIUS;
 }
 
-export type Quality = { q: number; qTime: number; qHeight: number; qLateral: number };
+export type Quality = {
+  q: number; qTime: number; qHeight: number; qLateral: number;
+  qBalance?: number; // G5: balance at contact (1 = still, 0 = full-speed run)
+  qPosition?: number; // G5: position score (lateral + depth from the ideal contact point)
+};
 
-/** Hit quality from swing timing, ball height and lateral reach. Same formula for both players. */
-export function hitQuality(swingT: number, ballY: number, ballZ: number, playerZ: number): Quality {
+/** G5 extras of a hit: ball position (depth in the racket box), player speed and incoming ball difficulty (0..1). */
+export type QualityExtra = { ballX?: number; playerX?: number; planeX?: number; speed?: number; ballDiff?: number };
+
+/**
+ * Hit quality from four factors (CONTINUAZIONE.md §6): time 0.40, position 0.35 (lateral + depth from the ideal
+ * contact point), balance 0.15 (speed at contact), height 0.10; a difficult incoming ball lowers it by ballPenalty.
+ * Without extras (old callers, tests): depth 1 and balance 1. Same formula for both players.
+ */
+export function hitQuality(swingT: number, ballY: number, ballZ: number, playerZ: number, extra: QualityExtra = {}): Quality {
   const sw = PLAYER.swing;
   const qTime = 1 - clamp(Math.abs(swingT - sw.contactSweet) / (sw.contactSweet - sw.contactStart), 0, 1);
   const qHeight = 1 - clamp(Math.abs(ballY - PLAYER.sweetHeight) / PLAYER.heightRange, 0, 1);
   const qLateral = 1 - clamp(Math.abs(ballZ - playerZ) / PLAYER.reachZ, 0, 1);
+  const plane = extra.planeX ?? (extra.playerX !== undefined ? extra.playerX + PLAYER.contactX : undefined);
+  // Depth in the racket box: 1 at the ideal plane (contactX), 0.5 at the front/back edge (never a zero: the racket
+  // reaches the whole box). Lateral reach keeps the old score.
+  const qDepth = extra.ballX !== undefined && plane !== undefined
+    ? 1 - 0.5 * clamp(Math.abs(extra.ballX - plane) / PLAYER.reachX, 0, 1)
+    : 1;
+  const qPosition = (qLateral + qDepth) / 2;
+  const qBalance = extra.speed !== undefined ? 1 - 0.6 * clamp(extra.speed / PLAYER.speed, 0, 1) : 1;
+  const ballDiff = clamp(extra.ballDiff ?? 0, 0, 1);
   const w = SHOT.quality;
-  const q = clamp(w.time * qTime + w.height * qHeight + w.lateral * qLateral, 0, 1);
-  return { q, qTime, qHeight, qLateral };
+  const base = w.time * qTime + w.position * qPosition + w.balance * qBalance + w.height * qHeight;
+  const q = clamp(base * (1 - w.ballPenalty * ballDiff), 0, 1);
+  return { q, qTime, qHeight, qLateral, qBalance, qPosition };
 }
 
 /** Signed timing error of a swing: 0 at the sweet contact point, -1 at the earliest contact, +1 at the latest. */
