@@ -108,6 +108,11 @@ export const PLAYER = {
 export type PlayerSpace = { xMin: number; zLimit: number };
 export const spaceOf = (surface: SurfaceName = 'hard'): PlayerSpace => PLAYER.space[surface];
 
+// G3 (CONTINUAZIONE.md, Parte A §4): joystick / gamepad analogico. dead: stick dead zone; curve: light response curve
+// (output = ((|stick| - dead) / (1 - dead)) ^ curve); sprintMul: speed multiplier while the right trigger is held;
+// rumble: short vibration on a human hit, where the browser supports it.
+export const PAD = { dead: 0.2, curve: 1.3, sprintMul: 1.15, rumbleMs: 45, rumbleStrong: 0.35, rumbleWeak: 0.6 } as const;
+
 // G1 (CONTINUAZIONE.md, Parte A §2): shot assist per difficulty (Facile = easy, Normale = normal, Reale = hard).
 //  hookRadius: the autopilot's feet take the last steps when the predicted hit spot is this close to the player (m);
 //  autoSwing: holding the shot key through the ideal release still starts the swing (at most «Buono»);
@@ -360,7 +365,7 @@ export const NET = {
   maxPhones: 2, // one phone = one player slot
   clockPingMs: 2000, // ping/pong period for clock sync
   rewindMs: 150, // phone swings are judged at their peak, at most this far back
-  rewindSteps: 48, // history ring at 240 Hz = 200 ms
+  rewindSteps: 96, // history ring at 240 Hz = 400 ms (covers the G3 gesture memory rewind)
   stateMs: 1500, // heartbeat with the game state to the phone
   phoneSilentMs: 7000, // a connected phone that sends nothing for this long counts as lost (it pings every clockPingMs)
   phoneCheckMs: 500, // how often silent phones are checked
@@ -395,6 +400,11 @@ export const SWING = {
   swipeMinMs: 20,
   swipeSpeedMax: 1.6,
   swipeRateForDisplay: 700,
+  // G3 phone gesture memory: a swing made up to 400 ms before the ideal contact (or 120 ms after) is hooked to it;
+  // the memory rewind may reach 300 ms back into the history ring (more than NET.rewindMs, which stays for old swings).
+  memoryEarlyMs: 400,
+  memoryLateMs: 120,
+  memoryRewindMs: 300,
 } as const;
 
 // F8 — stamina (0–100 per player). Drains with running, sprinting, full-power shots, lunges, slides and long rallies;

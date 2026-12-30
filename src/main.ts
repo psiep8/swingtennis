@@ -66,8 +66,9 @@ import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
 import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed } from './net/presence.ts';
-import { CLAY_WEAR, FOOT_SLIP, GRASS_WEAR, INDICATORS, MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA } from './config.ts';
+import { CLAY_WEAR, FOOT_SLIP, GRASS_WEAR, INDICATORS, MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA, SWING } from './config.ts';
 import { aimCue, powerCue, timingCue } from './sim/indicators.ts';
+import { phoneGesture } from './sim/phoneSwing.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -610,6 +611,11 @@ let pendingPower2: number | undefined;
 let pendingAimX2: number | undefined;
 let pendingAimY2: number | undefined;
 let pendingTimingAim2 = false;
+let pendingSwingErr: number | undefined; // G3: phone gesture error vs the ideal contact (latched for this swing)
+let pendingSwingErr2: number | undefined;
+// G3: phone gesture memory — an early phone swing waits here and starts by itself at the ideal release time t*.
+type PhoneArmed = { player: 0 | 1; relT: number; err: number; ballId: number; shot: SwingType; power: number; dirAim: number };
+let phoneArmed: PhoneArmed | null = null;
 let stateSentAt = -Infinity;
 // Character moods after a point: the character only follows what the sim decided.
 let moods: { player: Mood; ai: Mood; t: number } = { player: 'none', ai: 'none', t: 0 };
@@ -718,6 +724,9 @@ function resetMatch(c: MenuChoices): void {
   pendingAimY2 = undefined;
   pendingTimingAim = false;
   pendingTimingAim2 = false;
+  pendingSwingErr = undefined;
+  pendingSwingErr2 = undefined;
+  phoneArmed = null;
   phoneSwings.length = 0;
   lastPx = match.playerX;
   lastPz = match.playerZ;
@@ -885,6 +894,7 @@ stage.renderer.setAnimationLoop(() => {
   pendingToss = false;
   if (menuView.open) {
     phoneSwings.length = 0; // TV menu open: the match waits and phone swings are dropped
+    phoneArmed = null;
   } else {
     // M5 serve (player 0): during the toss a serve key (J slice, K flat, Space kick) starts the swing at once and
     // its press time sets the precision; during the waiting bounce the shot keys do nothing (toss first).
@@ -932,7 +942,25 @@ stage.renderer.setAnimationLoop(() => {
         continue;
       }
       const nowSw = nowMs();
-      const res = rewind.applySwingAt(match, sw.t, nowSw, NET.rewindMs, spec, second ? 1 : 0);
+      const player: 0 | 1 = second ? 1 : 0;
+      // G3 gesture memory: a gesture within the memory window is hooked to the ideal contact time t* + contactSweet,
+      // and its real error stays in the swing (err) for the timing judgement and the timing aim.
+      const latest = rewind.latestWallMs();
+      const peakSim = Number.isFinite(latest) ? match.t + (sw.t - latest) / 1000 : match.t;
+      const g = phoneGesture(match, peakSim);
+      if (g && g.inMemory) {
+        const contactSim = g.relT + PLAYER.swing.contactSweet;
+        const targetWall = Number.isFinite(latest) ? latest + (contactSim - match.t) * 1000 : nowSw;
+        const memSpec = { ...spec, err: g.err };
+        if (targetWall < latest && rewind.applySwingAt(match, targetWall, nowSw, SWING.memoryRewindMs, memSpec, player) === 'applied') {
+          phoneSwung = true;
+          continue;
+        }
+        // Early gesture (ideal contact still in the future) or too little history: wait and swing at t*.
+        phoneArmed = { player, relT: g.relT, err: g.err, ballId: match.ballId, shot: sw.shot, power: sw.power, dirAim };
+        continue;
+      }
+      const res = rewind.applySwingAt(match, sw.t, nowSw, NET.rewindMs, spec, player);
       if (res === 'applied') phoneSwung = true;
       else {
         // Peak now or later, or history too short: start the swing at the next step. If the peak is still ahead,
@@ -972,6 +1000,24 @@ stage.renderer.setAnimationLoop(() => {
     const accStart = acc + frameDt;
     let steps = 0;
     while (accStart - steps * DT >= DT && steps < MAX_STEPS) {
+      // G3: an armed phone gesture starts its swing at the ideal release time t* (first step at or after t*).
+      if (phoneArmed) {
+        const A = phoneArmed;
+        const live = (match.phase === 'rally' || match.phase === 'serveFlight') && match.ballId === A.ballId && match.lastHitBy === 1;
+        if (!live) phoneArmed = null;
+        else if (match.t + DT >= A.relT) {
+          const lead = Math.max(0, match.t + DT - A.relT);
+          if (A.player === 0 && !pendingSwing) {
+            pendingSwing = true; pendingLead = lead; pendingShot = A.shot; pendingPower = A.power;
+            pendingAimX = A.dirAim; pendingAimY = 0; pendingTimingAim = true; pendingSwingErr = A.err;
+            phoneArmed = null;
+          } else if (A.player === 1 && !pendingSwing2) {
+            pendingSwing2 = true; pendingLead2 = lead; pendingShot2 = A.shot; pendingPower2 = A.power;
+            pendingAimX2 = A.dirAim; pendingAimY2 = 0; pendingTimingAim2 = true; pendingSwingErr2 = A.err;
+            phoneArmed = null;
+          }
+        }
+      }
       // G0/G1: holding a shot key never freezes the player. The keys keep moving him while the shot is held (the
       // sim slows him to PLAYER.chargeSlow outside the hook); near the ball the sim's assist takes the last steps
       // (match.hooked) and the arrows steer the aim cursor. The sim itself decides: outside the hook the arrows
@@ -980,8 +1026,15 @@ stage.renderer.setAnimationLoop(() => {
       // F7 phone: the swing itself carries its power (swing speed), its direction correction and its timing aim;
       // a phone never holds, so the arrows move the player.
       const holding = keyHeld !== null;
-      const mv = keys.move() || pad.move();
-      const mvX = keys.moveX() || pad.moveX();
+      // G3: keyboard arrows are digital; the joystick is analog (left stick always moves, right stick always aims).
+      const kv = keys.move();
+      const kvX = keys.moveX();
+      const mv = Math.max(-1, Math.min(1, kv + pad.move()));
+      const mvX = Math.max(-1, Math.min(1, kvX + pad.moveX()));
+      const pAimX = pad.aim();
+      const pAimY = pad.aimY();
+      const aimInX = pAimX !== 0 ? pAimX : kv; // right stick aims; keyboard arrows aim in the serve and inside the hook
+      const aimInY = pAimY !== 0 ? pAimY : kvX;
       const humanServe = match.phase === 'serve' && match.score.server === 0;
       const tap = pendingSwing && pendingPower === undefined && !pendingTimingAim && !humanServe && !holding && !heldPrev;
       const input: MatchInput = {
@@ -994,8 +1047,10 @@ stage.renderer.setAnimationLoop(() => {
         hold: holding || tap,
         holdMs: pendingSwing ? pendingHoldMs : undefined,
         power: pendingSwing ? pendingPower : undefined,
-        aimX: mv,
-        aimY: mvX,
+        aimX: aimInX,
+        aimY: aimInY,
+        sprint: pad.sprint(),
+        swingErr: pendingSwing ? pendingSwingErr : undefined,
         swingAimX: pendingSwing ? pendingAimX : undefined,
         swingAimY: pendingSwing ? pendingAimY : undefined,
         swingTimingAim: pendingSwing ? pendingTimingAim : false,
@@ -1005,7 +1060,7 @@ stage.renderer.setAnimationLoop(() => {
       if (twoPlayer) {
         input.p2 = {
           swing: pendingSwing2, swingLead: pendingLead2, shot: pendingShot2, power: pendingPower2,
-          aimX: pendingAimX2, aimY: pendingAimY2, timingAim: pendingTimingAim2,
+          aimX: pendingAimX2, aimY: pendingAimY2, timingAim: pendingTimingAim2, swingErr: pendingSwingErr2,
         };
       }
       pendingSwing = false;
@@ -1023,6 +1078,8 @@ stage.renderer.setAnimationLoop(() => {
       pendingAimX2 = undefined;
       pendingAimY2 = undefined;
       pendingTimingAim2 = false;
+      pendingSwingErr = undefined;
+      pendingSwingErr2 = undefined;
       stepMatch(match, input, DT);
       // Ground bounce from the sim: dust and marks at the exact contact point, even when the frame runs more
       // than one sim step (checking only the last step's vertical speed missed about half of the bounces at 60 fps).
@@ -1061,7 +1118,10 @@ stage.renderer.setAnimationLoop(() => {
       // F5: the quality of a human hit jolts the live camera a little (worse shot = stronger jolt).
       if (!replay && (e.by === 0 || twoPlayer)) {
         const sf = shotFeedbackFor(e, e.by);
-        if (sf) shotShake.kick(sf.cameraKick);
+        if (sf) {
+          shotShake.kick(sf.cameraKick);
+          if (e.by === 0) pad.rumble(); // G3: short joystick vibration on a human hit
+        }
         // G2: at impact the ring flashes, the ball trail takes the shot colour and the small note + km/h appear
         // near the player for noteTime s (serves keep the old feedback).
         if (e.by === 0 && !e.serve && sf) {

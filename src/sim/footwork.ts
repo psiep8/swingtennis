@@ -91,9 +91,11 @@ export function stepManual(p: number, v: number, dir: -1 | 0 | 1, lo: number, hi
 export type PlanarStep = { x: number; vx: number; z: number; vz: number };
 export type Box = { xLo: number; xHi: number; zLo: number; zHi: number };
 export function stepManual2D(
-  x: number, vx: number, z: number, vz: number, dirX: -1 | 0 | 1, dirZ: -1 | 0 | 1, lim: Box, maxV: number, rates: MoveRates, dt: number,
+  x: number, vx: number, z: number, vz: number, dirX: number, dirZ: number, lim: Box, maxV: number, rates: MoveRates, dt: number,
 ): PlanarStep {
-  const want = (p: number, dir: -1 | 0 | 1, lo: number, hi: number): number => (dir === 0 ? 0 : brakeSpeed((dir > 0 ? hi : lo) - p, maxV, rates.brake));
+  // G3: analog stick — |dir| < 1 asks for a proportional speed; -1 / 0 / 1 behaves exactly as before.
+  const want = (p: number, dir: number, lo: number, hi: number): number =>
+    dir === 0 ? 0 : Math.min(1, Math.abs(dir)) * brakeSpeed((dir > 0 ? hi : lo) - p, maxV, rates.brake);
   let wx = want(x, dirX, lim.xLo, lim.xHi);
   let wz = want(z, dirZ, lim.zLo, lim.zHi);
   const w = Math.hypot(wx, wz);
@@ -101,7 +103,7 @@ export function stepManual2D(
     wx *= maxV / w;
     wz *= maxV / w;
   }
-  const one = (p: number, v: number, vDes: number, dir: -1 | 0 | 1, lo: number, hi: number): AxisStep => {
+  const one = (p: number, v: number, vDes: number, dir: number, lo: number, hi: number): AxisStep => {
     if (dir === 0) {
       if (v === 0) return { p, v: 0 };
       if ((p <= lo && v < 0) || (p >= hi && v > 0)) return { p: clamp(p, lo, hi), v: 0 };
@@ -110,8 +112,10 @@ export function stepManual2D(
       return { p: np, v: np === s.p ? s.v : 0 };
     }
     const s = stepSpeed(p, v, vDes, maxV, rates, dt);
-    const aim = dir > 0 ? hi : lo;
-    if (Math.abs(aim - s.p) < 0.02 && Math.abs(s.v) < 0.8) return { p: aim, v: 0 };
+    if (Math.abs(dir) >= 0.999) {
+      const aim = dir > 0 ? hi : lo;
+      if (Math.abs(aim - s.p) < 0.02 && Math.abs(s.v) < 0.8) return { p: aim, v: 0 };
+    }
     return s;
   };
   const sx = one(x, vx, wx, dirX, lim.xLo, lim.xHi);

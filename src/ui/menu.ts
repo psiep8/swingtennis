@@ -60,10 +60,14 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
   {
     title: 'Joystick',
     rows: [
-      ['Levetta / D-pad', 'Muovi e scegli nel menu'],
+      ['Levetta sinistra / D-pad', 'Muovi (analogico: mezza levetta = mezza velocità) e scegli nel menu'],
+      ['Levetta destra', 'Mira il colpo (analogico)'],
       ['X / A / B / Y', 'Top, slice, flat, lob (tieni premuto)'],
       ['L1', 'Drop shot'],
+      ['Grilletto destro', 'Scatto'],
+      ['RB', 'Lancio del servizio'],
       ['Start / Select', 'Regia TV e viste'],
+      ['Prima volta', 'Premi un tasto del joystick perché il PC lo veda'],
       ['Esc', 'Pausa; nel menu: Indietro'],
     ],
   },

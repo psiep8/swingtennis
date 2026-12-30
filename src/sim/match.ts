@@ -1,7 +1,7 @@
 // Full tennis match: serve, faults, lets, rally, points, games, sets, tie-break and an AI opponent.
 // Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
 import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
-import { AI, ASSIST, FEED, INTENT, MATCH, NET_SPEC, PLAYER, REAL, SERVE, SHOT, STAMINA, boundsFor, spaceOf } from '../config.ts';
+import { AI, ASSIST, FEED, INTENT, MATCH, NET_SPEC, PAD, PLAYER, REAL, SERVE, SHOT, STAMINA, boundsFor, spaceOf } from '../config.ts';
 import { gaussian, newRng, next, range } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { backLostX, dirOf, hitQuality, inBackReach, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
@@ -97,6 +97,8 @@ function setupServe(s: MatchState): void {
   s.p2AimX = 0;
   s.p2AimY = 0;
   s.p2TimingAim = false;
+  s.p2SwingErr = 0;
+  s.p2ErrBall = -1;
   s.aimX = 0;
   s.aimY = 0;
 }
@@ -151,6 +153,8 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     p2AimX: 0,
     p2AimY: 0,
     p2TimingAim: false,
+    p2SwingErr: 0,
+    p2ErrBall: -1,
     aimX: 0,
     aimY: 0,
     backhand: 2,
@@ -507,8 +511,9 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     // Phone autopilot, or (G1) the hooked keyboard player: the autopilot's own feet (same engine and limits) run the
     // last steps to the ball; a hooked keyboard player sends no move keys (the arrows steer the aim cursor instead).
     const slideBefore = s.auto.slideId; // F9: entering a slide costs stamina once (F8 drainSlide)
-    const mv = auto ? input.move : 0;
-    const mvX = auto ? input.moveX ?? 0 : 0;
+    // G3: the phone autopilot override keeps its digital arrows (the joystick moves analogically in manual play).
+    const mv = (auto ? Math.sign(input.move) : 0) as -1 | 0 | 1;
+    const mvX = (auto ? Math.sign(input.moveX ?? 0) : 0) as -1 | 0 | 1;
     const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, mv, mvX, view, dt, 0, auto ? slow : 1, vig0);
     s.playerX = pos.x;
     s.playerZ = pos.z;
@@ -524,7 +529,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.auto.brakeStop = false;
     const sp = spaceOf(s.surface); // A6: per-venue movement limits
     const rates = keysRates(s.surface, vig0);
-    const maxV = PLAYER.speed * slow * vig0;
+    const maxV = PLAYER.speed * slow * vig0 * (input.sprint ? PAD.sprintMul : 1); // G3: pad right trigger sprint
     // Diagonal runs are capped at the same total speed (stepManual2D): no faster diagonally than straight.
     const st = stepManual2D(
       s.playerX, s.auto.vx, s.playerZ, s.auto.vz, input.moveX ?? 0, input.move,
@@ -595,6 +600,13 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.swingAimX = input.swingAimX !== undefined ? clamp(input.swingAimX, -1, 1) : s.aimX;
     s.swingAimY = input.swingAimY !== undefined ? clamp(input.swingAimY, -1, 1) : s.aimY;
     s.swingTimingAim = input.swingTimingAim === true;
+    if (input.swingErr !== undefined) {
+      // G3: phone gesture memory — the shot is judged on the real gesture error vs the ideal contact time
+      // (like a release: releaseDev), while the swing itself is hooked to that ideal contact.
+      I.swBall = s.ballId;
+      I.swErr = input.swingErr;
+      I.swHeld = false;
+    }
     s.swingStroke = chooseStroke({
       serve: false,
       ballY: b.p.y,
@@ -627,6 +639,11 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       s.p2AimX = clamp(input.p2.aimX ?? 0, -1, 1);
       s.p2AimY = clamp(input.p2.aimY ?? 0, -1, 1);
       s.p2TimingAim = input.p2.timingAim === true;
+      // G3: same phone gesture memory judgement for player 1's phone swing.
+      if (input.p2.swingErr !== undefined) {
+        s.p2SwingErr = input.p2.swingErr;
+        s.p2ErrBall = s.ballId;
+      } else s.p2ErrBall = -1;
       p1Start = true;
     }
   } else {
@@ -762,7 +779,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
         power: s.p2Power,
         aimX: s.p2AimX,
         aimY: s.p2AimY,
-        dev: timingDev(s.ai.swingT),
+        dev: s.p2ErrBall === s.ballId ? releaseDev(s.p2SwingErr, s.difficulty, false) : timingDev(s.ai.swingT),
         timingAim: s.p2TimingAim,
       });
       return;

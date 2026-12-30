@@ -1231,3 +1231,31 @@ Non verificato / da sapere:
 - La scia e il lampo usano i quattro colori del feedback esistente (`SHOT_FEEDBACK`: ciano Perfetto, verde Buono, arancione Debole, rosso sbagliato), non solo verde / giallo / rosso.
 - Con il telefono (nessuna tenuta) anello, arco e mirino restano spenti; la nota all'impatto (testo + km/h) e la scia colorata compaiono per i colpi del Posto 1 (tastiera o telefono), non per il Posto 2.
 - Banco G1 non rigenerato: G2 non tocca il sim del colpo (solo letture), i numeri G1 restano quelli.
+
+## Fase G3 — Joystick analogico e memoria del gesto (30/12)
+
+Piano: `docs/CONTINUAZIONE.md`, Parte A §4. Obiettivo: pad con levetta analogica (muove e mira in modo continuo, scatto, vibrazione) e memoria del gesto del telefono (un gesto anticipato o poco in ritardo agganciato al contatto ideale, giudicato dal momento reale del gesto).
+
+Cosa è stato fatto:
+
+- **`src/config.ts`**: blocco `PAD` (dead 0,2; curve 1,3; sprintMul 1,15; rumbleMs 45; rumbleStrong 0,35; rumbleWeak 0,6), in `SWING` le finestre della memoria (`memoryEarlyMs` 400, `memoryLateMs` 120, `memoryRewindMs` 300) e `NET.rewindSteps` 48 → 96 (anello di 400 ms; `NET.rewindMs` resta 150 per i gesti vecchi).
+- **`src/input/gamepad.ts`**: levetta sinistra analogica (zona morta radiale 0,2 + curva leggera; il D-pad resta digitale e vince), levetta destra analogica per la mira (`aim()`, `aimY()`; su = profondo), grilletto destro `sprint()`, `rumble()` con `vibrationActuator.playEffect('dual-rumble')` in try/catch (nessun attuatore = niente). Menu: soglia grezza 0,5 per la navigazione. Mappa bottoni, lancio (levetta/D-pad su o RB) e scorciatoie invariate.
+- **`src/sim/footwork.ts`**: `stepManual2D` accetta direzioni continue (`|dir| < 1` = velocità proporzionale, frenata invariata); con −1/0/1 il comportamento è identico a prima (confronto passo-passo con `stepManual` nei test).
+- **`src/sim/match.ts`, `src/sim/matchTypes.ts`**: `move`/`moveX` continui, `sprint` (maxV × 1,15 solo in movimento manuale), `swingErr` per il giocatore 0 e per `p2` (i nuovi campi `p2SwingErr`/`p2ErrBall`); il contatto usa `releaseDev(swingErr)` come un rilascio (etichetta e mira del tempo).
+- **`src/sim/phoneSwing.ts`** (nuovo, puro): `phoneGesture` prevede il contatto ideale con `planStance` + `predictArrival` (altezza giocabile); per il gesto in ritardo, quando la palla ha già passato il piano, stima l'attraversamento di poco prima. Restituisce `inMemory` (−400 ms…+120 ms), `err` reale e `relT = t*`.
+- **`src/sim/rewind.ts`**: `RingInput.move` continuo (il rally M0 resta digitale), `SwingSpec.err` → `swingErr`, `RingInput.swingErr`; `applySwingAt` accetta `maxRewindMs` come numero.
+- **`src/main.ts`**: lettura continua di pad e frecce (levetta sinistra muove, levetta destra mira; le frecce restano digitali), `sprint`, `swingErr`; per il telefono: gesto in memoria → rewind a `t*` con `memoryRewindMs` 300 (se nel passato) oppure attesa armata che fa partire lo swing a `t*` (se anticipato); vibrazione del pad all'impatto dei colpi del Posto 1. I gesti fuori memoria seguono il percorso di prima.
+- **`src/ui/menu.ts`**: righe Joystick aggiornate (levette analogiche, grilletto destro scatto, RB lancio, invito «Prima volta: premi un tasto del joystick perché il PC lo veda»).
+
+Controlli:
+
+- `npm test`: **400/400** (391 + 9 in `tests/g3.test.ts`): zona morta/curva, levetta e D-pad, mira destra, RT, vibrazione (anche senza attuatore o con errore), menu a soglia 0,5; `stepManual2D` digitale identico a `stepManual` e analogico proporzionale; corsa mezza/piena/scatto nel match; `phoneGesture` (finestra −0,39/−0,41, +0,11/+0,13, palla che passa il piano, palla propria, fase morta); colpo con `swingErr` (−170 ms → «Presto!» a sinistra; +118 ms in Reale → «Tardi!» a destra; senza timing aim più centrale); rewind con `err`; testo del menu.
+- `npm run build` (`tsc --noEmit` + Vite): pulito.
+- Prova nel browser (Edge headless 960×540, server di sviluppo, pad finto via `navigator.getGamepads`, 0 errori di pagina): pad riconosciuto; levetta destra in servizio → `aimX` 0,617 e `aimY` 0,617 in 0,3 s; in 0,5 s di corsa piena `playerZ` 2,348 m, mezza levetta 0,886 m, scatto 2,489 m, avanti mezza 0,886 m / piena 2,348 m. `window.swing` con palla in arrivo: gesto anticipato → aggancio a t*, nota **«Presto!»**, lampo, palla rimandata a 23,5 m/s con `v.z` −5,63 (a sinistra), **vibrazione** dual-rumble 45 ms; gesto 10 cm dopo il piano → rewind di memoria e **«Perfetto!»** con `v.z` +0,15 (a destra).
+
+Non verificato / da sapere:
+
+- Nessun pad, telefono o TV veri: zona morta 0,2, curva 1,3, scatto +15%, forza e durata della vibrazione (45 ms), e la sensazione delle levette sono da provare a mano. Su Firefox/Safari la vibrazione può mancare (nessun errore).
+- La finestra della memoria (400 ms prima / 120 ms dopo) è giudicata dal gesto reale: un gesto molto presto è agganciato e colpisce, ma il tempo reale lo classifica «Presto/Debole» e la palla può finire in rete o fuori (comportamento voluto, coerente con il rilascio). Da verificare a mano con il telefono vero, insieme all'eventuale ritardo del telefono (calibrazione non fatta in G3).
+- Il gesto in ritardo stima l'attraversamento del piano dal pallone corrente (entro 0,3 s); il gesto anticipato usa la previsione dell'aiuto. Con il telefono vero il percorso in memoria è coperto solo da test e browser (nessun telefono collegato qui).
+- Banco G1 non rigenerato: G3 non cambia il giudizio dei colpi fuori memoria.

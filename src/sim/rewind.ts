@@ -1,4 +1,4 @@
-// Ring buffer of the last ~200 ms of simulation states.
+// Ring buffer of the last ~400 ms of simulation states (G3: longer for the phone gesture memory rewind).
 // A phone swing is judged at its true peak time: rewind to the step that covers the swing start
 // (contactSweet before the peak, so the sweet spot is the peak) and replay to the present.
 // Replaying from the swing start lets the ball be met before the peak (early contact → aims left)
@@ -12,18 +12,20 @@ import type { Player } from './scoring.ts';
 import type { P2Input } from './matchTypes.ts';
 
 /** Input recorded per step: the practice-rally input, a phone swing's power/aim (F7) and the second player's swing. */
-export type RingInput = RallyInput & {
+export type RingInput = Omit<RallyInput, 'move'> & {
+  move: number; // G3: joystick is analog (keys are -1 / 0 / 1); the practice rally only sees snapped moves
   power?: number; // F7: explicit swing power carried by a phone swing
   swingAimX?: number; // F4/F7: explicit aim latched by a swing (phone)
   swingAimY?: number;
   holdAimX?: number; // F7: absolute aim while a phone holds (replay keeps the same aim cursor)
   holdAimY?: number;
   swingTimingAim?: boolean; // F7: the swing inserted here aims with its timing (phone swing)
+  swingErr?: number; // G3: phone gesture error vs the ideal contact (s): judged like a release
   p2?: P2Input;
 };
 
 /** F7: what a phone swing brings to the swing it inserts. Missing fields keep the normal defaults (topspin, base power, centre aim). */
-export type SwingSpec = { shot?: SwingType; power?: number; aimX?: number; aimY?: number; timingAim?: boolean };
+export type SwingSpec = { shot?: SwingType; power?: number; aimX?: number; aimY?: number; timingAim?: boolean; err?: number };
 
 export type SwingResult =
   | 'applied' // swing inserted in the recorded history and replayed
@@ -97,7 +99,7 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
     s: S,
     peakWallMs: number,
     nowWallMs: number,
-    maxRewindMs = NET.rewindMs,
+    maxRewindMs: number = NET.rewindMs,
     swing: SwingType | SwingSpec = 'topspin',
     player: Player = 0,
   ): SwingResult {
@@ -135,12 +137,14 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
           if (spec.aimX !== undefined) inp.swingAimX = spec.aimX;
           if (spec.aimY !== undefined) inp.swingAimY = spec.aimY;
           if (spec.timingAim !== undefined) inp.swingTimingAim = spec.timingAim;
+          if (spec.err !== undefined) inp.swingErr = spec.err;
         } else {
           const p2: P2Input = { ...(inp.p2 ?? { swing: false }), swing: true, swingLead: lead, shot };
           if (spec.power !== undefined) p2.power = spec.power;
           if (spec.aimX !== undefined) p2.aimX = spec.aimX;
           if (spec.aimY !== undefined) p2.aimY = spec.aimY;
           if (spec.timingAim !== undefined) p2.timingAim = spec.timingAim;
+          if (spec.err !== undefined) p2.swingErr = spec.err;
           inp.p2 = p2;
         }
       }
@@ -169,6 +173,7 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
 /** Rewind buffer for the M0 practice rally. */
 export class RewindBuffer extends RewindRing<RallyState, RallySnapshot> {
   constructor(capacity: number = NET.rewindSteps) {
-    super({ step: (s, i, dt) => stepRally(s, i, dt), save: (s) => saveRally(s), load: loadRally }, capacity);
+    // G3: the practice rally keeps its digital move (-1 / 0 / 1); the ring stores the analog value for matches.
+    super({ step: (s, i, dt) => stepRally(s, { ...i, move: Math.sign(i.move) as -1 | 0 | 1 }, dt), save: (s) => saveRally(s), load: loadRally }, capacity);
   }
 }

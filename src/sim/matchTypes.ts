@@ -37,11 +37,13 @@ export type P2Input = {
   aimY?: number;
   /** F7: phone swing: timing aims the shot (early = left, late = right); aimX is only the gesture direction offset. */
   timingAim?: boolean;
+  /** G3: real phone gesture error vs the ideal contact time (s, negative = early): judged like a release (releaseDev). */
+  swingErr?: number;
 };
 
 export type MatchInput = {
-  move: -1 | 0 | 1; // player 0 sideways: +1 = to his right (+z)
-  moveX?: -1 | 0 | 1; // player 0 along the court: +1 = forward toward the net, -1 = back
+  move: number; // G3: player 0 sideways -1..1 (+1 = to his right, +z); joystick is continuous, keys are -1/0/1
+  moveX?: number; // G3: player 0 along the court -1..1 (+1 = forward toward the net, -1 = back)
   /** Autopilot for player 0 (Wii style) when no key is pressed. Default true (phone play); false = keyboard only, no automatic movement. */
   auto?: boolean;
   swing: boolean;
@@ -65,6 +67,10 @@ export type MatchInput = {
   swingAimY?: number;
   /** F7: phone swing: the timing (dev) aims the shot on top of swingAimX; the keyboard leaves this off. */
   swingTimingAim?: boolean;
+  /** G3: phone gesture error vs the ideal contact time (s): the contact uses releaseDev(swingErr) as its timing. */
+  swingErr?: number;
+  /** G3: joystick right trigger held: run a little faster (manual movement only). */
+  sprint?: boolean;
   /** M5 serve: start the ball toss (key E / Enter, click, pad RB); the ball leaves the hand at the next bounce top. */
   toss?: boolean;
   p2?: P2Input;
@@ -122,6 +128,8 @@ export type MatchState = {
   p2AimX: number; // F7: aim left/right off player 1's swing
   p2AimY: number; // F7: aim depth of player 1's swing
   p2TimingAim: boolean; // F7: player 1's swing aims with its timing (second phone)
+  p2SwingErr: number; // G3: real phone gesture error vs the ideal contact (s) of player 1's current swing
+  p2ErrBall: number; // G3: ball flight that error belongs to (-1 = none)
   aimX: number; // F4: current aim cursor left/right (-1..1, + = the striker's right)
   aimY: number; // F4: current aim cursor depth (-1 short .. +1 deep)
   backhand: 1 | 2; // hands on the backhand animation (?rovescio=1|2)
