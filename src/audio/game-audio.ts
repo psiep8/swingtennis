@@ -6,7 +6,7 @@
 // Browsers only start audio after a user gesture: unlock() runs on the first click/key.
 import { Howl, Howler } from 'howler';
 import { AUDIO_FILE, AUDIO_SPRITE } from './sprite.ts';
-import { VENUE_MIX, cheerLevel, crowdLevel, musicLevel, stepLevel, windAudioLevel } from './mix.ts';
+import { NET_LEVEL, SHOT_LEVEL, VENUE_MIX, bounceLevel, cheerLevel, crowdLevel, musicLevel, stepLevel, windAudioLevel } from './mix.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { HitLabel, MatchPhase } from '../sim/matchTypes.ts';
 import type { SwingType } from '../net/protocol.ts';
@@ -167,22 +167,21 @@ export function createGameAudio(base: string, initialSurface: SurfaceName = 'har
       if (!stats.unlocked) return;
       stats.hits++;
       const v = player ? 1 : 0.8; // the opponent's hits sit a little behind
-      if (shot === 'slice' || shot === 'drop') play(pick(['hit_s0', 'hit_s1']), 0.68 * v, vary());
-      else if (label === 'perfect') play(pick(['hit_p0', 'hit_p1', 'hit_p2']), 0.92 * v, vary());
-      else if (label === 'good') play(pick(['hit_g0', 'hit_g1', 'hit_g2']), 0.84 * v, vary());
-      else play(pick(['hit_w0', 'hit_w1', 'hit_w2']), 0.68 * v, vary());
+      if (shot === 'slice' || shot === 'drop') play(pick(['hit_s0', 'hit_s1']), SHOT_LEVEL.slice * v, vary());
+      else if (label === 'perfect') play(pick(['hit_p0', 'hit_p1', 'hit_p2']), SHOT_LEVEL.perfect * v, vary());
+      else if (label === 'good') play(pick(['hit_g0', 'hit_g1', 'hit_g2']), SHOT_LEVEL.good * v, vary());
+      else play(pick(['hit_w0', 'hit_w1', 'hit_w2']), SHOT_LEVEL.weak * v, vary());
     },
     bounce(surface, strength) {
       if (!stats.unlocked) return;
       stats.bounces++;
-      const k = Math.min(1.4, Math.max(0.35, strength));
-      play(surfaceSound('b', surface), 0.6 + 0.4 * Math.min(1, k / 1.2), vary());
+      play(surfaceSound('b', surface), bounceLevel(strength), vary());
     },
     net(kind) {
       if (!stats.unlocked) return;
       stats.nets++;
-      if (kind === 'cord') play('cord0', 0.85, vary());
-      else play('net0', 0.8, vary());
+      if (kind === 'cord') play('cord0', NET_LEVEL.cord, vary());
+      else play('net0', NET_LEVEL.body, vary());
     },
     cheer(level) {
       if (!stats.unlocked) return;

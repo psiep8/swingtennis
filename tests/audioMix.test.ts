@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AUDIO_SPRITE } from '../src/audio/sprite.ts';
-import { STEP_GAIN, VENUE_MIX, cheerLevel, crowdLevel, musicLevel, stepLevel } from '../src/audio/mix.ts';
+import { NET_LEVEL, SHOT_LEVEL, STEP_GAIN, VENUE_MIX, bounceLevel, cheerLevel, crowdLevel, musicLevel, stepLevel } from '../src/audio/mix.ts';
 
 const SURFACES = ['hard', 'clay', 'grass', 'indoor'] as const;
 const PHASES = ['serve', 'serveFlight', 'rally', 'dead', 'over'] as const;
@@ -67,7 +67,17 @@ test('mix: footsteps grow with running speed, cap at 0.45 and balance the real c
     assert.ok(stepLevel(s, 30) <= 0.45 + 1e-9 && stepLevel(s, 30) >= 0.44, `${s}: capped at 0.45`);
     assert.equal(stepLevel(s, -2), stepLevel(s, 0), `${s}: negative speed treated as zero`);
   }
-  // The clay and indoor recordings have more body than the dry hard and grass ones: lower gain on them.
-  assert.ok(STEP_GAIN.clay < STEP_GAIN.hard && STEP_GAIN.indoor < STEP_GAIN.hard, 'fuller clips get less gain');
-  assert.ok(STEP_GAIN.grass >= STEP_GAIN.hard, 'dry grass steps get a little lift');
+  // The clay recordings have the most body of the four: their gain is the lowest; the drier ones get a small lift.
+  assert.ok(STEP_GAIN.clay < STEP_GAIN.hard, 'fuller clay steps get less gain');
+  assert.ok(STEP_GAIN.grass >= STEP_GAIN.hard && STEP_GAIN.indoor >= STEP_GAIN.hard, 'drier steps get a small lift');
+});
+
+test('mix: one-shot levels for shots, bounces and net stay in range and keep their order', () => {
+  assert.ok(SHOT_LEVEL.perfect > SHOT_LEVEL.good && SHOT_LEVEL.good > SHOT_LEVEL.weak, 'better contact is louder');
+  assert.ok(SHOT_LEVEL.slice > 0 && SHOT_LEVEL.slice <= SHOT_LEVEL.good, 'slice stays below a good hit');
+  assert.ok(bounceLevel(0) > 0.6 && bounceLevel(0.8) > bounceLevel(0.5), 'bounce rises with strength');
+  assert.equal(bounceLevel(0.2), bounceLevel(0.35), 'low strength is clamped');
+  assert.equal(bounceLevel(1.2), 1);
+  assert.equal(bounceLevel(5), 1);
+  assert.ok(NET_LEVEL.cord > NET_LEVEL.body && NET_LEVEL.body > 0 && NET_LEVEL.cord <= 1, 'cord louder than the net body');
 });

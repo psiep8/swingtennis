@@ -379,7 +379,7 @@ Un solo audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 38 suoni, r
 
 ### Effetti e pubblico: registrazioni reali
 
-32 voci (colpi, rimbalzi, nastro, rete, passi, applausi) sono registrazioni reali scaricate come anteprime HQ da Freesound e tagliate in `assets/audio/real/*.wav` (32 kHz mono 16 bit): dissolvenze ai bordi, normalizzazione e compressione morbida (tanh) per il mix; le varianti «debole» dei colpi derivano dai colpi reali (velocità 0,86×, passa-basso 900 Hz), i rimbalzi indoor e il corpo dei rimbalzi derivano dal rimbalzo reale su cemento (velocità 0,94× per l'indoor, passa-basso 3,2 kHz), il resto è tagliato così com'è. Licenze verificate sulle pagine Freesound il 30/12/2026: 16 registrazioni **CC0 1.0**, 2 registrazioni **CC BY 4.0**.
+32 voci (colpi, rimbalzi, nastro, rete, passi, applausi) sono registrazioni reali scaricate come anteprime HQ da Freesound e tagliate in `assets/audio/real/*.wav` (32 kHz mono 16 bit): dissolvenze ai bordi, normalizzazione, compressione morbida (tanh) e, dove serve, lievi ritocchi di livello per pareggiare le varianti della stessa famiglia. Le varianti «debole» dei colpi derivano dai colpi reali (velocità 0,86×, passa-basso 900 Hz); i rimbalzi indoor derivano dal rimbalzo reale su cemento (velocità 0,94×, passa-basso 3,2 kHz); il resto è tagliato così com'è. Licenze verificate sulle pagine Freesound il 30/12/2026: 16 registrazioni **CC0 1.0**, 2 registrazioni **CC BY 4.0**.
 
 | Voci nello sprite | Registrazione | Autore | Licenza |
 |---|---|---|---|
@@ -402,7 +402,7 @@ Un solo audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 38 suoni, r
 | cheer1 | [Medium Crowd Clapping 1](https://freesound.org/people/jentlemen/sounds/432330/) | jentlemen | CC0 1.0 |
 | cheer2 | [Roar of the crowd.wav](https://freesound.org/people/CGEffex/sounds/99966/) | CGEffex | **CC BY 4.0** |
 
-Attribuzione **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/): «Loud Sneaker Shoe Squeak Step Sound FX - Nova Sound» di NovaSoundTechnology (https://freesound.org/s/698409/), tagliato, compresso e normalizzato; «Roar of the crowd» di CGEffex (https://freesound.org/s/99966/), tagliato, sfumato e normalizzato. Le altre 16 registrazioni sono **CC0 1.0** (https://creativecommons.org/publicdomain/zero/1.0/).
+Attribuzione **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/): «Loud Sneaker Shoe Squeak Step Sound FX - Nova Sound.wav» di NovaSoundTechnology (https://freesound.org/s/698409/), tagliato, compresso, livellato e normalizzato; «Roar of the crowd.wav» di CGEffex (https://freesound.org/s/99966/), tagliato, sfumato, livellato e normalizzato. Le altre 16 registrazioni sono **CC0 1.0** (https://creativecommons.org/publicdomain/zero/1.0/).
 
 ### Anelli e musica: sintetizzati da noi
 

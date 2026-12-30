@@ -1497,3 +1497,24 @@ Controlli:
 - `npm test`: **464/464** (`tests/audio.test.ts` nuovo test: ogni voce one-shot dello sprite coincide campione per campione con `assets/audio/real/<nome>.wav`; `tests/audioMix.test.ts` nuovo test su `stepLevel`/`STEP_GAIN`); `npx tsc --noEmit` pulito; `npm run build` pulito.
 - Prova browser (Edge headless, dev server HTTP, 960×540): `window.audio.stats()` dopo un tasto vero → `loaded: true`, `unlocked: true`, `reverbOn: true`; chiamati 4 colpi (perfetto/buono/debole/slice), 8 rimbalzi (2 per superficie), nastro e rete, 5 passi su tutte le superfici, 3 applausi: contatori aggiornati, ambienza cambiata hard → indoor → hard, 0 eccezioni e 0 errori di console.
 - Non verificato: l'ascolto a orecchio (bilanciamento, realismo, volume dei passi e del pubblico in partita, sovrapposizione fra suoni). Il browser headless conferma solo caricamento e riproduzione senza errori. Da provare a mano.
+
+## Revisione suoni veri (30/12)
+
+Cosa è stato trovato e corretto:
+
+- **Nastro doppio** (`cord0`): il primo taglio partiva 15 ms prima del colpo principale e prendeva un piccolo attacco precedente (picco principale a 45 ms). Ritagliato dalla stessa registrazione (Freesound 788265, da 3,540 s): attacco singolo pulito, picco a 15 ms, 0,42 s, rms 0,052.
+- **Varianti sbilanciate**: misurando l'RMS, alcune voci della stessa famiglia differivano di 5–7 dB (`hit_p0` 0,158 contro `hit_p1` 0,080 e `hit_p2` 0,093; `hit_w0` 0,095 contro `hit_w1` 0,056; passi hard 0,032/0,060, erba 0,026/0,057, indoor 0,036 contro lo scricchiolio 0,086). Portate tutte allo stesso RMS di famiglia: colpi perfetti 0,100, colpi deboli 0,065, passi hard 0,048, erba 0,045, indoor 0,045 (compressione morbida dove il picco restava, calo di guadagno dove serviva). Nessun clip, bordi a zero, componente continua ≤ 0,004; durate, picchi e spettri invariati.
+- **Volumi in un solo posto** (`src/audio/mix.ts`): spostati lì anche i livelli di colpi, rimbalzi e rete: `SHOT_LEVEL` (perfetto 0,92, buono 0,84, debole 0,68, slice 0,68), `bounceLevel(strength)` (0,6 + 0,4·k, tetto 1), `NET_LEVEL` (nastro 0,85, rete 0,8), oltre a `stepLevel`/`STEP_GAIN` aggiornato (cemento 1,0, terra 0,75, erba 1,15, indoor 1,15). `game-audio.ts` chiama solo queste funzioni.
+- **Crediti** (`assets/CREDITS.md`): tolta la frase confusa sul «corpo dei rimbalzi»; aggiunti i ritocchi di livello; titoli esatti `.wav` e modifiche per le due voci CC BY. Licenze ricontrollate il 30/12 sulle pagine Freesound: 16 CC0 1.0 e 2 CC BY 4.0 (NovaSoundTechnology 698409, CGEffex 99966), tutte corrispondenti a titoli, autori e link in crediti.
+
+Controlli:
+
+- `npx tsc --noEmit` pulito; `npm test`: **465/465** (nuovo test su `SHOT_LEVEL`, `bounceLevel`, `NET_LEVEL`; aggiornato quello su `STEP_GAIN`); `npm run build` pulito.
+- Prova browser ripetuta (Edge headless, dev server HTTP): audio caricato e sbloccato, 4 colpi, 8 rimbalzi, nastro e rete, 5 passi, 3 applausi, 0 eccezioni e 0 errori di console.
+
+Bastano test, build e prova browser? Per la parte meccanica sì: verificano che lo sprite contenga esattamente i 32 clip reali, che i suoni non siano muti o a fondo scala, che gli anelli siano intatti, che i livelli e i passi rispettino l'ordine e i tetti, che tutto compili e che Howler carichi e riproduca lo sprite senza errori. No per l'ascolto: nessun test dice se i volumi suonano giusti, se il nastro sembra davvero il nastro, se lo scricchiolio indoor è fastidioso o se il boato copre il gioco. Serve una prova a orecchio sul PC/TV:
+  1. partita su cemento: colpi perfetti, buoni, deboli e slice (volume e varietà);
+  2. rimbalzi sulle quattro superfici e passi (terra più piena, erba più secca, indoor con scricchiolio);
+  3. palla sul nastro e sulla rete;
+  4. applausi dopo uno scambio corto e dopo uno lungo;
+  5. volume generale e convivenza con vento e ambienza.

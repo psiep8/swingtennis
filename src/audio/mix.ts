@@ -52,9 +52,19 @@ export function windAudioLevel(surface: SurfaceName, speed: number): number {
   return A.max * Math.pow(u, 1.15);
 }
 
-// Real footstep clips (assets/audio/real/st_*.wav) differ in body per surface: hard and grass are short and dry,
-// clay and the indoor squeak are fuller. These gains even them out before the speed-dependent playback level.
-export const STEP_GAIN: Record<SurfaceName, number> = { hard: 1.05, clay: 0.8, grass: 1.1, indoor: 0.8 };
+// Playback levels (Howler 0..1) for the real one-shot recordings in assets/audio/real/, tuned against their RMS.
+export const SHOT_LEVEL = { perfect: 0.92, good: 0.84, weak: 0.68, slice: 0.68 } as const;
+export const NET_LEVEL = { cord: 0.85, body: 0.8 } as const;
+
+/** Bounce volume (Howler 0..1): grows with impact strength up to 1.2, then stays at 1. */
+export function bounceLevel(strength: number): number {
+  const k = Math.min(1.4, Math.max(0.35, strength));
+  return 0.6 + 0.4 * Math.min(1, k / 1.2);
+}
+
+// Real footstep clips differ in body per surface: the clay pair has the most, hard, grass and indoor less.
+// These gains even them out before the speed-dependent playback level.
+export const STEP_GAIN: Record<SurfaceName, number> = { hard: 1.0, clay: 0.75, grass: 1.15, indoor: 1.15 };
 
 /** Footstep volume (Howler 0..1) for a running speed (m/s) on a surface. */
 export function stepLevel(surface: SurfaceName, speed: number): number {
