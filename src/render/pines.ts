@@ -11,6 +11,8 @@
 import * as THREE from 'three';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
 import { registerTreeSet } from './treeQuality.ts';
+import { WIND } from '../config.ts';
+import { applyWind, windDepthMaterial, woodProfile } from './windVegetation.ts';
 
 type Spot = { kind: 'a' | 'b' | 'c'; x: number; z: number; h: number; yaw: number; shadow?: boolean };
 
@@ -44,7 +46,7 @@ export const PINE_SPOTS: Spot[] = [
   { kind: 'a', x: -28.2, z: -14.8, h: 14.2, yaw: 0.7 },
 ];
 
-type Part = { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial };
+type Part = { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; leaf: boolean };
 
 /** How much the foliage geometry is widened around the trunk (1 = unchanged). */
 const LEAF_WIDEN = 1.16;
@@ -90,7 +92,9 @@ async function loadTree(base: string, file: string): Promise<{ parts: Part[]; he
       mat.side = THREE.FrontSide;
     }
     if (mat.map) mat.map.anisotropy = 4;
-    return { geo: r.geo, mat };
+    // V1: the whole pine bends with the shared wind; only the foliage flutters.
+    applyWind(mat, isLeaf ? WIND.profiles.pine : woodProfile(WIND.profiles.pine));
+    return { geo: r.geo, mat, leaf: isLeaf };
   });
   return {
     parts,
@@ -126,7 +130,8 @@ async function buildPines(base: string, files: readonly [string, string, string]
       const spots = ofKind.map((s, i) => ({ s, i })).filter(({ s }) => (s.shadow === true) === cast);
       if (spots.length === 0) continue;
       for (const part of tree.parts) {
-        const isLeaf = /twig|leaves/i.test(part.mat.name);
+        const isLeaf = part.leaf;
+        const prof = isLeaf ? WIND.profiles.pine : woodProfile(WIND.profiles.pine);
         const im = new THREE.InstancedMesh(part.geo, part.mat, spots.length);
         spots.forEach(({ s, i: n }, i) => {
           Q.setFromAxisAngle(Y, s.yaw);
@@ -142,8 +147,10 @@ async function buildPines(base: string, files: readonly [string, string, string]
         if (im.instanceColor) im.instanceColor.needsUpdate = true;
         im.castShadow = cast;
         im.receiveShadow = true;
+        if (cast) im.customDepthMaterial = windDepthMaterial(part.mat, prof); // V1: the shadow bends with the tree
         im.name = `pine-${kind}-${isLeaf ? 'leaves' : 'branches'}-${cast ? 'cast' : 'far'}`;
         im.computeBoundingSphere();
+        if (im.boundingSphere) im.boundingSphere.radius += 0.8; // V1: room for the wind bend at the screen edge
         group.add(im);
       }
     }

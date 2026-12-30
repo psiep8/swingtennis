@@ -8,6 +8,9 @@
 import * as THREE from 'three';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
 import { registerTreeSet } from './treeQuality.ts';
+import { WIND } from '../config.ts';
+import { applyWind, woodProfile } from './windVegetation.ts';
+import type { WindProfile } from './windShader.ts';
 
 export type OliveSpot = { kind?: 'b' | 'c'; x: number; z: number; h: number; yaw: number };
 
@@ -103,8 +106,8 @@ async function loadTree(base: string, file: string): Promise<Part[] | null> {
   });
 }
 
-/** One InstancedMesh per part of `parts`, placed on `spots`. */
-function instance(group: THREE.Group, parts: Part[], spots: OliveSpot[], prefix: string, spread: number): void {
+/** One InstancedMesh per part of `parts`, placed on `spots`. V1: the part bends with the shared wind. */
+function instance(group: THREE.Group, parts: Part[], spots: OliveSpot[], prefix: string, spread: number, profile: WindProfile): void {
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
   const Y = new THREE.Vector3(0, 1, 0);
@@ -112,6 +115,7 @@ function instance(group: THREE.Group, parts: Part[], spots: OliveSpot[], prefix:
   const S = new THREE.Vector3();
   const C = new THREE.Color();
   for (const [k, part] of parts.entries()) {
+    applyWind(part.mat, part.leaves ? profile : woodProfile(profile));
     const im = new THREE.InstancedMesh(part.geo, part.mat, spots.length);
     spots.forEach((s, i) => {
       Q.setFromAxisAngle(Y, s.yaw);
@@ -127,6 +131,7 @@ function instance(group: THREE.Group, parts: Part[], spots: OliveSpot[], prefix:
     im.receiveShadow = true;
     im.name = `${prefix}-${part.leaves ? 'leaves' : 'wood'}-${k}`;
     im.computeBoundingSphere();
+    if (im.boundingSphere) im.boundingSphere.radius += 1; // V1: room for the wind bend
     group.add(im);
   }
 }
@@ -138,11 +143,11 @@ const TREES_LIGHT = ['olive-tree-lo.glb', 'tree-01-lo.glb', 'tree-03-lo.glb'] as
 /** One tree set into `group`: olives, garden broadleaves ('b') and old olives ('c'). */
 async function buildGarden(base: string, files: readonly [string, string, string], group: THREE.Group): Promise<void> {
   const [olive, b, c] = await Promise.all([loadTree(base, files[0]), loadTree(base, files[1]), loadTree(base, files[2])]);
-  if (olive) instance(group, olive, OLIVE_SPOTS, 'olive', 1.05);
+  if (olive) instance(group, olive, OLIVE_SPOTS, 'olive', 1.05, WIND.profiles.olive);
   const gb = GARDEN_TREES.filter((s) => (s.kind ?? 'b') === 'b');
   const gc = GARDEN_TREES.filter((s) => s.kind === 'c');
-  if (b) instance(group, b, gb, 'tree01', 0.95);
-  if (c) instance(group, c, gc, 'tree03', 1.0);
+  if (b) instance(group, b, gb, 'tree01', 0.95, WIND.profiles.broadleaf);
+  if (c) instance(group, c, gc, 'tree03', 1.0, WIND.profiles.olive);
 }
 
 /** Add the olives and the garden trees of the Circolo dei Pini to `court`: full and light set, picked by tier. */

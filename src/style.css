@@ -442,6 +442,18 @@ body {
   opacity: 0.95;
 }
 
+/* V0: debug wind arrow (only with the debug overlay): points where the wind blows on screen. */
+#wind-arrow {
+  position: fixed; right: 16px; bottom: 84px; z-index: 36;
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 10px; border-radius: 8px;
+  background: rgba(12, 16, 20, 0.78); color: #ffe26a;
+  font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#wind-arrow.hidden { display: none; }
+#wind-arrow-icon { display: inline-block; font-style: normal; font-size: 18px; line-height: 1; }
+
 /* G2 setting «Indicatori: Nessuno»: no screen colour wash either. */
 body[data-indicators='none'] #shot-tint {
   display: none;

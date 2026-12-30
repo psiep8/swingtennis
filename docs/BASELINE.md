@@ -1306,3 +1306,28 @@ Controlli:
 - **Pannello più semplice**: il testo vive in `trainingPanel(stato)` (puro: esercizio, orologio, obiettivo con «Fatto n/target», consiglio); `src/ui/trainingView.ts` lo copia soltanto in 4 nodi (`#tr-stage`, `#tr-clock`, `#tr-goal`, `#tr-tip`). Togliati `#tr-progress` e `#tr-summary` (non si vedevano sotto il menu finale); a fine sessione il menu mostra il titolo «Allenamento: N/3 obiettivi».
 - **Aggancio al motore più semplice** (`src/main.ts`): togliati `trainingMenuShown` e `lastTraining`; la sessione (anche conclusa) è `training`, «Rigioca» dopo l'allenamento ripete l'allenamento se `trainingDone(training)`, altrimenti parte la partita normale. Il menu aperto ferma l'orologio; l'allenamento non apre il replay automatico.
 - **Test**: `tests/g6.test.ts` ora 7 test, inclusi il pannello (testo in avvio, avanzamento, cambi esercizio, fine) e il materiale HUD in `index.html` / `src/style.css` (nodi del pannello, nessun nodo vecchio, regola `#training.hidden`). `npm test`: **416/416**; `npm run build`: pulito.
+
+## V0–V1: vento e vegetazione (30/12)
+
+Cosa è stato fatto:
+
+- **`WIND` in `src/config.ts`**: giorni `calmo` (media 0–1 m/s, raffica 2), `brezza` (2–4, 6), `forte` (5–8, 11); 4 periodi di raffica 3,1 / 7,1 / 13,7 / 29,1 s (pesi 0,45 / 0,30 / 0,18 / 0,07), fronte in movimento a 9 m/s, direzione che oscilla ±30° in 90–180 s, media lenta in 45–90 s; coefficiente di piega 0,00207 m/(m/s)² (2 / 8 / 25 cm in cima a un albero di 6 m a 2 / 6 / 11 m/s). Profili per pino, ulivo, latifoglia, siepe, oleandro, erba.
+- **`src/sim/wind.ts`** (nuovo, puro, nessun DOM / `Math.random`): `windField`, `windDirAt`, `windMeanAt`, `windGustShape` (stessa formula dello shader), `windAt(seed, t, x, z, day)`, `windSpeedAt`, `windDayFromParam`. Stesso seme e stessi ingressi = stessi valori.
+- **Parametri URL in `src/main.ts`**: `?vento=calmo|brezza|forte` (default `brezza`), `?seedmeteo=123`; senza `seedmeteo` il seme cambia a ogni nuova partita. Indoor sempre fermo.
+- **Uniform condivisi**: `src/render/windUniforms.ts` (un solo oggetto aggiornato una volta per frame), `src/render/windShader.ts` (GLSL puro: stesso fronte viaggiante, piega in metri nel mondo convertita nello spazio locale dell'istanza), `src/render/windVegetation.ts` (`applyWind(material, profilo)` che concatena l'`onBeforeCompile` esistente e la cache key, più `windDepthMaterial`).
+- **V1**: vento su pini (tronco, rami, aghi), ulivi e alberi da giardino, siepi (solo i rametti, il nucleo resta fermo; Club del giardino e catino), oleandri e ciuffi d'erba; sfere di ingombro allargate. I 4 pini con ombra hanno `customDepthMaterial` con lo stesso vento, così l'ombra si muove con la chioma. Su qualità `bassa` il tremolio delle foglie è spento (`uWindFlutter` = 0).
+- **Correzione necessaria per l'erba**: il GLB `grass-tufts.glb` chiama le mesh `mesh_0..3` e i nodi padre `tuft-a..d`; il codice usava il nome della mesh e nessun ciuffo veniva creato. Ora la lista si sceglie dal nodo padre: 4 liste, 5650 ciuffi, con lo shader di usura esistente concatenato al vento (`grass-tufts-wear|wind-...`).
+- **Freccia di debug** in `index.html` / `src/style.css`, visibile solo con l'overlay di debug (G o `?debug=1`): direzione del vento sullo schermo, giorno e velocità in m/s, oppure «fermo (indoor)».
+
+Controlli:
+
+- `npm test`: **425/425** (`tests/wind.test.ts` 9 test: presets, determinismo, direzione ±30°, raffica viaggiante a 9 m/s, lull/raffiche, shader e agganci di tutte le famiglie di piante).
+- `npm run build` (`tsc --noEmit` + Vite): pulito.
+- Prova nel browser (Edge headless + CDP, dev server, `?seedmeteo=123&debug=1`):
+  - terra, `?vento=forte`: 59 mesh con vento (pini, ulivi, oleandri), 16 mesh con ombra dei pini tutte con depth material col vento, `glError` 0, nessun errore shader; freccia «Vento: forte · 8.0 m/s», uniform media 6,18 + raffica 4,82 m/s.
+  - terra, `?vento=calmo`: uniform 0,98 + 1,02 m/s, freccia «Vento: calmo · 1.0 m/s».
+  - indoor, `?vento=forte`: velocità e raffica 0, freccia «Vento: fermo (indoor)», nessuna mesh con vento.
+  - erba: 4 sprig delle siepi + 4 liste di ciuffi (`grass-tufts-wear|wind-...`); passando a qualità `bassa` `uWindFlutter` va a 0; nessun errore shader.
+  - cemento: 4 sprig delle siepi del catino.
+  - Unico avviso in console: `warning X3595` (gradient in un ciclo) già presente anche indoor senza mesh vento, non legato al vento e non bloccante.
+- Non verificato a occhio: il movimento in un video di 20 s (raffica che attraversa la scena), lo spostamento delle ombre dei pini, l'ampiezza visiva dei profili. Da provare a mano con `?vento=forte&seedmeteo=123` guardando pini e ombre, siepi, oleandri ed erba; poi indoor (fermo) e `?vento=calmo`.

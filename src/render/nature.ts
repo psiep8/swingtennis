@@ -13,9 +13,10 @@
 import * as THREE from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from './gltf.ts';
-import { COURT, courtWorld } from '../config.ts';
+import { COURT, WIND, courtWorld } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { drawMarkings } from './court.ts';
+import { applyWind } from './windVegetation.ts';
 
 export type NatureView = {
   dispose(): void;
@@ -555,10 +556,12 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
         };
         mat.customProgramCacheKey = () => 'grass-tufts-wear';
       }
-      parts.push({ key: m.name || (n.parent?.name ?? ''), geo: m.geometry });
+      // V1 fix: the GLB mesh is called mesh_0 and its parent node tuft-a..d, so the parent name picks the list.
+      parts.push({ key: n.parent?.name || m.name || '', geo: m.geometry });
     });
     if (mat && parts.length > 0) {
       const tuftMat = mat as THREE.MeshStandardMaterial;
+      applyWind(tuftMat, WIND.profiles.grass); // V1: wind after the wear hook (blades bend from the root)
       disposed.push(tuftMat);
       // Lists of placements per card kind: a, b, c = tufts; d = tall long blades.
       type Spot = { x: number; z: number; yaw: number; w: number; h: number };
@@ -639,6 +642,7 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
         im.receiveShadow = false;
         im.frustumCulled = true;
         im.computeBoundingSphere();
+        if (im.boundingSphere) im.boundingSphere.radius += 0.08; // V1: room for the blade sway
         court.add(im);
         inst.push(im);
       }

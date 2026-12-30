@@ -15,6 +15,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { boxUV } from './pbr.ts';
 import { INNERS, RECT_GAP } from './bowlPlan.ts';
+import { WIND } from '../config.ts';
+import { applyWind } from './windVegetation.ts';
 
 const HEDGE_TILE = 1.15; // metres covered by one foliage photo tile
 const SPRAYS = 4; // 2 x 2 cells in the spray atlas
@@ -230,6 +232,7 @@ export async function buildHedgeBlocks(blocks: HedgeBlock[], base: string, name:
         roughness: 0.86,
         metalness: 0,
       });
+      applyWind(mat, WIND.profiles.hedge); // V1: only the sprig fringe flutters; the clipped core stays still
       const im = new THREE.InstancedMesh(sprigGeometry(vi), mat, list.length);
       list.forEach((s, i) => {
         Q.setFromUnitVectors(Y, D.set(s.dx, s.dy, s.dz).normalize());
@@ -247,6 +250,7 @@ export async function buildHedgeBlocks(blocks: HedgeBlock[], base: string, name:
       im.receiveShadow = true;
       im.name = `${name}-sprigs-${vi}`;
       im.computeBoundingSphere();
+      if (im.boundingSphere) im.boundingSphere.radius += 0.25; // V1: room for the sprig flutter
       group.add(im);
     });
   }

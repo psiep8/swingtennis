@@ -195,3 +195,11 @@ Rifatto tutto il servizio (logica, HUD, movimenti del corpo). File nuovi: `src/s
 - **Verifiche**: `tests/g6.test.ts`, `tests/menu.test.ts`; `npm test` 414/414, build pulita. Da provare a mano.
 
 - **Revisione G6 (30/12)**: stato allenamento ridotto a tempo + 3 contatori, testo del pannello in `trainingPanel` (puro), view su 4 nodi, aggancio `main.ts` senza flag extra; `tests/g6.test.ts` 7 test (pannello e nodi HUD compresi), `npm test` 416/416.
+
+## V0–V1: vento e vegetazione (30/12)
+
+- **Vento** (`src/sim/wind.ts`, `WIND` in `config.ts`): giorni calmo (0–1 / raffica 2 m/s), brezza (2–4 / 6), forte (5–8 / 11); 4 sinusoidi di raffica non multiple (3,1 / 7,1 / 13,7 / 29,1 s), fronte viaggiante a 9 m/s, direzione ±30° in 90–180 s, media 45–90 s; piega 0,00207 m/(m/s)² (2 / 8 / 25 cm in cima a 6 m con 2 / 6 / 11 m/s). Stesso seme = stessi valori.
+- **URL**: `?vento=calmo|brezza|forte` (default brezza), `?seedmeteo=123`; senza seed nuovo seme a ogni partita. Indoor fermo. Freccia di debug con l'overlay (G / `?debug=1`).
+- **Vegetazione mossa** (`applyWind` in `src/render/windVegetation.ts` + `windShader.ts`, uniform in `windUniforms.ts`): pini, ulivi/alberi da giardino, sprig delle siepi (nucleo fermo), oleandri, ciuffi d'erba; ombre dei pini con `customDepthMaterial` col vento; flutter foglie spento su qualità bassa.
+- **Bug ciuffi d'erba corretto**: il GLB ha mesh `mesh_0..3` sotto nodi `tuft-a..d`: la lista si sceglie dal nodo padre (prima nessun ciuffo veniva creato).
+- **Verifiche**: `tests/wind.test.ts` (9 test), `npm test` 425/425, build pulita; prova browser headless su terra/erba/cemento/indoor e qualità bassa (uniform, mesh con vento, ombre, freccia, nessun errore shader). Da provare a occhio: raffica in video, ombre in movimento, ampiezza.

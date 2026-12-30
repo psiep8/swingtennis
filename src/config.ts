@@ -206,6 +206,36 @@ export const SPEED = {
   aiPower: 0.6, // AI swing power value (0..1, no power bar): drives the same power factor as a human swing
 } as const;
 
+// V0-V1 (CONTINUAZIONE.md, Parte B §2-3): one wind field for the whole scene and the vegetation profiles.
+// Days (URL ?vento=calmo|brezza|forte): mean speed range (m/s) and the peak speed of a gust (m/s).
+// Wind = mean (slow noise) + (gustPeak - mean) × gust shape; gusts travel along the wind at 9 m/s, so they reach the
+// upwind trees first, then the court. Stats: periods in seconds, weights sum to 1. Bend: metres at the top of a
+// 6 m tree per (m/s)^2: calm 2 cm, breeze 8 cm, strong 25 cm.
+export const WIND = {
+  days: {
+    calmo: { meanMin: 0, meanMax: 1, gustPeak: 2 },
+    brezza: { meanMin: 2, meanMax: 4, gustPeak: 6 },
+    forte: { meanMin: 5, meanMax: 8, gustPeak: 11 },
+  },
+  periods: [3.1, 7.1, 13.7, 29.1],
+  weights: [0.45, 0.3, 0.18, 0.07],
+  gustShapeBias: 0.5, // gust shape = clamp(bias + gain × weighted sine sum, 0, 1)^2
+  gustShapeGain: 0.55,
+  travelSpeed: 9, // m/s: speed of the gust fronts along the wind
+  directionDriftDeg: 30, // base direction wanders ±30° over directionDriftSeconds
+  directionDriftSeconds: [90, 180],
+  meanPeriodSeconds: [45, 90], // slow change of the mean strength
+  bend: 0.00207, // m per (m/s)^2 at the crown top of a 6 m tree
+  profiles: {
+    pine: { bend: 0.6, branch: 0.25, flutter: 0.06 }, // stiff conifer
+    olive: { bend: 0.35, branch: 0.6, flutter: 0.35 }, // silvery crown that flutters
+    broadleaf: { bend: 0.55, branch: 0.8, flutter: 0.3 },
+    hedge: { bend: 0, branch: 0, flutter: 0.35 }, // sprigs only; the clipped core stays still
+    oleander: { bend: 0.45, branch: 0.35, flutter: 0.18 },
+    grass: { bend: 0, branch: 0, flutter: 0.12 },
+  },
+} as const;
+
 // G4: game pace in single player (CONTINUAZIONE.md §7): the whole match clock runs slower on easy / normal so
 // the player has more time to react while ball trajectories, bounces and shown km/h stay real. Two players: same
 // pace for both (chosen by the difficulty setting).

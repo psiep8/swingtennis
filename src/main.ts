@@ -71,6 +71,8 @@ import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed
 import { CLAY_WEAR, FOOT_SLIP, GRASS_WEAR, INDICATORS, MATCH, NET, PACE, PLAYER, QUALITY, RENDER, SHOT, STAMINA, SWING } from './config.ts';
 import { aimCue, powerCue, timingCue } from './sim/indicators.ts';
 import { phoneGesture } from './sim/phoneSwing.ts';
+import { windAt, windDayFromParam, type WindDay } from './sim/wind.ts';
+import { updateWind } from './render/windUniforms.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -106,6 +108,17 @@ if (collaudo) {
   startChoices.real = CHECK_RALLY.real;
 }
 const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.quality;
+// V0: wind day from ?vento=calmo|brezza|forte (default brezza) and seed from ?seedmeteo=123. Without ?seedmeteo the
+// seed changes at every new match (Math.random is fine here, outside src/sim). Indoor hall: always still.
+const windDay: WindDay = windDayFromParam(query.get('vento')) ?? 'brezza';
+const fixedWindSeed = (() => {
+  const raw = query.get('seedmeteo');
+  if (raw === null || raw.trim() === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n >>> 0 : null;
+})();
+const nextWindSeed = (): number => fixedWindSeed ?? ((((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1));
+let windSeed = nextWindSeed();
 const ballRadius = RENDER.ballRealRadius; // the real 6.7 cm ball (27/12: the giant 12 cm "readable" ball was removed from the menu)
 const surface: SurfaceName = startChoices.surface;
 const courtView = createCourt(surface);
@@ -431,6 +444,34 @@ let lastReplayNet = 0; // last net contact already played in the slow-motion rep
 let lastReplayHit = 0; // last racket hit (r.hitN) already shown with its felt burst in the replay
 // P6 debug view (key G or ?debug=1): skeleton, footprints, speeds and swing peaks. It only reads the rig.
 const debug = createDebugView();
+// V0: debug wind arrow (bottom right, only with the debug overlay): screen direction and current speed.
+const windArrowEl = document.querySelector<HTMLElement>('#wind-arrow')!;
+const windArrowIcon = document.querySelector<HTMLElement>('#wind-arrow-icon')!;
+const windArrowText = document.querySelector<HTMLElement>('#wind-arrow-text')!;
+let windArrowShown = false;
+function updateWindArrow(t: number): void {
+  if (!debug.visible) {
+    if (windArrowShown) { windArrowEl.classList.add('hidden'); windArrowShown = false; }
+    return;
+  }
+  if (!windArrowShown) { windArrowEl.classList.remove('hidden'); windArrowShown = true; }
+  const indoor = surface === 'indoor';
+  if (indoor) {
+    windArrowIcon.style.transform = 'rotate(0deg)';
+    windArrowText.textContent = 'Vento: fermo (indoor)';
+    return;
+  }
+  const w = windAt(windSeed, t, 0, 0, windDay);
+  const e = stage.camera.matrixWorld.elements;
+  const rightX = e[0]!, rightZ = e[2]!; // camera right on the ground
+  const fwdX = -e[8]!, fwdZ = -e[10]!; // camera forward on the ground
+  const sx = w.x * rightX + w.z * rightZ;
+  const su = w.x * fwdX + w.z * fwdZ;
+  const speed = Math.hypot(w.x, w.z);
+  const deg = speed > 0.01 ? (Math.atan2(sx, su) * 180) / Math.PI : 0;
+  windArrowIcon.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+  windArrowText.textContent = `Vento: ${windDay} · ${speed.toFixed(1)} m/s`;
+}
 if (query.get('debug') === '1') debug.toggle();
 function startReplay(shot?: ReplayShot, speed = REPLAY_SPEED): void {
   if (histN < 30) return;
@@ -690,6 +731,7 @@ function resetMatch(c: MenuChoices, guided = false): void {
   realMode = c.real; // M6: the mode comes from the menu choices and stays the same on Rigioca
   training = null; // G6: a normal match leaves the guided training
   if (!guided) beforeTraining = null;
+  windSeed = nextWindSeed(); // V0: new match, new seed (fixed when ?seedmeteo is given)
   if (c.quality === 'auto') quality.autoPick();
   else quality.set(c.quality);
   hud.setMode(twoPlayer);
@@ -907,6 +949,8 @@ stage.renderer.setAnimationLoop(() => {
   const pace = PACE[match.difficulty];
   quality.tick(frameDt);
   const frameWall = nowMs();
+  // V0: shared wind uniforms once per frame (indoor still; leaf flutter off on the low tier).
+  updateWind(windSeed, windDay, frameWall / 1000, surface === 'indoor', quality.current !== 'bassa');
   syncPhonePause(); // automatic pause for missing phones; closes itself when they are back
   const padMode = creatorView.open ? 'creator' : menuView.open ? 'menu' : 'game';
   handlePadEvents(pad.poll(frameDt * 1000, padMode));
@@ -1458,4 +1502,5 @@ stage.renderer.setAnimationLoop(() => {
       speed: replay ? replay.speed : 1, phase: match.phase, players: [playerView, aiView], ball: dbgBall, hit: dbgHit,
     });
   }
+  updateWindArrow(frameWall / 1000); // V0: debug wind arrow, only with the debug overlay
 });

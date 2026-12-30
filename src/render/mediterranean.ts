@@ -3,6 +3,8 @@
 // now (olives.ts: island trees 01/02/03; pines.ts: pine 01). Only these low oleander bushes stay as painted
 // crossed cards (pink blossom clusters over the green foliage): one InstancedMesh, 1 draw call, no shadows.
 import * as THREE from 'three';
+import { WIND } from '../config.ts';
+import { applyWind } from './windVegetation.ts';
 
 export type PlantKind = 'oleander';
 export type PlantSpot = { kind: PlantKind; x: number; z: number; h: number };
@@ -126,11 +128,9 @@ export function addMediterranean(court: THREE.Group): void {
 
   const oleander = PLANTS.filter((p) => p.kind === 'oleander');
   const aspect = 0.86;
-  const im = new THREE.InstancedMesh(
-    crossedGeometry(3),
-    new THREE.MeshStandardMaterial({ map: oleanderTexture(rnd), alphaTest: 0.42, roughness: 0.88, metalness: 0 }),
-    oleander.length,
-  );
+  const mat = new THREE.MeshStandardMaterial({ map: oleanderTexture(rnd), alphaTest: 0.42, roughness: 0.88, metalness: 0 });
+  applyWind(mat, WIND.profiles.oleander); // V1: the bush cards bend and flutter with the shared wind
+  const im = new THREE.InstancedMesh(crossedGeometry(3), mat, oleander.length);
   oleander.forEach((s, i) => {
     Q.setFromAxisAngle(Y, rnd() * Math.PI * 2);
     M.compose(P.set(s.x, 0, s.z), Q, S.set(s.h * aspect, s.h, s.h * aspect));
@@ -144,6 +144,7 @@ export function addMediterranean(court: THREE.Group): void {
   im.receiveShadow = false;
   im.name = 'med-oleander';
   im.computeBoundingSphere();
+  if (im.boundingSphere) im.boundingSphere.radius += 0.35; // V1: room for the wind bend
   group.add(im);
   court.add(group);
 }
