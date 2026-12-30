@@ -1,7 +1,6 @@
 // Character view: owns a realistic human model and feeds the pure animation with sim state.
 // Animation never drives the sim.
 import type * as THREE from 'three';
-import { PLAYER } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { chooseStroke, type StrokeName } from '../sim/stroke.ts';
@@ -13,7 +12,7 @@ import { createRunDriver, RUN_MIN_SPEED, RUN_TURN_LO, type RunDriver } from './m
 import { ANKLE_FLOOR, createStrideDriver, strideFrame, urgencyOf, type StrideSnapshot } from './stride.ts';
 import { keepFeetApart } from './legs.ts';
 import { withLegs } from './mocapClips.ts';
-import { bodyVel, CLIP_ANKLE, createLegMixer, faceTarget, stepYaw, type LegMixState } from './bodyFrame.ts';
+import { bodyVel, CLIP_ANKLE, createLegMixer, faceTarget, stepYaw, trackSpeed, type LegMixState } from './bodyFrame.ts';
 import { gripFor, type GripName } from './grip.ts';
 
 const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
@@ -104,10 +103,8 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       const nowX = inp.x ?? baseX;
       if (lastT >= 0 && inp.t > lastT + 1e-4) {
         const span = inp.t - lastT;
-        const v = (inp.z - lastZ) / span;
-        vz = Math.abs(v) > PLAYER.speed * 2 ? 0 : Math.max(-PLAYER.speed, Math.min(PLAYER.speed, v)); // ignore rewind jumps
-        const u = (nowX - lastX) / span;
-        vx = Math.abs(u) > PLAYER.speed * 2 ? 0 : Math.max(-PLAYER.speed, Math.min(PLAYER.speed, u)); // serve resets x in one step
+        vz = trackSpeed(vz, (inp.z - lastZ) / span, span); // ignores rewind jumps and the autopilot's 2 cm arrival snap
+        vx = trackSpeed(vx, (nowX - lastX) / span, span); // serve resets x in one step
       } else if (inp.t < lastT) {
         vz = 0;
         vx = 0;
