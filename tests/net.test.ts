@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseMessage, encodeMessage, type NetMessage, type SwingMessage } from '../src/net/protocol.ts';
 import { createClockSync } from '../src/net/clock.ts';
+import { controllerUrlOnLan, lanUrl } from '../src/net/lan.ts';
 import { DT } from '../src/sim/ball.ts';
 import { drainEvents, newRally, stepRally, type RallyEvent, type RallyState } from '../src/sim/rally.ts';
 import { RewindBuffer } from '../src/sim/rewind.ts';
@@ -211,4 +212,18 @@ test('rewind: events still in the queue are not duplicated, and old peaks are cl
   const lateEvents = drainEvents(late);
   assert.equal(lateEvents.filter((e) => e.type === 'hit').length, 0, 'a swing 500 ms late cannot hit');
   assert.equal(late.hits, 0);
+});
+
+test('LAN link: the QR points to the PC LAN IP, never to localhost (phone would get connection refused)', () => {
+  const lan = '192.168.1.20';
+  assert.equal(controllerUrlOnLan('tp-abc', 'https://localhost:5173/?avvio=1', lan), `https://${lan}:5173/controller.html?room=tp-abc`);
+  assert.equal(controllerUrlOnLan('tp-abc', 'http://127.0.0.1:4173/index.html', lan), `http://${lan}:4173/controller.html?room=tp-abc`);
+  assert.equal(controllerUrlOnLan('tp-abc', 'https://[::1]:5173/', lan), `https://${lan}:5173/controller.html?room=tp-abc`);
+  // Already on a LAN address or a static host: left untouched.
+  assert.equal(controllerUrlOnLan('tp-abc', 'https://192.168.1.50:5173/', lan), 'https://192.168.1.50:5173/controller.html?room=tp-abc');
+  assert.equal(controllerUrlOnLan('tp-abc', 'https://tennis.example.org/', lan), 'https://tennis.example.org/controller.html?room=tp-abc');
+  // No LAN IP known: unchanged loopback URL instead of a broken link.
+  assert.equal(lanUrl('https://localhost:5173/controller.html', ''), 'https://localhost:5173/controller.html');
+  // Invalid input is returned as it is.
+  assert.equal(lanUrl('not a url', lan), 'not a url');
 });

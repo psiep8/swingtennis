@@ -97,7 +97,11 @@ function updateHint(): void {
     return;
   }
   if (mode === 'idle') {
-    hintEl.textContent = paired ? 'Tocca «Attiva i sensori»: 3 prove di swing (sinistra, centro, destra).' : 'Tocca «Attiva i sensori»: intanto cerco il PC.';
+    if (!window.isSecureContext) {
+      hintEl.textContent = 'I sensori del telefono funzionano solo su HTTPS: nel browser scegli «Avanzate» → «Procedi», poi ricarica. Intanto puoi usare «Usa le scivolate».';
+    } else {
+      hintEl.textContent = paired ? 'Tocca «Attiva i sensori»: 3 prove di swing (sinistra, centro, destra).' : 'Tocca «Attiva i sensori»: intanto cerco il PC.';
+    }
   } else if (mode === 'calibrating') {
     const n = Math.min(calibPeaks.length, SWING.calibrationSwings - 1);
     hintEl.textContent = `Prova ${calibPeaks.length + 1}/${SWING.calibrationSwings}: fai uno swing ${CALIB_PROMPTS[n] ?? ''}.`;
@@ -249,6 +253,12 @@ function enableSwipe(reason: string, canReturn: boolean): void {
 async function onStart(): Promise<void> {
   unlockSound();
   if (!room || mode === 'playing' || mode === 'calibrating') return;
+  if (!window.isSecureContext) {
+    // DeviceMotion is blocked on plain HTTP (phone sensors need HTTPS): explain it and keep the swipe fallback ready.
+    startBtn.hidden = true;
+    enableSwipe('Sensori bloccati: serve il link https (Avanzate → Procedi). Intanto scivola il dito sullo schermo per colpire.', false);
+    return;
+  }
   const perm = await requestMotionPermission();
   if (perm !== 'granted') {
     startBtn.hidden = true;
