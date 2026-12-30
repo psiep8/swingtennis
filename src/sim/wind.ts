@@ -7,19 +7,21 @@ import { WIND } from '../config.ts';
 
 export type WindDay = 'calmo' | 'brezza' | 'forte';
 
-/** ?vento= value (also calm/breeze/strong and Italian aliases); null when the value is missing or unknown. */
+/** ?vento= value (calmo, brezza, forte); null when missing or unknown. */
 export function windDayFromParam(raw: string | null | undefined): WindDay | null {
-  if (!raw) return null;
-  const s = raw.toLowerCase();
-  if (s === 'calmo' || s === 'calm') return 'calmo';
-  if (s === 'brezza' || s === 'breeze') return 'brezza';
-  if (s === 'forte' || s === 'strong' || s === 'ventoso') return 'forte';
-  return null;
+  const s = raw?.trim().toLowerCase();
+  return s === 'calmo' || s === 'brezza' || s === 'forte' ? s : null;
+}
+
+/** ?seedmeteo= value as a 32-bit seed; null when missing or not a number. */
+export function windSeedFromParam(raw: string | null | undefined): number | null {
+  if (raw === null || raw === undefined || raw.trim() === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n >>> 0 : null;
 }
 
 /** Parameters of one seed/day: fixed between calls. */
 export type WindField = {
-  day: WindDay;
   dir0: number; // base direction (radians)
   dirDrift: number; // drift amplitude (radians)
   dirPeriod: number; // drift period (s)
@@ -30,7 +32,6 @@ export type WindField = {
   meanPhase: number;
   gustPeak: number; // peak gust speed (m/s)
   phases: [number, number, number, number]; // gust sine phases (radians)
-  travelSpeed: number; // gust front speed (m/s)
 };
 
 // Deterministic 32-bit integer hash (no floating random, no engine state).
@@ -50,7 +51,6 @@ export function windField(seed: number, day: WindDay = 'brezza'): WindField {
   const d = WIND.days[day];
   const s = seed >>> 0;
   return {
-    day,
     dir0: rnd(s, 0) * Math.PI * 2,
     dirDrift: WIND.directionDriftDeg * DEG * (0.7 + 0.3 * rnd(s, 1)),
     dirPeriod: lerp(WIND.directionDriftSeconds[0], WIND.directionDriftSeconds[1], rnd(s, 2)),
@@ -61,7 +61,6 @@ export function windField(seed: number, day: WindDay = 'brezza'): WindField {
     meanPhase: rnd(s, 5) * Math.PI * 2,
     gustPeak: d.gustPeak,
     phases: [rnd(s, 6) * Math.PI * 2, rnd(s, 7) * Math.PI * 2, rnd(s, 8) * Math.PI * 2, rnd(s, 9) * Math.PI * 2],
-    travelSpeed: WIND.travelSpeed,
   };
 }
 
@@ -79,7 +78,7 @@ export function windMeanAt(f: WindField, t: number): number {
 
 /** Gust shape 0..1 at (x, z), time t with front direction dir: same formula as the shader (windShader.ts). */
 export function windGustShape(f: WindField, t: number, x: number, z: number, dir: { x: number; z: number }): number {
-  const tt = t - (x * dir.x + z * dir.z) / f.travelSpeed; // gust front along the wind: upwind feels it first
+  const tt = t - (x * dir.x + z * dir.z) / WIND.travelSpeed; // gust front along the wind: upwind feels it first
   let raw = 0;
   for (let i = 0; i < WIND.periods.length; i++) {
     raw += WIND.weights[i]! * Math.sin((2 * Math.PI * tt) / WIND.periods[i]! + f.phases[i]!);
@@ -98,10 +97,3 @@ export function windAt(seed: number, t: number, x: number, z: number, day: WindD
   return { x: dir.x * speed, z: dir.z * speed };
 }
 
-/** Horizontal wind speed (m/s) at point (x, z) and time t. */
-export function windSpeedAt(seed: number, t: number, x: number, z: number, day: WindDay = 'brezza'): number {
-  const f = windField(seed, day);
-  const dir = windDirAt(f, t);
-  const mean = windMeanAt(f, t);
-  return mean + (f.gustPeak - mean) * windGustShape(f, t, x, z, dir);
-}

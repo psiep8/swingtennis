@@ -1312,7 +1312,7 @@ Controlli:
 Cosa è stato fatto:
 
 - **`WIND` in `src/config.ts`**: giorni `calmo` (media 0–1 m/s, raffica 2), `brezza` (2–4, 6), `forte` (5–8, 11); 4 periodi di raffica 3,1 / 7,1 / 13,7 / 29,1 s (pesi 0,45 / 0,30 / 0,18 / 0,07), fronte in movimento a 9 m/s, direzione che oscilla ±30° in 90–180 s, media lenta in 45–90 s; coefficiente di piega 0,00207 m/(m/s)² (2 / 8 / 25 cm in cima a un albero di 6 m a 2 / 6 / 11 m/s). Profili per pino, ulivo, latifoglia, siepe, oleandro, erba.
-- **`src/sim/wind.ts`** (nuovo, puro, nessun DOM / `Math.random`): `windField`, `windDirAt`, `windMeanAt`, `windGustShape` (stessa formula dello shader), `windAt(seed, t, x, z, day)`, `windSpeedAt`, `windDayFromParam`. Stesso seme e stessi ingressi = stessi valori.
+- **`src/sim/wind.ts`** (nuovo, puro, nessun DOM / `Math.random`): `windField`, `windDirAt`, `windMeanAt`, `windGustShape` (stessa formula dello shader), `windAt(seed, t, x, z, day)`, `windDayFromParam`, `windSeedFromParam`. Stesso seme e stessi ingressi = stessi valori.
 - **Parametri URL in `src/main.ts`**: `?vento=calmo|brezza|forte` (default `brezza`), `?seedmeteo=123`; senza `seedmeteo` il seme cambia a ogni nuova partita. Indoor sempre fermo.
 - **Uniform condivisi**: `src/render/windUniforms.ts` (un solo oggetto aggiornato una volta per frame), `src/render/windShader.ts` (GLSL puro: stesso fronte viaggiante, piega in metri nel mondo convertita nello spazio locale dell'istanza), `src/render/windVegetation.ts` (`applyWind(material, profilo)` che concatena l'`onBeforeCompile` esistente e la cache key, più `windDepthMaterial`).
 - **V1**: vento su pini (tronco, rami, aghi), ulivi e alberi da giardino, siepi (solo i rametti, il nucleo resta fermo; Club del giardino e catino), oleandri e ciuffi d'erba; sfere di ingombro allargate. I 4 pini con ombra hanno `customDepthMaterial` con lo stesso vento, così l'ombra si muove con la chioma. Su qualità `bassa` il tremolio delle foglie è spento (`uWindFlutter` = 0).
@@ -1331,3 +1331,12 @@ Controlli:
   - cemento: 4 sprig delle siepi del catino.
   - Unico avviso in console: `warning X3595` (gradient in un ciclo) già presente anche indoor senza mesh vento, non legato al vento e non bloccante.
 - Non verificato a occhio: il movimento in un video di 20 s (raffica che attraversa la scena), lo spostamento delle ombre dei pini, l'ampiezza visiva dei profili. Da provare a mano con `?vento=forte&seedmeteo=123` guardando pini e ombre, siepi, oleandri ed erba; poi indoor (fermo) e `?vento=calmo`.
+
+### Revisione V0–V1 (30/12)
+
+- **Shader più semplice**: tolto l'uniform `uWindTravel`; la velocità del fronte (9 m/s) è una costante di `config.ts` scritta direttamente nel GLSL. Restano 6 uniform condivisi (`uWindDir`, `uWindSpeed`, `uGust`, `uTime`, `uGustPhases`, `uWindFlutter`).
+- **Meno doppioni in `src/sim/wind.ts`**: tolto `windSpeedAt` (si ricava da `windAt`), tolti `day` e `travelSpeed` da `WindField`, aggiunto `windSeedFromParam`; `windDayFromParam` accetta solo `calmo`, `brezza`, `forte` (via gli alias).
+- **Aggancio più corto**: `applyWind` salva la vecchia cache key prima di sostituire l'hook (niente controllo `hasOwnProperty`); in `main.ts` il seme si legge con `windSeedFromParam`, `newWindSeed` sostituisce `nextWindSeed`, la freccia di debug usa `classList.toggle` al posto del flag `windArrowShown`.
+- **Profili**: restano i 6 di `config.ts` (pino, ulivo, latifoglia, siepe, oleandro, erba), ognuno usato da piante presenti; il legno usa lo stesso profilo senza tremolio foglie. Le ombre col vento restano solo sui 4 pini che proiettano sul campo: gli ulivi sono fuori dal muro e non aggiungono ombre sul campo (la specifica lo permette).
+- **Verifiche**: `tests/wind.test.ts` aggiornato (10 test), `npm test` 426/426, `npm run build` pulito. Prova browser headless: terra 59 mesh col vento e 16 pini con depth material col vento; erba 4 ciuffi + 4 sprig; nessun errore shader né GL; uniform reali del modulo usato da `main.ts`: `uTime` 20,05 s (relativo), media 6,85 + raffica 4,15 m/s, freccia «Vento: forte · 10.0 m/s».
+- **Cosa non coprono test e prova browser**: il giudizio visivo (raffica in un video di 20 s, ombre dei pini che seguono la chioma, ampiezza del movimento, velocità percepita) e il costo reale su TV/GPU. Serve una prova a occhio.

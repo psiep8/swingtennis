@@ -203,3 +203,8 @@ Rifatto tutto il servizio (logica, HUD, movimenti del corpo). File nuovi: `src/s
 - **Vegetazione mossa** (`applyWind` in `src/render/windVegetation.ts` + `windShader.ts`, uniform in `windUniforms.ts`): pini, ulivi/alberi da giardino, sprig delle siepi (nucleo fermo), oleandri, ciuffi d'erba; ombre dei pini con `customDepthMaterial` col vento; flutter foglie spento su qualità bassa.
 - **Bug ciuffi d'erba corretto**: il GLB ha mesh `mesh_0..3` sotto nodi `tuft-a..d`: la lista si sceglie dal nodo padre (prima nessun ciuffo veniva creato).
 - **Verifiche**: `tests/wind.test.ts` (9 test), `npm test` 425/425, build pulita; prova browser headless su terra/erba/cemento/indoor e qualità bassa (uniform, mesh con vento, ombre, freccia, nessun errore shader). Da provare a occhio: raffica in video, ombre in movimento, ampiezza.
+
+### Revisione V0–V1 (30/12)
+
+- Semplificati shader e vento: tolto `uWindTravel` (9 m/s scritto nel GLSL), tolti `windSpeedAt` e i campi `day`/`travelSpeed` da `WindField`, URL solo `calmo|brezza|forte`, `windSeedFromParam`, cache key di `applyWind` più corta, seme e freccia di debug più semplici in `main.ts`. Profili restano 6 (tutti usati); ombre col vento solo sui pini che ombreggiano il campo.
+- **Verifiche**: `npm test` 426/426, build pulita, prova browser headless (uniform reali: `uTime` 20,05 s relativo, media 6,85 + raffica 4,15 m/s, nessun errore shader/GL). Da provare a occhio: raffica, ombre in movimento, ampiezza e fluidità.

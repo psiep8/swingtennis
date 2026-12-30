@@ -1,6 +1,6 @@
 // V1 (CONTINUAZIONE.md, Parte B §3): pure GLSL for the vegetation wind. No three.js here, so tests can read it.
 // The gust formula is the same as src/sim/wind.ts (bias + gain × weighted sines, squared); the front travels along
-// the wind at uWindTravel, so the gust arrives first upwind. Displacement is in world metres, converted to the
+// the wind at WIND.travelSpeed, so the gust arrives first upwind. Displacement is in world metres, converted to the
 // instance's local space (main bend + branches + leaf flutter; base h = 0 never moves).
 import { WIND } from '../config.ts';
 
@@ -12,7 +12,6 @@ export const WIND_GLSL_DECL = [
   'uniform float uGust;',
   'uniform float uTime;',
   'uniform vec4 uGustPhases;',
-  'uniform float uWindTravel;',
   'uniform float uWindFlutter;',
 ].join('\n');
 
@@ -31,7 +30,7 @@ export function windVertexGlsl(p: WindProfile): string {
   float wphase = dot(wbase.xz, vec2(0.37, 0.61));
   float wh = clamp(transformed.y, 0.0, 1.0);
   float wr = length(transformed.xz);
-  float wtt = uTime - dot(wbase.xz, uWindDir) / max(uWindTravel, 0.001);
+  float wtt = uTime - dot(wbase.xz, uWindDir) / ${f(WIND.travelSpeed)};
   float wraw = ${gust};
   float wshape = clamp(${f(WIND.gustShapeBias)} + ${f(WIND.gustShapeGain)} * wraw, 0.0, 1.0);
   wshape *= wshape;

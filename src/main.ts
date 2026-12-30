@@ -71,7 +71,7 @@ import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed
 import { CLAY_WEAR, FOOT_SLIP, GRASS_WEAR, INDICATORS, MATCH, NET, PACE, PLAYER, QUALITY, RENDER, SHOT, STAMINA, SWING } from './config.ts';
 import { aimCue, powerCue, timingCue } from './sim/indicators.ts';
 import { phoneGesture } from './sim/phoneSwing.ts';
-import { windAt, windDayFromParam, type WindDay } from './sim/wind.ts';
+import { windAt, windDayFromParam, windSeedFromParam, type WindDay } from './sim/wind.ts';
 import { updateWind } from './render/windUniforms.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
@@ -111,14 +111,9 @@ const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.qual
 // V0: wind day from ?vento=calmo|brezza|forte (default brezza) and seed from ?seedmeteo=123. Without ?seedmeteo the
 // seed changes at every new match (Math.random is fine here, outside src/sim). Indoor hall: always still.
 const windDay: WindDay = windDayFromParam(query.get('vento')) ?? 'brezza';
-const fixedWindSeed = (() => {
-  const raw = query.get('seedmeteo');
-  if (raw === null || raw.trim() === '') return null;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n >>> 0 : null;
-})();
-const nextWindSeed = (): number => fixedWindSeed ?? ((((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1));
-let windSeed = nextWindSeed();
+const fixedWindSeed = windSeedFromParam(query.get('seedmeteo'));
+const newWindSeed = (): number => ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1;
+let windSeed = fixedWindSeed ?? newWindSeed();
 // V0: wind time counts from startup, not from the epoch: epoch seconds (~1.8e9) have a float32 step of ~128 s, so the
 // shader uniform would not advance between frames and the wind would freeze.
 const windStartWall = nowMs();
@@ -451,15 +446,10 @@ const debug = createDebugView();
 const windArrowEl = document.querySelector<HTMLElement>('#wind-arrow')!;
 const windArrowIcon = document.querySelector<HTMLElement>('#wind-arrow-icon')!;
 const windArrowText = document.querySelector<HTMLElement>('#wind-arrow-text')!;
-let windArrowShown = false;
 function updateWindArrow(t: number): void {
-  if (!debug.visible) {
-    if (windArrowShown) { windArrowEl.classList.add('hidden'); windArrowShown = false; }
-    return;
-  }
-  if (!windArrowShown) { windArrowEl.classList.remove('hidden'); windArrowShown = true; }
-  const indoor = surface === 'indoor';
-  if (indoor) {
+  windArrowEl.classList.toggle('hidden', !debug.visible);
+  if (!debug.visible) return;
+  if (surface === 'indoor') {
     windArrowIcon.style.transform = 'rotate(0deg)';
     windArrowText.textContent = 'Vento: fermo (indoor)';
     return;
@@ -734,7 +724,7 @@ function resetMatch(c: MenuChoices, guided = false): void {
   realMode = c.real; // M6: the mode comes from the menu choices and stays the same on Rigioca
   training = null; // G6: a normal match leaves the guided training
   if (!guided) beforeTraining = null;
-  windSeed = nextWindSeed(); // V0: new match, new seed (fixed when ?seedmeteo is given)
+  windSeed = fixedWindSeed ?? newWindSeed(); // V0: new match, new seed (fixed when ?seedmeteo is given)
   if (c.quality === 'auto') quality.autoPick();
   else quality.set(c.quality);
   hud.setMode(twoPlayer);

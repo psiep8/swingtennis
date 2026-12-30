@@ -1,7 +1,6 @@
 // V0 (CONTINUAZIONE.md, Parte B §2.2): one shared set of wind uniforms for every material. main.ts updates it once
 // per frame; the vegetation materials read the same objects (no per-vertex CPU work, no per-material copies).
 import * as THREE from 'three';
-import { WIND } from '../config.ts';
 import { windDirAt, windField, windMeanAt, type WindDay } from '../sim/wind.ts';
 
 export const windUniforms = {
@@ -10,7 +9,6 @@ export const windUniforms = {
   uGust: { value: 0 }, // extra speed added at the peak of a gust (m/s)
   uTime: { value: 0 }, // seconds
   uGustPhases: { value: new THREE.Vector4() }, // the seed's four gust phases
-  uWindTravel: { value: WIND.travelSpeed as number }, // gust front speed (m/s)
   uWindFlutter: { value: 1 }, // leaf flutter on/off (0 on the low quality tier)
 };
 
@@ -28,6 +26,5 @@ export function updateWind(seed: number, day: WindDay, time: number, indoor: boo
   windUniforms.uGust.value = (f.gustPeak - mean) * on;
   windUniforms.uTime.value = time;
   windUniforms.uGustPhases.value.set(f.phases[0], f.phases[1], f.phases[2], f.phases[3]);
-  windUniforms.uWindTravel.value = f.travelSpeed;
   windUniforms.uWindFlutter.value = flutter ? 1 : 0;
 }

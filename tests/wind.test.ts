@@ -9,24 +9,29 @@ import {
   windField,
   windGustShape,
   windMeanAt,
-  windSpeedAt,
+  windSeedFromParam,
   type WindDay,
 } from '../src/sim/wind.ts';
 import { WIND_GLSL_DECL, windCacheKey, windVertexGlsl } from '../src/render/windShader.ts';
 
 const read = (p: string): string => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('V0: wind day from URL param (Italian names, aliases, unknown)', () => {
+test('V0: wind day and seed from URL params (only the three names, unknown ignored)', () => {
   assert.equal(windDayFromParam('calmo'), 'calmo');
   assert.equal(windDayFromParam('brezza'), 'brezza');
   assert.equal(windDayFromParam('forte'), 'forte');
-  assert.equal(windDayFromParam('VENTOSO'), 'forte');
-  assert.equal(windDayFromParam('calm'), 'calmo');
-  assert.equal(windDayFromParam('breeze'), 'brezza');
-  assert.equal(windDayFromParam('strong'), 'forte');
-  assert.equal(windDayFromParam(null), null);
+  assert.equal(windDayFromParam(' FORTE '), 'forte');
+  assert.equal(windDayFromParam('calm'), null);
+  assert.equal(windDayFromParam('ventoso'), null);
   assert.equal(windDayFromParam('tornado'), null);
+  assert.equal(windDayFromParam(null), null);
   assert.equal(windDayFromParam(''), null);
+  assert.equal(windSeedFromParam('123'), 123);
+  assert.equal(windSeedFromParam(' 4294967296 '), 0);
+  assert.equal(windSeedFromParam('-1'), 4294967295);
+  assert.equal(windSeedFromParam('abc'), null);
+  assert.equal(windSeedFromParam(''), null);
+  assert.equal(windSeedFromParam(null), null);
 });
 
 test('V0: day presets match the roadmap table (calmo 0-1/2, brezza 2-4/6, forte 5-8/11)', () => {
@@ -37,7 +42,10 @@ test('V0: day presets match the roadmap table (calmo 0-1/2, brezza 2-4/6, forte 
   const avg = days.map((day) => {
     let sum = 0;
     const n = 600;
-    for (let i = 0; i < n; i++) sum += windSpeedAt(1234, i * 0.05, 0, 0, day);
+    for (let i = 0; i < n; i++) {
+      const w = windAt(1234, i * 0.05, 0, 0, day);
+      sum += Math.hypot(w.x, w.z);
+    }
     return sum / n;
   });
   assert.ok(avg[0]! < avg[1]! && avg[1]! < avg[2]!, `mean speeds must grow with the day: ${avg}`);
@@ -54,7 +62,6 @@ test('V0: windAt is deterministic, seed-dependent and direction follows windDirA
   assert.ok(Math.abs(Math.hypot(dir.x, dir.z) - 1) < 1e-9, 'direction is a unit vector');
   const w = windAt(42, 12.5, 3, -8, 'forte');
   const speed = Math.hypot(w.x, w.z);
-  assert.ok(Math.abs(speed - windSpeedAt(42, 12.5, 3, -8, 'forte')) < 1e-9);
   assert.ok(Math.abs(w.x - dir.x * speed) < 1e-9 && Math.abs(w.z - dir.z * speed) < 1e-9);
   assert.ok(Math.abs(dir.x * w.z - dir.z * w.x) < 1e-9, 'wind blows exactly along its direction');
 });
@@ -67,7 +74,8 @@ test('V0: mean stays in the day range, speed never exceeds the gust peak', () =>
       const t = i * 0.37;
       const mean = windMeanAt(f, t);
       assert.ok(mean >= d.meanMin - 1e-9 && mean <= d.meanMax + 1e-9, `${day} mean ${mean}`);
-      const speed = windSpeedAt(7, t, (i % 13) * 2, -(i % 17) * 2, day);
+      const w = windAt(7, t, (i % 13) * 2, -(i % 17) * 2, day);
+      const speed = Math.hypot(w.x, w.z);
       assert.ok(speed >= -1e-9 && speed <= d.gustPeak + 1e-9, `${day} speed ${speed}`);
     }
   }
@@ -158,13 +166,14 @@ test('V0: wind time is relative to startup, because epoch seconds freeze in the 
 
 test('V0-V1: vegetation shader uses the shared wind uniforms, instancing and world-space bend', () => {
   const shader = windVertexGlsl(WIND.profiles.pine);
-  for (const u of ['uWindDir', 'uWindSpeed', 'uGust', 'uTime', 'uGustPhases', 'uWindTravel', 'uWindFlutter']) {
+  for (const u of ['uWindDir', 'uWindSpeed', 'uGust', 'uTime', 'uGustPhases', 'uWindFlutter']) {
     assert.ok(WIND_GLSL_DECL.includes(u), `missing uniform ${u}`);
   }
+  assert.ok(!WIND_GLSL_DECL.includes('uWindTravel'), 'travel speed is a config constant, not a uniform');
   assert.ok(shader.includes('USE_INSTANCING'));
   assert.ok(shader.includes('instanceMatrix[3].xyz'));
   assert.ok(shader.includes(WIND.bend.toFixed(5)), 'shared bend coefficient');
-  assert.ok(shader.includes('wtt = uTime - dot(wbase.xz, uWindDir)'));
+  assert.ok(shader.includes('wtt = uTime - dot(wbase.xz, uWindDir) / ' + WIND.travelSpeed + '.0'), 'baked travel speed');
   assert.ok(shader.includes('transformed.y, 0.0, 1.0'), 'height weight');
   assert.ok(shader.includes('* wm)') && shader.includes('max(wsc2'), 'bend converted back to local space');
   const leafPine = windVertexGlsl(WIND.profiles.pine);
@@ -188,7 +197,7 @@ test('V0-V1: every plant family hooks the wind; tree shadows use a wind depth ma
   assert.ok(pines.includes('customDepthMaterial'), 'shadow depth material on the caster');
   const main = read('src/main.ts');
   assert.ok(main.includes('windDayFromParam(query.get(\'vento\'))'));
-  assert.ok(main.includes("query.get('seedmeteo')"));
+  assert.ok(main.includes("windSeedFromParam(query.get('seedmeteo'))"));
   assert.ok(main.includes('updateWind(windSeed, windDay'));
   assert.ok(main.includes("surface === 'indoor'"), 'indoor hall must stay still');
   const html = read('index.html');
