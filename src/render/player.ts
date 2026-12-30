@@ -50,6 +50,7 @@ export type PlayerSnapshot = {
   yaw: number; lastX: number; lastZ: number; lastT: number; vx: number; vz: number;
   prevSwingT: number; prevIncoming: boolean; hop: number; land: number;
   swingKind: 'rally' | 'serve'; swingSide: 1 | -1; stroke: StrokeName; serveArmed: boolean;
+  prep: boolean; prepT: number; // G7 fase 2: shot preparation state and time since it changed (run arms return)
   stride: StrideSnapshot; mocap: MocapSnapshot | null; legMix: LegMixState;
 };
 export type PlayerView = {
@@ -95,6 +96,8 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
   let swingSide: 1 | -1 = 1;
   let stroke: StrokeName = 'forehand';
   let serveArmed = false;
+  let prep = false; // G7 fase 2: mocap preparation in progress
+  let prepT = -1; // G7 fase 2: seconds since `prep` changed (negative = no transition)
 
   return {
     root: human.root,
@@ -167,6 +170,17 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       const wvz = vz * fx;
       const bv = bodyVel(wvx, wvz, yaw);
       const speed = Math.hypot(bv.forward, bv.right);
+      // G7 fase 2: ball position relative to the body heading (forward, right), for the head look-at.
+      const bc = Math.cos(yaw);
+      const bs = Math.sin(yaw);
+      const ballRel = { x: relX * bc + relZ * bs, z: -relX * bs + relZ * bc };
+      const m = driver?.update({
+        t: inp.t, x: nowX, z: inp.z, facing: opts.facing, backhand: opts.backhand ?? 2,
+        swingT: inp.swingT, serveT: inp.serveT, serveToss: inp.serveToss, incoming: inp.incoming, stroke, ball: inp.ball,
+      });
+      // G7 fase 2: the shot preparation starts when the mocap driver enters prep: the run arms return to the racket.
+      const prepNow = m?.prep === true;
+      if (prepNow !== prep) { prep = prepNow; prepT = 0; } else if (prepT >= 0) prepT += dt;
       // feet planted in the world: the body moves and turns over them; the surface sets the grip
       // M3: urgency of the move (ball distance) sets how deep the load before the first step is
       const urgent = urgencyOf(Math.hypot(inp.ball.x - nowX, inp.ball.z - inp.z));
@@ -195,6 +209,9 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         slide: inp.slide,
         slideDir: inp.slideDir,
         surface: inp.surface,
+        ballRel,
+        prep,
+        prepT,
       };
       const pose = poseFor(anim);
       if (dt > 0) twistRate = Math.max(-25, Math.min(25, (pose.torsoTwist - prevTwist) / dt));
@@ -208,10 +225,6 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         dt, vLeft: -bv.right, vForward: bv.forward,
         windLeft: windLocal.left, windForward: windLocal.forward,
         yawRate, twistRate,
-      });
-      const m = driver?.update({
-        t: inp.t, x: nowX, z: inp.z, facing: opts.facing, backhand: opts.backhand ?? 2,
-        swingT: inp.swingT, serveT: inp.serveT, serveToss: inp.serveToss, incoming: inp.incoming, stroke, ball: inp.ball,
       });
       // Running to the ball the body keeps facing the run: the wind-up torso of the preparation clip (turned
       // ~90 deg to the side) is not shown until the player slows down or the swing itself starts.
@@ -291,12 +304,12 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       human.cloth.reset();
       turnRate = 0; yawRate = 0; prevTwist = 0; twistRate = 0; slip = null; runEnter = 0; runLeave = 0; poseFade = MIX; freeFade = 1;
       yaw = 0; lastX = baseX; lastZ = 0; lastT = -1; vx = 0; vz = 0; prevSwingT = -1; prevIncoming = false;
-      hop = 0; land = 0; swingKind = 'rally'; swingSide = 1; stroke = 'forehand'; serveArmed = false;
+      hop = 0; land = 0; swingKind = 'rally'; swingSide = 1; stroke = 'forehand'; serveArmed = false; prep = false; prepT = -1;
     },
     snapshot(): PlayerSnapshot {
       return {
         turnRate, slip: slip ? { ...slip } : null, runEnter, runLeave, poseFade, freeFade, yaw, lastX, lastZ, lastT, vx, vz,
-        prevSwingT, prevIncoming, hop, land, swingKind, swingSide, stroke, serveArmed,
+        prevSwingT, prevIncoming, hop, land, swingKind, swingSide, stroke, serveArmed, prep, prepT,
         stride: stride.snapshot(), mocap: driver ? driver.snapshot() : null, legMix: legMix.snapshot(),
       };
     },
@@ -305,6 +318,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       yaw = s.yaw; lastX = s.lastX; lastZ = s.lastZ; lastT = s.lastT; vx = s.vx; vz = s.vz;
       prevSwingT = s.prevSwingT; prevIncoming = s.prevIncoming; hop = s.hop; land = s.land;
       swingKind = s.swingKind; swingSide = s.swingSide; stroke = s.stroke; serveArmed = s.serveArmed;
+      prep = s.prep ?? false; prepT = s.prepT ?? -1;
       stride.restore(s.stride);
       human.cloth.reset(); yawRate = 0; prevTwist = 0; twistRate = 0;
       if (!driver && strokes) driver = createMocapDriver(strokes);

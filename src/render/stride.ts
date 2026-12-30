@@ -99,6 +99,7 @@ export type StrideSlip = { m: number; x: number; z: number; ux: number; uz: numb
 export type StrideFeet = {
   r: Vec3; l: Vec3; hipY: number; slip?: StrideSlip | null;
   settled: boolean; // feet on the floor at home, no step, hop or landing in progress
+  phase?: number; // G7: step cycle 0..1 (right foot forward at 0, left foot forward half a cycle later): arms swing with it
 };
 /** Complete driver state, for the replay to restart from the state shown live at the replay window start. */
 export type StrideSnapshot = {
@@ -459,7 +460,7 @@ export function createStrideDriver(): StrideDriver {
           return Math.hypot(wx[i]! - h[0], wz[i]! - h[1]) <= STRIDE.home;
         });
       }
-      return { r: at[1]!, l: at[0]!, hipY, slip, settled };
+      return { r: at[1]!, l: at[0]!, hipY, slip, settled, phase };
     },
     snapshot(): StrideSnapshot {
       return {

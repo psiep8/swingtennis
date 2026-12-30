@@ -133,6 +133,22 @@ export const INTENT = { memory: 1.2, repredict: 0.05, hookEvery: 0.1 } as const;
 // from full side to the centre in about 0.33 s) and snaps to the exact centre below `magnetEps`.
 export const AIM = { keysWindow: 0.35, magnetRate: 12, magnetEps: 0.01 } as const;
 
+// G7 (PROMPT-G7, Fase 2): arms while running (render/anim.ts runArms, called by render/poses.ts movePose).
+// Below `sprintSpeed` the racket stays in front in the ready hold; from `sprintSpeed` to `sprintFull` the arms blend
+// to the sprint swing: left free hand opposite the legs, racket carried at the right side with a smaller swing.
+// When the preparation of the shot starts the hands return to the racket in `prepTime` s. Positions in character
+// space (m: +x forward, +y up, +z right); sprint targets move with the step phase `swing` (-1..1) by swing*.
+export const RUN_ARMS = {
+  sprintSpeed: 2, // m/s: under this speed the ready hold is unchanged
+  sprintFull: 5.5, // m/s: full sprint arm swing from here (wide blend: 2 -> 3 m/s at 24 m/s² would snap in 2 frames)
+  prepTime: 0.15, // s: hands return to the racket when the preparation starts (and leave it again when it ends)
+  cadence: 12, // rad/s: step phase fallback when no step engine phase is given (pure poses); in game the stride phase drives the swing
+  readyR: { x: 0.62, y: 1.42, z: 0.32 }, // racket sweet spot held in front (as before)
+  readyL: { x: 0.3, y: 1.05, z: -0.26 }, // free hand in front of the left hip (as before)
+  sprintL: { x: 0.08, y: 1.06, z: -0.28, swingX: 0.22, swingY: 0.07, swingZ: -0.02 }, // left hand: big free swing
+  sprintR: { x: 0.28, y: 1.12, z: 0.62, swingX: -0.12, swingY: 0.04, swingZ: 0.03 }, // racket at the right side: smaller swing (opposite the left)
+} as const;
+
 // G2 (CONTINUAZIONE.md, Parte A §5): in-field indicators (src/sim/indicators.ts, src/render/shotCues.ts).
 //  ringLead: s before t* when the shrinking circle starts at its outer size (it meets the fixed circle at t*);
 //  flashTime: s of ring flash and coloured ball trail at impact; noteTime: s of the small text and km/h near the player;
