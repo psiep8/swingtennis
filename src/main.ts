@@ -20,6 +20,7 @@ import { createContactShadows } from './render/contactShadow.ts';
 import { boardRows } from './render/clubBoard.ts';
 import { createPlayerView, type PlayerSnapshot } from './render/player.ts';
 import type { LegRigPose } from './render/human.ts';
+import { atletaCompleto } from './render/parts.ts';
 import { createDebugView } from './render/debugView.ts';
 import { PLAYER_RACKET_ID, RACKETS } from './render/racket.ts';
 import { dressAudience, type StadiumView } from './render/stadium.ts';
@@ -62,7 +63,7 @@ import { createMenuView } from './ui/menuView.ts';
 import { createCreatorView } from './ui/creatorView.ts';
 import { createTrainingView } from './ui/trainingView.ts';
 import { newTraining, stepTraining, trainingDone, trainingTitle, type TrainingState } from './sim/training.ts';
-import { loadCharacter, saveCharacter, RACKET_COLORS, modelOf, hasSavedCharacter } from './character/character.ts';
+import { loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
 import { choicesFromQuery, clampVolume, DEFAULT_SETTINGS, menuUrl, MENU_KEY_BY_CODE, VIEW_ORDER, type MenuChoices, type MenuCommand, type MenuSettings, type MenuViewId } from './ui/menu.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
@@ -113,6 +114,8 @@ if (collaudo) {
   startChoices.real = CHECK_RALLY.real;
 }
 const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.quality;
+// G8 (solo sviluppo): ?provino=fermo mostra il personaggio fermo in campo, con camera da provino (tools/foto.mjs).
+const provinoFermo = import.meta.env.DEV && query.get('provino') === 'fermo';
 // V0: wind day from ?vento=calmo|brezza|forte (default brezza) and seed from ?seedmeteo=123. Without ?seedmeteo the
 // seed changes at every new match (Math.random is fine here, outside src/sim). Indoor hall: always still.
 const windDay: WindDay = windDayFromParam(query.get('vento')) ?? 'brezza';
@@ -278,12 +281,12 @@ const profile = loadCharacter();
 const playerModel = modelOf(profile);
 // V2: ?debug=stoffa colours the cloth weights on both players and in the creator (all chosen models).
 const clothDebug = query.get('debug') === 'stoffa';
-// Default: the adult MPFB athletes (characters/athlete-m.glb for the player, athlete-o.glb for the opponent).
-// ?atleta=mpfb forces them even with a saved Grab3D character; ?atleta=base brings back the Grab3D models.
+// G8 Fase 0: predefinito il personaggio Grab3D (base), intero. L'atleta nuovo fatto in Blender (art/atleta.blend,
+// public/models/characters/g8/) si carica solo con ?atleta=mpfb; ?atleta=base forza il Grab3D anche con un salvataggio.
 const atleta = query.get('atleta');
-const mpfb = atleta === 'mpfb' || (atleta !== 'base' && !hasSavedCharacter());
-const playerFile = mpfb ? 'characters/athlete-m.glb' : playerModel.file;
-const opponentFile = mpfb ? 'characters/athlete-o.glb' : 'opponent.glb';
+const mpfb = atleta === 'mpfb';
+const playerFile = mpfb ? atletaCompleto('uomo') : playerModel.file;
+const opponentFile = mpfb ? atletaCompleto('donna') : 'opponent.glb';
 // Tappa 2 / Tappa 6: live state map only on the cement floors (no photo texture: no streaks).
 const floorDetail = dressFloorDetail(court, surface);
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
@@ -432,6 +435,51 @@ function setRegia(r: 'tv' | 'manuale'): void {
   if (r === 'tv') tvCam.cut(tvPin ?? director.current); // back to TV: start from the right shot at once
   else viewCam.reset(); // back to the live views: start from the exact pose, no swoop
   updateViewButtons();
+}
+// G8 provino (?provino=fermo, solo sviluppo): il personaggio resta fermo nella posa di attesa e la camera gira attorno.
+// Offset [dx, y, dz, fov] rispetto al soggetto (dx positivo = davanti a chi guarda verso il campo).
+let provinoView = 'fronte';
+let provinoTarget: 'player' | 'ai' = 'player';
+const PROVINO_VIEWS: Record<string, [number, number, number, number]> = {
+  fronte: [4.4, 1.0, 0, 26], lato: [0, 1.0, 4.4, 26], dietro: [-4.4, 1.0, 0, 26],
+  trequarti: [3.1, 1.25, 3.1, 26], viso: [1.9, 0, 0.05, 11],
+};
+function applyProvinoCamera(): void {
+  const isPlayer = provinoTarget === 'player';
+  const v = PROVINO_VIEWS[provinoView] ?? PROVINO_VIEWS.fronte!;
+  const h = mpfb ? (isPlayer ? 1.85 : 1.75) : 1.8;
+  const eye = provinoView === 'viso';
+  // La posa di attesa (mocap) gira il bacino di lato: la direzione del personaggio si legge dalla linea tra le anche
+  // delle braccia (LeftArm - RightArm: nel rig game_engine le clavicole partono vicino al collo).
+  // braccio sinistro - braccio destro = verso sinistra del personaggio; avanti = sinistra x alto.
+  const rootP = (isPlayer ? playerView : aiView).root;
+  rootP.updateMatrixWorld(true);
+  const boneAt = (n: string): THREE.Vector3 => rootP.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
+  const ls = boneAt('LeftArm');
+  const rs = boneAt('RightArm');
+  const hipsP = boneAt('Hips');
+  const headP = boneAt('Head');
+  const up = new THREE.Vector3(0, 1, 0);
+  const left = ls.clone().sub(rs);
+  left.y = 0;
+  const fwd = new THREE.Vector3().crossVectors(left, up);
+  if (left.lengthSq() < 1e-6 || fwd.lengthSq() < 1e-6) {
+    left.set(0, 0, 1);
+    fwd.set(isPlayer ? 1 : -1, 0, 0);
+  }
+  left.normalize();
+  fwd.normalize();
+  const cam = stage.camera;
+  cam.fov = v[3];
+  cam.updateProjectionMatrix();
+  if (eye) {
+    const ty = headP.y + 0.10;
+    cam.position.set(headP.x + fwd.x * v[0] + left.x * v[2], ty + 0.03, headP.z + fwd.z * v[0] + left.z * v[2]);
+    cam.lookAt(headP.x, ty, headP.z);
+  } else {
+    cam.position.set(hipsP.x + fwd.x * v[0] + left.x * v[2], v[1], hipsP.z + fwd.z * v[0] + left.z * v[2]);
+    cam.lookAt(hipsP.x, h * 0.5, hipsP.z);
+  }
 }
 viewButtons.forEach((b) => b.addEventListener('click', () => setCamMode(b.dataset.view as CameraMode)));
 regiaBtn?.addEventListener('click', () => setRegia(regia === 'tv' ? 'manuale' : 'tv'));
@@ -915,6 +963,7 @@ function handleMenuBack(): void {
  * in their slots. The QR panel stays visible above the menu, so a dropped phone reconnects with the same QR.
  */
 function syncPhonePause(): void {
+  if (provinoFermo) return; // provino: nessuna pausa per telefono mancante
   const screen = menuView.screen;
   if (screen === 'setup' || screen === 'over') return; // those screens handle their own wait
   const missing = missingPhones(phoneNeed, link.status().slots);
@@ -941,7 +990,7 @@ if (query.get('avvio') !== '1') menuView.openSetup(startChoices);
 // dragged clay / fresh lawn. Before this call the clay kept the full-strength photo relief and occlusion until the
 // first point was played: the first point looked stained and bumpy, then it flattened out at the second.
 applySurfaceWear();
-if (collaudo && menuView.open) menuView.close(); // M7 collaudo (?collaudo=1): no setup menu, the scripted rally starts at once
+if ((collaudo || provinoFermo) && menuView.open) menuView.close(); // M7 collaudo / G8 provino: niente menu iniziale
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
@@ -962,6 +1011,11 @@ if (import.meta.env.DEV) {
       const full = surface === 'clay' ? CLAY_WEAR.pointsFull : surface === 'grass' ? GRASS_WEAR.pointsFull : 0;
       pointsPlayed = Math.round(Math.min(1, Math.max(0, w)) * full);
       applySurfaceWear();
+    },
+    provino: {
+      view: (n: string) => { provinoView = n; },
+      soggetto: (s: 'player' | 'ai') => { provinoTarget = s; },
+      get viewName() { return provinoView; },
     },
     cam: {
       setCamMode, setRegia, startReplay, stopReplay,
@@ -1463,7 +1517,9 @@ stage.renderer.setAnimationLoop(() => {
       const sl = v.slip;
       if (sl && sl.speed > 0.01) fx.slideDust(sl.x, sl.z, sl.dir, frameDt * FOOT_SLIP[surface].dust * Math.min(2, sl.speed / 0.12));
     }
-    if (regia === 'tv') {
+    if (provinoFermo) {
+      applyProvinoCamera(); // G8 provino fermo: camera da provino attorno al personaggio
+    } else if (regia === 'tv') {
       // Tappa 3: automatic TV direction (no cuts during a rally) or a pinned shot for measures and screenshots.
       // While the TV menu is open the camera stays on the high shot; the manual views keep applyCamera below.
       const shot = tvPin ?? (menuView.open ? 'alta' : director.update({ phase: match.phase, t: match.t }));
@@ -1480,7 +1536,7 @@ stage.renderer.setAnimationLoop(() => {
     // M5: while serving the yellow ring shows the aimed spot inside the service box (same rule: not on Hard).
     // G2: in a rally the ground reticle with the error size replaces it (src/render/shotCues.ts, all difficulties).
     const humanServing = !menuView.open && match.phase === 'serve' && match.score.server === 0;
-    const showAim = difficulty !== 'hard' && humanServing;
+    const showAim = difficulty !== 'hard' && humanServing && !provinoFermo;
     if (showAim) {
       const tg = serveAimPoint(match.aimX, match.aimY, 0, match.serveSide, match.real);
       aimMark.position.x = tg.x;

@@ -4,10 +4,12 @@ import Peer, { type DataConnection } from 'peerjs';
 import { NET } from '../config.ts';
 import { nowMs } from './clock.ts';
 import { parseMessage, type MenuKey, type PcToPhone, type StateMessage, type SwingType } from './protocol.ts';
-import { controllerUrlOnLan } from './lan.ts';
+import { controllerUrlFor } from './lan.ts';
 
 declare const __LAN_IP__: string;
+declare const __PHONE_ORIGIN__: string;
 const LAN_IP = typeof __LAN_IP__ === 'string' ? __LAN_IP__ : '';
+const PHONE_ORIGIN = typeof __PHONE_ORIGIN__ === 'string' ? __PHONE_ORIGIN__ : '';
 
 export type LinkState = 'starting' | 'waiting' | 'connected' | 'unavailable';
 
@@ -66,8 +68,8 @@ export function randomRoomId(prefix: string = NET.roomPrefix): string {
 }
 
 /** Link that the QR code carries: controller page on the PC's LAN address (never localhost), with the room id. */
-export function controllerUrl(room: string, base: string = location.href, lanIp: string = LAN_IP): string {
-  return controllerUrlOnLan(room, base, lanIp);
+export function controllerUrl(room: string, base: string = location.href, lanIp: string = LAN_IP, phoneOrigin: string = PHONE_ORIGIN): string {
+  return controllerUrlFor(room, base, lanIp, phoneOrigin);
 }
 
 type Slot = { cid: string; slot: number; conn: DataConnection; lastSeen: number };

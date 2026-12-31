@@ -50,6 +50,10 @@ export const AO_N8 = { radius: 1.5, distanceFalloff: 1.0, intensity: 2.0 } as co
 /** Temporal antialiasing and light motion blur (camera movement only): history weight, clamp, blur reach. */
 export const TAA = { history: 0.85, clamp: 0.03, blurStrength: 0.4, maxBlurPx: 12, motionMinPx: 0.75 } as const;
 
+/** G8 Fase 0: TAA spento finché non ci sono i vettori di movimento delle mesh animate (lascia scie su alta/ultra).
+ *  Al suo posto SMAA su tutti i livelli con N8AO. Da riaccendere (true) nella Fase 4, quando le clip sono vere. */
+export const TAA_MOTION_VECTORS_READY = false;
+
 /** Broadcast colour grade (postGrade.ts GradePass), applied in linear HDR before the venue tone mapping:
  *  saturation: chroma gain (1 = unchanged); contrast: power curve around the pivot (linear mid grey);
  *  split: strength of the cool-shadow / warm-highlight tint (0 = off). Subtle on purpose: the venues were tuned

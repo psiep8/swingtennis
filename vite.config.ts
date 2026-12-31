@@ -23,33 +23,43 @@ function lanAddress(): string {
   return fallback;
 }
 
-export default defineConfig({
-  plugins: [basicSsl()], // self-signed HTTPS on dev and preview: phone motion sensors need a secure context
-  define: {
-    __LAN_IP__: JSON.stringify(lanAddress()),
-  },
-  resolve: {
-    dedupe: ['three'],
-    alias: {
-      // N8AO's bundle imports `Pass` from pmndrs/postprocessing only for N8AOPostPass, which this project does
-      // not use (we use N8AOPass with three's EffectComposer). That package does not support three 0.188, so
-      // the unused import points to a one-line re-export of three's Pass instead (src/render/postprocessingShim.ts).
-      postprocessing: fileURLToPath(new URL('./src/render/postprocessingShim.ts', import.meta.url)),
+const PHONE_PORT = 5443;
+
+export default defineConfig(({ mode }) => {
+  // `npm run dev` (PC): plain HTTP on localhost, so the local preview / desktop app keeps working.
+  // `npm run phone` (phone): HTTPS on the LAN on port 5443, because phone motion sensors require a secure context.
+  const phone = mode === 'phone';
+  const lanIp = lanAddress();
+  return {
+    plugins: phone ? [basicSsl()] : [],
+    define: {
+      __LAN_IP__: JSON.stringify(lanIp),
+      // Where the QR sends the phone when the PC page is on localhost/http: the phone HTTPS server.
+      __PHONE_ORIGIN__: JSON.stringify(phone ? '' : `https://${lanIp}:${PHONE_PORT}`),
     },
-  },
-  // 0.0.0.0: the phone on the same Wi-Fi must reach the PC (localhost would answer "connection refused").
-  server: { host: '0.0.0.0', port: 5173, strictPort: true },
-  preview: { host: '0.0.0.0', port: 4173 },
-  build: {
-    target: 'es2022',
-    rolldownOptions: {
-      input: {
-        main: page('index.html'),
-        controller: page('controller.html'),
-        mocap: page('mocap-preview.html'),
-        movimento: page('movimento.html'),
+    resolve: {
+      dedupe: ['three'],
+      alias: {
+        // N8AO's bundle imports `Pass` from pmndrs/postprocessing only for N8AOPostPass, which this project does
+        // not use (we use N8AOPass with three's EffectComposer). That package does not support three 0.188, so
+        // the unused import points to a one-line re-export of three's Pass instead (src/render/postprocessingShim.ts).
+        postprocessing: fileURLToPath(new URL('./src/render/postprocessingShim.ts', import.meta.url)),
       },
     },
-  },
+    server: phone
+      ? { host: '0.0.0.0', port: PHONE_PORT, strictPort: true }
+      : { host: '127.0.0.1', port: 5173, strictPort: true },
+    preview: { host: '127.0.0.1', port: 4173 },
+    build: {
+      target: 'es2022',
+      rolldownOptions: {
+        input: {
+          main: page('index.html'),
+          controller: page('controller.html'),
+          mocap: page('mocap-preview.html'),
+          movimento: page('movimento.html'),
+        },
+      },
+    },
+  };
 });
-

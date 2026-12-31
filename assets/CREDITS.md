@@ -423,3 +423,14 @@ Gli altri 6 suoni sono nostri, sintetizzati con `tools/make-audio.mjs` e `tools/
 
 - **NES.css 2.3.0** (MIT, https://github.com/nostalgic-css/NES.css): stile cabinato arcade dei menu TV (`src/ui/menuView.ts`), pacchetto `nes.css` in `package.json`.
 - **Press Start 2P** (CodeMan38, https://fonts.google.com/specimen/Press+Start+2P, SIL Open Font License 1.1): font pixel di titoli, punteggi e voci di menu TV, pacchetto `@fontsource/press-start-2p` (subset latin). Dettagli in `docs/UI-ARCADE.md`.
+
+## Atleta G8 — art/atleta.blend e GLB in `public/models/characters/g8/` (31/12) — MPFB2 / MakeHuman, CC0
+
+Costruito con **Blender 4.5.9 LTS** (portable, non nel gioco) e **MPFB 2.0.18** (GPL-3.0, solo strumento) tramite `tools/blender/atleta.py` e `tools/blender/g8_mpfb.py`. Tutto quello che si vede viene dai pacchetti **CC0** [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) (pelle, vestiti, capelli, scarpe, occhi) e dalla mesh base MakeHuman; il kit bianco/blu è un colore dato da noi nel materiale, non un tessuto del pacchetto.
+
+| File | Contenuto | Autore | Licenza |
+|---|---|---|---|
+| `art/atleta.blend` | Sorgente Blender: uomo (1,85 m) e donna (1,75 m), scheletro MPFB `game_engine` rinominato coi nomi fissi del gioco + 6 ossa di torsione. Modello, scheletro, pesi, vestiti e capelli si correggono solo qui | Noi (script in `tools/blender/`) + MakeHuman Community | CC0 1.0 |
+| `public/models/characters/g8/atleta-uomo.glb` | Giocatore: pelle `young_caucasian_male`, occhi `low-poly`, sopracciglia `eyebrow001`, ciglia `eyelashes01`, capelli `short02`, polo `namuhekam_male_polo_shirt`, pantaloncini da `cortu_cargo_pants` tagliati al ginocchio, scarpe `shoes05` | MakeHuman Community e autori dei pacchetti (namuhekam, cortu) | CC0 1.0 |
+| `public/models/characters/g8/atleta-donna.glb` | Avversaria: pelle `young_caucasian_female`, stessi occhi/sopracciglia/ciglia, capelli `ponytail01`, t-shirt `joepal_crude_t-shirt_female`, pantaloncini da `cortu_cargo_pants` tagliati a metà coscia, scarpe `shoes06` | MakeHuman Community e autori dei pacchetti (joepal, cortu) | CC0 1.0 |
+| `public/models/characters/g8/parti/{uomo,donna}/` | Parti intercambiabili: `corpo`, `capelli`, `maglia`, `pantaloncini`, `scarpe` (ognuna con lo stesso scheletro e la zona del corpo nascosta negli extras glTF) | come sopra | CC0 1.0 |

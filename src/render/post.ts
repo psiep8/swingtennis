@@ -1,8 +1,10 @@
 // Final frame pass: one clear render chain per quality tier (Tappa 0, QUALITY in config.ts).
 //   bassa  plain renderer: no post passes, no AO, no temporal AA, no bloom, no grade.
-//   media  N8AO (Low, half resolution) -> OutputPass.
-//   alta   N8AO (Medium, half resolution) -> TAA + light camera motion blur -> light DoF -> light bloom -> grade -> OutputPass.
-//   ultra  N8AO (High, full resolution) -> TAA + light camera motion blur -> light DoF -> light bloom -> grade -> OutputPass.
+//   media  N8AO (Low, half resolution) -> SMAA -> OutputPass.
+//   alta   N8AO (Medium, half resolution) -> SMAA -> light DoF -> light bloom -> grade -> OutputPass.
+//   ultra  N8AO (High, full resolution) -> SMAA -> light DoF -> light bloom -> grade -> OutputPass.
+// G8 Fase 0: TAA spento (TAA_MOTION_VECTORS_READY = false in aaa.ts) e SMAA su ogni livello con N8AO: senza vettori di
+// movimento delle mesh animate il TAA lasciava scie trasparenti su racchetta e corpo. Torna nella Fase 4.
 // The broadcast colour grade and the light depth of field are two extra full-screen passes (postGrade.ts).
 // N8AO (CC0) draws the scene itself and composites the ambient occlusion; the depth of that draw feeds our TAA
 // pass (postAaa.ts) and the DoF pass, so the scene is still drawn only once. OutputPass applies the venue tone
@@ -11,11 +13,12 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
 import { QUALITY } from '../config.ts';
 import type { Stage } from './scene.ts';
 import type { QualityTier } from './quality.ts';
-import { AO_N8, isCameraCut, jitterFor, type CamPose } from './aaa.ts';
+import { AO_N8, isCameraCut, jitterFor, TAA_MOTION_VECTORS_READY, type CamPose } from './aaa.ts';
 import { TaaPass, type AaaShared } from './postAaa.ts';
 import { DofPass, GradePass } from './postGrade.ts';
 
@@ -60,10 +63,14 @@ export function createPost(stage: Stage): Post {
   // Broadcast colour grade (saturation, contrast, cool shadows / warm highlights) just before tone mapping.
   const grade = new GradePass();
   composer.addPass(grade);
+  // SMAA: lavora in lineare, quindi sta prima di OutputPass; resta attivo su ogni livello con N8AO finché il TAA è spento.
+  const smaa = new SMAAPass();
+  composer.addPass(smaa);
   composer.addPass(new OutputPass());
 
   let aoOn = false;
   let taaOn = false;
+  let smaaOn = false;
   let bloomOn = false;
   let gradeOn = false;
   let dofOn = false;
@@ -95,7 +102,8 @@ export function createPost(stage: Stage): Post {
     setTier(tier) {
       const q = QUALITY[tier];
       aoOn = q.ao !== 'off';
-      taaOn = q.taa && aoOn;
+      taaOn = q.taa && aoOn && TAA_MOTION_VECTORS_READY; // G8 Fase 0: spento finché mancano i vettori di movimento
+      smaaOn = aoOn && !taaOn; // SMAA dove c'è N8AO e non c'è TAA (bassa resta il renderer semplice)
       bloomOn = q.bloom;
       gradeOn = q.grade;
       dofOn = q.dof && aoOn; // the DoF pass needs the scene depth of the N8AO draw
@@ -105,6 +113,7 @@ export function createPost(stage: Stage): Post {
       }
       n8.enabled = aoOn;
       taa.enabled = taaOn;
+      smaa.enabled = smaaOn;
       dof.enabled = dofOn;
       bloom.enabled = bloomOn;
       grade.enabled = gradeOn;
@@ -113,7 +122,7 @@ export function createPost(stage: Stage): Post {
     },
     render() {
       // Low tier (or every chain switched off): plain renderer, no composer, no extra full-screen passes.
-      if (!aoOn && !taaOn && !bloomOn && !gradeOn && !dofOn) {
+      if (!aoOn && !taaOn && !smaaOn && !bloomOn && !gradeOn && !dofOn) {
         renderer.render(scene, camera);
         return;
       }

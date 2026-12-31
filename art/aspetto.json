@@ -1,0 +1,51 @@
+{
+  "versione": 1,
+  "sorgente": "art/atleta.blend",
+  "scheletro": "docs/SCHELETRO.md",
+  "personaggi": {
+    "uomo": {
+      "genere": "uomo",
+      "altezza": 1.85,
+      "muscolo": 0.82,
+      "peso": 0.46,
+      "proporzioni": 0.72,
+      "pelle": "young_caucasian_male",
+      "colore_pelle": null,
+      "capelli": "short02",
+      "colore_capelli": null,
+      "maglia": { "tipo": "namuhekam_male_polo_shirt", "colore": [0.93, 0.94, 0.96] },
+      "pantaloncini": { "tipo": "cortu_cargo_pants", "colore": [0.1, 0.16, 0.3], "taglio": 0.5 },
+      "scarpe": { "tipo": "shoes05", "colore": null },
+      "glb": "public/models/characters/g8/atleta-uomo.glb",
+      "parti": {
+        "corpo": "public/models/characters/g8/parti/uomo/corpo.glb",
+        "capelli": "public/models/characters/g8/parti/uomo/capelli.glb",
+        "maglia": "public/models/characters/g8/parti/uomo/maglia.glb",
+        "pantaloncini": "public/models/characters/g8/parti/uomo/pantaloncini.glb",
+        "scarpe": "public/models/characters/g8/parti/uomo/scarpe.glb"
+      }
+    },
+    "donna": {
+      "genere": "donna",
+      "altezza": 1.75,
+      "muscolo": 0.72,
+      "peso": 0.42,
+      "proporzioni": 0.65,
+      "pelle": "young_caucasian_female",
+      "colore_pelle": null,
+      "capelli": "ponytail01",
+      "colore_capelli": null,
+      "maglia": { "tipo": "joepal_crude_t-shirt_female", "colore": [0.93, 0.94, 0.96] },
+      "pantaloncini": { "tipo": "cortu_cargo_pants", "colore": [0.1, 0.16, 0.3], "taglio": 0.62 },
+      "scarpe": { "tipo": "shoes06", "colore": null },
+      "glb": "public/models/characters/g8/atleta-donna.glb",
+      "parti": {
+        "corpo": "public/models/characters/g8/parti/donna/corpo.glb",
+        "capelli": "public/models/characters/g8/parti/donna/capelli.glb",
+        "maglia": "public/models/characters/g8/parti/donna/maglia.glb",
+        "pantaloncini": "public/models/characters/g8/parti/donna/pantaloncini.glb",
+        "scarpe": "public/models/characters/g8/parti/donna/scarpe.glb"
+      }
+    }
+  }
+}

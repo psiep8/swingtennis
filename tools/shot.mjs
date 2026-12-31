@@ -4,7 +4,8 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
-const [url, out, wait = '9000', w = '1280', h = '720', expr = ''] = process.argv.slice(2);
+// Optional tasto inviato dopo l'attesa (es. Digit3 = vista Vicina), poi 2,5 s perché la telecamera si assesti.
+const [url, out, wait = '9000', w = '1280', h = '720', expr = '', key = ''] = process.argv.slice(2);
 if (!url || !out) {
   console.error('uso: node tools/shot.mjs "<url>" <uscita.png> [attesa ms] [w] [h] [espressione JS da attendere vera]');
   process.exit(1);
@@ -92,6 +93,13 @@ while (Date.now() - t0 < Number(wait) + 30000) {
     }
   }
   await sleep(300);
+}
+if (key) {
+  const k = /^Digit(\d)$/.test(key) ? key.slice(5) : key.replace(/^Key/, '').toLowerCase();
+  const vk = k.length === 1 ? k.toUpperCase().charCodeAt(0) : 0;
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', code: key, key: k, windowsVirtualKeyCode: vk });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', code: key, key: k, windowsVirtualKeyCode: vk });
+  await sleep(2500);
 }
 const shot = await send('Page.captureScreenshot', { format: 'png' });
 if (shot.result?.data) {

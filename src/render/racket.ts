@@ -2,6 +2,7 @@
 // butt at y = 0, length 0.685 m, width along X, string bed facing +/-Z.
 import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
+import { dressGlb } from './glbDress.ts';
 
 export type RacketModel = { id: string; name: string; file: string };
 // Default real racket of the player (and of the creator preview).
@@ -64,6 +65,8 @@ export async function loadRacket(url: string, color?: number): Promise<THREE.Gro
     });
     m.material = Array.isArray(m.material) ? out : out[0]!;
   });
+  // PBR calibrato sul telaio: la racchetta proietta e riceve ombra come ogni mesh GLB.
+  dressGlb(inner, { roughnessMin: 0.25 });
   inner.position.y = -GRIP;
   const group = new THREE.Group();
   group.add(inner);

@@ -2,12 +2,11 @@
 // Canonical frame: +x forward, +y up, +z right. The model itself faces +Z with its left side at +X.
 import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
+import { dressGlb } from './glbDress.ts';
 import { ARM, BODY, type ArmPose, type LegPose, type Pose, type Vec3 } from './anim.ts';
 import { loadRacket } from './racket.ts';
 import { attachHands, type HandsInfo } from './hands.ts';
 import { setupCloth, type ClothRig } from './cloth.ts';
-import { maskBodyUnderClothes } from './bodyMask.ts';
-import { alignAthleteToSkeleton } from './poseFix.ts';
 import type { GripName } from './grip.ts';
 import { createRetargeter, type AimTarget } from './retarget.ts';
 import type { Frame } from './mocapClips.ts';
@@ -69,8 +68,8 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   const gltf = await gltfLoader().loadAsync(opts.url);
   const model = gltf.scene;
   model.updateMatrixWorld(true);
-  // Atleta MPFB: la mesh nel GLB è in posa A mentre lo scheletro è in posa T; si riporta la mesh in posa T.
-  alignAthleteToSkeleton(model);
+  // G8 C1: la mesh arriva da Blender già nella posa di riposo dello scheletro. Il gioco non modifica mai i vertici:
+  // nessuna correzione di posa e nessuna maschera del corpo (i capi sono già tagliati e cuciti in art/atleta.blend).
   // Retargeter first: it needs the model in its rest pose, not yet added to any parent.
   const rig = createRetargeter(model);
   // Altezza a riposo dai vertici veri (skin compresa): Box3.setFromObject sui modelli compressi (meshopt + quantizzazione)
@@ -91,8 +90,6 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
     });
   }
   const scale = HEIGHT / (box.max.y - box.min.y);
-  // Atleta MPFB: il corpo sotto maglietta, pantaloncini e scarpe esce dai vestiti quando le ossa si muovono.
-  maskBodyUnderClothes(model);
 
   const bones: Record<string, THREE.Bone> = {};
   let triangles = 0;
@@ -107,6 +104,8 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
       triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
     }
   });
+  // Ombre ricevute + materiali PBR calibrati (envMapIntensity 1.0, rugosità minima 0.3) su tutte le mesh del GLB.
+  dressGlb(model, { roughnessMin: 0.3 });
   for (const n of BONES) if (!bones[n]) throw new Error(`Bone ${n} not found in ${opts.url}`);
 
   // Rest pose in model space (unscaled, before the model goes into the holder).

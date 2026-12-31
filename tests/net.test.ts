@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseMessage, encodeMessage, type NetMessage, type SwingMessage } from '../src/net/protocol.ts';
 import { createClockSync } from '../src/net/clock.ts';
-import { controllerUrlOnLan, lanUrl } from '../src/net/lan.ts';
+import { controllerUrlFor, controllerUrlOnLan, lanUrl } from '../src/net/lan.ts';
 import { DT } from '../src/sim/ball.ts';
 import { drainEvents, newRally, stepRally, type RallyEvent, type RallyState } from '../src/sim/rally.ts';
 import { RewindBuffer } from '../src/sim/rewind.ts';
@@ -226,4 +226,16 @@ test('LAN link: the QR points to the PC LAN IP, never to localhost (phone would 
   assert.equal(lanUrl('https://localhost:5173/controller.html', ''), 'https://localhost:5173/controller.html');
   // Invalid input is returned as it is.
   assert.equal(lanUrl('not a url', lan), 'not a url');
+});
+
+test('LAN link: PC on localhost/http sends the QR to the phone HTTPS server; phone server and public hosts use their own origin', () => {
+  const lan = '192.168.1.6';
+  const phoneOrigin = `https://${lan}:5443`;
+  assert.equal(controllerUrlFor('tp-abc', 'http://127.0.0.1:5173/index.html', lan, phoneOrigin), `https://${lan}:5443/controller.html?room=tp-abc`);
+  assert.equal(controllerUrlFor('tp-abc', 'http://localhost:5173/?avvio=1', lan, phoneOrigin), `https://${lan}:5443/controller.html?room=tp-abc`);
+  // The phone HTTPS server itself (and a public HTTPS host) keep their own origin.
+  assert.equal(controllerUrlFor('tp-abc', `https://${lan}:5443/index.html`, lan, phoneOrigin), `https://${lan}:5443/controller.html?room=tp-abc`);
+  assert.equal(controllerUrlFor('tp-abc', 'https://tennis.example.org/', lan, phoneOrigin), 'https://tennis.example.org/controller.html?room=tp-abc');
+  // Without a phone origin, fall back to swapping the loopback host.
+  assert.equal(controllerUrlFor('tp-abc', 'http://127.0.0.1:5173/', lan, ''), `http://${lan}:5173/controller.html?room=tp-abc`);
 });
