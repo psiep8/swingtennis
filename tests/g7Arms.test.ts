@@ -273,7 +273,7 @@ test('G7 arms: accelerating hard late in the match (t = 12 s, 24 m/s²) with the
   assert.ok(worst > 0.01, 'the hands swing while sprinting');
 });
 
-test('G7 arms: the split-step landing at 3.2 and 6 m/s sinks smoothly and the arms follow the body', () => {
+test('G7 arms: the split-step landing at 3.2 and 6 m/s sinks and rises smoothly and the arms follow the body', () => {
   for (const vx of [3.2, 6]) {
     const stride = createStrideDriver();
     let x = 0, t = 0, hop = 0, land = 0;
@@ -281,7 +281,7 @@ test('G7 arms: the split-step landing at 3.2 and 6 m/s sinks smoothly and the ar
     let prevHip = 0, prevRoot = 0;
     let preRootSum = 0, preRSum = 0, preLSum = 0, preN = 0;
     let minRoot = 9, minR = 9, minL = 9;
-    let worstHipDrop = 0, worstBodyDrop = 0, worstRelStep = 0, landEnd = 0;
+    let worstHipDrop = 0, worstHipRise = 0, worstBodyDrop = 0, worstRelStep = 0, landEnd = 0;
     let relRMin = 9, relRMax = -9, relLMin = 9, relLMax = -9;
     // Run for 19 frames after the landing timer ends too, so a snap just after land cannot hide.
     for (let i = 0; i <= 100; i++) {
@@ -310,6 +310,7 @@ test('G7 arms: the split-step landing at 3.2 and 6 m/s sinks smoothly and the ar
         if (p.rootY < minRoot) { minRoot = p.rootY; minR = R.y; minL = L.y; }
         if (prevRelR && prevRelL) {
           if (hop > 0 || land > 0) worstHipDrop = Math.max(worstHipDrop, prevHip - feet.hipY);
+          worstHipRise = Math.max(worstHipRise, feet.hipY - prevHip);
           worstBodyDrop = Math.max(worstBodyDrop, prevRoot - p.rootY);
           worstRelStep = Math.max(worstRelStep, dist(relR, prevRelR), dist(relL, prevRelL));
         }
@@ -323,6 +324,8 @@ test('G7 arms: the split-step landing at 3.2 and 6 m/s sinks smoothly and the ar
     // Soft descent during hop and landing: hips at most STRIDE.sinkRate per second. The following frames are checked
     // too (body drop and arm continuity), so a snap just after the landing timer cannot hide.
     assert.ok(worstHipDrop <= STRIDE.sinkRate * DT + 0.002, `vx ${vx}: hip drop per frame ${worstHipDrop.toFixed(3)} m (limit ${(STRIDE.sinkRate * DT).toFixed(3)} m)`);
+    // Soft comeback too: after the landing the hips rise at most STRIDE.riseRate m/s (no 12 cm bounce in one frame).
+    assert.ok(worstHipRise <= STRIDE.riseRate * DT + 0.002, `vx ${vx}: hip rise per frame ${worstHipRise.toFixed(3)} m (limit ${(STRIDE.riseRate * DT).toFixed(3)} m)`);
     assert.ok(worstBodyDrop < 0.06, `vx ${vx}: body drop per frame ${worstBodyDrop.toFixed(3)} m (with the hop fall, never a snap, also after land)`);
     // The arms follow the torso: relative to the body their height barely changes through landing and after it.
     assert.ok(relRMax - relRMin < 0.15, `vx ${vx}: racket stays with the torso: ${(relRMax - relRMin).toFixed(3)} m relative drift`);
