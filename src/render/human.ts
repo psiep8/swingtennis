@@ -6,6 +6,8 @@ import { ARM, BODY, type ArmPose, type LegPose, type Pose, type Vec3 } from './a
 import { loadRacket } from './racket.ts';
 import { attachHands, type HandsInfo } from './hands.ts';
 import { setupCloth, type ClothRig } from './cloth.ts';
+import { maskBodyUnderClothes } from './bodyMask.ts';
+import { alignAthleteToSkeleton } from './poseFix.ts';
 import type { GripName } from './grip.ts';
 import { createRetargeter, type AimTarget } from './retarget.ts';
 import type { Frame } from './mocapClips.ts';
@@ -67,6 +69,8 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   const gltf = await gltfLoader().loadAsync(opts.url);
   const model = gltf.scene;
   model.updateMatrixWorld(true);
+  // Atleta MPFB: la mesh nel GLB è in posa A mentre lo scheletro è in posa T; si riporta la mesh in posa T.
+  alignAthleteToSkeleton(model);
   // Retargeter first: it needs the model in its rest pose, not yet added to any parent.
   const rig = createRetargeter(model);
   // Altezza a riposo dai vertici veri (skin compresa): Box3.setFromObject sui modelli compressi (meshopt + quantizzazione)
@@ -87,6 +91,8 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
     });
   }
   const scale = HEIGHT / (box.max.y - box.min.y);
+  // Atleta MPFB: il corpo sotto maglietta, pantaloncini e scarpe esce dai vestiti quando le ossa si muovono.
+  maskBodyUnderClothes(model);
 
   const bones: Record<string, THREE.Bone> = {};
   let triangles = 0;
@@ -247,8 +253,9 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
       const dNeck = dSp.clone().multiply(qm(0, HY * 0.4, 0, HP * 0.4));
       const dHead = dNeck.clone().multiply(qm(0, HY * 0.6, 0, HP * 0.6));
       setBone('Hips', IDENTITY, armatureRestQ, dHips);
-      // Il padre vero di neck è Spine02 (rimesso a riposo): il suo quat di riposo, non quello di Spine.
-      setBone('neck', dSp, restQ.Spine02, dNeck);
+      // Il quat di riposo del padre VERO di neck (in Grab3D è Spine, in MPFB Spine02; entrambi rimessi a riposo).
+      const neckParent = bones.neck.parent as THREE.Object3D;
+      setBone('neck', dSp, restQ[neckParent.name] ?? armatureRestQ, dNeck);
       setBone('Head', dNeck, restQ.neck, dHead);
 
       // Arms: the canonical chain (the one the pose IK solved for) fixes where the racket goes.
@@ -277,8 +284,10 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
         const toWrist = canonWrist.clone().sub(realElbow).normalize();
         const dFore = new THREE.Quaternion().setFromUnitVectors(arms[p].lower.dir.clone().applyQuaternion(dArm), toWrist).multiply(dArm);
         setBone(`${p}ForeArm`, dArm, restQ[`${p}Arm`], dFore);
-        // Right hand: the handle axis (rest) is swung onto the pose's racket direction, so the shaft follows the arm.
-        const dHand = p === 'Right' ? new THREE.Quaternion().setFromUnitVectors(hands.rest.axisR, u2).multiply(dFore) : dFore;
+        // Right hand: the handle axis, carried by the forearm, is swung onto the pose's racket direction, so the
+        // shaft follows the arm (the raw rest axis only works if it already lies along the forearm, as in Grab3D).
+        const axis0 = hands.rest.axisR.clone().applyQuaternion(dFore);
+        const dHand = p === 'Right' ? new THREE.Quaternion().setFromUnitVectors(axis0, u2).multiply(dFore) : dFore;
         setBone(`${p}Hand`, dFore, restQ[`${p}ForeArm`], dHand);
         return { wrist: canonWrist, dir: u2 };
       };

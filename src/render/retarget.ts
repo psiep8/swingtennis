@@ -37,6 +37,13 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
   });
   const missing = NAMES.filter((n) => !bones[n] && n !== 'head_end');
   if (missing.length) throw new Error(`Bones not found: ${missing.join(', ')}`);
+  // Catena della schiena dal bacino al collo, dal basso in alto: i nomi sono invertiti fra Grab3D
+  // (Hips -> Spine02 -> Spine01 -> Spine -> neck) e MPFB (Hips -> Spine -> Spine01 -> Spine02 -> neck).
+  const spineChain: string[] = [];
+  for (let o: THREE.Object3D | null = bones.neck!.parent; o && o !== bones.Hips; o = o.parent) {
+    if (NAMES.includes(o.name) && o.name.startsWith('Spine')) spineChain.unshift(o.name);
+  }
+  if (!spineChain.length) throw new Error('Spine chain not found');
 
   const restPos: Record<string, THREE.Vector3> = {};
   const restQ: Record<string, Q> = {};
@@ -50,6 +57,9 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
   }
   const dir = (a: string, b: string): THREE.Vector3 => restPos[b].clone().sub(restPos[a]).normalize();
   const len = (a: string, b: string): number => restPos[a].distanceTo(restPos[b]);
+  // Spalle: in posa T (MPFB) la spalla sta sopra la base del collo, in posa A (Grab3D) sotto. La clavicola si misura
+  // dalla direzione di riposo del modello solo in posa T; in posa A resta la linea orizzontale di riferimento di prima.
+  const tPose = dir('neck', 'LeftShoulder').y > 0;
   const hipsParent = bones.Hips.parent as THREE.Object3D;
   const toHipsLocal = hipsParent.matrixWorld.clone().invert();
   const pelvisRest = basis(dir('Hips', 'Spine'), dir('RightUpLeg', 'LeftUpLeg'));
@@ -76,7 +86,7 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
 
   // --- A1: mira nello spazio del rig (aim.ts): piatto sulla palla, polso naturale, due mani, busto per le palle alte
   const aim = createAimer({
-    model, get hand() { return hand; }, bone: (n) => bones[n]!, dir, len, deltaOf: (n) => delta.get(bones[n]!), set,
+    model, get hand() { return hand; }, bone: (n) => bones[n]!, dir, len, deltaOf: (n) => delta.get(bones[n]!), set, spine: spineChain,
   });
 
   return {
@@ -91,9 +101,7 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
       const pelvis = basis(d('hips', 'chest'), d('rHip', 'lHip')).multiply(pelvisRest.clone().invert());
       const chest = basis(d('chest', 'neck'), d('rShoulder', 'lShoulder')).multiply(chestRest.clone().invert());
       set('Hips', pelvis);
-      set('Spine02', pelvis.clone().slerp(chest, 0.34));
-      set('Spine01', pelvis.clone().slerp(chest, 0.67));
-      set('Spine', chest);
+      spineChain.forEach((n, i) => set(n, pelvis.clone().slerp(chest, (i + 1) / spineChain.length)));
       const headDir = d('neck', 'head');
       const up = new V(0, 1, 0).applyQuaternion(chest);
       const neck = swing(chest, up, up.clone().add(headDir).normalize());
@@ -115,10 +123,10 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
       };
       for (const s of ['Left', 'Right'] as Side[]) {
         const c = s === 'Left' ? 'l' : 'r';
-        // Clavicle: only the captured shrug/reach relative to a level shoulder line, at half strength.
-        const level = new V(s === 'Left' ? 1 : -1, 0, 0).applyQuaternion(chest);
+        // Clavicle: only the captured shrug/reach relative to the baseline shoulder line rotated by the chest, at half strength.
+        const base = tPose ? dir('neck', `${s}Shoulder`).applyQuaternion(chest) : new V(s === 'Left' ? 1 : -1, 0, 0).applyQuaternion(chest);
         const reach = d('neck', `${c}Shoulder`);
-        const clav = new THREE.Quaternion().setFromUnitVectors(level, reach);
+        const clav = new THREE.Quaternion().setFromUnitVectors(base, reach);
         const shoulder = new THREE.Quaternion().slerp(clav, 0.5).multiply(chest);
         set(`${s}Shoulder`, shoulder);
         const fore = limb(`${s}Arm`, `${s}ForeArm`, `${s}Hand`, [`${c}Shoulder`, `${c}Elbow`, `${c}Wrist`], shoulder, new V(0, 0, 1));

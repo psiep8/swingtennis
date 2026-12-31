@@ -62,7 +62,7 @@ import { createMenuView } from './ui/menuView.ts';
 import { createCreatorView } from './ui/creatorView.ts';
 import { createTrainingView } from './ui/trainingView.ts';
 import { newTraining, stepTraining, trainingDone, trainingTitle, type TrainingState } from './sim/training.ts';
-import { loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
+import { loadCharacter, saveCharacter, RACKET_COLORS, modelOf, hasSavedCharacter } from './character/character.ts';
 import { choicesFromQuery, clampVolume, DEFAULT_SETTINGS, menuUrl, MENU_KEY_BY_CODE, VIEW_ORDER, type MenuChoices, type MenuCommand, type MenuSettings, type MenuViewId } from './ui/menu.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
@@ -278,10 +278,10 @@ const profile = loadCharacter();
 const playerModel = modelOf(profile);
 // V2: ?debug=stoffa colours the cloth weights on both players and in the creator (all chosen models).
 const clothDebug = query.get('debug') === 'stoffa';
-// The MPFB athletes (characters/athlete-*.glb) deform badly with the mocap retargeter (arms behind the back,
-// skin through the clothes): until they are fixed the defaults are the Grab3D models, which pose correctly.
-// ?atleta=mpfb loads them again, to compare while fixing.
-const mpfb = query.get('atleta') === 'mpfb';
+// Default: the adult MPFB athletes (characters/athlete-m.glb for the player, athlete-o.glb for the opponent).
+// ?atleta=mpfb forces them even with a saved Grab3D character; ?atleta=base brings back the Grab3D models.
+const atleta = query.get('atleta');
+const mpfb = atleta === 'mpfb' || (atleta !== 'base' && !hasSavedCharacter());
 const playerFile = mpfb ? 'characters/athlete-m.glb' : playerModel.file;
 const opponentFile = mpfb ? 'characters/athlete-o.glb' : 'opponent.glb';
 // Tappa 2 / Tappa 6: live state map only on the cement floors (no photo texture: no streaks).

@@ -181,7 +181,7 @@ function syntheticRig(): { model: THREE.Object3D; rig: ReturnType<typeof createR
   // Mappatura mano -> modello a riposo di player.glb, letta da attachHands (hands.ts: dita della vecchia mano e
   // scala mano/avambraccio). Il manico nel template sta di traverso nel palmo, quindi l'asse a riposo del socket
   // non è la direzione avambraccio->mano: senza questa mappatura il rig non rappresenta il giocatore vero.
-  rig.setHands({ axisR: AXIS_R, quatR: QUAT_HAND.clone(), quatL: QUAT_HAND.clone(), km: KM, mw: SCALE });
+  rig.setHands({ axisR: AXIS_R, quatR: QUAT_HAND.clone(), quatL: QUAT_HAND.clone(), km: KM, mw: SCALE, tuck: HAND_TUCK });
   return { model, rig, bones };
 }
 // Socket e centro del piatto ricostruiti dalle ossa, come nel modello vero: il socket sta nel palmo, in c

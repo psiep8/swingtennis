@@ -1,14 +1,17 @@
 // A1 — mira di contatto nello spazio del rig: centro del piatto sulla palla, polso naturale (A2), sinistra sul manico.
 // Per le palle alte, se la clavicola non basta, si piega anche il busto e la destra si ri-mira. La mira entra con w senza salti.
 import * as THREE from 'three';
-import { HANDLE, HAND_TUCK, LEFT_HANDLE_OFFSET, RACKET_REACH, socketBasis } from './grip.ts';
+import { HANDLE, LEFT_HANDLE_OFFSET, RACKET_REACH, socketBasis } from './grip.ts';
 
 const V = THREE.Vector3;
 type Q = THREE.Quaternion;
 const Q = THREE.Quaternion;
 
 // Mani articolate (hands.ts): frame mano -> modello a riposo, scala (unità modello per metro di mano), raggi.
-export type HandRig = { axisR: THREE.Vector3; quatR: THREE.Quaternion; quatL: THREE.Quaternion; km: number; mw: number };
+export type HandRig = {
+  axisR: THREE.Vector3; quatR: THREE.Quaternion; quatL: THREE.Quaternion; km: number; mw: number;
+  tuck: number; // HAND_TUCK per il template hands.glb; 0 per le mani native (il polso del modello è il giunto vero)
+};
 /** Mira in spazio modello (unità del modello): target null = nessuna mira alla racchetta; twoHand = mano sinistra sul manico.
  *  twoHandW (0..1, default 1): peso della presa a due mani; sotto 1 la sinistra torna verso il frame del clip (passaggio
  *  dalla preparazione a due mani al colpo a una mano, M5). */
@@ -30,6 +33,8 @@ export type AimRig = {
   len(a: string, b: string): number;
   deltaOf(name: string): Q | undefined;
   set(name: string, d: Q): void;
+  /** Catena della schiena dal bacino al collo, dal basso in alto (i nomi cambiano ordine fra Grab3D e MPFB). */
+  spine: readonly string[];
 };
 
 // Parte di `v` perpendicolare a `d` (unitaria); se `v` è parallelo a `d` una perpendicolare qualsiasi.
@@ -67,8 +72,7 @@ function turnTo(origin: THREE.Vector3, pt: THREE.Vector3, def: THREE.Vector3, ne
 // Manico nel frame della mano (origine = polso): asse h, punto di presa c (dove stringono le dita, A2).
 // c = presa nel frame del polso del template; la mano è infilata HAND_TUCK nell'avambraccio (hands.ts), quindi
 // rispetto all'osso del palmo del personaggio la presa è c.y - HAND_TUCK.
-const hR = HANDLE.R.h, cR = { x: HANDLE.R.c.x, y: HANDLE.R.c.y - HAND_TUCK, z: HANDLE.R.c.z };
-const hL = HANDLE.L.h, cL = { x: HANDLE.L.c.x, y: HANDLE.L.c.y - HAND_TUCK, z: HANDLE.L.c.z };
+const hR = HANDLE.R.h, hL = HANDLE.L.h;
 // A2: verso della nocca dell'indice nel frame di ogni mano (per il bevel 6 della mano sinistra a due mani).
 const kR = socketBasis('R').x, kL = socketBasis('L').x;
 const v3 = (v: { x: number; y: number; z: number }): THREE.Vector3 => new V(v.x, v.y, v.z);
@@ -77,7 +81,6 @@ const CLAV_MAX = 0.6; // rad dalla posa del mocap (~34°): protrazione della spa
 const TORSO_MAX = 0.6; // rad dalla posa del mocap (~34°): piegata del busto verso la palla
 const CLAV_STEP = 0.036; // unità del modello per giro (~4 cm sul giocatore)
 const TORSO_STEP = 0.05; // unità del modello per giro (~5 cm sul giocatore)
-const SPINE = ['Spine02', 'Spine01', 'Spine'] as const;
 const ABOVE_HIPS = ['neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'];
 // Gomito sinistro: vicino alla linea spalla-polso (componente perpendicolare voluta sotto ELBOW_LO) vale la
 // direzione portata dal frame prima; sopra ELBOW_HI vale quella voluta. I gomiti ruotano al massimo di ELBOW_TURN
@@ -138,6 +141,8 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
     if (!rig.hand) return;
     let carryR = prev.elbowR, carryL = prev.elbowL; // gomiti portati dal frame prima: un solo passo di limite per frame
     const hr = rig.hand, km = hr.km;
+    const cR = { x: HANDLE.R.c.x, y: HANDLE.R.c.y - hr.tuck, z: HANDLE.R.c.z };
+    const cL = { x: HANDLE.L.c.x, y: HANDLE.L.c.y - hr.tuck, z: HANDLE.L.c.z };
     const w = Math.min(1, Math.max(0, a.w));
     const T = a.target ? new V(a.target[0], a.target[1], a.target[2]) : null;
     const dArm0 = (rig.deltaOf('RightArm') ?? new Q()).clone(), dFore0 = (rig.deltaOf('RightForeArm') ?? new Q()).clone(), dHand0 = (rig.deltaOf('RightHand') ?? new Q()).clone();
@@ -329,7 +334,7 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
       const rTo = reach && torsoMax - torsoAng > 1e-4 ? turnTo(posM('Spine02'), SL, def, need, TORSO_STEP, torsoMax - torsoAng) : null;
       if (rTo) {
         torsoQ = rTo.q.clone().multiply(torsoQ);
-        SPINE.forEach((n, i) => { const d = rig.deltaOf(n); if (d) rig.set(n, new Q().slerpQuaternions(new Q(), rTo.q, (i + 1) / SPINE.length).multiply(d)); });
+        rig.spine.forEach((n, i) => { const d = rig.deltaOf(n); if (d) rig.set(n, new Q().slerpQuaternions(new Q(), rTo.q, (i + 1) / rig.spine.length).multiply(d)); });
         for (const n of ABOVE_HIPS) { const d = rig.deltaOf(n); if (d) rig.set(n, rTo.q.clone().multiply(d)); }
         dArm = rTo.q.clone().multiply(dArm); dFore = rTo.q.clone().multiply(dFore); dHand = rTo.q.clone().multiply(dHand);
         dLA = rTo.q.clone().multiply(dLA); dLF = rTo.q.clone().multiply(dLF); dLH = rTo.q.clone().multiply(dLH);

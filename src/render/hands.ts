@@ -26,6 +26,24 @@ export type HandsInfo = {
 const TEMPLATE = 'models/characters/hands.glb';
 let template: Promise<THREE.Group> | null = null;
 
+// Dita native (atleta MPFB, 3 falangi per dito): flessione attorno a +X del frame mano, verso il palmo.
+// Righe: pollice, indice, medio, anulare, mignolo; colonne: prima, seconda, terza falange. Radianti rispetto al riposo.
+const NATIVE_GRIP: readonly (readonly number[])[] = [
+  [0.7, 0.55, 0.4],
+  [1.0, 1.25, 0.7],
+  [1.0, 1.25, 0.7],
+  [1.05, 1.2, 0.7],
+  [1.1, 1.15, 0.7],
+];
+const NATIVE_OPEN: readonly (readonly number[])[] = [
+  [0.1, 0.08, 0.05],
+  [0.1, 0.12, 0.06],
+  [0.1, 0.12, 0.06],
+  [0.12, 0.12, 0.06],
+  [0.14, 0.12, 0.06],
+];
+const NATIVE_FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'] as const;
+
 /** Carica una sola volta il GLB delle mani (rest pose, frame canonico). */
 function loadHandsTemplate(): Promise<THREE.Group> {
   if (!template) {
@@ -140,8 +158,10 @@ export async function attachHands(model: THREE.Object3D, opts: AttachOptions): P
   root.name = 'Hands';
 
   const socket = {} as Record<HandSide, THREE.Object3D>;
-  const rest: HandRig = { axisR: new THREE.Vector3(0, 1, 0), quatR: new THREE.Quaternion(), quatL: new THREE.Quaternion(), km: 1, mw: 1 };
+  const rest: HandRig = { axisR: new THREE.Vector3(0, 1, 0), quatR: new THREE.Quaternion(), quatL: new THREE.Quaternion(), km: 1, mw: 1, tuck: HAND_TUCK };
   let k = 1;
+  // Dita native: osso, posa a riposo, asse di flessione nel riferimento dell'osso, dito e falange.
+  const nativeFingers: Record<HandSide, { bone: THREE.Object3D; rest: THREE.Quaternion; axis: THREE.Vector3; f: number; j: number }[]> = { R: [], L: [] };
 
   for (const side of ['R', 'L'] as HandSide[]) {
     const S = side === 'R' ? 'Right' : 'Left';
@@ -151,15 +171,50 @@ export async function attachHands(model: THREE.Object3D, opts: AttachOptions): P
     const lower = joint.distanceTo(foreBone.getWorldPosition(new THREE.Vector3())); // avambraccio in metri (mondo)
     k = (HAND_SCALE * lower) / HAND_LENGTH; // mano = 0.74 x avambraccio (proporzione reale)
     const boneScale = handBone.getWorldScale(new THREE.Vector3()).x; // unità modello -> metri nel mondo all'osso mano
-    const f = fingersDir(model, joint, S) ?? joint.clone().sub(foreBone.getWorldPosition(new THREE.Vector3())).normalize();
-    const side0 = new THREE.Vector3(side === 'R' ? 1 : -1, 0, 0); // palmo verso il corpo nella posa A
-    const palm = side0.addScaledVector(f, -side0.dot(f));
-    if (palm.lengthSq() < 0.05) palm.set(0, 0, side === 'R' ? 1 : -1);
-    palm.normalize();
+    // Frame mano (X = thumbAxis, Y = dita, Z = palmo). Posa A dei Grab3D: il palmo guarda il corpo (side0).
+    // Mani native MPFB (posa T, palmo in basso): le dita vere danno la direzione e la normale del palmo.
+    const foreDir = joint.clone().sub(foreBone.getWorldPosition(new THREE.Vector3())).normalize();
+    let f: THREE.Vector3;
+    let palm: THREE.Vector3;
+    if (native) {
+      const wp = (n: string): THREE.Vector3 | null => model.getObjectByName(n)?.getWorldPosition(new THREE.Vector3()) ?? null;
+      const mid = wp(`${S}HandMiddle1`), idx = wp(`${S}HandIndex1`), pky = wp(`${S}HandPinky1`);
+      f = mid ? mid.sub(joint) : foreDir.clone();
+      if (f.lengthSq() < 1e-8) f = foreDir.clone();
+      f.normalize();
+      const across = idx && pky ? idx.sub(pky) : null;
+      if (across) across.addScaledVector(f, -across.dot(f));
+      if (across && across.lengthSq() > 1e-6) {
+        across.normalize();
+        palm = side === 'R' ? new THREE.Vector3().crossVectors(across, f) : new THREE.Vector3().crossVectors(f, across);
+      } else {
+        palm = new THREE.Vector3(0, -1, 0).addScaledVector(f, f.y);
+        if (palm.lengthSq() < 0.05) palm.set(side === 'R' ? 1 : -1, 0, 0);
+      }
+      palm.normalize();
+    } else {
+      f = fingersDir(model, joint, S) ?? foreDir.clone();
+      const side0 = new THREE.Vector3(side === 'R' ? 1 : -1, 0, 0); // palmo verso il corpo nella posa A
+      const p0 = side0.addScaledVector(f, -side0.dot(f));
+      if (p0.lengthSq() < 0.05) p0.set(0, 0, side === 'R' ? 1 : -1);
+      palm = p0.normalize();
+    }
     const thumbAxis = new THREE.Vector3().crossVectors(f, palm).normalize(); // asse +X del modello mano, nel mondo
     const qMapWorld = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(thumbAxis, f, palm));
     const qMapModel = modelQInv.clone().multiply(qMapWorld); // frame mano -> modello a riposo
     const handRestModelQ = modelQInv.clone().multiply(handBone.getWorldQuaternion(new THREE.Quaternion()));
+    if (native) {
+      // Asse di piega verso il palmo (+X mano) portato nel riferimento di ogni falange.
+      const bend = new THREE.Vector3(1, 0, 0).applyQuaternion(qMapModel).normalize();
+      NATIVE_FINGERS.forEach((name, fi) => {
+        for (let j = 1; j <= 3; j++) {
+          const b = model.getObjectByName(`${S}Hand${name}${j}`);
+          if (!b) continue;
+          const qW = modelQInv.clone().multiply(b.getWorldQuaternion(new THREE.Quaternion())).invert();
+          nativeFingers[side].push({ bone: b, rest: b.quaternion.clone(), axis: bend.clone().applyQuaternion(qW).normalize(), f: fi, j: j - 1 });
+        }
+      });
+    }
 
     if (!native) {
       // Radici del template: Hand_R / Hand_L -> [wrist_X, nodi mesh skin, nodi mesh unghie].
@@ -189,11 +244,21 @@ export async function attachHands(model: THREE.Object3D, opts: AttachOptions): P
       new THREE.Vector3(b.x.x, b.x.y, b.x.z), new THREE.Vector3(b.y.x, b.y.y, b.y.z), new THREE.Vector3(b.z.x, b.z.y, b.z.z),
     ));
     if (native) {
-      // Mano nativa: il polso del modello È il frame del polso. Presa in metri nel mondo, poi nello spazio dell'osso mano.
-      const origin = joint.clone().add(new THREE.Vector3(b.origin.x, b.origin.y - HAND_TUCK, b.origin.z).multiplyScalar(k).applyQuaternion(qMapWorld));
+      // Mano nativa: il polso del modello È il frame del polso (niente HAND_TUCK: il punto di presa sta a 7,6 cm).
+      const origin = joint.clone().add(new THREE.Vector3(b.origin.x, b.origin.y, b.origin.z).multiplyScalar(k).applyQuaternion(qMapWorld));
       const world = new THREE.Matrix4().compose(origin, qMapWorld.clone().multiply(qb), new THREE.Vector3(k, k, k));
       handBone.matrixWorld.clone().invert().multiply(world).decompose(sock.position, sock.quaternion, sock.scale);
       handBone.add(sock);
+      if (side === 'L') {
+        // Punto del palmo sinistro per la palla tenuta in mano (rimbalzo e lancio del servizio, aimHold cerca 'hand_L').
+        const pw = joint.clone().add(new THREE.Vector3(0, 0.066, 0.014).multiplyScalar(k).applyQuaternion(qMapWorld));
+        handBone.updateWorldMatrix(true, false);
+        handBone.worldToLocal(pw);
+        const palmObj = new THREE.Object3D();
+        palmObj.name = 'hand_L';
+        palmObj.position.copy(pw);
+        handBone.add(palmObj);
+      }
     } else {
       const handLocal = all[`hand_${side}`]!.position;
       sock.position.set(b.origin.x - handLocal.x, b.origin.y - HAND_TUCK - handLocal.y, b.origin.z - handLocal.z);
@@ -210,6 +275,7 @@ export async function attachHands(model: THREE.Object3D, opts: AttachOptions): P
   }
   rest.km = k / opts.scale;
   rest.mw = 1 / opts.scale; // unità modello per metro nel mondo (la racchetta è in metri veri)
+  rest.tuck = native ? 0 : HAND_TUCK;
 
   // Mesh: ombre, niente culling, tinta pelle.
   const tint = opts.tint;
@@ -237,8 +303,13 @@ export async function attachHands(model: THREE.Object3D, opts: AttachOptions): P
 
   // Posa delle dita: chiusa attorno al manico o aperta (riposo).
   const finger = (name: string): THREE.Object3D | undefined => all[name];
+  const qBend = new THREE.Quaternion();
   const setPose = (side: HandSide, pose: HandPose): void => {
-    if (native) return; // le dita native stanno nella posa morbida del modello
+    if (native) {
+      const table = pose === 'grip' ? NATIVE_GRIP : NATIVE_OPEN;
+      for (const r of nativeFingers[side]) r.bone.quaternion.copy(r.rest).multiply(qBend.setFromAxisAngle(r.axis, table[r.f]![r.j]!));
+      return;
+    }
     if (pose === 'open') {
       for (const f of ['index', 'middle', 'ring', 'pinky', 'thumb']) for (let j = 1; j <= 4; j++) finger(f + side + j)?.quaternion.identity();
       return;
