@@ -6,8 +6,6 @@
 # LOD: media (max 20.000 triangoli, texture 1K) e bassa (max 10.000 triangoli, texture 512), senza shape key,
 # ottenuti con Decimate e riducendo le texture, sempre in Blender.
 import os
-import json
-import struct
 import bpy
 import bmesh
 import numpy as np
@@ -204,17 +202,11 @@ def _scala_texture(max_tex):
 
 def _togli_prefisso_lod(path):
     """Rinomina nel GLB i nodi e le mesh dei LOD: LOD_Corpo_uomo -> Corpo_uomo (stessi nomi dell'alta)."""
-    data = open(path, "rb").read()
-    jl = struct.unpack_from("<I", data, 12)[0]
-    js = json.loads(data[20:20 + jl].decode("utf-8"))
-    for it in (js.get("nodes") or []) + (js.get("meshes") or []):
-        if isinstance(it.get("name"), str) and it["name"].startswith("LOD_"):
-            it["name"] = it["name"][4:]
-    raw = json.dumps(js, separators=(",", ":")).encode("utf-8")
-    raw += b" " * ((4 - len(raw) % 4) % 4)
-    rest = data[20 + jl:]
-    out = b"glTF" + struct.pack("<II", 2, 20 + len(raw) + len(rest)) + struct.pack("<I", len(raw)) + b"JSON" + raw + rest
-    open(path, "wb").write(out)
+    def modifica(js):
+        for it in (js.get("nodes") or []) + (js.get("meshes") or []):
+            if isinstance(it.get("name"), str) and it["name"].startswith("LOD_"):
+                it["name"] = it["name"][4:]
+    mp._riscrivi_json_glb(path, modifica)
 
 
 def export_lods(built, out_dir):

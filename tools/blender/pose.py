@@ -41,10 +41,12 @@ def _reset(rig):
     bpy.context.view_layer.update()
 
 
-# Le 8 pose della Fase 1: (nome, didascalia, [ (osso, direzione, roll) ... ]).
-# Le gambe sono in ordine anca -> coscia -> piede; le braccia spalla -> braccio -> avambraccio -> mano.
+# Le 8 pose della Fase 1: (nome, didascalia, (az, tz, dist, el), [ (osso, direzione, roll) ... ]).
+# Inquadratura: az gradi verso la sinistra del personaggio, tz altezza del bersaglio (frazione dell'altezza),
+# distanza della camera, elevazione. Le gambe sono in ordine anca -> coscia -> piede;
+# le braccia spalla -> braccio -> avambraccio -> mano.
 POSE = [
-    ("servizio", "Servizio, braccio alto", [
+    ("servizio", "Servizio, braccio alto", (30, 0.50, 3.6, 6), [
         ("Spine", (0, 0.08, 1), 0), ("Spine01", (0, 0.05, 1), 0), ("Spine02", (0, 0.03, 1), 0),
         ("neck", (0, -0.05, 1), 0), ("Head", (0, -0.06, 1), 0),
         ("RightShoulder", (-0.80, 0.02, 0.60), 0),
@@ -54,7 +56,7 @@ POSE = [
         ("LeftUpLeg", (0.05, -0.26, -0.96), 0), ("LeftLeg", (0.02, 0.10, -1), 0), ("LeftFoot", (0.02, -0.92, -0.39), 0),
         ("RightUpLeg", (-0.07, 0.20, -0.97), 0), ("RightLeg", (-0.02, -0.10, -1), 0), ("RightFoot", (-0.02, -0.80, -0.60), 0),
     ]),
-    ("caricamento", "Caricamento dritto (destro)", [
+    ("caricamento", "Caricamento dritto (destro)", (30, 0.49, 3.5, 6), [
         ("Spine", (0, -0.10, 1), -12), ("Spine01", (0, -0.06, 1), -18), ("Spine02", (0, 0.0, 1), -22),
         ("neck", (0, 0.02, 1), 16), ("Head", (0, 0.02, 1), 18),
         ("RightArm", (-0.62, 0.50, -0.60), 0), ("RightForeArm", (-0.15, 0.45, 0.88), 0), ("RightHand", (-0.05, 0.3, 0.95), 0),
@@ -62,7 +64,7 @@ POSE = [
         ("LeftUpLeg", (0.06, -0.28, -0.96), 0), ("LeftLeg", (0.02, 0.18, -0.98), 0), ("LeftFoot", (0.02, -0.90, -0.43), 0),
         ("RightUpLeg", (-0.10, 0.20, -0.97), 0), ("RightLeg", (-0.03, -0.20, -0.98), 0), ("RightFoot", (-0.02, -0.85, -0.52), 0),
     ]),
-    ("rovescio", "Rovescio a due mani", [
+    ("rovescio", "Rovescio a due mani", (30, 0.49, 3.5, 6), [
         ("Spine", (0, -0.08, 1), 12), ("Spine01", (0, -0.04, 1), 18), ("Spine02", (0, 0.0, 1), 22),
         ("neck", (0, 0.0, 1), -18), ("Head", (0, 0.0, 1), -20),
         ("RightArm", (0.30, -0.62, -0.72), 0), ("RightForeArm", (0.70, -0.60, 0.38), 0), ("RightHand", (0.8, -0.55, 0.2), 0),
@@ -70,7 +72,7 @@ POSE = [
         ("LeftUpLeg", (0.22, -0.22, -0.95), 0), ("LeftLeg", (0.08, 0.22, -0.97), 0), ("LeftFoot", (0.06, -0.90, -0.43), 0),
         ("RightUpLeg", (-0.22, 0.05, -0.97), 0), ("RightLeg", (-0.10, -0.16, -0.98), 0), ("RightFoot", (-0.06, -0.88, -0.47), 0),
     ]),
-    ("affondo", "Affondo in avanti (destro)", [
+    ("affondo", "Affondo in avanti (destro)", (32, 0.40, 3.5, 6), [
         ("Spine", (0, -0.30, 1), -8), ("Spine01", (0, -0.20, 1), -4), ("Spine02", (0, -0.10, 1), 0),
         ("neck", (0, 0.10, 1), 0), ("Head", (0, 0.12, 1), 0),
         ("RightUpLeg", (-0.06, -0.62, -0.78), 0), ("RightLeg", (-0.02, 0.05, -1), 0), ("RightFoot", (-0.02, -0.90, -0.43), 0),
@@ -78,7 +80,7 @@ POSE = [
         ("LeftArm", (0.70, 0.35, -0.62), 0), ("LeftForeArm", (0.80, 0.15, -0.58), 0), ("LeftHand", (0.75, 0.1, -0.65), 0),
         ("RightArm", (-0.40, -0.55, -0.73), 0), ("RightForeArm", (-0.30, -0.90, 0.32), 0), ("RightHand", (-0.25, -0.93, 0.25), 0),
     ]),
-    ("scivolata", "Scivolata laterale (destra)", [
+    ("scivolata", "Scivolata laterale (destra)", (24, 0.36, 3.5, 6), [
         ("Spine", (-0.25, -0.12, 1), 0), ("Spine01", (-0.15, -0.06, 1), 0), ("Spine02", (-0.08, 0.0, 1), 0),
         ("neck", (0.15, 0.0, 1), 0), ("Head", (0.10, 0.0, 1), 0),
         ("RightUpLeg", (-0.55, -0.05, -0.83), 0), ("RightLeg", (-0.25, 0.10, -0.96), 0), ("RightFoot", (-0.10, -0.80, -0.60), 0),
@@ -86,14 +88,14 @@ POSE = [
         ("LeftArm", (0.85, -0.10, -0.51), 0), ("LeftForeArm", (0.92, 0.0, -0.38), 0), ("LeftHand", (0.9, 0.0, -0.42), 0),
         ("RightArm", (-0.85, -0.15, -0.50), 0), ("RightForeArm", (-0.85, -0.30, -0.42), 0), ("RightHand", (-0.85, -0.3, -0.42), 0),
     ]),
-    ("conserte", "Braccia conserte", [
+    ("conserte", "Braccia conserte", (28, 0.50, 3.3, 6), [
         ("Spine", (0, 0.03, 1), 0), ("Head", (0, 0.0, 1), 0),
         ("RightArm", (-0.28, -0.30, -0.91), 0), ("RightForeArm", (0.82, -0.18, 0.54), 0), ("RightHand", (0.85, -0.15, 0.5), 0),
         ("LeftArm", (0.28, -0.30, -0.91), 0), ("LeftForeArm", (-0.80, -0.35, 0.48), 0), ("LeftHand", (-0.85, -0.3, 0.42), 0),
         ("LeftUpLeg", (0.06, -0.04, -1), 0), ("LeftFoot", (0.02, -0.90, -0.43), 0),
         ("RightUpLeg", (-0.06, 0.02, -1), 0), ("RightFoot", (-0.02, -0.90, -0.43), 0),
     ]),
-    ("accovacciato", "Accovacciato", [
+    ("accovacciato", "Accovacciato", (30, 0.35, 3.2, 6), [
         ("Spine", (0, -0.25, 1), 0), ("Spine01", (0, -0.12, 1), 0), ("Spine02", (0, -0.05, 1), 0),
         ("neck", (0, 0.10, 1), 0), ("Head", (0, 0.08, 1), 0),
         ("LeftUpLeg", (0.14, -0.93, -0.34), 0), ("LeftLeg", (0.02, 0.35, -0.94), 0), ("LeftFoot", (0.02, -0.90, -0.43), 0),
@@ -101,7 +103,7 @@ POSE = [
         ("LeftArm", (0.22, -0.80, -0.55), 0), ("LeftForeArm", (0.05, -0.96, 0.25), 0), ("LeftHand", (0, -0.98, 0.2), 0),
         ("RightArm", (-0.22, -0.80, -0.55), 0), ("RightForeArm", (-0.05, -0.96, 0.25), 0), ("RightHand", (0, -0.98, 0.2), 0),
     ]),
-    ("torsione", "Torsione del busto 60 gradi", [
+    ("torsione", "Torsione del busto 60 gradi", (22, 0.50, 3.5, 6), [
         ("Spine", (0, 0.0, 1), 20), ("Spine01", (0, 0.0, 1), 20), ("Spine02", (0, 0.0, 1), 20),
         ("neck", (0, 0.0, 1), -20), ("Head", (0, 0.0, 1), -25),
         ("LeftArm", (0.75, 0.55, -0.35), 0), ("LeftForeArm", (0.88, 0.35, -0.30), 0), ("LeftHand", (0.85, 0.35, -0.3), 0),
@@ -188,30 +190,25 @@ def _scena():
 def main():
     bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, "art", "atleta.blend"))
     os.makedirs(OUT, exist_ok=True)
-    # Inquadratura per posa: az (gradi), altezza del bersaglio (frazione dell'altezza), distanza, elevazione.
-    viste = {"servizio": (30, 0.50, 3.6, 6), "caricamento": (30, 0.49, 3.5, 6), "rovescio": (30, 0.49, 3.5, 6),
-             "affondo": (32, 0.40, 3.5, 6), "scivolata": (24, 0.36, 3.5, 6), "conserte": (28, 0.50, 3.3, 6),
-             "accovacciato": (30, 0.35, 3.2, 6), "torsione": (22, 0.50, 3.5, 6)}
     cam = _scena()
     sc = bpy.context.scene
     for key in ("uomo", "donna"):
         if ONLY and key != ONLY:
             continue
         rig = bpy.data.objects[f"Scheletro_{key}"]
-        alt = 1.85 if key == "uomo" else 1.75
+        alt = float(bpy.data.objects[f"Corpo_{key}"]["altezza"])
         scarpe = bpy.data.objects[f"Shoes_{key}"]
         for c in bpy.data.collections:
             if c.name in ("uomo", "donna"):
                 c.hide_render = c.name != key
                 c.hide_viewport = c.name != key
-        for i, (nome, _did, mosse) in enumerate(POSE, 1):
+        for i, (nome, _did, (az, tz, dist, el), mosse) in enumerate(POSE, 1):
             if SOLA and nome != SOLA:
                 continue
             _reset(rig)
             for osso, direzione, roll in mosse:
                 _aim(rig, osso, direzione, roll)
             _poggia(rig, scarpe)
-            az, tz, dist, el = viste[nome]
             _inquadra(cam, rig, alt * tz, az, dist, el)
             sc.render.filepath = os.path.join(OUT, f"pose-{key}-{i}-{nome}.png")
             bpy.ops.render.render(write_still=True)

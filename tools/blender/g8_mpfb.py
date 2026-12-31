@@ -69,10 +69,6 @@ def _height(ob):
     return max(zs), min(zs)
 
 
-def height_of(base):
-    return _height(base)[0]
-
-
 def create_body(aspet, col):
     """Corpo MPFB adulto atletico in posa T, scalato esattamente all'altezza richiesta."""
     macro = TargetService.get_default_macro_info_dict()
@@ -159,8 +155,6 @@ def add_twist_bones(base):
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
     eb = rig.data.edit_bones
-    for _, _s in (("Left", "L"), ("Right", "R")):
-        pass
     lines = {}
     for src, dst in TWISTS:
         b = eb[src]
@@ -397,7 +391,7 @@ def _add_orlo(ob, thickness=0.006, rim_only=False):
         bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
 
 
-def _transfer_weights(body, cloth, max_z=None):
+def _transfer_weights(body, cloth):
     """I vestiti seguono la pelle: ogni vertice del capo prende i pesi dei vertici del corpo più vicini alla stessa
     altezza (posa di riposo), mediati con l'inverso della distanza. Così l'orlo dei pantaloncini si muove come la
     coscia e la maglia come busto e braccia: nelle pose la pelle non esce più dal tessuto a punte."""
@@ -421,8 +415,6 @@ def _transfer_weights(body, cloth, max_z=None):
     fatti = 0
     for v in cloth.data.vertices:
         wc = mwc @ v.co
-        if max_z is not None and wc.z >= max_z:
-            continue
         # Pesi della pelle alla stessa altezza (i 3 vertici di pelle piu' vicini nella fascia +-4,5 cm), mediati con
         # l'inverso della distanza: il bordo del capo prende i pesi della pelle che ha davanti a sé, non di quella
         # piu' vicina in assoluto (che per l'orlo dei pantaloncini poteva essere l'inguine, pesato sul bacino).
@@ -630,13 +622,11 @@ def add_clothes(base, aspet, col):
 
 
 def finish_character(base, aspet):
-    """Nomi, proprieta' (zone nascoste) e ordine dei modificatori."""
+    """Nomi, proprieta' (parte, altezza) e materiali dei capi."""
     rig = _rig_of(base)
     # Le proprieta' personalizzate finiscono negli extra del GLB (il gioco le legge, non tocca la mesh).
+    # La zona nascosta (nasconde) la dichiara gia' _garment per ogni capo.
     for ob in _skinned(rig):
-        hide = [g.name for g in base.vertex_groups if ob.name in g.name or (ob.name == "Corpo" and g.name.startswith("Delete."))]
-        if ob.name != "Corpo" and hide:
-            ob["nasconde"] = ",".join(hide)
         ob["parte"] = ob.name
     base["altezza"] = aspet["altezza"]
     # Materiali: solo capelli, ciglia e sopracciglia sono ritagli con alfa (MASK, netti, senza trasparenze che si
@@ -678,7 +668,6 @@ def _pack(path):
     raw = path + ".raw.glb"
     os.replace(path, raw)
     args = [node, cli, "-i", raw, "-o", path, "-cc", "-kn", "-km", "-ke", "-si", "1", "-se", "1"]
-    r = None
     for tentativo in range(3):
         # Ogni tanto gltfpack su Windows esce con un errore interno di libuv: si riprova.
         r = subprocess.run(args, capture_output=True, text=True)
@@ -688,7 +677,7 @@ def _pack(path):
         print("ATTENZIONE gltfpack tentativo", tentativo + 1, "fallito", r.returncode)
         if os.path.exists(path):
             os.remove(path)
-    print("ERRORE gltfpack", r.returncode if r else "?", ((r.stderr or r.stdout) if r else "")[-300:])
+    print("ERRORE gltfpack", r.returncode, (r.stderr or r.stdout)[-300:])
     os.replace(raw, path)
 
 
@@ -699,6 +688,19 @@ def set_card_modes(modes):
     CARD_MODES.update(modes)
 
 
+def _riscrivi_json_glb(path, modifica):
+    """Cambia il JSON di un GLB: modifica(js) lo sistema sul posto, poi il file viene riscritto (chunk a 4 byte)."""
+    data = open(path, "rb").read()
+    jl = struct.unpack_from("<I", data, 12)[0]
+    js = json.loads(data[20:20 + jl].decode("utf-8"))
+    modifica(js)
+    raw = json.dumps(js, separators=(",", ":")).encode("utf-8")
+    raw += b" " * ((4 - len(raw) % 4) % 4)
+    rest = data[20 + jl:]
+    out = b"glTF" + struct.pack("<II", 2, 20 + len(raw) + len(rest)) + struct.pack("<I", len(raw)) + b"JSON" + raw + rest
+    open(path, "wb").write(out)
+
+
 def _fix_alpha(path, card_mode="BLEND"):
     """Sistema i modi alfa nel GLB: MPFB collega l'alfa della texture a tutti i materiali e Blender li esporta tutti
     in BLEND (semitrasparenti, senza scrittura di profondità): in gioco si vedeva attraverso pelle e vestiti.
@@ -706,30 +708,23 @@ def _fix_alpha(path, card_mode="BLEND"):
     Capelli = sempre BLEND: la texture ha l'alfa già indurito in Blender (bordo morbido, niente velo); il velo grigio
     attorno alla testa si toglie in gioco con depthWrite (vedi GlbLook.depthWriteTransparent).
     Ciglia e sopracciglia = MASK per l'uomo (ritaglio netto), BLEND per la donna (carte morbide)."""
-    data = open(path, "rb").read()
-    jl = struct.unpack_from("<I", data, 12)[0]
-    js = json.loads(data[20:20 + jl].decode("utf-8"))
-    for mat in js.get("materials", []):
-        nome = mat.get("name", "")
-        if nome.startswith("Capelli"):
-            # Capelli: sempre BLEND, ma la texture ha l'alfa gia' indurito in Blender (bordo sottile, niente velo).
-            mat["alphaMode"] = "BLEND"
-            mat.pop("alphaCutoff", None)
-        elif nome.startswith(("Ciglia", "Sopracciglia")):
-            if card_mode == "MASK":
-                mat["alphaMode"] = "MASK"
-                mat["alphaCutoff"] = 0.35
-            else:
+    def modifica(js):
+        for mat in js.get("materials", []):
+            nome = mat.get("name", "")
+            if nome.startswith("Capelli"):
                 mat["alphaMode"] = "BLEND"
                 mat.pop("alphaCutoff", None)
-        else:
-            mat.pop("alphaMode", None)
-            mat.pop("alphaCutoff", None)
-    raw = json.dumps(js, separators=(",", ":")).encode("utf-8")
-    raw += b" " * ((4 - len(raw) % 4) % 4)
-    rest = data[20 + jl:]
-    out = b"glTF" + struct.pack("<II", 2, 20 + len(raw) + len(rest)) + struct.pack("<I", len(raw)) + b"JSON" + raw + rest
-    open(path, "wb").write(out)
+            elif nome.startswith(("Ciglia", "Sopracciglia")):
+                if card_mode == "MASK":
+                    mat["alphaMode"] = "MASK"
+                    mat["alphaCutoff"] = 0.35
+                else:
+                    mat["alphaMode"] = "BLEND"
+                    mat.pop("alphaCutoff", None)
+            else:
+                mat.pop("alphaMode", None)
+                mat.pop("alphaCutoff", None)
+    _riscrivi_json_glb(path, modifica)
 
 
 def _export(path, objs, card_mode="BLEND", morph=True):
