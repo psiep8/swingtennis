@@ -502,7 +502,7 @@ export function createStrideDriver(): StrideDriver {
         if (Math.abs(diff) <= step) hipY = target;
         else hipY += Math.sign(diff) * step;
       }
-      if (riseHold && hopT <= 0 && !landNow && hipY === target) riseHold = false;
+      if (riseHold && hopT <= 0 && !landNow && Math.abs(target - hipY) < 1e-9) riseHold = false;
       // settled: standing still, feet on the floor at home and no step running (so a mocap stance can take over)
       let settled = false;
       if (slow && hopT <= 0 && !landNow && st[0]! === 0 && st[1]! === 0) {

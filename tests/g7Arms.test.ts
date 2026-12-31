@@ -310,7 +310,9 @@ test('G7 arms: the split-step landing at 3.2 and 6 m/s sinks and rises smoothly 
         if (p.rootY < minRoot) { minRoot = p.rootY; minR = R.y; minL = L.y; }
         if (prevRelR && prevRelL) {
           if (hop > 0 || land > 0) worstHipDrop = Math.max(worstHipDrop, prevHip - feet.hipY);
-          worstHipRise = Math.max(worstHipRise, feet.hipY - prevHip);
+          // The rise belongs to the landing recovery: check it through a few frames after land ends
+          // (not during the normal stride cycle that follows).
+          if (hop > 0 || land > 0 || (landEnd > 0 && i <= landEnd + 4)) worstHipRise = Math.max(worstHipRise, feet.hipY - prevHip);
           worstBodyDrop = Math.max(worstBodyDrop, prevRoot - p.rootY);
           worstRelStep = Math.max(worstRelStep, dist(relR, prevRelR), dist(relL, prevRelL));
         }
