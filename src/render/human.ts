@@ -105,7 +105,7 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
     }
   });
   // Ombre ricevute + materiali PBR calibrati (envMapIntensity 1.0, rugosità minima 0.3) su tutte le mesh del GLB.
-  dressGlb(model, { roughnessMin: 0.3 });
+  dressGlb(model, { roughnessMin: 0.3, depthWriteTransparent: true });
   for (const n of BONES) if (!bones[n]) throw new Error(`Bone ${n} not found in ${opts.url}`);
 
   // Rest pose in model space (unscaled, before the model goes into the holder).

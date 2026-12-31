@@ -13,7 +13,10 @@ in `public/models/characters/g8/` e `parti/` portano esattamente queste ossa.
    vicino all'origine (Hips a 5 cm da terra).
 2. Rinomina coi nomi fissi del gioco (`BONE_MAP` in `tools/blender/g8_mpfb.py`).
 3. Aggiunta delle 6 ossa di torsione (`add_twist_bones`): figlie dell'osso principale, sullo stesso asse; i pesi della
-   pelle, della maglia e dei pantaloncini vengono ripartiti in Blender lungo l'arto (proiezione sull'osso).
+   pelle vengono ripartiti in Blender lungo l'arto (proiezione sull'osso). I vestiti (polo/t-shirt, pantaloncini)
+   prendono i pesi dalla pelle in `_transfer_weights` (i 3 vertici di pelle più vicini alla stessa altezza, mediati
+   con l'inverso della distanza, esclusa la geometria di servizio `HelperGeometry`): così seguono il corpo senza
+   punte di pelle che escono dal tessuto nelle pose.
 4. Posa di riposo: quella di MPFB (braccia rilassate in basso, posa A). **Mesh, vestiti, capelli e scheletro hanno la
    stessa posa di riposo**: il gioco non riallinea e non modifica nessun vertice (C1).
 
@@ -70,13 +73,56 @@ Le zone sono i gruppi di vertici del corpo usati da MPFB: in Blender al corpo co
 (invertito) sul gruppo `Delete.<nome>`. Le scarpe e la t-shirt della donna hanno il blocco `delete` nel file `.mhclo`
 e la zona arriva da MPFB. Polo, pantaloncini e scarpe della donna no: `_delete_under` in `tools/blender/g8_mpfb.py`
 crea la zona in Blender con un raggio dal vertice della pelle lungo la sua normale (se incontra il capo entro 7–8 cm,
-la pelle lì è coperta). I pantaloncini sono tagliati prima di misurare la zona, così le gambe sotto l'orlo restano intere.
+la pelle lì è coperta). La pelle dei pantaloncini resta fino a 7 cm dentro l'orlo (`min_z`), così il bordo del taglio
+sulla pelle non si vede quando la gamba si muove.
 I capelli non tolgono pelle: sono allargati di 3 mm lungo le normali, così stanno fuori dalla testa senza buchi.
-I materiali sono opachi, tranne capelli, ciglia e sopracciglia che hanno l'alfa: in `_fix_alpha` si scrive il modo
-giusto nel GLB, perché MPFB collegava l'alfa a tutti i materiali e in gioco si vedeva attraverso la pelle.
-Capelli corti dell'uomo = ritaglio netto `MASK` 0,35 (in `BLEND` il bordo della calotta faceva un velo grigio attorno alla
-testa); coda di cavallo della donna = `BLEND` (le ciocche della coda sono quasi tutte semitrasparenti e con `MASK` spariva).
+
+**Orli e vestiti** (tutto in Blender, in `g8_mpfb.py`, stessa topologia in tutte le varianti delle forme):
+- polo: via la striscia d'orlo staccata e i due rigonfiamenti davanti; bordo appiattito a 1,015/1,85·h, allungato a
+  0,972/1,85·h con flare 1,012 e Solidify 4 mm solo sulla costa; t-shirt donna a 0,976 → 0,969/1,75·h.
+- pantaloncini: taglio netto a `cut_z` (0,31·h uomo, 0,40·h donna), orlo appiattito e svasato del 16% attorno a ogni
+  gamba, fascia verticale tagliata a metà (`subdivide_edges`, scelta topologica: uguale in tutte le varianti), Solidify 6 mm.
+- maglia portata fuori dai pantaloncini: sotto la vita si allarga fino al 6,5% (`_blouse`) e segue i pesi della pelle.
+
+**Materiali e alfa**: in `_fix_alpha` si scrive il modo alfa nel GLB, perché MPFB collegava l'alfa a tutti i materiali
+e in gioco si vedeva attraverso la pelle. Pelle, occhi, vestiti e scarpe sono opachi. Capelli, ciglia e sopracciglia
+restano `BLEND`: la texture dei capelli (`art/textures/<genere>-capelli.png`, scritta in Blender) ha l'alfa indurito
+con una rampa morbida (0,08–0,34 uomo, 0,08–0,30 donna) e il colore dei capelli dilatato dove l'alfa è zero, così il
+bordo resta morbido senza alone. Ciglia e sopracciglia: `MASK` 0,35 per l'uomo, `BLEND` per la donna. glTF non ha
+`depthWrite`: per i materiali trasparenti three.js lo spegne, e sui capelli dell'atleta compariva un velo grigio attorno
+alla testa; `dressGlb` con `depthWriteTransparent: true` (usato da `human.ts`) lo riaccende.
 Il GLB combinato `atleta-<genere>.glb` contiene tutte le parti insieme.
+
+## Forme (shape key C3)
+
+Ogni mesh dell'atleta alta (corpo, occhi, sopracciglia, ciglia, capelli, maglia, pantaloncini, scarpe) ha 4 shape key
+glTF, su tutte tranne che nei LOD: `altezza` (1 = +4% in Z, i piedi restano a terra), `peso`, `muscolo`, `viso`
+(1 = variante MPFB: peso +0,22, muscolo 1,0, età 0,32). Le varianti sono costruite in Blender da `build_varianti` in
+`tools/blender/atleta.py` (stessi vertici, stesso ordine) e applicate da `g8_forme.py` (`applica_forme`): al corpo si
+applicano le shape key MPFB e le maschere (via i vertici nascosti), agli altri capi si bakeano orli e Solidify. Valore
+0 = atleta di base; in gioco le forme non vengono ancora pilotate (fase successiva).
+
+## Livelli di dettaglio (LOD, Fase 1)
+
+Tutti in Blender (`export_lods` in `g8_forme.py`): copie senza shape key, Decimate (collasso, triangolato) sulle mesh
+con più di 700 triangoli, texture ridotte con `img.scale`, poi export con lo stesso scheletro e gli stessi materiali.
+
+| File | Triangoli | Texture max |
+|---|---|---|
+| `atleta-<genere>.glb` (alta) | 29.098 uomo / 30.464 donna (budget 35.000) | 2K |
+| `atleta-<genere>-media.glb` | 18.995 / 18.996 (budget 20.000) | 1024 |
+| `atleta-<genere>-bassa.glb` | 9.494 / 9.496 (budget 10.000) | 512 |
+
+In gioco il livello si sceglie con `?lod=alta|media|bassa` oppure dalla qualità (`bassa` → LOD bassa, `media` → LOD
+media, altrimenti alta): `livelloAtleta` e `atletaCompleto` in `src/render/parts.ts`, usati in `src/main.ts`.
+
+## Pose estreme (Fase 1)
+
+`tools/blender/pose.py` apre `art/atleta.blend`, mette lo scheletro in 8 pose estreme (servizio a braccio alto,
+caricamento dritto, rovescio a due mani, affondo, scivolata, braccia conserte, accovacciato, torsione del busto 60°)
+e appoggia le scarpe a terra. I provini sono in `docs/g8/blender/pose/` (`pose-<genere>-<n>-<nome>.png` e
+`pose-<genere>-foglio.png`). Il gioco non fa nulla di tutto questo: è solo verifica in Blender che mesh, vestiti e
+scheletro tengano le pose senza buchi né compenetrazioni.
 
 ## Aspetto e parametri
 

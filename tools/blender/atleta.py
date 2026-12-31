@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import g8_mpfb as mp  # noqa: E402
+import g8_forme as forme  # noqa: E402
 
 ART = os.path.join(ROOT, "art")
 OUT = os.path.join(ROOT, "public", "models", "characters", "g8")
@@ -28,7 +29,7 @@ DO_EXPORT = "--no-export" not in ARGS
 # Aspetto: colori come parametri (C3). Modificabili senza toccare la geometria.
 ASETTO = {
     "uomo": {
-        "altezza": 1.85, "genere": 1.0, "muscolo": 0.82, "peso": 0.46, "proporzioni": 0.72,
+        "altezza": 1.85, "genere": 1.0, "muscolo": 0.82, "peso": 0.46, "proporzioni": 0.72, "eta": 0.52,
         "skin": "young_caucasian_male", "hair": "short02", "viso": {},
         "maglia": ("Polo", "namuhekam_male_polo_shirt", (0.93, 0.94, 0.96)),       # bianco
         "pantaloncini": ("Shorts", "cortu_cargo_pants", (0.10, 0.16, 0.30)),      # blu notte
@@ -36,7 +37,7 @@ ASETTO = {
         "colori": {"pelle": None, "capelli": None},
     },
     "donna": {
-        "altezza": 1.75, "genere": 0.0, "muscolo": 0.72, "peso": 0.42, "proporzioni": 0.65,
+        "altezza": 1.75, "genere": 0.0, "muscolo": 0.72, "peso": 0.42, "proporzioni": 0.65, "eta": 0.52,
         "skin": "young_caucasian_female", "hair": "ponytail01", "viso": {},
         "maglia": ("Tee", "joepal_crude_t-shirt_female", (0.93, 0.94, 0.96)),
         "pantaloncini": ("Shorts", "cortu_cargo_pants", (0.10, 0.16, 0.30)),
@@ -59,7 +60,7 @@ def _carica_aspetto():
             continue
         d = ASETTO[k]
         for campo, chiave in (("altezza", "altezza"), ("muscolo", "muscolo"), ("peso", "peso"),
-                              ("proporzioni", "proporzioni"), ("skin", "pelle"), ("hair", "capelli")):
+                              ("proporzioni", "proporzioni"), ("eta", "eta"), ("skin", "pelle"), ("hair", "capelli")):
             if a.get(chiave) is not None:
                 d[campo] = a[chiave]
         d["genere"] = 1.0 if a.get("genere") == "uomo" else 0.0
@@ -99,29 +100,72 @@ def look_at(cam, target):
     cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
 
 
-def build_character(key):
-    aspet = ASETTO[key]
-    col = bpy.data.collections.new(key)
+def build_character(key, aspet=None, tag=None):
+    """Costruisce un personaggio. tag=None: l'atleta base (collezione <key>, oggetti <Nome>_<key>);
+    tag='peso' ecc.: una variante per le shape key (collezione e suffisso col tag)."""
+    aspet = aspet or ASETTO[key]
+    col = bpy.data.collections.new(tag or key)
     bpy.context.scene.collection.children.link(col)
     base = mp.create_body(aspet, col)
     mp.rename_rig_to_game(base)
     mp.add_twist_bones(base)
     mp.set_skin(base, aspet["skin"], aspet["colori"]["pelle"])
     mp.add_eyes_brows(base, col)
-    mp.add_hair(base, aspet["hair"], col, aspet["colori"]["capelli"])
+    # Texture dei capelli con alfa indurito (solo per l'atleta base: le varianti usano quella originale).
+    tex = os.path.join(ART, "textures", f"{key}-capelli.png") if tag is None else None
+    rampa = mp.HAIR_ALPHA.get(aspet["hair"], (0.08, 0.34))
+    mp.add_hair(base, aspet["hair"], col, aspet["colori"]["capelli"], tex_path=tex, alpha_ramp=rampa)
     mp.add_clothes(base, aspet, col)
     mp.finish_character(base, aspet)
     # Nomi unici per personaggio: Corpo_uomo, Polo_uomo, ... (parti intercambiabili, C3).
+    suffisso = tag or key
     for ob in list(col.objects):
         if ob.name.endswith(".001"):
             ob.name = ob.name[:-4]
     for ob in list(col.objects):
-        ob.name = f"{ob.name}_{key}"
+        ob.name = f"{ob.name}_{suffisso}"
         if ob.type == "MESH" and ob.data:
             ob.data.name = ob.name
         if ob.type == "ARMATURE" and ob.data:
             ob.data.name = ob.name
     return base
+
+
+# Varianti MPFB per le shape key C3: valore 1 = piu' peso, piu' muscolo, viso piu' giovane.
+VARIANTI = {
+    "peso": lambda a: {"peso": min(1.0, a["peso"] + 0.22)},
+    "muscolo": lambda a: {"muscolo": 1.0},
+    "viso": lambda a: {"eta": 0.32},
+}
+
+
+def build_varianti(key):
+    """Costruisce le varianti MPFB (stessi vertici, stessa numerazione) e torna {forma: {parte: coordinate}}."""
+    base_aspet = ASETTO[key]
+    out = {}
+    for forma, cambia in VARIANTI.items():
+        aspet = dict(base_aspet)
+        aspet.update(cambia(base_aspet))
+        print("=== VARIANTE", key, forma, {k: round(aspet[k], 3) for k in cambia(base_aspet)})
+        build_character(key, aspet=aspet, tag=forma)
+        col = bpy.data.collections[forma]
+        coords = {}
+        for ob in list(col.objects):
+            if ob.type == "MESH":
+                # Il corpo ha le forme MPFB già cotte (vedi create_body): coordinate dirette, senza modificatori.
+                coords[ob.name.split("_")[0]] = forme.coords_world(ob) if ob.name.startswith("Corpo") else forme.coords_variante(ob)
+        out[forma] = coords
+        # Via la variante: resta solo il personaggio base.
+        for ob in list(col.objects):
+            data = ob.data if ob.type in ("MESH", "ARMATURE") else None
+            bpy.data.objects.remove(ob, do_unlink=True)
+            if data is not None:
+                if isinstance(data, bpy.types.Mesh):
+                    bpy.data.meshes.remove(data)
+                elif isinstance(data, bpy.types.Armature):
+                    bpy.data.armatures.remove(data)
+        bpy.data.collections.remove(col)
+    return out
 
 
 def setup_render_scene():
@@ -218,9 +262,15 @@ def main():
     for k in keys:
         print("=== COSTRUISCO", k)
         built[k] = build_character(k)
+        print("=== VARIANTI PER LE FORME", k)
+        varianti = build_varianti(k)
+        col = bpy.data.collections[k]
+        objs = {o.name.split("_")[0]: o for o in col.objects if o.type == "MESH"}
+        forme.applica_forme(objs, varianti)
     if DO_EXPORT:
         mp.set_labels({k: (ASETTO[k]["maglia"][0], ASETTO[k]["pantaloncini"][0], ASETTO[k]["scarpe"][0]) for k in ("uomo", "donna")})
-        # Capelli corti: ritaglio netto (MASK). Capelli lunghi: ciocche morbide (BLEND).
+        # Ciglia e sopracciglia: ritaglio netto (MASK) per l'uomo, morbide (BLEND) per la donna; i capelli sono
+        # sempre BLEND con la texture ad alfa indurito.
         mp.set_card_modes({k: ("MASK" if ASETTO[k]["hair"].startswith("short") else "BLEND") for k in ("uomo", "donna")})
         mp.export_glbs(built, OUT, ART)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ART, "atleta.blend"))
@@ -229,6 +279,10 @@ def main():
         for k, base in built.items():
             cam = setup_render_scene() if k == keys[0] else bpy.context.scene.camera
             render_views(k, base, cam)
+    # LOD (media, bassa) in fondo: riducono le texture in memoria, quindi dopo il salvataggio del blend e i provini.
+    if DO_EXPORT and ONLY is None:
+        forme.export_lods(built, OUT)
 
 
-main()
+if __name__ == "__main__":
+    main()

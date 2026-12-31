@@ -20,7 +20,7 @@ import { createContactShadows } from './render/contactShadow.ts';
 import { boardRows } from './render/clubBoard.ts';
 import { createPlayerView, type PlayerSnapshot } from './render/player.ts';
 import type { LegRigPose } from './render/human.ts';
-import { atletaCompleto } from './render/parts.ts';
+import { atletaCompleto, livelloAtleta } from './render/parts.ts';
 import { createDebugView } from './render/debugView.ts';
 import { PLAYER_RACKET_ID, RACKETS } from './render/racket.ts';
 import { dressAudience, type StadiumView } from './render/stadium.ts';
@@ -285,8 +285,10 @@ const clothDebug = query.get('debug') === 'stoffa';
 // public/models/characters/g8/) si carica solo con ?atleta=mpfb; ?atleta=base forza il Grab3D anche con un salvataggio.
 const atleta = query.get('atleta');
 const mpfb = atleta === 'mpfb';
-const playerFile = mpfb ? atletaCompleto('uomo') : playerModel.file;
-const opponentFile = mpfb ? atletaCompleto('donna') : 'opponent.glb';
+// LOD dell'atleta (Fase 1): ?lod=alta|media|bassa vince; altrimenti segue la qualità scelta all'avvio.
+const lodAtleta = livelloAtleta(query.get('lod'), forcedQuality);
+const playerFile = mpfb ? atletaCompleto('uomo', lodAtleta) : playerModel.file;
+const opponentFile = mpfb ? atletaCompleto('donna', lodAtleta) : 'opponent.glb';
 // Tappa 2 / Tappa 6: live state map only on the cement floors (no photo texture: no streaks).
 const floorDetail = dressFloorDetail(court, surface);
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([

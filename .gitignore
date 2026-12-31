@@ -9,3 +9,5 @@ sketchfab-token.txt
 
 __pycache__/
 .freebuff/
+# Texture dei capelli rigenerate dalla build Blender (art/textures/*.png)
+art/textures/

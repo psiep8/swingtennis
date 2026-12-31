@@ -10,6 +10,10 @@ export type GlbLook = {
   envMapIntensity?: number; // 1.0 = neutro
   roughnessMin?: number; // clamp della rugosità più bassa (evita l'effetto plastica)
   roughness?: number; // usata solo se il materiale non ha una mappa di rugosità
+  // G8: materiali con alfa (capelli, ciglia) in BLEND. glTF non ha depthWrite: three lo spegne per i trasparenti e
+  // sui capelli dell'atleta compariva un velo grigio attorno alla testa. Con depthWrite attivo il bordo alfa resta
+  // morbido (la texture ha l'alfa già indurito in Blender) senza velo.
+  depthWriteTransparent?: boolean;
 };
 
 export function dressGlb(root: THREE.Object3D, look: GlbLook = {}): void {
@@ -26,6 +30,7 @@ export function dressGlb(root: THREE.Object3D, look: GlbLook = {}): void {
       const std = m as THREE.MeshStandardMaterial | undefined;
       if (!std || std.isMeshStandardMaterial !== true) continue;
       std.envMapIntensity = env;
+      if (look.depthWriteTransparent && std.transparent) std.depthWrite = true;
       if (std.roughnessMap) {
         if (look.roughnessMin !== undefined) std.roughness = Math.max(std.roughness, look.roughnessMin);
       } else if (look.roughness !== undefined) std.roughness = look.roughness;

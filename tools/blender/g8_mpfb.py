@@ -8,7 +8,8 @@ import json
 import struct
 import shutil
 import subprocess
-from mathutils import Vector
+import numpy as np
+from mathutils import Vector, kdtree
 from mathutils.bvhtree import BVHTree
 
 from bl_ext.user_default.mpfb.services.humanservice import HumanService
@@ -75,7 +76,7 @@ def height_of(base):
 def create_body(aspet, col):
     """Corpo MPFB adulto atletico in posa T, scalato esattamente all'altezza richiesta."""
     macro = TargetService.get_default_macro_info_dict()
-    macro.update(gender=aspet["genere"], age=0.52, muscle=aspet["muscolo"], weight=aspet["peso"],
+    macro.update(gender=aspet["genere"], age=aspet.get("eta", 0.52), muscle=aspet["muscolo"], weight=aspet["peso"],
                  proportions=aspet["proporzioni"], height=0.72, cupsize=0.32, firmness=0.6)
     macro["race"] = {"asian": 0.0, "caucasian": 1.0, "african": 0.0}
     # detailed_helpers=True è obbligatorio: crea i cubetti dei giunti con i nomi che MPFB usa per adattare lo scheletro
@@ -94,6 +95,13 @@ def create_body(aspet, col):
     base.select_set(True)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     base.select_set(False)
+    # MPFB tiene le forme (target) come shape key: le cuociamo subito nella mesh, così scheletro, pesi e vestiti
+    # lavorano sulle coordinate vere del personaggio (1,85 m) e non sulla sagoma di base, più bassa e diversa.
+    if base.data.shape_keys:
+        bpy.context.view_layer.objects.active = base
+        base.select_set(True)
+        bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
+        base.select_set(False)
     _move_to_collection(base, col)
     rig = HumanService.add_builtin_rig(base, "game_engine", import_weights=True)
     rig.name = "Scheletro"
@@ -216,7 +224,7 @@ def add_eyes_brows(base, col):
             print("ERRORE", label, e)
 
 
-def _delete_under(base, garment, name, max_dist):
+def _delete_under(base, garment, name, max_dist, min_z=None):
     """Zona del corpo nascosta da un capo (C3): nasconde i vertici della pelle coperti dal capo.
     Serve per i capi MPFB senza blocco "delete" nel file .mhclo (polo, pantaloncini, t-shirt, capelli): senza questa
     maschera la pelle resta fuori dal vestito e lo copre (in Blender e nel gioco). I vertici sono scelti con un raggio
@@ -241,7 +249,8 @@ def _delete_under(base, garment, name, max_dist):
     gpts = [garment.matrix_world @ v.co for v in gm.vertices]
     gpolys = [tuple(p.vertices) for p in gm.polygons]
     tree = BVHTree.FromPolygons(gpts, gpolys)
-    hit_idx = [i for i, (p, n) in enumerate(pts) if tree.ray_cast(p + n * 0.002, n, max_dist)[0] is not None]
+    hit_idx = [i for i, (p, n) in enumerate(pts) if tree.ray_cast(p + n * 0.002, n, max_dist)[0] is not None
+               and (min_z is None or p.z >= min_z)]
     vg = base.vertex_groups.new(name=name)
     if hit_idx:
         vg.add(hit_idx, 1.0, "REPLACE")
@@ -275,7 +284,61 @@ def _set_alpha(mat, blend="HASHED"):
         pass
 
 
-def add_hair(base, hair_name, col, tint=None):
+# Rampa alfa dei capelli (basso, alto): l'alfa della texture diventa quasi tutto 0 o 1, con un bordo sottile
+# (antialias). Toglie il velo attorno alla testa dovuto all'alfa basso su una fascia larga (con la soglia bassa
+# l'attaccatura resta piena, senza i morsi che una soglia alta apriva nella frangia).
+HAIR_ALPHA = {"short02": (0.08, 0.34), "ponytail01": (0.08, 0.30)}
+
+
+def _fix_hair_texture(node_tree, nodes, out_path, lo, hi):
+    """Riscrive in Blender la texture dei capelli: alfa indurito con rampa morbida (lo..hi) e colore dei capelli
+    steso anche dove l'alfa è zero (niente alone scuro o chiaro quando il filtro della texture mescola i bordi)."""
+    old = nodes[0].image
+    w, h = old.size
+    buf = np.empty(w * h * 4, dtype=np.float32)
+    old.pixels.foreach_get(buf)
+    px = buf.reshape(h, w, 4)
+    al = px[..., 3].copy()
+    rgb = px[..., :3].copy()
+    pieno = al > 0.6
+    colore = rgb[pieno].mean(axis=0) if pieno.any() else np.array([0.3, 0.24, 0.19], dtype=np.float32)
+    # Dilatazione del colore pieno nelle zone trasparenti (32 passi bastano per il bordo).
+    noto = pieno.copy()
+    for _ in range(32):
+        if noto.all():
+            break
+        acc = np.zeros_like(rgb)
+        cnt = np.zeros((h, w), dtype=np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            sf = np.roll(noto, (dy, dx), axis=(0, 1))
+            acc += np.roll(rgb, (dy, dx), axis=(0, 1)) * sf[..., None]
+            cnt += sf
+        nuovi = (~noto) & (cnt > 0)
+        if not nuovi.any():
+            break
+        rgb[nuovi] = acc[nuovi] / cnt[nuovi][:, None]
+        noto |= nuovi
+    rgb[~noto] = colore
+    t = np.clip((al - lo) / max(1e-4, hi - lo), 0.0, 1.0)
+    out = np.empty_like(px)
+    out[..., :3] = rgb
+    out[..., 3] = t * t * (3.0 - 2.0 * t)
+    tmp = bpy.data.images.new("_tmp_capelli", w, h, alpha=True)
+    tmp.colorspace_settings.name = old.colorspace_settings.name
+    tmp.pixels.foreach_set(np.ascontiguousarray(out, dtype=np.float32).ravel())
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    tmp.filepath_raw = out_path
+    tmp.file_format = "PNG"
+    tmp.save()
+    bpy.data.images.remove(tmp)
+    nuova = bpy.data.images.load(out_path, check_existing=False)
+    nuova.name = os.path.splitext(os.path.basename(out_path))[0]
+    for n in nodes:
+        n.image = nuova
+    print("TEXTURE capelli", out_path, w, h, "alfa", lo, hi)
+
+
+def add_hair(base, hair_name, col, tint=None, tex_path=None, alpha_ramp=(0.40, 0.56)):
     ob = HumanService.add_mhclo_asset(mhclo("hair", hair_name), base, asset_type="hair", subdiv_levels=0,
                                       material_type="GAMEENGINE")
     ob.name = "Capelli"
@@ -283,7 +346,11 @@ def add_hair(base, hair_name, col, tint=None):
     mat = MaterialService.get_material(ob)
     if mat:
         mat.name = "Capelli"
-        _set_alpha(mat)
+        _set_alpha(mat, "BLEND")
+        if tex_path and mat.use_nodes:
+            nodes = [n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.size[0] > 1]
+            if nodes:
+                _fix_hair_texture(mat.node_tree, nodes, tex_path, alpha_ramp[0], alpha_ramp[1])
     if tint is not None and mat and mat.use_nodes:
         for n in mat.node_tree.nodes:
             if n.type == "BSDF_PRINCIPLED":
@@ -317,25 +384,177 @@ def _tint_material(ob, name, rgb, roughness=0.82):
         bsdf.inputs["Metallic"].default_value = 0.0
 
 
+def _add_orlo(ob, thickness=0.006, rim_only=False):
+    """Orlo con spessore verso l'interno (Solidify prima dello scheletro). rim_only: solo la costa di chiusura del
+    bordo (maglie), senza raddoppiare tutta la mesh."""
+    mod = ob.modifiers.new("Orlo", "SOLIDIFY")
+    mod.thickness = thickness
+    mod.offset = -1.0
+    if rim_only:
+        mod.use_rim_only = True
+    if [m for m in ob.modifiers if m.type == "ARMATURE"]:
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
+
+
+def _transfer_weights(body, cloth, max_z=None):
+    """I vestiti seguono la pelle: ogni vertice del capo prende i pesi dei vertici del corpo più vicini alla stessa
+    altezza (posa di riposo), mediati con l'inverso della distanza. Così l'orlo dei pantaloncini si muove come la
+    coscia e la maglia come busto e braccia: nelle pose la pelle non esce più dal tessuto a punte."""
+    bones = set(_rig_of(body).data.bones.keys())
+    mwb = body.matrix_world
+    mwc = cloth.matrix_world
+    # Il corpo MPFB contiene anche la geometria di servizio (HelperGeometry: cubi delle articolazioni e simili,
+    # con pesi che non c'entrano con la pelle): i pesi si prendono solo dai vertici della pelle vera.
+    hg = body.vertex_groups.get("HelperGeometry")
+    hgi = hg.index if hg else -1
+    pelle = [v for v in body.data.vertices if not any(g.group == hgi and g.weight > 0.5 for g in v.groups)]
+    kd = kdtree.KDTree(len(pelle))
+    pz = {}
+    for v in pelle:
+        co = mwb @ v.co
+        pz[v.index] = co.z
+        kd.insert(co, v.index)
+    kd.balance()
+    gname = {g.index: g.name for g in body.vertex_groups}
+    dst = {g.name: g for g in cloth.vertex_groups}
+    fatti = 0
+    for v in cloth.data.vertices:
+        wc = mwc @ v.co
+        if max_z is not None and wc.z >= max_z:
+            continue
+        # Pesi della pelle alla stessa altezza (i 3 vertici di pelle piu' vicini nella fascia +-4,5 cm), mediati con
+        # l'inverso della distanza: il bordo del capo prende i pesi della pelle che ha davanti a sé, non di quella
+        # piu' vicina in assoluto (che per l'orlo dei pantaloncini poteva essere l'inguine, pesato sul bacino).
+        vicini = [(d, idx) for _co, idx, d in kd.find_n(wc, 48) if abs(pz[idx] - wc.z) <= 0.045]
+        if not vicini:
+            _co, idx, d = kd.find(wc)
+            vicini = [(d, idx)]
+        vicini.sort()
+        acc = {}
+        for d, idx in vicini[:3]:
+            wi = 1.0 / (d + 0.01)
+            for g in body.data.vertices[idx].groups:
+                n = gname[g.group]
+                if n in bones and g.weight > 1e-4:
+                    acc[n] = acc.get(n, 0.0) + g.weight * wi
+        tot = sum(acc.values()) or 1.0
+        weights = [(n, w / tot) for n, w in acc.items() if w / tot > 1e-3]
+        for g in cloth.vertex_groups:
+            g.remove([v.index])
+        for name, w in weights:
+            if name not in dst:
+                dst[name] = cloth.vertex_groups.new(name=name)
+            dst[name].add([v.index], w, "REPLACE")
+        fatti += 1
+    print("PESI", cloth.name, "dal corpo:", fatti, "vertici su", len(cloth.data.vertices))
+
+
 def _cut_shorts(ob, cut_z):
-    """Accorcia i pantaloni sopra il ginocchio (taglio deciso in Blender) e dà spessore all'orlo."""
+    """Accorcia i pantaloni in Blender: via i vertici sotto cut_z, il bordo di ogni gamba viene appiattito a quota
+    cut_z (orlo dritto, senza punte a zigzag) e riceve spessore. La topologia resta uguale in tutte le varianti."""
+    mw = ob.matrix_world
+    inv = mw.inverted()
     bm = bmesh.new()
     bm.from_mesh(ob.data)
-    mw = ob.matrix_world
-    doomed = [v for v in bm.verts if (mw @ v.co).z < cut_z]
-    bmesh.ops.delete(bm, geom=doomed, context="VERTS")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if (mw @ v.co).z < cut_z], context="VERTS")
+    bnd = set()
+    for e in bm.edges:
+        if e.is_boundary and all(cut_z <= (mw @ v.co).z < cut_z + 0.10 for v in e.verts):
+            bnd.update(e.verts)
+    for v in bnd:
+        w = mw @ v.co
+        w.z = cut_z
+        v.co = inv @ w
+    # Svasatura dell'orlo: l'orlo e la fascia appena sopra si allargano del 18% attorno all'asse di ogni gamba
+    # (pantaloncini morbidi). La pelle sotto resta cosi' dentro il tessuto anche quando la gamba si flette.
+    for lato in (-1, 1):
+        vs = [v for v in bnd if (mw @ v.co).x * lato > 0]
+        if not vs:
+            continue
+        cx = sum((mw @ v.co).x for v in vs) / len(vs)
+        cy = sum((mw @ v.co).y for v in vs) / len(vs)
+        for v in bm.verts:
+            w = mw @ v.co
+            if w.x * lato <= 0 or not (cut_z - 1e-4 <= w.z < cut_z + 0.11):
+                continue
+            t = min(1.0, max(0.0, (cut_z + 0.11 - w.z) / 0.11))
+            s = 1.0 + 0.18 * t
+            w.x = cx + (w.x - cx) * s
+            w.y = cy + (w.y - cy) * s
+            v.co = inv @ w
+    # Il tubo di ogni gamba era fatto di poche fasce lunghe (fino a 15 cm): taglio a meta' le fasce verticali tra
+    # l'orlo e la fascia dopo. Con i pesi presi dal corpo (sotto) il tessuto segue la curva della coscia e la pelle
+    # non esce piu' a punte dal pantaloncino quando la gamba si muove.
+    # Scelta solo topologica (uguale in tutte le varianti, cosi' le shape key restano mappabili): E1 = lati che
+    # partono dall'orlo, E2 = lati che partono dalla fascia appena sopra l'orlo.
+    anello = {v for v in bm.verts if abs((mw @ v.co).z - cut_z) < 1e-4}
+    e1 = [e for e in bm.edges if (e.verts[0] in anello) != (e.verts[1] in anello)]
+    sopra = {e.other_vert(v) for e in e1 for v in e.verts if v not in anello}
+    e2 = [e for e in bm.edges if ((e.verts[0] in sopra) != (e.verts[1] in sopra))
+          and e.verts[0] not in anello and e.verts[1] not in anello]
+    nuovi = 0
+    if e1 or e2:
+        res = bmesh.ops.subdivide_edges(bm, edges=e1 + e2, cuts=1, use_grid_fill=True)
+        nuovi = sum(1 for g in res["geom"] if isinstance(g, bmesh.types.BMVert))
     bm.to_mesh(ob.data)
     bm.free()
     ob.data.update()
-    # Orlo pulito: spessore verso l'interno (resta nella mesh, esportato).
-    mod = ob.modifiers.new("Orlo", "SOLIDIFY")
-    mod.thickness = 0.006
-    mod.offset = -1.0
-    # Il modificatore va prima di quello dello scheletro.
-    arm = [m for m in ob.modifiers if m.type == "ARMATURE"]
-    if arm:
-        bpy.context.view_layer.objects.active = ob
-        bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
+    _add_orlo(ob, 0.006)
+    print("TAGLIO", ob.name, "orlo dritto a z", round(cut_z, 3), "vertici", len(bnd), "fascia in piu'", nuovi)
+
+
+def _clean_hem(ob, z_drop, z_flat, z_hem, flare=1.0):
+    """Orlo pulito della maglia: toglie le strisce staccate sotto z_drop (il vecchio orlo del polo, con i due
+    rigonfiamenti davanti), appiattisce a z_flat il bordo inferiore (via le punte a zigzag), lo allunga fino a
+    z_hem un po' svasato (flare) e gli dà spessore solo sulla costa. La topologia resta uguale in tutte le varianti."""
+    mw = ob.matrix_world
+    inv = mw.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.verts.ensure_lookup_table()
+    # Componenti staccati tutti sotto z_drop (es. la striscia d'orlo del polo).
+    visti = set()
+    doom = []
+    for v in bm.verts:
+        if v.index in visti:
+            continue
+        pila = [v]
+        visti.add(v.index)
+        comp = []
+        while pila:
+            x = pila.pop()
+            comp.append(x)
+            for e in x.link_edges:
+                y = e.other_vert(x)
+                if y.index not in visti:
+                    visti.add(y.index)
+                    pila.append(y)
+        if max((mw @ x.co).z for x in comp) < z_drop:
+            doom += comp
+    if doom:
+        bmesh.ops.delete(bm, geom=doom, context="VERTS")
+    edges = [e for e in bm.edges if e.is_boundary and all((mw @ v.co).z < z_flat + 0.06 for v in e.verts)]
+    bordi = {v for e in edges for v in e.verts}
+    for v in bordi:
+        w = mw @ v.co
+        w.z = z_flat
+        v.co = inv @ w
+    nuovi = []
+    if edges:
+        res = bmesh.ops.extrude_edge_only(bm, edges=edges)
+        nuovi = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
+        for v in nuovi:
+            w = mw @ v.co
+            w.x *= flare
+            w.y *= flare
+            w.z = z_hem
+            v.co = inv @ w
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    _add_orlo(ob, 0.004, rim_only=True)
+    print("ORLO", ob.name, "bordo", len(bordi), "vertici da", round(z_flat, 3), "a", round(z_hem, 3), "nuovi", len(nuovi))
 
 
 def _blouse(ob, z_lo, z_hi, k=1.055):
@@ -370,29 +589,37 @@ def _garment(base, asset, col, label):
 
 
 def add_clothes(base, aspet, col):
-    # Maglia
+    # Maglia: orlo pulito in Blender (polo: via la striscia d'orlo staccata e il bordo a zigzag; t-shirt: via le punte).
+    h = aspet["altezza"]
     label, asset, rgb = aspet["maglia"]
     shirt = _garment(base, asset, col, label)
+    if "polo" in asset:
+        _clean_hem(shirt, 1.10 / 1.85 * h, 1.015 / 1.85 * h, 0.972 / 1.85 * h, 1.012)
+    else:
+        _clean_hem(shirt, 1.10 / 1.75 * h, 0.976 / 1.75 * h, 0.969 / 1.75 * h, 1.0)
     _delete_under(base, shirt, "Delete." + asset, 0.08)
     if rgb is not None:
         _tint_material(shirt, label, rgb, 0.80)
     print("AGGIUNTO", label, _tris(shirt), [s.material.name for s in shirt.material_slots if s.material])
-    # Pantaloncini: pantaloni lunghi tagliati in Blender.
+    # Pantaloncini: pantaloni lunghi tagliati in Blender con un taglio netto.
     label, asset, rgb = aspet["pantaloncini"]
     pants = _garment(base, asset, col, label)
-    # Altezza del taglio in metri dal suolo: ginocchio ≈ 28,5% dell'altezza; donna: metà coscia.
-    h = aspet["altezza"]
-    cut_z = 0.305 * h if aspet["taglio"] <= 0.55 else 0.40 * h
+    # Altezza del taglio in metri dal suolo: sopra il ginocchio; donna: metà coscia.
+    cut_z = 0.31 * h if aspet["taglio"] <= 0.55 else 0.40 * h
     _cut_shorts(pants, cut_z)
+    _transfer_weights(base, pants)
     # Dopo il taglio: la zona nascosta va misurata sui pantaloncini corti, non sui pantaloni lunghi di partenza,
-    # altrimenti tolta la pelle delle gambe resta un buco sotto l'orlo.
-    _delete_under(base, pants, "Delete." + asset, 0.07)
+    # altrimenti tolta la pelle delle gambe resta un buco sotto l'orlo. La pelle resta fino a 7 cm dentro l'orlo
+    # (min_z): il bordo del taglio sulla pelle sta dentro il tessuto e non si vede quando la gamba si muove.
+    _delete_under(base, pants, "Delete." + asset, 0.07, min_z=cut_z + 0.07)
     if rgb is not None:
         _tint_material(pants, label, rgb, 0.78)
-    # Maglia portata fuori dai pantaloncini: sotto la vita dei pantaloni la maglia si allarga appena e li copre.
+    # Maglia portata fuori dai pantaloncini: sotto la vita dei pantaloni la maglia si allarga appena e li copre;
+    # la fascia bassa della maglia segue i pesi della pelle sotto (come i pantaloncini) e non scopre la vita.
     hem = min((shirt.matrix_world @ v.co).z for v in shirt.data.vertices)
     waist = max((pants.matrix_world @ v.co).z for v in pants.data.vertices)
-    _blouse(shirt, hem, waist + 0.04, 1.055)
+    _transfer_weights(base, shirt)
+    _blouse(shirt, hem, waist + 0.04, 1.065)
     print("AGGIUNTO", label, "taglio z=", round(cut_z, 3), "orlo maglia", round(hem, 3), "vita", round(waist, 3), "tri", _tris(pants))
     # Scarpe (le sneakers del pacchetto includono già i calzini).
     label, asset, rgb = aspet["scarpe"]
@@ -450,13 +677,19 @@ def _pack(path):
         return
     raw = path + ".raw.glb"
     os.replace(path, raw)
-    r = subprocess.run([node, cli, "-i", raw, "-o", path, "-cc", "-kn", "-km", "-ke", "-si", "1", "-se", "1"],
-                       capture_output=True, text=True)
-    if r.returncode != 0 or not os.path.exists(path):
-        print("ERRORE gltfpack", r.returncode, (r.stderr or r.stdout)[-300:])
-        os.replace(raw, path)
-    else:
-        os.remove(raw)
+    args = [node, cli, "-i", raw, "-o", path, "-cc", "-kn", "-km", "-ke", "-si", "1", "-se", "1"]
+    r = None
+    for tentativo in range(3):
+        # Ogni tanto gltfpack su Windows esce con un errore interno di libuv: si riprova.
+        r = subprocess.run(args, capture_output=True, text=True)
+        if r.returncode == 0 and os.path.exists(path):
+            os.remove(raw)
+            return
+        print("ATTENZIONE gltfpack tentativo", tentativo + 1, "fallito", r.returncode)
+        if os.path.exists(path):
+            os.remove(path)
+    print("ERRORE gltfpack", r.returncode if r else "?", ((r.stderr or r.stdout) if r else "")[-300:])
+    os.replace(raw, path)
 
 
 CARD_MODES = {}
@@ -470,13 +703,19 @@ def _fix_alpha(path, card_mode="BLEND"):
     """Sistema i modi alfa nel GLB: MPFB collega l'alfa della texture a tutti i materiali e Blender li esporta tutti
     in BLEND (semitrasparenti, senza scrittura di profondità): in gioco si vedeva attraverso pelle e vestiti.
     Solo capelli, ciglia e sopracciglia hanno l'alfa; tutto il resto è opaco (OPAQUE).
-    Capelli corti = MASK 0,35 (ritaglio netto: in BLEND il bordo della calotta faceva un velo grigio attorno alla testa).
-    Capelli lunghi (coda di cavallo) = BLEND (le ciocche della coda sono quasi tutte semitrasparenti e con MASK sparivano)."""
+    Capelli = sempre BLEND: la texture ha l'alfa già indurito in Blender (bordo morbido, niente velo); il velo grigio
+    attorno alla testa si toglie in gioco con depthWrite (vedi GlbLook.depthWriteTransparent).
+    Ciglia e sopracciglia = MASK per l'uomo (ritaglio netto), BLEND per la donna (carte morbide)."""
     data = open(path, "rb").read()
     jl = struct.unpack_from("<I", data, 12)[0]
     js = json.loads(data[20:20 + jl].decode("utf-8"))
     for mat in js.get("materials", []):
-        if mat.get("name", "").startswith(("Capelli", "Ciglia", "Sopracciglia")):
+        nome = mat.get("name", "")
+        if nome.startswith("Capelli"):
+            # Capelli: sempre BLEND, ma la texture ha l'alfa gia' indurito in Blender (bordo sottile, niente velo).
+            mat["alphaMode"] = "BLEND"
+            mat.pop("alphaCutoff", None)
+        elif nome.startswith(("Ciglia", "Sopracciglia")):
             if card_mode == "MASK":
                 mat["alphaMode"] = "MASK"
                 mat["alphaCutoff"] = 0.35
@@ -493,11 +732,14 @@ def _fix_alpha(path, card_mode="BLEND"):
     open(path, "wb").write(out)
 
 
-def _export(path, objs, card_mode="BLEND"):
+def _export(path, objs, card_mode="BLEND", morph=True):
+    # export_apply=False: restano solo l'armatura (pelle) e le shape key; maschere e orli sono gia' stati
+    # applicati in Blender (g8_forme.py), cosi' le forme glTF (morph target) vengono esportate davvero.
     _select_only(objs)
     bpy.ops.export_scene.gltf(
-        filepath=path, export_format="GLB", use_selection=True, export_apply=True,
-        export_animations=False, export_morph=False, export_skins=True, export_extras=True,
+        filepath=path, export_format="GLB", use_selection=True, export_apply=False,
+        export_animations=False, export_morph=morph, export_morph_normal=False, export_morph_tangent=False,
+        export_skins=True, export_extras=True,
         export_yup=True, export_image_format="WEBP", export_texture_dir="", export_texcoords=True,
         export_normals=True, export_tangents=False, export_materials="EXPORT",
     )
@@ -514,8 +756,8 @@ def export_glbs(built, out_dir, art_dir):
         meshes = _skinned(rig)
         tag = "uomo" if key == "uomo" else "donna"
         card_mode = CARD_MODES.get(key, "BLEND")
-        # Un GLB completo per il gioco (tutte le parti insieme, stesso scheletro).
-        _export(os.path.join(out_dir, f"atleta-{key}.glb"), [rig] + meshes, card_mode)
+        # Un GLB completo per il gioco (tutte le parti insieme, stesso scheletro, con le 4 shape key C3).
+        _export(os.path.join(out_dir, f"atleta-{key}.glb"), [rig] + meshes, card_mode, morph=True)
         # Parti intercambiabili (C3): una per capo, stesso scheletro.
         groups = {
             "corpo": ["Corpo", "Occhi", "Sopracciglia", "Ciglia"],
@@ -530,7 +772,7 @@ def export_glbs(built, out_dir, art_dir):
                 continue
             pdir = os.path.join(out_dir, "parti", tag)
             os.makedirs(pdir, exist_ok=True)
-            _export(os.path.join(pdir, f"{part}.glb"), [rig] + objs, card_mode)
+            _export(os.path.join(pdir, f"{part}.glb"), [rig] + objs, card_mode, morph=True)
 
 
 ASETTO_LABEL = {}
