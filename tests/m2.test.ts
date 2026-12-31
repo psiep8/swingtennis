@@ -431,6 +431,24 @@ test('M2 clay slip dust: puffs are big enough to read on TV and drift opposite t
   assert.ok(a.vy > 0 && a.s1 >= FOOT_DUST.s0[0], 'the powder rises and spreads');
 });
 
+test('M2 wide landing at 60 fps: the feet complete the spread before the air hold and land at full width', () => {
+  const drv = createStrideDriver();
+  const dt = 1 / 60;
+  let t = 0, hop = 0, land = 0, first = 0;
+  for (let i = 0; i <= 40; i++) {
+    if (i > 0) t += dt;
+    if (i === 10) hop = HOP_TIME;
+    else if (hop > 0) {
+      hop = Math.max(0, hop - dt);
+      if (hop === 0) land = HOP_LAND;
+    } else if (land > 0) land = Math.max(0, land - dt);
+    const f = drv.update({ t, x: 0, z: 0, vx: 0, vz: 0, hop, land });
+    if (land > 0 && first === 0) first = f.r.z - f.l.z;
+  }
+  const full = 2 * (STRIDE.width + HOP_WIDE);
+  assert.ok(Math.abs(first - full) < 0.01, `60 fps landing width ${first.toFixed(3)} m vs full ${full.toFixed(3)} m`);
+});
+
 test('M2 pivot: when the body turns toward the ball the planted feet stay put (pivot steps, no rotating feet)', () => {
   const w = createFootWatcher({ gait, strokes });
   const dt = 1 / 60;

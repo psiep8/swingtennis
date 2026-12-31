@@ -277,20 +277,23 @@ test('G7 arms: the split-step landing at 3.2 and 6 m/s sinks smoothly and the ar
   for (const vx of [3.2, 6]) {
     const stride = createStrideDriver();
     let x = 0, t = 0, hop = 0, land = 0;
-    let prev: Pose | null = null;
     let prevRelR: P | null = null, prevRelL: P | null = null;
     let prevHip = 0, prevRoot = 0;
-    let preRoot = 0, preR = 0, preL = 0;
+    let preRootSum = 0, preRSum = 0, preLSum = 0, preN = 0;
     let minRoot = 9, minR = 9, minL = 9;
-    let worstHipDrop = 0, worstBodyDrop = 0, worstRelStep = 0;
+    let worstHipDrop = 0, worstBodyDrop = 0, worstRelStep = 0, landEnd = 0;
     let relRMin = 9, relRMax = -9, relLMin = 9, relLMax = -9;
-    for (let i = 0; i <= 110; i++) {
+    // Run for 19 frames after the landing timer ends too, so a snap just after land cannot hide.
+    for (let i = 0; i <= 100; i++) {
       t += DT;
       if (i === 60) hop = HOP_TIME;
       else if (hop > 0) {
         hop = Math.max(0, hop - DT);
         if (hop === 0) land = HOP_LAND;
-      } else if (land > 0) land = Math.max(0, land - DT);
+      } else if (land > 0) {
+        land = Math.max(0, land - DT);
+        if (land === 0) landEnd = i;
+      }
       x += vx * DT;
       const feet = stride.update({ t, x, z: 0, vx, vz: 0, hop, land });
       const p = at({ t, vx, vz: 0, feet, hop, land });
@@ -299,25 +302,29 @@ test('G7 arms: the split-step landing at 3.2 and 6 m/s sinks smoothly and the ar
       // Arm points measured relative to the body (torso root), not to the ground.
       const relR: P = { x: R.x, y: R.y - p.rootY, z: R.z };
       const relL: P = { x: L.x, y: L.y - p.rootY, z: L.z };
-      if (i === 55) { preRoot = p.rootY; preR = R.y; preL = L.y; }
-      const active = hop > 0 || land > 0;
-      if (active) {
+      // Average over the 10 frames before the hop (not one frame: independent of the arm swing phase).
+      if (i >= 50 && i < 60) { preRootSum += p.rootY; preRSum += R.y; preLSum += L.y; preN++; }
+      if (i >= 60) {
         relRMin = Math.min(relRMin, relR.y); relRMax = Math.max(relRMax, relR.y);
         relLMin = Math.min(relLMin, relL.y); relLMax = Math.max(relLMax, relL.y);
         if (p.rootY < minRoot) { minRoot = p.rootY; minR = R.y; minL = L.y; }
-        if (prev && prevRelR && prevRelL) {
-          worstHipDrop = Math.max(worstHipDrop, prevHip - feet.hipY);
+        if (prevRelR && prevRelL) {
+          if (hop > 0 || land > 0) worstHipDrop = Math.max(worstHipDrop, prevHip - feet.hipY);
           worstBodyDrop = Math.max(worstBodyDrop, prevRoot - p.rootY);
           worstRelStep = Math.max(worstRelStep, dist(relR, prevRelR), dist(relL, prevRelL));
         }
       }
-      prev = p; prevHip = feet.hipY; prevRoot = p.rootY; prevRelR = relR; prevRelL = relL;
+      prevHip = feet.hipY; prevRoot = p.rootY; prevRelR = relR; prevRelL = relL;
     }
+    const preRoot = preRootSum / preN, preR = preRSum / preN, preL = preLSum / preN;
+    assert.ok(preN === 10, '10 reference frames before the hop');
+    assert.ok(landEnd > 0 && landEnd <= 95, 'landing timer ended inside the checked window');
     assert.ok(minRoot < preRoot - 0.10, `vx ${vx}: the landing really sinks the body: ${(preRoot - minRoot).toFixed(3)} m`);
-    // Soft descent: the hips drop at most STRIDE.sinkRate per second (never the old 24-31 cm in one frame).
+    // Soft descent during hop and landing: hips at most STRIDE.sinkRate per second. The following frames are checked
+    // too (body drop and arm continuity), so a snap just after the landing timer cannot hide.
     assert.ok(worstHipDrop <= STRIDE.sinkRate * DT + 0.002, `vx ${vx}: hip drop per frame ${worstHipDrop.toFixed(3)} m (limit ${(STRIDE.sinkRate * DT).toFixed(3)} m)`);
-    assert.ok(worstBodyDrop < 0.06, `vx ${vx}: body drop per frame ${worstBodyDrop.toFixed(3)} m (with the hop fall, never a snap)`);
-    // The arms follow the torso: relative to the body their height barely changes during hop and landing.
+    assert.ok(worstBodyDrop < 0.06, `vx ${vx}: body drop per frame ${worstBodyDrop.toFixed(3)} m (with the hop fall, never a snap, also after land)`);
+    // The arms follow the torso: relative to the body their height barely changes through landing and after it.
     assert.ok(relRMax - relRMin < 0.15, `vx ${vx}: racket stays with the torso: ${(relRMax - relRMin).toFixed(3)} m relative drift`);
     assert.ok(relLMax - relLMin < 0.15, `vx ${vx}: left hand stays with the torso: ${(relLMax - relLMin).toFixed(3)} m relative drift`);
     assert.ok(worstRelStep < 0.09, `vx ${vx}: arm step relative to the body ${worstRelStep.toFixed(3)} m`);

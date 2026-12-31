@@ -9,7 +9,7 @@
 // Feet stay on their own side (never cross). Pure math, no three.js.
 // Canonical frame: +x forward (toward the net), +y up, +z right.
 import { BODY, HOP_TIME, HOP_WIDE, LEG, legPoints, rotTorso, rotTorsoInv, type LegPose, type Torso, type Vec3 } from './anim.ts';
-import { FOOT_SLIP } from '../config.ts';
+import { FOOT_SLIP, RUN_ARMS } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { Frame } from './mocapClips.ts';
 
@@ -37,6 +37,8 @@ export const STRIDE = {
   edge: 0.12, // m: side steps: the nearest a foot comes to the centre line (feet never cross, not even the centre)
   cadence: 3.2, // cycles/s: longest cadence of the capped side steps (shorter swings, human cadence)
   sinkRate: 2.2, // m/s: fastest hip descent (the wide landing starts lowering during the hop, never a one-frame drop)
+  hopHold: 0.2, // share of the hop near the floor: the feet hold their orientation (no turn sweep)
+  hopWide: 0.9, // share of the full wide stance that already counts as wide at touchdown (no re-plant)
 };
 
 /**
@@ -142,7 +144,7 @@ export function createStrideDriver(): StrideDriver {
   let pushing = 0; // s left of the push-off after the loaded stance (hips rise, first step long)
   let crossFoot = -1; // foot (0 left, 1 right) of the cross-over first step after the split-step landing, -1 = none
   let wasLand = false;
-  let hipY = BODY.hipY - 0.03;
+  let hipY = BODY.hipY - RUN_ARMS.standDrop;
 
   return {
     update(r) {
@@ -187,8 +189,9 @@ export function createStrideDriver(): StrideDriver {
       const landNow = (r.land ?? 0) > 0;
       if (hopT > 0) {
         // near the floor the feet stop swinging out with the body (a fast turn must not sweep them along the floor)
-        if (hopT > HOP_TIME * 0.2) {
-          const spread = HOP_WIDE * ease(1 - hopT / HOP_TIME);
+        if (hopT > HOP_TIME * STRIDE.hopHold) {
+          // the spread is complete before the hold: the feet reach the full wide stance while still in the air
+          const spread = HOP_WIDE * ease(Math.min(1, (1 - hopT / HOP_TIME) / (1 - STRIDE.hopHold)));
           for (let i = 0; i < 2; i++) {
             const h = home(i, spread);
             wx[i] = h[0];
@@ -208,7 +211,7 @@ export function createStrideDriver(): StrideDriver {
         const full = home(0, HOP_WIDE);
         const other = home(1, HOP_WIDE);
         const gapNow = Math.hypot(wx[0]! - wx[1]!, wz[0]! - wz[1]!);
-        if (gapNow < 0.93 * Math.hypot(full[0] - other[0], full[1] - other[1])) {
+        if (gapNow < STRIDE.hopWide * Math.hypot(full[0] - other[0], full[1] - other[1])) {
           for (let i = 0; i < 2; i++) {
             const h = home(i, HOP_WIDE);
             wx[i] = h[0];
@@ -459,7 +462,7 @@ export function createStrideDriver(): StrideDriver {
 
       // body height: the hips stay as high as both legs can reach (natural dip when a foot is far away)
       const L = (LEG.thigh + LEG.shin) * STRIDE.reach;
-      const maxHip = BODY.hipY - 0.03, minHip = BODY.hipY - 0.3;
+      const maxHip = BODY.hipY - RUN_ARMS.standDrop, minHip = BODY.hipY - 0.3;
       const reachHip = (): number => {
         let h = maxHip;
         at.forEach((a, i) => {
