@@ -57,6 +57,8 @@ test('broadcast finish: colour grade and depth of field stay subtle and follow t
   assert.ok(GRADE.split >= 0 && GRADE.split <= 2, 'split tone is a light touch');
   assert.equal(dofCoc(0), 0, 'near the camera nothing is blurred');
   assert.equal(dofCoc(DOF.focusNear), 0, 'the court and the players stay sharp');
+  assert.equal(dofCoc(60), 0, 'the far player (~60 m in the Lontana view) stays sharp');
+  assert.ok(dofCoc(70) > 0.3 && dofCoc(70) < 1, 'the top of the far stands softens gently');
   assert.equal(dofCoc(DOF.focusFar), DOF.maxBlurPx, 'far background reaches the cap');
   assert.equal(dofCoc(1e6), DOF.maxBlurPx, 'the sky never exceeds the cap');
   let prev = 0;

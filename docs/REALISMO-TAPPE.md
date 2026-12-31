@@ -1138,7 +1138,7 @@ Scatti `b-indoor-*` in `.freebuff/shots/t13/` (build di sviluppo, Edge headless 
 
 ## Rifinitura broadcast: gradazione colore e profondità di campo (31/12)
 
-- **Richiesta del proprietario**: grafica più fotorealistica in stile ripresa TV. Quasi tutto c'era già dalle Tappe 0–1 (tono ACES, luce da HDRI, ombre morbide, materiali PBR, occlusione, antialiasing); sono stati aggiunti **gradazione broadcast** e **profondità di campo leggera** (commit `bf24949`). Poi, in revisione, sono state chiuse le verifiche che mancavano.
+- **Richiesta del proprietario**: grafica più fotorealistica in stile ripresa TV. Quasi tutto c'era già dalle Tappe 0–1 (tono ACES, luce da HDRI, ombre morbide, materiali PBR, occlusione, antialiasing); sono stati aggiunti **gradazione broadcast** e **profondità di campo leggera** (commit `bf24949`). Poi, in revisione, sono state chiuse le verifiche che mancavano e il DoF è stato regolato (62 → 85 m, raggio massimo 3 px) perché con i primi valori era quasi invisibile.
 - **Catena di resa per livello** (`src/render/post.ts`):
 
 | Livello | Catena di resa |
@@ -1149,7 +1149,7 @@ Scatti `b-indoor-*` in `.freebuff/shots/t13/` (build di sviluppo, Edge headless 
 | ultra | N8AO «High» a piena risoluzione → TAA + motion blur leggero → DoF leggero → bloom leggero → gradazione → `OutputPass` |
 
 - **Campi nuovi in `QUALITY`** (`src/config.ts`): `grade` (falso, vero, vero, vero) e `dof` (falso, falso, vero, vero). Il DoF si accende solo dove c'è N8AO (`dofOn = q.dof && aoOn`), perché legge la profondità del disegno beauty di N8AO: la scena si disegna ancora una volta sola. Oggi `grade` coincide con `ao !== 'off'` e `dof` con `taa`; restano espliciti come `taa` e `bloom`.
-- **Costanti** (`src/render/aaa.ts`): `GRADE = { saturation 1,06, contrast 1,05, pivot 0,18, split 1 }` (in HDR lineare, prima di `OutputPass`); `DOF = { focusNear 55 m, focusFar 180 m, maxBlurPx 2,2 a 1080p (scalato con l'altezza), samples 12 }`; `dofCoc(distance)` replica la curva dello shader ed è coperta da test.
+- **Costanti** (`src/render/aaa.ts`): `GRADE = { saturation 1,06, contrast 1,05, pivot 0,18, split 1 }` (in HDR lineare, prima di `OutputPass`); `DOF = { focusNear 62 m, focusFar 85 m, maxBlurPx 3 a 1080p (scalato con l'altezza: 2 px a 720p), samples 12 }`; `dofCoc(distance)` replica la curva dello shader ed è coperta da test (anche che a 60 m, dov'è il giocatore lontano, la sfocatura sia 0 e a 70 m sia dolce). Valori del DoF regolati dopo la revisione: prima erano 55 m / 180 m / 2,2 e nella vista Lontana non cambiava nessun pixel.
 - **Passaggi** (`src/render/postGrade.ts`, nuovo): `GradePass` (saturazione, contrasto con curva di potenza attorno al grigio medio, ombre fredde / luci calde) e `DofPass` (sfocatura a disco con angolo aureo; i campioni vicini non sporcano i pixel lontani; se manca la profondità copia l'immagine). Stanno dopo TAA e prima di bloom, gradazione e `OutputPass`, così la storia temporale resta nitida e il tone mapping avviene una volta sola. `src/render/scene.ts`: `outputColorSpace = SRGBColorSpace` esplicito. `tests/aaa.test.ts`: nuovo test su costanti, curva `dofCoc` e colonne `grade`/`dof`.
 - **Verifiche** (Edge headless, server di sviluppo 5173, GPU Adreno X1-45 D3D11, 1280×720 salvo dove indicato; `npm test` 483/483 e `npm run build` pulito al commit):
   - **Console e schermate**: nessun errore dai nuovi passaggi su media, alta e ultra nei quattro campi; restano solo gli avvisi X3595 di N8AO (primo caricamento di media/alta, assenti su ultra con i programmi in cache). Schermate a media, alta, ultra (720p) e ultra (1080p) su hard: catena corretta, nessun artefatto; su media niente TAA né DoF, su ultra N8AO a piena risoluzione.
@@ -1166,14 +1166,27 @@ Scatti `b-indoor-*` in `.freebuff/shots/t13/` (build di sviluppo, Edge headless 
 | ultra 1920×1080 | 24–25 (una serie 18,8) | 24–25 | 11,3–16,2 / 13,9–24,0 |
 
   La macchina era più lenta del solito in questa sessione: anche il renderer semplice («bassa») si ferma a 71–73 fps invece del tetto ~120 delle sessioni pulite, e in una prima serie alta 720p aveva dato 95,3 / 88,4 fps e ultra 45,8 / 47,8. I numeri assoluti non sono confrontabili con la tabella della Tappa 1. Il confronto acceso/spento nella stessa pagina non mostra differenze oltre il rumore a nessun livello. Il tetto di 60 fps non è stato raggiunto in questa sessione (media/alta/ultra a 720p: 38–53; ultra a 1080p: 24–25), ma nemmeno con i passaggi spenti.
-  - **DoF, pixel acceso contro spento** (senza TAA su media con DoF acceso a caldo; e catena vera su alta/ultra a fasi di jitter TAA allineate; meteo fisso, ciclo fermo):
+  - **DoF, pixel acceso contro spento** (senza TAA su media con DoF acceso a caldo; catena vera alta/ultra a 1080p con storia TAA azzerata a ogni stato, 12 fotogrammi; meteo fisso, ciclo fermo):
     - il passaggio è collegato e funziona: con uno shader di prova l'immagine finale cambia; forzando `focusNear = 2` e `focusFar = 3` su hard/lontana 720p cambiano circa 357.000 pixel (differenza media 4,0/255, massima 209);
-    - con i valori veri (55 → 180 m, raggio massimo 2,2 px a 1080p e 1,47 px a 720p): a 720p in vista lontana cambiano **0 pixel** su hard, clay, grass e indoor; in vista vicina cambiano 1.212 pixel su hard (solo una striscia in cima, max 74) e 13.646 su grass (cielo, tetti e filari in alto, max 98; campo, giocatori, rete e spalti vicini invariati); a 1080p in grass/lontana con la catena vera cambiano 2.746 pixel oltre 2/255 con alta (38 oltre 8, max 11, media 0,034) e 2.564 con ultra (max 13), con rumore di confronto massimo 1: solo la striscia in cima con spalti lontani e alberi;
-    - il motivo: in hard/lontana 720p la profondità dà l'81% dei pixel sotto 55 m e il 19% tra 55 e 69 m, nessuno oltre 69 m; la sfocatura supera la soglia di 0,05 px solo oltre ~69 m, e il cielo è un gradiente liscio (sfocarlo non cambia i byte).
+    - profondità misurate con la camera vera (hard, Lontana): giocatore vicino 36,2 m, linea di fondo lontana 59,2 m, giocatore lontano 59,2–59,6 m (piedi 59,6 m). Con `focusNear` 62 m tutti i pixel fino a 62 m sono copiati identici; la sfocatura supera la soglia di 0,05 px solo oltre ~64 m (63,7 m a 1080p, 64,1 m a 720p);
+    - **valori nuovi (62 → 85 m, 3 px a 1080p / 2 px a 720p), 720p, senza TAA**:
+
+| Campo, vista | Pixel cambiati (>0) | oltre 2/255 | oltre 8/255 | max | media | Giocatore lontano / vicino | Righe sotto la linea di fondo |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| hard, Lontana | 21.012 | 8.513 | 3.157 | 100 | 0,099 | 0 / 0 pixel | 0 |
+| grass, Lontana | 35.146 | 12.589 | 3.965 | 64 | 0,152 | 0 / 0 | 0 |
+| clay, Lontana | 33.180 | 10.541 | 2.694 | 50 | 0,108 | 0 / 0 | 0 |
+| indoor, Lontana | 41.506 | 14.922 | 3.389 | 44 | 0,149 | 0 / 0 | 0 |
+| hard, Vicina | 12.994 | 8.131 | 3.590 | 105 | 0,112 | 0 / 0 | 0 |
+| grass, Vicina | 70.126 | 18.404 | 7.198 | 129 | 0,276 | 0 / 0 | 0 |
+
+  I cambi sono tutti sopra la linea di fondo lontana: spalti lontani, muro di fondo e fondo oltre ~64 m (alberi, tetti, cielo). La sagoma dei giocatori è misurata nascondendo i modelli: 954–1.410 pixel per il giocatore lontano e 2.048–21.335 per il vicino, sempre 0 cambiati. A 1080p hard/Lontana: 49.494 pixel cambiati, 17.516 oltre 2/255, 7.187 oltre 8/255, max 131, media 0,11; sagome 0.
+    - **catena vera alta/ultra, hard/Lontana 1080p**: sopra la linea di fondo 58.158 pixel cambiati con alta (15.491 oltre 2/255, 3.923 oltre 8/255, max 66, media 0,35) e 54.768 con ultra (15.212, 3.845, max 64, media 0,34); sotto la linea di fondo al massimo 1/255 (2.321 pixel con alta, 842 con ultra), 0 oltre 1. Il confronto spento contro spento dà 0 pixel diversi.
+    - **perché i valori vecchi non si vedevano**: con 55 → 180 m e 2,2 px la sfocatura superava la soglia solo oltre ~69 m; in hard/Lontana l'81% dei pixel è sotto 55 m, il 19% tra 55 e 69 m e nessuno oltre 69 m. Risultato: **0 pixel cambiati** in Lontana a 720p, e solo una striscia in cima negli altri casi.
   - **Ridimensionamento** (alta, hard, lontana): 1280×720 → 1024×600 → 1600×900 → 1280×720; il buffer del canvas segue sempre la finestra, l'immagine resta piena (luminanza media 94–97) e la console resta senza errori.
   - **Tasto Q** (hard, lontana, 1280×720 con scala 2): da media, Q porta ad alta → ultra → bassa → media; `quality.current`, etichetta e `data-tier` del pulsante si aggiornano ogni volta; il buffer passa da 1920×1080 a 1280×720 su bassa e torna a 1920×1080 su media; nessun errore.
 - **Limiti**:
   - Solo Edge headless su questa macchina, 1280×720 e 1920×1080; telefono e TV veri non provati. La macchina era occupata: fps assoluti bassi e variabili (vedi sopra).
-  - Il DoF è volutamente leggerissimo e con i valori attuali è quasi invisibile: nella vista Lontana (predefinita) non cambia nessun pixel a 720p; si vede solo sul fondo oltre ~70 m in vista Vicina o su Grass a 1080p. Per renderlo percepibile servirebbe abbassare `focusNear`/`focusFar` (per esempio `focusNear` 35–40 m) o alzare `maxBlurPx`: scelta del proprietario, non fatta in questa revisione.
+  - Il DoF resta leggero di proposito: in Lontana (predefinita) ammorbidisce solo la parte alta degli spalti lontani e il fondo oltre ~64 m (a 720p il raggio massimo è 2 px, a 1080p 3 px); campo, giocatori, giudici di linea, rete e spalti vicini restano nitidi. In Vicina e nelle altre viste il fondo oltre ~64 m (tetti, alberi, cielo) si ammorbidisce di più, fino al raggio massimo.
   - `grade` e `dof` in `QUALITY` oggi ripetono colonne già esistenti (`ao`, `taa`): si possono derivare, ma restano espliciti come gli altri effetti.
 - **File toccati**: `src/render/postGrade.ts` (nuovo), `src/render/post.ts`, `src/render/aaa.ts`, `src/config.ts`, `src/render/scene.ts`, `tests/aaa.test.ts`, `docs/REALISMO-TAPPE.md`.

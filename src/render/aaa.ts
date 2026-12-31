@@ -58,8 +58,9 @@ export const GRADE = { saturation: 1.06, contrast: 1.05, pivot: 0.18, split: 1 }
 
 /** Light broadcast depth of field (postGrade.ts DofPass, high and ultra only): metres from the camera where the blur
  *  starts and where it reaches maxBlurPx (pixels at 1080p, scaled by the render height). Everything under focusNear
- *  (court, players, net, near stands) stays perfectly sharp; only far trees, hills and sky soften a little. */
-export const DOF = { focusNear: 55, focusFar: 180, maxBlurPx: 2.2, samples: 12 } as const;
+ *  stays perfectly sharp: court, players (the far one is at most ~60 m in the Lontana view), net, near stands and the
+ *  far run-off. Only the far background beyond ~64 m (top of the far stands, far trees, hills, sky) softens a little. */
+export const DOF = { focusNear: 62, focusFar: 85, maxBlurPx: 3, samples: 12 } as const;
 
 /** Blur radius in pixels (at 1080p) of a point at `distance` metres from the camera: smoothstep 0 -> maxBlurPx
  *  between focusNear and focusFar. Mirrors the GLSL of DofPass. */
