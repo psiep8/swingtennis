@@ -51,7 +51,7 @@ export type AnimInput = {
   slide?: boolean; // F9: the player is sliding toward a far ball (lunge pose)
   slideDir?: number; // F9: lateral slide direction (+ = toward +z), valid while slide
   surface?: SurfaceName; // F9: court surface (grass = low stance, small steps)
-  feet?: { r: Vec3; l: Vec3; hipY: number; phase: number }; // M2 step engine: ankle targets (feet frame), hip height, G7 step cycle phase 0..1
+  feet?: { r: Vec3; l: Vec3; hipY: number; phase: number; armPhase?: number }; // M2 step engine: ankle targets (feet frame), hip height, G7 step cycle phase 0..1 and arm swing phase
   ballRel?: { x: number; z: number }; // G7: ball relative to the body heading (x forward, z right, m): the head looks at it
   prep?: boolean; // G7: the shot preparation is in progress (the hands return to the racket)
   prepT?: number; // G7: seconds since `prep` last changed (transition time); negative/absent = no transition

@@ -104,13 +104,14 @@ export type StrideFeet = {
   r: Vec3; l: Vec3; hipY: number; slip?: StrideSlip | null;
   settled: boolean; // feet on the floor at home, no step, hop or landing in progress
   phase: number; // G7: step cycle 0..1 (right foot forward at 0, left foot forward half a cycle later): arms swing with it
+  armPhase?: number; // G7: continuous phase for the arm swing (holds through hop and landing, never jumps on a step reset)
 };
 /** Complete driver state, for the replay to restart from the state shown live at the replay window start. */
 export type StrideSnapshot = {
   wx: [number, number]; wz: [number, number]; st: [number, number]; sd: [number, number]; sx: [number, number]; sz: [number, number]; carry: [number, number];
   phase: number; prevT: number; prevX: number; prevZ: number; prevVx: number; prevVz: number; hasVel: boolean;
   started: boolean; resting: boolean; lastStart: number; afterSplit: boolean; loadUrg: number; loadMax: number; loadDrop: number;
-  holdT: number; pushing: number; crossFoot: number; wasLand: boolean; riseHold: boolean; hipY: number;
+  holdT: number; pushing: number; crossFoot: number; wasLand: boolean; riseHold: boolean; hipY: number; armPhase: number; armSync: boolean;
 };
 export type StrideDriver = { update(r: StrideInput): StrideFeet; snapshot(): StrideSnapshot; restore(s: StrideSnapshot): void };
 
@@ -147,6 +148,8 @@ export function createStrideDriver(): StrideDriver {
   let wasLand = false;
   let riseHold = false; // finishing the landing rise: keep smoothing until the hips catch the normal pose
   let hipY = BODY.hipY - RUN_ARMS.standDrop;
+  let armPhase = 0; // G7: arm swing phase, continuous through hop, landing and step restarts
+  let armSync = true; // first start after a reset: align the arm phase with the step cycle
 
   return {
     update(r) {
@@ -184,6 +187,8 @@ export function createStrideDriver(): StrideDriver {
         loadMax = 0;
         wasLand = false; // a hitch during the wide landing must not wipe the wide stance
         riseHold = false;
+        armPhase = 0;
+        armSync = true;
       }
       // split step: in the hop (hop > 0) both feet are in the air and swing out wide with the body; on touchdown
       // (land > 0) the feet are planted wide apart and stay there. The adjusting steps below (real steps, one foot
@@ -393,6 +398,9 @@ export function createStrideDriver(): StrideDriver {
           // lead-start so the lead foot still lands first.
           const startQ = stance >= 0.5 ? stance : stance + 0.45 * (1 - stance);
           phase = mod1((lastStart === 1 ? 0 : 0.5) + startQ);
+          // The step cycle restarts from startQ also at a hop, a landing or a new move; the arm phase follows the
+          // step cycle on the first start only, then it keeps going on its own so the arms never jump.
+          if (armSync) { armPhase = phase; armSync = false; }
         } else {
           const dphi = (speed * dt) / strideLen;
           const old = phase;
@@ -421,6 +429,7 @@ export function createStrideDriver(): StrideDriver {
             }
           }
           phase = mod1(next);
+          armPhase = mod1(armPhase + dphi);
         }
       }
 
@@ -511,13 +520,13 @@ export function createStrideDriver(): StrideDriver {
           return Math.hypot(wx[i]! - h[0], wz[i]! - h[1]) <= STRIDE.home;
         });
       }
-      return { r: at[1]!, l: at[0]!, hipY, slip, settled, phase };
+      return { r: at[1]!, l: at[0]!, hipY, slip, settled, phase, armPhase };
     },
     snapshot(): StrideSnapshot {
       return {
         wx: [wx[0]!, wx[1]!], wz: [wz[0]!, wz[1]!], st: [st[0]!, st[1]!], sd: [sd[0]!, sd[1]!], sx: [sx[0]!, sx[1]!], sz: [sz[0]!, sz[1]!], carry: [carry[0]!, carry[1]!],
         phase, prevT, prevX, prevZ, prevVx, prevVz, hasVel, started, resting, lastStart, afterSplit,
-        loadUrg, loadMax, loadDrop, holdT, pushing, crossFoot, wasLand, riseHold, hipY,
+        loadUrg, loadMax, loadDrop, holdT, pushing, crossFoot, wasLand, riseHold, hipY, armPhase, armSync,
       };
     },
     restore(s: StrideSnapshot): void {
@@ -527,7 +536,7 @@ export function createStrideDriver(): StrideDriver {
       phase = s.phase; prevT = s.prevT; prevX = s.prevX; prevZ = s.prevZ; prevVx = s.prevVx; prevVz = s.prevVz; hasVel = s.hasVel;
       started = s.started; resting = s.resting; lastStart = s.lastStart; afterSplit = s.afterSplit;
       loadUrg = s.loadUrg; loadMax = s.loadMax; loadDrop = s.loadDrop; holdT = s.holdT; pushing = s.pushing;
-      crossFoot = s.crossFoot; wasLand = s.wasLand; riseHold = s.riseHold; hipY = s.hipY;
+      crossFoot = s.crossFoot; wasLand = s.wasLand; riseHold = s.riseHold; hipY = s.hipY; armPhase = s.armPhase; armSync = s.armSync;
     },
   };
 }

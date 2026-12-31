@@ -243,7 +243,9 @@ export function movePose(inp: AnimInput): Pose {
   }
   // G7: the sprint arm swing follows the step cycle of the step engine (right foot forward at phase 0 -> left hand
   // forward, +1); without it (pure poses) a fixed arm cadence, continuous whatever the speed does.
-  const swing = inp.feet ? Math.cos(2 * Math.PI * inp.feet.phase) : Math.sin(inp.t * RUN_ARMS.cadence);
+  // G7: the arm swing uses the continuous arm phase of the step engine (holds through hop and landing: no jump
+  // when the step cycle restarts); pure poses keep a fixed arm cadence.
+  const swing = inp.feet ? Math.cos(2 * Math.PI * (inp.feet.armPhase ?? inp.feet.phase)) : Math.sin(inp.t * RUN_ARMS.cadence);
   if (landK > 0) lean += 0.1 * landK;
   let rootY: number;
   const torso: Torso = { lean, twist, roll: torsoRoll };
