@@ -1,10 +1,12 @@
 // Final frame pass: one clear render chain per quality tier (Tappa 0, QUALITY in config.ts).
-//   bassa  plain renderer: no post passes, no AO, no temporal AA, no bloom.
+//   bassa  plain renderer: no post passes, no AO, no temporal AA, no bloom, no grade.
 //   media  N8AO (Low, half resolution) -> OutputPass.
-//   alta   N8AO (Medium, half resolution) -> TAA + light camera motion blur -> light bloom -> OutputPass.
-//   ultra  N8AO (High, full resolution) -> TAA + light camera motion blur -> light bloom -> OutputPass.
+//   alta   N8AO (Medium, half resolution) -> TAA + light camera motion blur -> light DoF -> light bloom -> grade -> OutputPass.
+//   ultra  N8AO (High, full resolution) -> TAA + light camera motion blur -> light DoF -> light bloom -> grade -> OutputPass.
+// The broadcast colour grade and the light depth of field are two extra full-screen passes (postGrade.ts).
 // N8AO (CC0) draws the scene itself and composites the ambient occlusion; the depth of that draw feeds our TAA
-// pass (postAaa.ts), so the scene is still drawn only once. OutputPass applies the venue tone mapping and sRGB.
+// pass (postAaa.ts) and the DoF pass, so the scene is still drawn only once. OutputPass applies the venue tone
+// mapping and sRGB.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -15,6 +17,7 @@ import type { Stage } from './scene.ts';
 import type { QualityTier } from './quality.ts';
 import { AO_N8, isCameraCut, jitterFor, type CamPose } from './aaa.ts';
 import { TaaPass, type AaaShared } from './postAaa.ts';
+import { DofPass, GradePass } from './postGrade.ts';
 
 export type Post = {
   /** Selects the chain of a tier (also at runtime when the quality changes). */
@@ -48,14 +51,22 @@ export function createPost(stage: Stage): Post {
 
   const taa = new TaaPass(shared);
   composer.addPass(taa);
+  // Light depth of field on the far background (high/ultra): reads the scene depth of this frame.
+  const dof = new DofPass(shared, camera);
+  composer.addPass(dof);
   // Light bloom: only very bright pixels (ceiling strips, white lines, sun highlights) glow a little.
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.45, 1.0);
   composer.addPass(bloom);
+  // Broadcast colour grade (saturation, contrast, cool shadows / warm highlights) just before tone mapping.
+  const grade = new GradePass();
+  composer.addPass(grade);
   composer.addPass(new OutputPass());
 
   let aoOn = false;
   let taaOn = false;
   let bloomOn = false;
+  let gradeOn = false;
+  let dofOn = false;
   let lastW = 0;
   let lastH = 0;
   let lastRatio = 0;
@@ -86,19 +97,23 @@ export function createPost(stage: Stage): Post {
       aoOn = q.ao !== 'off';
       taaOn = q.taa && aoOn;
       bloomOn = q.bloom;
+      gradeOn = q.grade;
+      dofOn = q.dof && aoOn; // the DoF pass needs the scene depth of the N8AO draw
       if (aoOn) {
         n8.setQualityMode(q.ao === 'low' ? 'Low' : q.ao === 'medium' ? 'Medium' : 'High');
         n8.configuration.halfRes = q.ao !== 'high'; // half resolution on media/high, full on ultra
       }
       n8.enabled = aoOn;
       taa.enabled = taaOn;
+      dof.enabled = dofOn;
       bloom.enabled = bloomOn;
+      grade.enabled = gradeOn;
       prevPose = null;
       frame = 0;
     },
     render() {
       // Low tier (or every chain switched off): plain renderer, no composer, no extra full-screen passes.
-      if (!aoOn && !taaOn && !bloomOn) {
+      if (!aoOn && !taaOn && !bloomOn && !gradeOn && !dofOn) {
         renderer.render(scene, camera);
         return;
       }

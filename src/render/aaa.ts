@@ -49,3 +49,21 @@ export const AO_N8 = { radius: 1.5, distanceFalloff: 1.0, intensity: 2.0 } as co
 
 /** Temporal antialiasing and light motion blur (camera movement only): history weight, clamp, blur reach. */
 export const TAA = { history: 0.85, clamp: 0.03, blurStrength: 0.4, maxBlurPx: 12, motionMinPx: 0.75 } as const;
+
+/** Broadcast colour grade (postGrade.ts GradePass), applied in linear HDR before the venue tone mapping:
+ *  saturation: chroma gain (1 = unchanged); contrast: power curve around the pivot (linear mid grey);
+ *  split: strength of the cool-shadow / warm-highlight tint (0 = off). Subtle on purpose: the venues were tuned
+ *  against real photos, so the grade only adds the slightly richer, contrastier look of a TV sports feed. */
+export const GRADE = { saturation: 1.06, contrast: 1.05, pivot: 0.18, split: 1 } as const;
+
+/** Light broadcast depth of field (postGrade.ts DofPass, high and ultra only): metres from the camera where the blur
+ *  starts and where it reaches maxBlurPx (pixels at 1080p, scaled by the render height). Everything under focusNear
+ *  (court, players, net, near stands) stays perfectly sharp; only far trees, hills and sky soften a little. */
+export const DOF = { focusNear: 55, focusFar: 180, maxBlurPx: 2.2, samples: 12 } as const;
+
+/** Blur radius in pixels (at 1080p) of a point at `distance` metres from the camera: smoothstep 0 -> maxBlurPx
+ *  between focusNear and focusFar. Mirrors the GLSL of DofPass. */
+export function dofCoc(distance: number, dof: { focusNear: number; focusFar: number; maxBlurPx: number } = DOF): number {
+  const t = Math.min(1, Math.max(0, (distance - dof.focusNear) / (dof.focusFar - dof.focusNear)));
+  return t * t * (3 - 2 * t) * dof.maxBlurPx;
+}

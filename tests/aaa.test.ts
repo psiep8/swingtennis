@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AO, AO_N8, CAM_CUT_DIST, CAM_CUT_DOT, halton, isCameraCut, JITTER_SAMPLES, jitterFor, TAA, type CamPose } from '../src/render/aaa.ts';
+import { AO, AO_N8, CAM_CUT_DIST, CAM_CUT_DOT, DOF, dofCoc, GRADE, halton, isCameraCut, JITTER_SAMPLES, jitterFor, TAA, type CamPose } from '../src/render/aaa.ts';
 import { QUALITY } from '../src/config.ts';
 
 test('AAA finish: Halton jitter stays inside half a pixel, is deterministic and repeats every 8 frames', () => {
@@ -48,4 +48,26 @@ test('AAA finish: occlusion and temporal constants stay in a light, sensible ran
   assert.equal(QUALITY.bassa.ao, 'off', 'no AO on low');
   assert.equal(QUALITY.bassa.taa, false, 'no temporal AA on low');
   assert.equal(QUALITY.ultra.ao, 'high', 'N8AO high on ultra');
+});
+
+test('broadcast finish: colour grade and depth of field stay subtle and follow the tiers', () => {
+  assert.ok(GRADE.saturation >= 1 && GRADE.saturation <= 1.15, 'slight saturation gain');
+  assert.ok(GRADE.contrast >= 1 && GRADE.contrast <= 1.15, 'slight contrast gain');
+  assert.ok(GRADE.pivot > 0.1 && GRADE.pivot < 0.3, 'contrast pivot near linear mid grey');
+  assert.ok(GRADE.split >= 0 && GRADE.split <= 2, 'split tone is a light touch');
+  assert.equal(dofCoc(0), 0, 'near the camera nothing is blurred');
+  assert.equal(dofCoc(DOF.focusNear), 0, 'the court and the players stay sharp');
+  assert.equal(dofCoc(DOF.focusFar), DOF.maxBlurPx, 'far background reaches the cap');
+  assert.equal(dofCoc(1e6), DOF.maxBlurPx, 'the sky never exceeds the cap');
+  let prev = 0;
+  for (let d = 0; d <= 200; d += 5) {
+    const c = dofCoc(d);
+    assert.ok(c >= prev - 1e-12, 'blur grows with distance');
+    prev = c;
+  }
+  assert.ok(DOF.maxBlurPx > 0 && DOF.maxBlurPx <= 3, 'an almost invisible blur');
+  assert.ok(DOF.samples >= 8 && DOF.samples <= 16, 'light DoF kernel');
+  // Render chain per tier: grade from medium up, DoF only where N8AO gives the depth (high/ultra).
+  assert.deepEqual(['bassa', 'media', 'alta', 'ultra'].map((t) => QUALITY[t as keyof typeof QUALITY].grade), [false, true, true, true]);
+  assert.deepEqual(['bassa', 'media', 'alta', 'ultra'].map((t) => QUALITY[t as keyof typeof QUALITY].dof), [false, false, true, true]);
 });
