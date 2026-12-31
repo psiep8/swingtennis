@@ -1135,3 +1135,45 @@ Scatti `b-indoor-*` in `.freebuff/shots/t13/` (build di sviluppo, Edge headless 
   - `tests/hard.test.ts`: aggiornato per verificare che sul cemento non ci sia piu' nessuno shader della mappa di stato.
 - **Verifiche**: saltate su richiesta del proprietario («non testare, pushare direttamente che testo io»).
 - **File toccati**: `src/render/floorDetail.ts`, `src/render/effects.ts`, `tests/hard.test.ts`, `docs/REALISMO-TAPPE.md`.
+
+## Rifinitura broadcast: gradazione colore e profondità di campo (31/12)
+
+- **Richiesta del proprietario**: grafica più fotorealistica in stile ripresa TV. Quasi tutto c'era già dalle Tappe 0–1 (tono ACES, luce da HDRI, ombre morbide, materiali PBR, occlusione, antialiasing); sono stati aggiunti **gradazione broadcast** e **profondità di campo leggera** (commit `bf24949`). Poi, in revisione, sono state chiuse le verifiche che mancavano.
+- **Catena di resa per livello** (`src/render/post.ts`):
+
+| Livello | Catena di resa |
+| --- | --- |
+| bassa | renderer semplice, niente post-produzione |
+| media | N8AO «Low» a metà risoluzione → gradazione → `OutputPass` |
+| alta | N8AO «Medium» a metà risoluzione → TAA + motion blur leggero → DoF leggero → bloom leggero → gradazione → `OutputPass` |
+| ultra | N8AO «High» a piena risoluzione → TAA + motion blur leggero → DoF leggero → bloom leggero → gradazione → `OutputPass` |
+
+- **Campi nuovi in `QUALITY`** (`src/config.ts`): `grade` (falso, vero, vero, vero) e `dof` (falso, falso, vero, vero). Il DoF si accende solo dove c'è N8AO (`dofOn = q.dof && aoOn`), perché legge la profondità del disegno beauty di N8AO: la scena si disegna ancora una volta sola. Oggi `grade` coincide con `ao !== 'off'` e `dof` con `taa`; restano espliciti come `taa` e `bloom`.
+- **Costanti** (`src/render/aaa.ts`): `GRADE = { saturation 1,06, contrast 1,05, pivot 0,18, split 1 }` (in HDR lineare, prima di `OutputPass`); `DOF = { focusNear 55 m, focusFar 180 m, maxBlurPx 2,2 a 1080p (scalato con l'altezza), samples 12 }`; `dofCoc(distance)` replica la curva dello shader ed è coperta da test.
+- **Passaggi** (`src/render/postGrade.ts`, nuovo): `GradePass` (saturazione, contrasto con curva di potenza attorno al grigio medio, ombre fredde / luci calde) e `DofPass` (sfocatura a disco con angolo aureo; i campioni vicini non sporcano i pixel lontani; se manca la profondità copia l'immagine). Stanno dopo TAA e prima di bloom, gradazione e `OutputPass`, così la storia temporale resta nitida e il tone mapping avviene una volta sola. `src/render/scene.ts`: `outputColorSpace = SRGBColorSpace` esplicito. `tests/aaa.test.ts`: nuovo test su costanti, curva `dofCoc` e colonne `grade`/`dof`.
+- **Verifiche** (Edge headless, server di sviluppo 5173, GPU Adreno X1-45 D3D11, 1280×720 salvo dove indicato; `npm test` 483/483 e `npm run build` pulito al commit):
+  - **Console e schermate**: nessun errore dai nuovi passaggi su media, alta e ultra nei quattro campi; restano solo gli avvisi X3595 di N8AO (primo caricamento di media/alta, assenti su ultra con i programmi in cache). Schermate a media, alta, ultra (720p) e ultra (1080p) su hard: catena corretta, nessun artefatto; su media niente TAA né DoF, su ultra N8AO a piena risoluzione.
+  - **Colori** (giro di verifica precedente, meteo fisso, quattro campi ad alta): con gradazione neutra di confronto, differenza media 1,4–5,8 su 255, luminosità invariata, saturazione un po' più piena; nessun campo cambiato troppo.
+  - **Fps e costo** (stessa pagina, `QUALITY` mutato a caldo per accendere/spegnere i due passaggi; due serie da 2 s per stato; costo = 22 giri di `post.render()` + `gl.finish()`, ciclo fermo):
+
+| Livello, finestra | fps passaggi accesi | fps passaggi spenti | costo disegno acceso / spento (ms) |
+| --- | --- | --- | --- |
+| bassa 1280×720 (riferimento, renderer semplice) | 70,4 / 72,8 | — | 7,2 / 7,5 |
+| media 1280×720 | 38–53 | 38–50 | 13,5–16,3 / 14,4–18,9 |
+| alta 1280×720 | 43–48 | 43–49 | 14,8–15,0 / 16,3–16,9 |
+| ultra 1280×720 | 44–50 | 44–50 | 16,4–17,3 / 13,8–15,0 |
+| alta 1920×1080 | 51–55 | 48–55 | 13,6–13,7 / 13,9–15,3 |
+| ultra 1920×1080 | 24–25 (una serie 18,8) | 24–25 | 11,3–16,2 / 13,9–24,0 |
+
+  La macchina era più lenta del solito in questa sessione: anche il renderer semplice («bassa») si ferma a 71–73 fps invece del tetto ~120 delle sessioni pulite, e in una prima serie alta 720p aveva dato 95,3 / 88,4 fps e ultra 45,8 / 47,8. I numeri assoluti non sono confrontabili con la tabella della Tappa 1. Il confronto acceso/spento nella stessa pagina non mostra differenze oltre il rumore a nessun livello. Il tetto di 60 fps non è stato raggiunto in questa sessione (media/alta/ultra a 720p: 38–53; ultra a 1080p: 24–25), ma nemmeno con i passaggi spenti.
+  - **DoF, pixel acceso contro spento** (senza TAA su media con DoF acceso a caldo; e catena vera su alta/ultra a fasi di jitter TAA allineate; meteo fisso, ciclo fermo):
+    - il passaggio è collegato e funziona: con uno shader di prova l'immagine finale cambia; forzando `focusNear = 2` e `focusFar = 3` su hard/lontana 720p cambiano circa 357.000 pixel (differenza media 4,0/255, massima 209);
+    - con i valori veri (55 → 180 m, raggio massimo 2,2 px a 1080p e 1,47 px a 720p): a 720p in vista lontana cambiano **0 pixel** su hard, clay, grass e indoor; in vista vicina cambiano 1.212 pixel su hard (solo una striscia in cima, max 74) e 13.646 su grass (cielo, tetti e filari in alto, max 98; campo, giocatori, rete e spalti vicini invariati); a 1080p in grass/lontana con la catena vera cambiano 2.746 pixel oltre 2/255 con alta (38 oltre 8, max 11, media 0,034) e 2.564 con ultra (max 13), con rumore di confronto massimo 1: solo la striscia in cima con spalti lontani e alberi;
+    - il motivo: in hard/lontana 720p la profondità dà l'81% dei pixel sotto 55 m e il 19% tra 55 e 69 m, nessuno oltre 69 m; la sfocatura supera la soglia di 0,05 px solo oltre ~69 m, e il cielo è un gradiente liscio (sfocarlo non cambia i byte).
+  - **Ridimensionamento** (alta, hard, lontana): 1280×720 → 1024×600 → 1600×900 → 1280×720; il buffer del canvas segue sempre la finestra, l'immagine resta piena (luminanza media 94–97) e la console resta senza errori.
+  - **Tasto Q** (hard, lontana, 1280×720 con scala 2): da media, Q porta ad alta → ultra → bassa → media; `quality.current`, etichetta e `data-tier` del pulsante si aggiornano ogni volta; il buffer passa da 1920×1080 a 1280×720 su bassa e torna a 1920×1080 su media; nessun errore.
+- **Limiti**:
+  - Solo Edge headless su questa macchina, 1280×720 e 1920×1080; telefono e TV veri non provati. La macchina era occupata: fps assoluti bassi e variabili (vedi sopra).
+  - Il DoF è volutamente leggerissimo e con i valori attuali è quasi invisibile: nella vista Lontana (predefinita) non cambia nessun pixel a 720p; si vede solo sul fondo oltre ~70 m in vista Vicina o su Grass a 1080p. Per renderlo percepibile servirebbe abbassare `focusNear`/`focusFar` (per esempio `focusNear` 35–40 m) o alzare `maxBlurPx`: scelta del proprietario, non fatta in questa revisione.
+  - `grade` e `dof` in `QUALITY` oggi ripetono colonne già esistenti (`ao`, `taa`): si possono derivare, ma restano espliciti come gli altri effetti.
+- **File toccati**: `src/render/postGrade.ts` (nuovo), `src/render/post.ts`, `src/render/aaa.ts`, `src/config.ts`, `src/render/scene.ts`, `tests/aaa.test.ts`, `docs/REALISMO-TAPPE.md`.
