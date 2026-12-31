@@ -67,7 +67,7 @@ test('broadcast finish: colour grade and depth of field stay subtle and follow t
     assert.ok(c >= prev - 1e-12, 'blur grows with distance');
     prev = c;
   }
-  assert.ok(DOF.maxBlurPx > 0 && DOF.maxBlurPx <= 3, 'an almost invisible blur');
+  assert.ok(DOF.maxBlurPx > 0 && DOF.maxBlurPx <= 3, 'a light blur, capped at 3 px at 1080p');
   assert.ok(DOF.samples >= 8 && DOF.samples <= 16, 'light DoF kernel');
   // Render chain per tier: grade from medium up, DoF only where N8AO gives the depth (high/ultra).
   assert.deepEqual(['bassa', 'media', 'alta', 'ultra'].map((t) => QUALITY[t as keyof typeof QUALITY].grade), [false, true, true, true]);
