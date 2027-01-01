@@ -14,7 +14,7 @@ in `public/models/characters/g8/` e `parti/` portano esattamente queste ossa.
 2. Rinomina coi nomi fissi del gioco (`BONE_MAP` in `tools/blender/g8_mpfb.py`).
 3. Aggiunta delle 6 ossa di torsione (`add_twist_bones`): figlie dell'osso principale, sullo stesso asse; i pesi della
    pelle vengono ripartiti in Blender lungo l'arto (proiezione sull'osso). I vestiti (polo/t-shirt, pantaloncini)
-   prendono i pesi dalla pelle in `_transfer_weights` (i 3 vertici di pelle più vicini alla stessa altezza, mediati
+   prendono i pesi dalla pelle in `_transfer_weights` di `tools/blender/g8_vestiti.py` (i 3 vertici di pelle più vicini alla stessa altezza, mediati
    con l'inverso della distanza, esclusa la geometria di servizio `HelperGeometry`): così seguono il corpo senza
    punte di pelle che escono dal tessuto nelle pose.
 4. Posa di riposo: quella di MPFB (braccia rilassate in basso, posa A). **Mesh, vestiti, capelli e scheletro hanno la
@@ -82,7 +82,7 @@ I capelli non tolgono pelle: sono allargati di 3 mm lungo le normali, così stan
   0,972/1,85·h con flare 1,012 e Solidify 4 mm solo sulla costa; t-shirt donna a 0,976 → 0,969/1,75·h.
 - pantaloncini: taglio netto a `cut_z` (0,31·h uomo, 0,40·h donna), orlo appiattito e svasato del 16% attorno a ogni
   gamba, fascia verticale tagliata a metà (`subdivide_edges`, scelta topologica: uguale in tutte le varianti), Solidify 6 mm.
-- maglia portata fuori dai pantaloncini: sotto la vita si allarga fino al 6,5% (`_blouse`) e segue i pesi della pelle.
+- maglia portata fuori dai pantaloncini: sotto la vita si allarga fino al 6,5% (`_blouse`, sempre in `g8_vestiti.py`) e segue i pesi della pelle.
 
 **Materiali e alfa**: in `_fix_alpha` si scrive il modo alfa nel GLB, perché MPFB collegava l'alfa a tutti i materiali
 e in gioco si vedeva attraverso la pelle. Pelle, occhi, vestiti e scarpe sono opachi. Capelli, ciglia e sopracciglia
@@ -121,7 +121,7 @@ media, altrimenti alta): `livelloAtleta` e `atletaCompleto` in `src/render/parts
 `tools/blender/pose.py` apre `art/atleta.blend`, mette lo scheletro in 8 pose estreme (servizio a braccio alto,
 caricamento dritto, rovescio a due mani, affondo, scivolata, braccia conserte, accovacciato, torsione del busto 60°)
 e appoggia le scarpe a terra. I provini sono in `docs/g8/blender/pose/` (`pose-<genere>-<n>-<nome>.jpg` e
-`pose-<genere>-foglio.jpg`, JPEG di qualità alta). Il gioco non fa nulla di tutto questo: è solo verifica in Blender che mesh, vestiti e
+`pose-<genere>-foglio.jpg`, JPEG di qualità alta; il foglio 4x2 lo compone `tools/foglio-pose.py`, richiamato da `pose.py` a fine serie). Il gioco non fa nulla di tutto questo: è solo verifica in Blender che mesh, vestiti e
 scheletro tengano le pose senza buchi né compenetrazioni.
 
 ## Aspetto e parametri

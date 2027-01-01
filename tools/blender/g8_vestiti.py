@@ -6,12 +6,13 @@ import os
 from mathutils import kdtree
 from mathutils.bvhtree import BVHTree
 from bl_ext.user_default.mpfb.services.humanservice import HumanService
+from bl_ext.user_default.mpfb.services.materialservice import MaterialService
 import g8_mpfb as mp
 
 
 def _delete_under(base, garment, name, max_dist, min_z=None):
     """Zona del corpo nascosta da un capo (C3): nasconde i vertici della pelle coperti dal capo.
-    Serve per i capi MPFB senza blocco "delete" nel file .mhclo (polo, pantaloncini, t-shirt, capelli): senza questa
+    Serve per i capi MPFB senza blocco "delete" nel file .mhclo (polo, pantaloncini, t-shirt): senza questa
     maschera la pelle resta fuori dal vestito e lo copre (in Blender e nel gioco). I vertici sono scelti con un raggio
     dal vertice della pelle lungo la sua normale: se incontra il capo entro max_dist, la pelle lì è coperta."""
     if base.vertex_groups.get(name) is not None:
@@ -147,7 +148,7 @@ def _cut_shorts(ob, cut_z):
     bm.to_mesh(ob.data)
     bm.free()
     ob.data.update()
-    mp._add_orlo(ob, 0.006)
+    _add_orlo(ob, 0.006)
     print("TAGLIO", ob.name, "orlo dritto a z", round(cut_z, 3), "vertici", len(bnd), "fascia in piu'", nuovi)
 
 
@@ -200,7 +201,7 @@ def _clean_hem(ob, z_drop, z_flat, z_hem, flare=1.0):
     bm.to_mesh(ob.data)
     bm.free()
     ob.data.update()
-    mp._add_orlo(ob, 0.004, rim_only=True)
+    _add_orlo(ob, 0.004, rim_only=True)
     print("ORLO", ob.name, "bordo", len(bordi), "vertici da", round(z_flat, 3), "a", round(z_hem, 3), "nuovi", len(nuovi))
 
 
@@ -222,6 +223,41 @@ def _blouse(ob, z_lo, z_hi, k=1.055):
     bm.to_mesh(ob.data)
     bm.free()
     ob.data.update()
+
+
+def _tint_material(ob, name, rgb, roughness=0.82):
+    """Materiale tecnico del capo: colore divisa come parametro, normal map del capo conservata."""
+    mat = MaterialService.get_material(ob)
+    if mat is None:
+        return
+    mat.name = name
+    nt = mat.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        return
+    bc = bsdf.inputs["Base Color"]
+    for l in list(bc.links):
+        nt.links.remove(l)
+    bc.default_value = (*rgb, 1.0)
+    r = bsdf.inputs["Roughness"]
+    for l in list(r.links):
+        nt.links.remove(l)
+    r.default_value = roughness
+    if "Metallic" in bsdf.inputs:
+        bsdf.inputs["Metallic"].default_value = 0.0
+
+
+def _add_orlo(ob, thickness=0.006, rim_only=False):
+    """Orlo con spessore verso l'interno (Solidify prima dello scheletro). rim_only: solo la costa di chiusura del
+    bordo (maglie), senza raddoppiare tutta la mesh."""
+    mod = ob.modifiers.new("Orlo", "SOLIDIFY")
+    mod.thickness = thickness
+    mod.offset = -1.0
+    if rim_only:
+        mod.use_rim_only = True
+    if [m for m in ob.modifiers if m.type == "ARMATURE"]:
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
 
 
 def _garment(base, asset, col, label):
@@ -246,7 +282,7 @@ def add_clothes(base, aspet, col):
         _clean_hem(shirt, 1.10 / 1.75 * h, 0.976 / 1.75 * h, 0.969 / 1.75 * h, 1.0)
     _delete_under(base, shirt, "Delete." + asset, 0.08)
     if rgb is not None:
-        mp._tint_material(shirt, label, rgb, 0.80)
+        _tint_material(shirt, label, rgb, 0.80)
     print("AGGIUNTO", label, mp._tris(shirt), [s.material.name for s in shirt.material_slots if s.material])
     # Pantaloncini: pantaloni lunghi tagliati in Blender con un taglio netto.
     label, asset, rgb = aspet["pantaloncini"]
@@ -260,7 +296,7 @@ def add_clothes(base, aspet, col):
     # (min_z): il bordo del taglio sulla pelle sta dentro il tessuto e non si vede quando la gamba si muove.
     _delete_under(base, pants, "Delete." + asset, 0.07, min_z=cut_z + 0.07)
     if rgb is not None:
-        mp._tint_material(pants, label, rgb, 0.78)
+        _tint_material(pants, label, rgb, 0.78)
     # Maglia portata fuori dai pantaloncini: sotto la vita dei pantaloni la maglia si allarga appena e li copre;
     # la fascia bassa della maglia segue i pesi della pelle sotto (come i pantaloncini) e non scopre la vita.
     hem = min((shirt.matrix_world @ v.co).z for v in shirt.data.vertices)
@@ -272,5 +308,5 @@ def add_clothes(base, aspet, col):
     label, asset, rgb = aspet["scarpe"]
     shoes = _garment(base, asset, col, label)
     if rgb is not None:
-        mp._tint_material(shoes, label, rgb, 0.65)
+        _tint_material(shoes, label, rgb, 0.65)
     print("AGGIUNTO", label, mp._tris(shoes))

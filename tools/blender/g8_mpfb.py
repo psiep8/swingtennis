@@ -316,46 +316,11 @@ def add_hair(base, hair_name, col, tint=None, tex_path=None, alpha_ramp=(0.40, 0
     print("AGGIUNTO Capelli", _tris(ob))
 
 
-def _tint_material(ob, name, rgb, roughness=0.82):
-    """Materiale tecnico del capo: colore divisa come parametro, normal map del capo conservata."""
-    mat = MaterialService.get_material(ob)
-    if mat is None:
-        return
-    mat.name = name
-    nt = mat.node_tree
-    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
-    if bsdf is None:
-        return
-    bc = bsdf.inputs["Base Color"]
-    for l in list(bc.links):
-        nt.links.remove(l)
-    bc.default_value = (*rgb, 1.0)
-    r = bsdf.inputs["Roughness"]
-    for l in list(r.links):
-        nt.links.remove(l)
-    r.default_value = roughness
-    if "Metallic" in bsdf.inputs:
-        bsdf.inputs["Metallic"].default_value = 0.0
-
-
-def _add_orlo(ob, thickness=0.006, rim_only=False):
-    """Orlo con spessore verso l'interno (Solidify prima dello scheletro). rim_only: solo la costa di chiusura del
-    bordo (maglie), senza raddoppiare tutta la mesh."""
-    mod = ob.modifiers.new("Orlo", "SOLIDIFY")
-    mod.thickness = thickness
-    mod.offset = -1.0
-    if rim_only:
-        mod.use_rim_only = True
-    if [m for m in ob.modifiers if m.type == "ARMATURE"]:
-        bpy.context.view_layer.objects.active = ob
-        bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
-
-
 def finish_character(base, aspet):
     """Nomi, proprieta' (parte, altezza) e materiali dei capi."""
     rig = _rig_of(base)
     # Le proprieta' personalizzate finiscono negli extra del GLB (il gioco le legge, non tocca la mesh).
-    # La zona nascosta (nasconde) la dichiara gia' _garment per ogni capo.
+    # La zona nascosta (nasconde) la dichiara gia' _garment in g8_vestiti.py per ogni capo.
     for ob in _skinned(rig):
         ob["parte"] = ob.name
     base["altezza"] = aspet["altezza"]

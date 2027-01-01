@@ -2,11 +2,14 @@
 # scheletro in posa). Ogni posa e' descritta da direzioni nel mondo (il personaggio guarda -Y, la sua sinistra e' +X)
 # per le ossa principali; i bambini seguono il genitore. Le scarpe vengono appoggiate a terra (z=0).
 # Uso: blender -b -P tools/blender/pose.py -- [--only uomo|donna] [--pose nome]
-# Provini: docs/g8/blender/pose/pose-<genere>-<n>-<nome>.jpg (JPEG qualità 88: leggeri ma nitidi)
+# Provini: docs/g8/blender/pose/pose-<genere>-<n>-<nome>.jpg (JPEG qualità 88: leggeri ma nitidi) e foglio unico
+# 4x2 pose-<genere>-foglio.jpg, composto da tools/foglio-pose.py (Python con PIL, richiamato a fine pose).
 import bpy
 import os
 import sys
 import math
+import shutil
+import subprocess
 from mathutils import Vector, Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -189,6 +192,19 @@ def _scena():
     return cam
 
 
+def _foglio(key):
+    """Foglio unico delle 8 pose: richiama tools/foglio-pose.py col Python di sistema (Blender non ha PIL)."""
+    tool = os.path.join(ROOT, "tools", "foglio-pose.py")
+    py = shutil.which("python") or shutil.which("python3")
+    if not py:
+        print("ATTENZIONE: python non trovato, foglio pose non creato (python tools/foglio-pose.py)")
+        return
+    r = subprocess.run([py, tool, key], capture_output=True, text=True)
+    print((r.stdout or r.stderr).strip())
+    if r.returncode != 0:
+        print("ATTENZIONE: foglio pose non creato, uscita", r.returncode)
+
+
 def main():
     bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, "art", "atleta.blend"))
     os.makedirs(OUT, exist_ok=True)
@@ -215,6 +231,8 @@ def main():
             sc.render.filepath = os.path.join(OUT, f"pose-{key}-{i}-{nome}.jpg")
             bpy.ops.render.render(write_still=True)
             print("POSA", key, i, nome, sc.render.filepath)
+        if not SOLA:
+            _foglio(key)
         _reset(rig)
 
 
