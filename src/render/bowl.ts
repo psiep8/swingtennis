@@ -376,7 +376,8 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
 
   // Landmark spots for stands.ts.
   const towers: [number, number][] = [];
-  if (spec.landmarks.includes('floodlights')) {
+  // Every outdoor venue has four light towers; the closed indoor hall (horseshoe) none.
+  if (plan !== 'horseshoe') {
     if (plan === 'oval') {
       const off = Math.max(outerFar, outerZ) + 2.6;
       for (const th of [0.8, -0.8, Math.PI - 0.8, -(Math.PI - 0.8)]) towers.push(ovalPoint(off, th));

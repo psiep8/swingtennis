@@ -25,7 +25,8 @@ import { dressNature } from '../render/nature.ts';
 import { dressVenue } from '../render/stands.ts';
 import { venueFor } from '../render/venues/index.ts';
 import { applyVenue } from '../render/venue.ts';
-import { dressSky, setSkyTime, skyFor, skySunDir } from '../render/sky.ts';
+import { dressSky, setSkyTime, skyFor, skySunDir, type SkyTimeChoice } from '../render/sky.ts';
+import { createStarField } from '../render/stars.ts';
 import { dressApron, loadPbr } from '../render/pbr.ts';
 import { dressBackdrop } from '../render/backdrop.ts';
 import { setTreeDetail } from '../render/treeQuality.ts';
@@ -57,7 +58,7 @@ import { createMenuBackdrop } from '../ui/backdrop.ts';
 import { createBoot } from '../ui/components/boot.ts';
 import { createCharacterScreen } from '../ui/screens/character.ts';
 import { hasSavedCharacter, loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from '../character/character.ts';
-import { choicesFromQuery, menuUrl, type MenuChoices, type MenuCommand, type MenuSettings } from '../ui/menu.ts';
+import { choicesFromQuery, isLivePlayPreview, menuUrl, type MenuChoices, type MenuCommand, type MenuSettings, type TimeOfDayChoice } from '../ui/menu.ts';
 import { createLink, type LinkSwing } from '../net/link.ts';
 import { nowMs } from '../net/clock.ts';
 import type { SwingType } from '../net/protocol.ts';
@@ -72,6 +73,7 @@ import { baseCloudNoise, sunCoverSmoothed } from '../sim/cloudField.ts';
 import { createWeatherView } from '../render/cloudDome.ts';
 import { applyWeatherLight } from '../render/weatherLight.ts';
 import { createCloudShadows } from '../render/cloudShadow.ts';
+import { forecastFor } from '../sim/forecast.ts';
 
 // UI-7: names on the shot card (game shot types, no brand names).
 const SHOT_NAMES: Record<string, string> = {
@@ -128,14 +130,23 @@ const windDay: WindDay = windDayFromParam(query.get('vento')) ?? 'brezza';
 // without ?seedmeteo the seed changes at every new match, so two matches in a row get different weather.
 const weatherMode: WeatherMode = weatherModeFromParam(query.get('meteo')) ?? 'variabile';
 const fixedWindSeed = windSeedFromParam(query.get('seedmeteo'));
+// Internal forecast seed (?previsione=): carries the seed shown in Gioca → Giornata across the soft reload when
+// the venue changes. It is NOT a fixed seed: the next match gets a new one unless ?seedmeteo= pins it.
+const previewSeed = windSeedFromParam(query.get('previsione'));
 const newWindSeed = (): number => ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1;
-let windSeed = fixedWindSeed ?? newWindSeed();
+let windSeed = fixedWindSeed ?? previewSeed ?? newWindSeed();
 // V0: wind time counts from startup, not from the epoch: epoch seconds (~1.8e9) have a float32 step of ~128 s, so the
 // shader uniform would not advance between frames and the wind would freeze.
-const windStartWall = nowMs();
+let windStartWall = nowMs();
+let overSeedPending = false; // after a match: the first Gioca screen prepares a new forecast seed
+let livePreview = false; // menu is showing the live 3D preview (Giornata / Partita)
+let reloadingPreview = false;
+let skySeq = 0;
 const ballRadius = RENDER.ballRealRadius; // the real 6.7 cm ball (27/12: the giant 12 cm "readable" ball was removed from the menu)
 const surface: SurfaceName = startChoices.surface;
 setSkyTime(startChoices.timeOfDay); // UI-2/AMB-1: sky, sun and light of the chosen time of day
+let liveSkyTime: SkyTimeChoice = startChoices.timeOfDay; // sky currently applied to the live scene
+let nightMood = skyFor(surface).mood === 'night';
 const courtView = createCourt(surface);
 const court = courtView.group;
 const netView = courtView.net; // net, tape and posts: they bend when the ball hits them
@@ -144,11 +155,12 @@ applyVenue(stage, court, surface);
 // V3: cloud dome over the clean HDRI (hidden indoor) and the values shown by the dev probe.
 const initialTier = forcedQuality ?? 'media';
 const weatherView = createWeatherView(stage, surface, initialTier);
+const starView = createStarField(stage); // AMB-1: stars on every night sky
 const cloudBase = baseCloudNoise();
 const cloudShadows = createCloudShadows(surface, initialTier); // V4: cloud shadows on lit materials
 // V3/V4: photo sun of the venue, constant per match (null on hard/indoor: floodlights and hall have no sun).
 const sunTuple = skySunDir(skyFor(surface));
-const weatherSun = sunTuple ? { x: sunTuple[0], y: sunTuple[1], z: sunTuple[2] } : null;
+let weatherSun = sunTuple ? { x: sunTuple[0], y: sunTuple[1], z: sunTuple[2] } : null;
 const weatherState = {
   time: 0, seed: windSeed, mode: weatherMode, copertura: 0, velocitaNubi: 0, direzioneNubi: 0,
   giornata: 'serena' as WeatherDay, stato: 'sereno' as WeatherState, sunCover: 0,
@@ -256,13 +268,40 @@ const [ballView, playerView, aiView, , venueView, natureView] = await Promise.al
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerFile}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, clothDebug, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/${opponentFile}`, backhand: backhandHands, mocapUrl, gaitUrl, clothDebug, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chair.file, chair.tint, surface),
-  stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, board: undefined }),
+  stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, board: undefined, floodlights: undefined }),
   naturePromise,
   backdropPromise,
   courtsidePromise,
   pbrPromise,
 ]);
 boot.progress(0.78, 'Preparo il pubblico e le luci…');
+venueView.floodlights?.setNight(nightMood); // AMB-1: lamp banks on at night, dark housings by day
+
+/** New forecast seed for the next match (fixed seed from ?seedmeteo= wins) and wind clock back to kickoff. */
+function prepareNextSeed(): void {
+  if (fixedWindSeed === null) windSeed = newWindSeed();
+  windStartWall = nowMs();
+}
+
+/** Live Gioca preview: apply the chosen day to the real scene (sky photo, sun/light, stars, floodlights). */
+function applySkyPreview(t: TimeOfDayChoice): void {
+  if (t === liveSkyTime) return;
+  liveSkyTime = t;
+  const seq = ++skySeq;
+  setSkyTime(t);
+  applyVenue(stage, court, surface);
+  const st = skySunDir(skyFor(surface));
+  weatherSun = st ? { x: st[0], y: st[1], z: st[2] } : null;
+  const night = skyFor(surface).mood === 'night';
+  if (night !== nightMood) {
+    nightMood = night;
+    venueView.floodlights?.setNight(night);
+  }
+  void dressSky(stage, base, surface).then(() => {
+    if (seq !== skySeq) void dressSky(stage, base, surface); // a newer change won: load the latest sky too
+  });
+}
+
 const stadiumView: StadiumView | null = stadiumOn
   ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes })
   : null;
@@ -300,16 +339,50 @@ updateHint();
 // Tappa 3: in play the TV hides bottom bar, hints, clock and phone panel; the H key (or ?comandi=1) shows them again.
 let showUi = query.get('comandi') === '1';
 menuSig = `${JSON.stringify(uiSettings)}|${quality.auto ? 'auto' : quality.current}`;
-const backdrop = createMenuBackdrop(); // G9 UI-1/UI-2: venue shots behind the menu, pinned venue+time in Gioca
-const menuView = createMenuView(onMenuCommand, (s, c) => applyMenuSettings(s, c), uiSettings, (change) => {
-  backdrop.update({
-    open: change.open,
-    screen: change.screen,
-    surface: change.choices?.surface ?? surface,
-    timeOfDay: change.choices?.timeOfDay ?? startChoices.timeOfDay,
-    reducedMotion: change.reducedMotion,
-  });
-}); // TV menu: Home, Gioca, Impostazioni, Pausa, fine partita, attesa telefono
+const backdrop = createMenuBackdrop(); // G9 UI-1/UI-2: venue clips behind the menu; live scene in Giornata/Partita
+const menuView = createMenuView(
+  onMenuCommand,
+  (s, c) => applyMenuSettings(s, c),
+  uiSettings,
+  (change) => {
+    const c = change.choices;
+    backdrop.update({
+      open: change.open,
+      screen: change.screen,
+      playStep: change.playStep,
+      surface: c?.surface ?? surface,
+      reducedMotion: change.reducedMotion,
+    });
+    const live = change.open && isLivePlayPreview(change.screen, change.playStep);
+    if (live && c) {
+      if (c.surface !== surface) {
+        // Another venue needs its own models and court: soft reload reopening Gioca at Giornata with the same seed.
+        if (!reloadingPreview) {
+          reloadingPreview = true;
+          storePlayChoices(c);
+          const url = menuUrl(c, location.search, { seed: windSeed, previewDay: true });
+          window.setTimeout(() => { location.search = url; }, 0);
+        }
+        return;
+      }
+      if (!livePreview) {
+        livePreview = true;
+        windStartWall = nowMs(); // preview wind clock: kickoff = 0, the same instant as the forecast
+      }
+      if (change.playStep === 'day' || change.playStep === 'match') applySkyPreview(c.timeOfDay);
+    } else {
+      livePreview = false;
+    }
+  },
+  (c) => {
+    // First Gioca screen after a finished match: new forecast seed, before Giornata is rendered.
+    if (overSeedPending) {
+      overSeedPending = false;
+      prepareNextSeed();
+    }
+    return forecastFor(c.surface, windSeed, windDay, weatherMode);
+  },
+); // TV menu: Home, Gioca, Impostazioni, Pausa, fine partita, attesa telefono
 const creatorView = createCharacterScreen(); // F10/UI-1: Personaggio screen on top of the menu
 let phoneNeed: PhoneNeed = [false, false]; // phone slots the running match waits for while they are missing
 let pauseKey = ''; // last phone-pause screen shown (missing slots + mode): rebuilt only when it changes
@@ -555,13 +628,15 @@ function currentChoices(): MenuChoices {
   };
 }
 
-/** Start or restart a match in place with these choices (same court). */
-function resetMatch(c: MenuChoices): void {
+/** Start or restart a match in place with these choices (same court). freshSeed=false keeps the forecast seed. */
+function resetMatch(c: MenuChoices, freshSeed = true): void {
   twoPlayer = c.players === 2;
   difficulty = c.difficulty;
   realMode = c.real; // M6: the mode comes from the menu choices and stays the same on Rigioca
   setsToWin = c.format === '1set' ? 1 : 2; // UI-2: single set or best of three
-  windSeed = fixedWindSeed ?? newWindSeed(); // V0: new match, new seed (fixed when ?seedmeteo is given)
+  if (freshSeed) windSeed = fixedWindSeed ?? newWindSeed(); // V0: new match, new seed (fixed when ?seedmeteo is given)
+  windStartWall = nowMs(); // kickoff: wind and cloud clock starts from 0, the instant shown in Giornata
+  overSeedPending = false;
   if (c.quality === 'auto') quality.autoPick();
   else quality.set(c.quality);
   hud.setMode(twoPlayer);
@@ -662,10 +737,10 @@ function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): v
     // Another court, time of day or opponent: venue, sky and models are built at load, so reload with the new address
     // (?avvio=1 skips the menu and starts the match).
     storePlayChoices(use);
-    location.search = menuUrl(use, location.search);
+    location.search = menuUrl(use, location.search, { seed: windSeed });
     return;
   }
-  resetMatch(use);
+  resetMatch(use, cmd !== 'start'); // start: the match uses the seed and weather shown in Giornata
   menuView.close();
 }
 
@@ -676,6 +751,7 @@ function openOverMenu(): void {
   const winner = match.score.winner ?? 0;
   const names = scoreboardNames(location.search, twoPlayer);
   const title = winner === 0 && !twoPlayer ? 'Hai vinto!' : `Ha vinto ${names[winner]}`;
+  overSeedPending = true; // a later «Cambia impostazioni» shows the forecast of the next, new match
   menuView.openOver(currentChoices(), title, uiSettings);
 }
 
@@ -731,7 +807,16 @@ function syncPhonePause(): void {
 }
 
 // Home menu (skipped with ?avvio=1): the live stadium is behind it and the match waits for «Gioca».
-if (query.get('avvio') !== '1') menuView.openHome(startChoices);
+if (query.get('avvio') !== '1') {
+  menuView.openHome(startChoices);
+  if (query.get('gioca') === 'giornata') {
+    // Soft reload after a venue change in Gioca: reopen directly at the Giornata step with the live preview.
+    menuView.openPlay(startChoices, uiSettings, 'day');
+    const u = new URLSearchParams(location.search);
+    u.delete('gioca');
+    history.replaceState(null, '', `${location.pathname}${u.toString() ? `?${u.toString()}` : ''}${location.hash}`);
+  }
+}
 // Tappa 10: also the first match (with ?avvio=1 the setup menu never calls resetMatch) must start from freshly
 // dragged clay / fresh lawn. Before this call the clay kept the full-strength photo relief and occlusion until the
 // first point was played: the first point looked stained and bumpy, then it flattened out at the second.
@@ -744,7 +829,8 @@ requestAnimationFrame(() => boot.ready());
 if (import.meta.env.DEV) {
   Object.assign(window, {
     renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, shotCues, keys, pad, debug,
-    weather: weatherState, weatherView, cloudShadows, backdrop,
+    weather: weatherState, weatherView, cloudShadows, backdrop, stars: starView, floodlights: venueView.floodlights,
+    forecast: () => forecastFor(surface, windSeed, windDay, weatherMode),
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView, felt,
     nature: natureView, // dev probes: setPattern(seed) / setWear(w) on the ground materials
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing; opts: F7 power, calibrated
@@ -1261,7 +1347,8 @@ stage.renderer.setAnimationLoop(() => {
     } else {
       const serverX = match.score.server === 0 ? match.playerX : match.ai.x;
       const serverZ = match.score.server === 0 ? match.playerZ : match.ai.z;
-      cam.updateLive(stage.camera, frameDt, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p, phase: match.phase, t: match.t, serverX, serverZ }, surface, { menuOpen: menuView.open, home: menuView.open && menuView.screen === 'home', menuT: windT, motion: !uiSettings.reducedMotion });
+      const menuHome = menuView.open && (menuView.screen === 'home' || isLivePlayPreview(menuView.screen, menuView.playStep));
+      cam.updateLive(stage.camera, frameDt, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p, phase: match.phase, t: match.t, serverX, serverZ }, surface, { menuOpen: menuView.open, home: menuHome, menuT: windT, motion: !uiSettings.reducedMotion });
     }
     // F5: small camera jolt on top of the live view, by the quality of the last human hit.
     if (!menuView.open) cam.shotShake.apply(stage.camera, frameDt);
@@ -1329,14 +1416,20 @@ stage.renderer.setAnimationLoop(() => {
   const slowDt = replay ? frameDt * replay.speed : frameDt;
   if (!menuView.open) netView.update(slowDt, stage.camera);
   felt.update(slowDt, stage.renderer.domElement.height);
-  // V3: weather sky (cloud dome) and sun-cover light, at the same match time as the replay (same sky as live).
-  const weatherNow = weatherFor(surface, windSeed, dbgT, weatherMode);
-  const sunCover = sunCoverSmoothed(cloudBase, surface, windSeed, dbgT, weatherSun, weatherMode);
-  weatherView.update(weatherNow, dbgT, sunCover);
-  cloudShadows.update(weatherNow, dbgT, weatherSun); // V4: same cloud field and drift, direct light only
-  const lightMix = applyWeatherLight(stage, skyFor(surface), surface, sunCover);
+  // V3: weather sky (cloud dome) and sun-cover light. In the live Gioca preview the match time is kickoff (0), so the
+  // preview shows exactly the weather and wind of the forecast; clouds still drift with the real wind clock.
+  const previewNow = menuView.open && isLivePlayPreview(menuView.screen, menuView.playStep);
+  const weatherT = previewNow ? 0 : dbgT;
+  const cloudT = previewNow ? windT : dbgT;
+  const skyNow = skyFor(surface);
+  const weatherNow = weatherFor(surface, windSeed, weatherT, weatherMode);
+  const sunCover = sunCoverSmoothed(cloudBase, surface, windSeed, weatherT, weatherSun, weatherMode);
+  weatherView.update(weatherNow, cloudT, sunCover);
+  cloudShadows.update(weatherNow, cloudT, weatherSun); // V4: same cloud field and drift, direct light only
+  starView.update(stage.camera, windT, skyNow.mood === 'night'); // AMB-1: stars on night skies
+  const lightMix = applyWeatherLight(stage, skyNow, surface, sunCover);
   Object.assign(weatherState, {
-    time: dbgT, seed: windSeed, mode: weatherMode, copertura: weatherNow.copertura, velocitaNubi: weatherNow.velocitaNubi,
+    time: weatherT, seed: windSeed, mode: weatherMode, copertura: weatherNow.copertura, velocitaNubi: weatherNow.velocitaNubi,
     direzioneNubi: weatherNow.direzioneNubi, giornata: weatherNow.giornata, stato: weatherNow.stato, sunCover,
     keyMul: lightMix.keyMul, envMul: lightMix.envMul, exposureMul: lightMix.exposureMul, shadowRadius: lightMix.shadowRadius,
   });

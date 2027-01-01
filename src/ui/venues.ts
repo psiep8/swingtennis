@@ -11,7 +11,7 @@ export type VenueInfo = {
   readonly name: string;
   readonly place: string;
   readonly surface: string;
-  readonly autoTime: string;
+  readonly character: string;
   readonly description: string;
   readonly cardAngle: MenuAngle;
 };
@@ -21,7 +21,7 @@ export const VENUE_INFO: Record<SurfaceName, VenueInfo> = {
     name: 'Grande catino',
     place: 'Arena del Mare · Porto Sereno',
     surface: 'Cemento',
-    autoTime: 'Sera sotto i fari',
+    character: 'Sera sotto i fari',
     description: 'Anfiteatro ovale, tribune alte, quattro torri faro e lo skyline della città oltre il tetto.',
     cardAngle: 'panorama',
   },
@@ -29,7 +29,7 @@ export const VENUE_INFO: Record<SurfaceName, VenueInfo> = {
     name: 'Circolo dei Pini',
     place: 'Collina dei Pini · Lago Chiaro',
     surface: 'Terra rossa',
-    autoTime: 'Tardo pomeriggio',
+    character: 'Tardo pomeriggio',
     description: 'Terra battuta, muro verde del circolo, pini e oleandri in fiore intorno agli spalti.',
     cardAngle: 'orizzonte',
   },
@@ -37,7 +37,7 @@ export const VENUE_INFO: Record<SurfaceName, VenueInfo> = {
     name: 'Club del giardino',
     place: 'Borgo del Giardino · Campagna Verde',
     surface: 'Erba',
-    autoTime: 'Mattina chiara',
+    character: 'Mattina chiara',
     description: 'Campi in erba falciata, canopies verdi, siepi curate e il borgo con la torre dell’orologio.',
     cardAngle: 'lato',
   },
@@ -45,17 +45,16 @@ export const VENUE_INFO: Record<SurfaceName, VenueInfo> = {
     name: 'Palazzetto notturno',
     place: 'Centro Città · Quartiere Luce',
     surface: 'Indoor',
-    autoTime: 'Notte in sala',
+    character: 'Notte in sala',
     description: 'Sala chiusa con capriate d’acciaio, anelli di luci, maxi schermo sospeso e pubblico stretto intorno.',
     cardAngle: 'panorama',
   },
 };
 
 export const TIME_NOTE: Record<TimeOfDayChoice, string> = {
-  auto: 'Cielo e luci della sede',
-  giorno: 'Sole alto, aria chiara',
-  tramonto: 'Luce calda, ombre lunghe',
-  notte: 'Fari accesi, luna',
+  giorno: 'Sole alto, cielo chiaro',
+  tramonto: 'Sole basso, ombre lunghe',
+  notte: 'Cielo stellato, fari accesi',
 };
 
 /** WebP card thumbnail (relative to the site base) of one captured angle of a venue. */
@@ -63,24 +62,19 @@ export function angleFile(surface: SurfaceName, angle: MenuAngle): string {
   return `menu/venues/${surface}-${angle}.webp`;
 }
 
-/** WebP card thumbnail shown for a venue at the chosen time of day (auto = the venue's horizon shot). */
+/** WebP card thumbnail shown for a venue at the chosen time of day. */
 export function thumbFile(surface: SurfaceName, time: TimeOfDayChoice): string {
-  return time === 'auto' ? angleFile(surface, 'orizzonte') : `menu/venues/${surface}-${time}.webp`;
+  return `menu/venues/${surface}-${time}.webp`;
 }
 
-/** Real in-game TV clip (WebM) of the venue: 10 s with three camera shots, used in the Home loop. */
+/** Real in-game TV clip (WebM) of the venue: 10 s with three camera shots, used in the Home loop and Sede step. */
 export function tvFile(surface: SurfaceName): string {
   return `menu/venues/${surface}-tv.webm`;
 }
 
-/** Real in-game TV clip (WebM) for the venue and time of day; auto uses the venue's own 10 s clip. */
-export function timeFile(surface: SurfaceName, time: TimeOfDayChoice): string {
-  return time === 'auto' ? tvFile(surface) : `menu/venues/${surface}-${time}-tv.webm`;
-}
-
 /** Still frame shown while a video loads (or while reduced motion holds the montage). */
-export function posterFile(surface: SurfaceName, time: TimeOfDayChoice = 'auto'): string {
-  return time === 'auto' ? angleFile(surface, VENUE_INFO[surface].cardAngle) : thumbFile(surface, time);
+export function posterFile(surface: SurfaceName): string {
+  return angleFile(surface, VENUE_INFO[surface].cardAngle);
 }
 
 /** Full URL from the site base ('/' in dev and in the built site). Pure safe when import.meta.env is missing. */

@@ -12,6 +12,7 @@ test('cielo: momento della giornata (auto, giorno, tramonto, notte) sceglie ciel
     for (const s of ['hard', 'clay', 'grass'] as const) {
       const spec = skyFor(s);
       assert.equal(spec.file, 'day.hdr');
+      assert.equal(spec.mood, 'day');
       assert.ok(spec.sun !== null && spec.sun.elevation > 40, `${s}: high sun`);
       assert.equal(spec.key.source, 'sun');
       assert.ok(skySunDir(spec) !== null, `${s}: sun direction exists`);
@@ -22,6 +23,7 @@ test('cielo: momento della giornata (auto, giorno, tramonto, notte) sceglie ciel
     for (const s of ['hard', 'clay', 'grass'] as const) {
       const spec = skyFor(s);
       assert.equal(spec.file, 'afternoon.hdr');
+      assert.equal(spec.mood, 'dusk');
       assert.ok(spec.sun !== null && spec.sun.elevation < 25, `${s}: low sun`);
       assert.equal(spec.key.source, 'sun');
       assert.ok(spec.key.intensity > 2);
@@ -32,7 +34,10 @@ test('cielo: momento della giornata (auto, giorno, tramonto, notte) sceglie ciel
       const spec = skyFor(s);
       assert.equal(spec.file, 'night.hdr');
       assert.equal(spec.sun, null);
+      assert.equal(spec.mood, 'night');
       assert.equal(spec.key.source, 'floodlights');
+      assert.ok(spec.key.intensity >= 0.05 && spec.key.intensity <= 0.4, `${s}: soft moonlit fill; strong light comes from the tower SpotLights`);
+      assert.ok(spec.environment <= 0.1, `${s}: low night ambient so the lights pool on the court`);
     }
     assert.equal(skyFor('indoor').key.source, 'hall');
     // Shadow camera of the clay club is kept with any chosen sky.
@@ -44,7 +49,12 @@ test('cielo: momento della giornata (auto, giorno, tramonto, notte) sceglie ciel
     setSkyTime('giorno');
     const indoor = skyFor('indoor');
     assert.equal(indoor.file, 'day.hdr');
+    assert.equal(indoor.mood, 'day');
     assert.deepEqual(indoor.key, SKIES.indoor.key);
+    assert.equal(indoor.environment, SKIES.indoor.environment);
+    setSkyTime('notte');
+    assert.equal(skyFor('indoor').mood, 'night');
+    assert.equal(skyFor('indoor').key.source, 'hall');
   } finally {
     setSkyTime('auto');
   }

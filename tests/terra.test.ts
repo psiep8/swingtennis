@@ -221,10 +221,10 @@ test('terra Tappa 10: il primo punto parte davvero spianato e ogni set ha macchi
   // Root cause of the owner's report (first point stained, second point suddenly clean): with ?avvio=1 the setup menu
   // never calls resetMatch, so applySurfaceWear() never ran before the first point and the clay kept the full-strength
   // photo relief and occlusion until the first point event set wear 1/24.
-  const menu = mainTs.indexOf("if (query.get('avvio') !== '1') menuView.openHome(startChoices);");
+  const menu = mainTs.indexOf("if (query.get('avvio') !== '1') {");
   assert.ok(menu > 0, 'startup menu line found');
   const firstWear = mainTs.indexOf('applySurfaceWear();', menu);
-  assert.ok(firstWear > menu && firstWear - menu < 600 && mainTs.slice(firstWear - 420, firstWear).includes('also the first match'), 'the first match (no menu) is initialised fresh before the game loop');
+  assert.ok(firstWear > menu && firstWear - menu < 1800 && mainTs.slice(firstWear - 1000, firstWear).includes('also the first match'), 'the first match (no menu) is initialised fresh before the game loop');
   assert.ok(mainTs.indexOf('function applySurfaceWear') < menu, 'the helper is defined before the startup call');
   // Pattern seed: a new random blend for every new match and every new set (clay re-dragged, grass keeps its wear).
   assert.ok(nature.includes('setPattern(seed: number): void;') && nature.includes('setPattern(seed: number) {\n      applyClayPattern(pat, seed);\n    },') && nature.includes('setPattern(seed: number) {\n      applyGrassPattern(pat, seed);\n      setMeadow(meadow, seed + 11, MEADOW_SCALE);\n    },'), 'both grounds expose setPattern');

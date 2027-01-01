@@ -23,6 +23,7 @@ import type { Stage } from './scene.ts';
 
 export type ToneName = 'neutral' | 'aces' | 'agx';
 export type KeySource = 'sun' | 'floodlights' | 'hall';
+export type SkyMood = 'day' | 'dusk' | 'night';
 
 export type SkySpec = {
   file: string; // file in public/sky/ (equirectangular Radiance .hdr)
@@ -32,6 +33,7 @@ export type SkySpec = {
   environment: number; // how much light the sky photo gives to the surfaces
   exposure: number; // tone mapping exposure of the venue
   toneMapping: ToneName; // tone mapping curve chosen for the venue (comparison with real photos in the docs)
+  mood: SkyMood; // cloud colours and night stars: day, dusk or night
   fog: number; // haze colour at the horizon
   fogNear: number;
   fogFar: number;
@@ -86,7 +88,7 @@ export const SKIES: Record<SurfaceName, SkySpec> = {
   // The Sky Is On Fire: the photo glows warm at the horizon and pink overhead; the veil pushes it to deep orange-red).
   hard: {
     file: 'dusk.hdr', source: 'the_sky_is_on_fire', rotation: 46.2 * D2R,
-    background: 0.75, environment: 0.16, exposure: 1.0, toneMapping: 'aces',
+    background: 0.75, environment: 0.16, exposure: 1.0, toneMapping: 'aces', mood: 'dusk',
     fog: 0xa8523a, fogNear: 80, fogFar: 230,
     sun: null,
     veil: { azimuth: 15, spread: 72, horizon: 0xff6418, mid: 0xc22c16, top: 0x4a1618, aHorizon: 0.9, aMid: 0.8, aTop: 0.62 },
@@ -98,7 +100,7 @@ export const SKIES: Record<SurfaceName, SkySpec> = {
   // low over the hills and would leave half the clay in the shade of the pines and the wall.
   clay: {
     file: 'afternoon.hdr', source: 'qwantani_late_afternoon', rotation: -18.9 * D2R,
-    background: 0.66, environment: 0.48, exposure: 0.94, toneMapping: 'aces',
+    background: 0.66, environment: 0.48, exposure: 0.94, toneMapping: 'aces', mood: 'dusk',
     fog: 0xecd0a6, fogNear: 60, fogFar: 220,
     sun: { azimuth: 36.1, elevation: 19.25 },
     veil: { azimuth: 55, spread: 62, horizon: 0xffc47a, mid: 0xffdfae, top: 0xcdb9a6, aHorizon: 0.3, aMid: 0.1, aTop: 0.03 },
@@ -110,7 +112,7 @@ export const SKIES: Record<SurfaceName, SkySpec> = {
   // 36.2 deg; rotated -23.8 deg -> world azimuth 60.0 deg). The HDRI ground is hidden by the parkland and village.
   grass: {
     file: 'day.hdr', source: 'kloofendal_43d_clear', rotation: -23.8 * D2R,
-    background: 0.55, environment: 0.45, exposure: 0.90, toneMapping: 'aces',
+    background: 0.55, environment: 0.45, exposure: 0.90, toneMapping: 'aces', mood: 'day',
     fog: 0xb4cde6, fogNear: 80, fogFar: 900, // Tappa 11: long haze: hills at 380-540 m stay soft rolling downs, not a flat wall
     sun: { azimuth: 36.2, elevation: 42.9 },
     key: { source: 'sun', azimuth: 60.0, elevation: 42.9, color: 0xfff8e6, intensity: 2.6, distance: 60 },
@@ -118,7 +120,7 @@ export const SKIES: Record<SurfaceName, SkySpec> = {
   // Palazzetto notturno: moonlit starry night seen through the glazed near wall (pure sky, 1K).
   indoor: {
     file: 'night.hdr', source: 'qwantani_moonrise_puresky', rotation: 0,
-    background: 0.6, environment: 0.55, exposure: 1.02, toneMapping: 'aces',
+    background: 0.6, environment: 0.55, exposure: 1.02, toneMapping: 'aces', mood: 'night',
     fog: 0x0a0f1c, fogNear: 55, fogFar: 220,
     sun: null,
     // 28/12: softer, more spread hall light (more ambient from the night HDRI, lower key): the single overhead
@@ -136,25 +138,29 @@ export type SkyTimeChoice = 'auto' | 'giorno' | 'tramonto' | 'notte';
 const TIME_SKIES: Record<Exclude<SkyTimeChoice, 'auto'>, SkySpec> = {
   giorno: {
     file: 'day.hdr', source: 'kloofendal_43d_clear', rotation: -23.8 * D2R,
-    background: 0.55, environment: 0.45, exposure: 0.90, toneMapping: 'aces',
+    background: 0.55, environment: 0.45, exposure: 0.90, toneMapping: 'aces', mood: 'day',
     fog: 0xb4cde6, fogNear: 80, fogFar: 900,
     sun: { azimuth: 36.2, elevation: 42.9 },
     key: { source: 'sun', azimuth: 60.0, elevation: 42.9, color: 0xfff8e6, intensity: 2.6, distance: 60 },
   },
   tramonto: {
     file: 'afternoon.hdr', source: 'qwantani_late_afternoon', rotation: -18.9 * D2R,
-    background: 0.56, environment: 0.38, exposure: 0.90, toneMapping: 'aces',
+    background: 0.56, environment: 0.38, exposure: 0.90, toneMapping: 'aces', mood: 'dusk',
     fog: 0xe2a878, fogNear: 70, fogFar: 420,
     sun: { azimuth: 36.1, elevation: 19.25 },
     veil: { azimuth: 55, spread: 62, horizon: 0xff9a52, mid: 0xffb377, top: 0x6f5670, aHorizon: 0.55, aMid: 0.25, aTop: 0.12 },
     key: { source: 'sun', azimuth: 55.0, elevation: 14.0, color: 0xffb06a, intensity: 2.6, distance: 60 },
   },
+  // Notte vera: cielo profondo con stelle (stars.ts), ambiente lunare basso e fari forti e freddi sul campo.
+  // I fari accesi (floodlights.ts) sono visibili su tutte le sedi all'aperto; l'ambiente resta scuro per staccare
+  // il campo illuminato dagli spalti e dagli alberi.
   notte: {
     file: 'night.hdr', source: 'qwantani_moonrise_puresky', rotation: 0,
-    background: 0.24, environment: 0.17, exposure: 0.80, toneMapping: 'aces',
-    fog: 0x070b16, fogNear: 55, fogFar: 220,
+    background: 0.12, environment: 0.005, exposure: 0.56, toneMapping: 'aces', mood: 'night',
+    fog: 0x050912, fogNear: 60, fogFar: 240,
     sun: null,
-    key: { source: 'floodlights', azimuth: 50.2, elevation: 59.0, color: 0xe6efff, intensity: 2.0, distance: 60 },
+    // Soft moonlit fill with shadows; the strong court light comes from the four SpotLights of floodlights.ts.
+    key: { source: 'floodlights', azimuth: 50.2, elevation: 58.0, color: 0xe9f2ff, intensity: 0.14, distance: 60 },
   },
 };
 
@@ -169,7 +175,11 @@ export const skyFor = (surface: SurfaceName): SkySpec => {
   const base = SKIES[surface];
   if (skyTime === 'auto') return base;
   const t = TIME_SKIES[skyTime];
-  return { ...t, ...(base.shadow ? { shadow: base.shadow } : {}), ...(surface === 'indoor' ? { key: base.key } : {}) };
+  if (surface === 'indoor') {
+    // Closed hall: its ceiling lamps, exposure and fog never change; only the sky photo outside the glass does.
+    return { ...base, file: t.file, source: t.source, rotation: t.rotation, sun: t.sun, mood: t.mood };
+  }
+  return { ...t, ...(base.shadow ? { shadow: base.shadow } : {}) };
 };
 
 /** Unit direction of the photo's sun in world space (after the sky rotation); null when the photo has no sun. */

@@ -10,7 +10,7 @@ import type { QualityTier } from './quality.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { Weather } from '../sim/weather.ts';
 import { baseCloudNoise, cloudDrift, downsampleCloudTexture, type CloudTextureData } from '../sim/cloudField.ts';
-import { dirFromAzEl, skyFor, skySunDir } from './sky.ts';
+import { dirFromAzEl, skyFor, skySunDir, type SkyMood } from './sky.ts';
 
 export type WeatherView = {
   mesh: THREE.Mesh;
@@ -120,23 +120,21 @@ void main() {
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/** Cloud mood from the chosen sky: day (venue sky / giorno), warm dusk (tramonto), dark moonlit night (notte). */
-export type CloudMood = 'day' | 'dusk' | 'night';
+/** Cloud mood from the chosen sky: day, warm dusk or dark moonlit night (sky.ts SkyMood). */
+export type CloudMood = SkyMood;
 
-/** Cloud colours in linear working space; heavier coverage greys the clouds, dusk hard stays dark and light. */
+/** Cloud colours in linear working space: heavier coverage greys the clouds; night is dark moonlit blue-grey. */
 function cloudColors(surface: SurfaceName, weather: Weather, sunCover: number, mood: CloudMood = 'day'): { lit: [number, number, number]; shadow: [number, number, number] } {
-  if (surface === 'hard') {
-    return { lit: [0.5, 0.27, 0.21], shadow: [0.055, 0.04, 0.07] };
-  }
   const over = clamp01((weather.copertura - 0.2) / 0.55);
   const dim = 1 - 0.14 * sunCover; // covered sun: slightly dimmer cloud tops
   if (mood === 'night') {
-    // Moonlit clouds: dark blue-grey, never white daylight cumulus; the floodlights light the court, not the sky.
-    const k = lerp(1, 0.78, over);
-    return { lit: [0.075 * k, 0.095 * k, 0.15 * k], shadow: [0.012, 0.016, 0.03] };
+    // Moonlit clouds: dark blue-grey, never white daylight cumulus. Thinner than daytime clouds (uOpacity 0.55),
+    // so the stars behind them stay visible even on a cloudy night.
+    const k = lerp(1, 0.72, over);
+    return { lit: [0.08 * k, 0.105 * k, 0.17 * k], shadow: [0.006, 0.01, 0.024] };
   }
   if (mood === 'dusk') {
-    // Tramonto: warm peach/gold cloud tops with mauve shadows.
+    // Tramonto: warm peach/gold cloud tops with mauve shadows (the Grande catino keeps its orange-red evening).
     return {
       lit: [lerp(1.5, 0.96, over) * dim, lerp(0.9, 0.72, over) * dim, lerp(0.56, 0.62, over) * dim],
       shadow: [lerp(0.46, 0.29, over) * dim, lerp(0.27, 0.21, over) * dim, lerp(0.26, 0.25, over) * dim],
@@ -148,7 +146,7 @@ function cloudColors(surface: SurfaceName, weather: Weather, sunCover: number, m
       shadow: [lerp(0.46, 0.29, over) * dim, lerp(0.37, 0.29, over) * dim, lerp(0.33, 0.32, over) * dim],
     };
   }
-  // grass (and any other outdoor field): white cumulus in sun, grey-blue deck when overcast
+  // grass and hard by day: white cumulus in sun, grey-blue deck when overcast
   return {
     lit: [lerp(1.46, 1.02, over) * dim, lerp(1.43, 1.06, over) * dim, lerp(1.35, 1.13, over) * dim],
     shadow: [lerp(0.38, 0.27, over) * dim, lerp(0.44, 0.31, over) * dim, lerp(0.55, 0.38, over) * dim],
@@ -195,10 +193,7 @@ export function createWeatherView(stage: Stage, surface: SurfaceName, initialTie
   mesh.visible = surface !== 'indoor';
   stage.scene.add(mesh);
 
-  const spec = skyFor(surface);
-  const mood: CloudMood = surface === 'hard' ? 'dusk' : spec.key.source === 'floodlights' ? 'night' : spec.veil ? 'dusk' : 'day';
-  const sunTuple = spec.sun ? skySunDir(spec) : spec.veil ? dirFromAzEl(spec.veil.azimuth, 9) : null;
-  const sunVec = sunTuple ? new THREE.Vector3(sunTuple[0], sunTuple[1], sunTuple[2]) : new THREE.Vector3(0.3, 0.5, 0.8);
+  const sunVec = new THREE.Vector3(0.3, 0.5, 0.8);
 
   const setQuality = (tier: QualityTier): void => {
     const q = CLOUDS.tiers[tier];
@@ -218,10 +213,16 @@ export function createWeatherView(stage: Stage, surface: SurfaceName, initialTie
       }
       mesh.visible = true;
       mesh.position.copy(stage.camera.position);
+      const spec = skyFor(surface);
+      const mood: CloudMood = spec.mood;
+      // Sun, sunset glow or moon: direction of the light that rims the clouds.
+      const dir = spec.sun ? skySunDir(spec) : spec.veil ? dirFromAzEl(spec.veil.azimuth, 9) : mood === 'night' ? dirFromAzEl(36.1, 13.9) : null;
+      sunVec.set(dir?.[0] ?? 0.3, dir?.[1] ?? 0.5, dir?.[2] ?? 0.8);
       const drift = cloudDrift(weather, time);
       uniforms.uDrift.value.set(drift.x, drift.z);
       uniforms.uCoverage.value = weather.copertura;
-      uniforms.uOpacity.value = surface === 'hard' ? CLOUDS.hardOpacity : mood === 'night' ? 0.7 : 1;
+      // Night clouds are thin so the stars behind them always show; hard keeps its light evening clouds by day/dusk.
+      uniforms.uOpacity.value = mood === 'night' ? 0.55 : surface === 'hard' ? CLOUDS.hardOpacity : 1;
       uniforms.uSunDir.value.copy(sunVec);
       const c = cloudColors(surface, weather, sunCover, mood);
       uniforms.uLit.value.setRGB(c.lit[0], c.lit[1], c.lit[2]);

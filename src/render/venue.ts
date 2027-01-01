@@ -20,7 +20,9 @@ export function applyVenue(stage: Stage, _court: THREE.Group, surface: SurfaceNa
   renderer.toneMapping = toneMappingFor(sky.toneMapping);
   renderer.toneMappingExposure = sky.exposure;
 
-  scene.background = new THREE.Color(sky.fog);
+  // While the HDRI photo is loading (or missing) show a fog-coloured backdrop; once loaded, keep the sky photo
+  // (the live Gioca preview switches sky/time without rebuilding the venue).
+  if (!(scene.background instanceof THREE.Texture)) scene.background = new THREE.Color(sky.fog);
   scene.fog = new THREE.Fog(sky.fog, sky.fogNear, sky.fogFar);
   hemi.intensity = FALLBACK_HEMI;
 

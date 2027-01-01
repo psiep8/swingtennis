@@ -21,12 +21,14 @@ import {
   type PlayStep,
 } from './menu.ts';
 import type { MenuKey } from '../net/protocol.ts';
+import type { Forecast } from '../sim/forecast.ts';
 import { prefersReducedMotion, springCursor } from './components/cursor.ts';
 import { renderMenuScreen, type ScreenApi } from './screens/menu.ts';
 
 export type MenuChange = {
   open: boolean;
   screen: MenuScreen | null;
+  playStep: PlayStep | null;
   choices: MenuChoices | null;
   reducedMotion: boolean;
 };
@@ -38,6 +40,8 @@ export type NavigationOptions = {
   onSettings?: (settings: MenuSettings, choices: MenuChoices) => void;
   /** Called after every state change (open, screen/step, choice, close): drives the venue backdrop. */
   onChange?: (change: MenuChange) => void;
+  /** Real forecast of the next match (weather + wind at kickoff), shown in Gioca → Giornata. */
+  forecast?: (choices: MenuChoices) => Forecast | null;
   initialSettings?: MenuSettings;
   footer: () => HTMLElement;
 };
@@ -49,7 +53,7 @@ export type Navigation = {
   readonly choices: MenuChoices | null;
   readonly settings: MenuSettings;
   openHome(choices: MenuChoices, settings?: MenuSettings): void;
-  openPlay(choices: MenuChoices, settings?: MenuSettings): void;
+  openPlay(choices: MenuChoices, settings?: MenuSettings, step?: PlayStep): void;
   openOver(choices: MenuChoices, title: string, settings?: MenuSettings): void;
   openPaused(choices: MenuChoices, settings?: MenuSettings): void;
   openPause(choices: MenuChoices, missing: readonly number[], names: readonly [string, string]): void;
@@ -119,6 +123,7 @@ export function createNavigation(opts: NavigationOptions): Navigation {
     opts.onChange?.({
       open: state !== null,
       screen: state?.screen ?? null,
+      playStep: state?.playStep ?? null,
       choices: state?.choices ?? null,
       reducedMotion: state?.settings.reducedMotion === true,
     });
@@ -222,7 +227,9 @@ export function createNavigation(opts: NavigationOptions): Navigation {
         send('ok');
       },
     };
-    const { panel } = renderMenuScreen(m, api, opts.footer());
+    // The forecast of the next match is only needed in Gioca (not on Home, Pause or the other screens).
+    const forecast = m.screen === 'play' ? opts.forecast?.(m.choices) ?? null : null;
+    const { panel } = renderMenuScreen(m, api, opts.footer(), forecast);
     if (!sameKey) panel.classList.add('screen-in');
     const ghost = !sameKey && oldPanel && !reduced ? makeGhost(oldPanel) : null;
     root.replaceChildren(panel);
@@ -305,8 +312,8 @@ export function createNavigation(opts: NavigationOptions): Navigation {
     openHome(choices, settings = current) {
       show(newHomeMenu(choices, settings), settings);
     },
-    openPlay(choices, settings = current) {
-      show(newPlayMenu(choices, settings), settings);
+    openPlay(choices, settings = current, step: PlayStep = 'venue') {
+      show(newPlayMenu(choices, settings, 'home', undefined, step), settings);
     },
     openOver(choices, title, settings = current) {
       show(newOverMenu(choices, title, settings), settings);

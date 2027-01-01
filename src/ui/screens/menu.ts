@@ -3,6 +3,7 @@
 import { menuRows, TIME_LABEL, TIME_ORDER, type MenuState, type PlayStep, type TimeOfDayChoice } from '../menu.ts';
 import type { SurfaceName } from '../../sim/ball.ts';
 import { VENUE_INFO, VENUE_ORDER, TIME_NOTE, angleFile, assetUrl, thumbFile } from '../venues.ts';
+import { forecastText, type Forecast } from '../../sim/forecast.ts';
 import { chevron, el } from '../components/dom.ts';
 import { renderControlsGrid } from './controls.ts';
 
@@ -100,22 +101,32 @@ function renderVenueStep(m: MenuState, api: ScreenApi): HTMLElement {
   const info = VENUE_INFO[c.surface];
   const caption = withIndex(el('div', 'venue-caption'), 4);
   const head = el('span', 'venue-caption-head');
-  head.append(el('strong', '', info.name), el('span', 'venue-caption-meta', `${info.surface} · ${info.autoTime}`));
+  head.append(el('strong', '', info.name), el('span', 'venue-caption-meta', `${info.surface} · ${info.character}`));
   caption.append(head, el('p', 'venue-caption-desc', info.description));
   wrap.append(caption);
   return wrap;
 }
 
-function renderDayStep(m: MenuState, api: ScreenApi): HTMLElement {
+function renderDayStep(m: MenuState, api: ScreenApi, forecast: Forecast | null): HTMLElement {
   const c = m.choices;
   const info = VENUE_INFO[c.surface];
   const wrap = el('div', 'step-body');
   const weather = withIndex(el('div', 'weather-line'), 0);
-  weather.append(
-    el('span', 'weather-dot'),
-    el('strong', '', `${info.name} · ${info.surface}`),
-    el('span', 'weather-meta', 'Meteo e vento reali: cambiano a ogni partita'),
-  );
+  weather.append(el('span', 'weather-dot'));
+  if (forecast) {
+    const ft = forecastText(forecast);
+    const title = el('span', 'weather-title');
+    title.append(el('strong', '', ft.title));
+    if (!forecast.indoor) {
+      const arrow = el('i', 'weather-arrow', '▲');
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.style.transform = `rotate(${ft.arrowDeg.toFixed(0)}deg)`;
+      title.append(arrow);
+    }
+    weather.append(title, el('span', 'weather-meta', `${info.name} · ${ft.detail}`));
+  } else {
+    weather.append(el('strong', '', `${info.name} · ${info.surface}`), el('span', 'weather-meta', 'Previsione della prossima partita'));
+  }
   wrap.append(weather);
   const grid = el('div', 'day-grid');
   TIME_ORDER.forEach((t: TimeOfDayChoice, i) => {
@@ -131,7 +142,7 @@ function renderDayStep(m: MenuState, api: ScreenApi): HTMLElement {
   return wrap;
 }
 
-function renderMatchSummary(m: MenuState): HTMLElement {
+function renderMatchSummary(m: MenuState, forecast: Forecast | null): HTMLElement {
   const c = m.choices;
   const info = VENUE_INFO[c.surface];
   const summary = withIndex(el('div', 'match-summary'), 0);
@@ -140,10 +151,11 @@ function renderMatchSummary(m: MenuState): HTMLElement {
     el('strong', 'summary-value', `${info.name} · ${TIME_LABEL[c.timeOfDay]}`),
     el('span', 'summary-extra', `${info.surface} · ${info.place}`),
   );
+  if (forecast) summary.append(el('span', 'summary-weather', forecastText(forecast).title));
   return summary;
 }
 
-export function renderMenuScreen(m: MenuState, api: ScreenApi, footer: HTMLElement): RenderedScreen {
+export function renderMenuScreen(m: MenuState, api: ScreenApi, footer: HTMLElement, forecast: Forecast | null = null): RenderedScreen {
   const panel = el('div', 'nav-panel');
   panel.dataset.screen = m.screen;
   const head = el('header', 'nav-head');
@@ -153,8 +165,8 @@ export function renderMenuScreen(m: MenuState, api: ScreenApi, footer: HTMLEleme
   panel.append(head);
   if (m.screen === 'controls') panel.append(renderControlsGrid());
   else if (m.screen === 'play' && playStep === 'venue') panel.append(renderVenueStep(m, api));
-  else if (m.screen === 'play' && playStep === 'day') panel.append(renderDayStep(m, api));
-  else if (m.screen === 'play' && playStep === 'match') panel.append(renderMatchSummary(m));
+  else if (m.screen === 'play' && playStep === 'day') panel.append(renderDayStep(m, api, forecast));
+  else if (m.screen === 'play' && playStep === 'match') panel.append(renderMatchSummary(m, forecast));
 
   const list = el('ul', 'menu-rows');
   list.setAttribute('role', 'listbox');

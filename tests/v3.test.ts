@@ -287,9 +287,10 @@ test('V3 sky + quality wiring: clean HDRI sun aligned, clouds by tier (2 layers 
 
   const mainSrc = readApp();
   assert.ok(mainSrc.includes('weatherModeFromParam(query.get(\'meteo\'))'), 'main reads ?meteo');
-  assert.ok(mainSrc.includes('weatherFor(surface, windSeed, dbgT, weatherMode)'), 'main uses match time (same sky in replays)');
-  assert.ok(mainSrc.includes('sunCoverSmoothed(cloudBase, surface, windSeed, dbgT, weatherSun, weatherMode)'), 'main samples copertoSole from the shared cloud');
-  assert.ok(mainSrc.includes('applyWeatherLight(stage, skyFor(surface), surface, sunCover)'), 'main applies weather light');
+  assert.ok(mainSrc.includes('const weatherT = previewNow ? 0 : dbgT;'), 'live Gioca preview shows kickoff weather; the match uses match time');
+  assert.ok(mainSrc.includes('weatherFor(surface, windSeed, weatherT, weatherMode)'), 'main uses forecast time in preview and match time in play');
+  assert.ok(mainSrc.includes('sunCoverSmoothed(cloudBase, surface, windSeed, weatherT, weatherSun, weatherMode)'), 'main samples copertoSole from the shared cloud');
+  assert.ok(mainSrc.includes('applyWeatherLight(stage, skyNow, surface, sunCover)'), 'main applies weather light');
   assert.ok(mainSrc.includes('weatherView.setQuality(tier)'), 'quality tier updates the cloud dome');
   const domeSrc = readFileSync(new URL('../src/render/cloudDome.ts', import.meta.url), 'utf8');
   assert.ok(domeSrc.includes('surface !== \'indoor\''), 'indoor hides the cloud dome');

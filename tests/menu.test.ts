@@ -31,7 +31,7 @@ import { parseMessage, type MenuKey } from '../src/net/protocol.ts';
 
 const base: MenuChoices = {
   players: 1, difficulty: 'normal', real: false, surface: 'hard', quality: 'auto',
-  opponent: 'donna', timeOfDay: 'auto', format: '3set',
+  opponent: 'donna', timeOfDay: 'giorno', format: '3set',
 };
 
 const press = (m: MenuState, ...keys: MenuKey[]) => {
@@ -78,7 +78,8 @@ test('menu: choices from the address, with defaults, aliases and UI-2 fields', (
   assert.equal(choicesFromQuery('?ora=giorno').timeOfDay, 'giorno');
   assert.equal(choicesFromQuery('?ora=tramonto').timeOfDay, 'tramonto');
   assert.equal(choicesFromQuery('?ora=notte').timeOfDay, 'notte');
-  assert.equal(choicesFromQuery('?ora=mattina').timeOfDay, 'auto');
+  assert.equal(choicesFromQuery('?ora=mattina').timeOfDay, 'giorno');
+  assert.equal(choicesFromQuery('?ora=auto').timeOfDay, 'giorno', 'old auto value falls back to giorno');
   assert.equal(choicesFromQuery('?set=1').format, '1set');
   assert.equal(choicesFromQuery('?set=3').format, '3set');
   assert.equal(choicesFromQuery('?formato=1set').format, '1set');
@@ -146,6 +147,19 @@ test('menu: menuUrl writes the choices with avvio=1 and keeps unrelated paramete
   assert.deepEqual(choicesFromQuery(menuUrl(c, '')), c);
   const arcade: MenuChoices = { ...c, real: false };
   assert.deepEqual(choicesFromQuery(menuUrl(arcade, '')), arcade);
+  // Internal preview reload: ?gioca=giornata&previsione=<seed> reopens Gioca at Giornata with the forecast seed.
+  const prev = new URLSearchParams(menuUrl(full, '?nomi=MARCO&gioca=giornata&previsione=99&avvio=1', { seed: 42, previewDay: true }).slice(1));
+  assert.equal(prev.get('previsione'), '42');
+  assert.equal(prev.get('gioca'), 'giornata');
+  assert.equal(prev.has('avvio'), false, 'preview reload stays in the menu');
+  assert.equal(prev.get('nomi'), 'MARCO');
+  const normal = new URLSearchParams(menuUrl(full, '?gioca=giornata&previsione=99', { seed: 7 }).slice(1));
+  assert.equal(normal.get('previsione'), '7');
+  assert.equal(normal.has('gioca'), false, 'match load clears the preview step');
+  assert.equal(normal.get('avvio'), '1');
+  const noSeed = new URLSearchParams(menuUrl(full, '?gioca=giornata&previsione=99').slice(1));
+  assert.equal(noSeed.has('previsione'), false, 'no preview seed is carried without the option');
+  assert.equal(sanitizeChoices({ timeOfDay: 'auto' }).timeOfDay, 'giorno', 'old auto saves become giorno');
 });
 
 test('menu: Home has Gioca, Personaggio, Impostazioni, Come si gioca; Gioca opens the play screen', () => {
@@ -182,8 +196,10 @@ test('menu: Gioca is in 3 steps by priority (venue, day, match) with venue names
   assert.equal(day.playStep, 'day');
   assert.deepEqual(menuRows(day).map(rowId), ['timeOfDay', 'next', 'back']);
   assert.deepEqual(menuRows(day).map((r) => (r.kind === 'option' ? r.value : r.label)), [
-    'Come la sede', 'Avanti: partita', 'Indietro',
+    'Giorno', 'Avanti: partita', 'Indietro',
   ]);
+  assert.equal(press(day, 'right').state.choices.timeOfDay, 'tramonto', 'right: giorno → tramonto');
+  assert.equal(press(day, 'left').state.choices.timeOfDay, 'notte', 'left wraps to notte');
   const match = toMatch(venue);
   assert.equal(match.playStep, 'match');
   assert.deepEqual(menuRows(match).map(rowId), ['opponent', 'difficulty', 'format', 'mode', 'players', 'start', 'back']);
@@ -209,7 +225,7 @@ test('menu: Gioca direct card choices (venue, day) and step-by-step back navigat
   const day = toDay(clay);
   const night = menuChoose(day, 0, 'notte');
   assert.equal(night.choices.timeOfDay, 'notte');
-  assert.equal(menuChoose(day, 0, 'domani').choices.timeOfDay, 'auto', 'invalid day is ignored');
+  assert.equal(menuChoose(day, 0, 'domani').choices.timeOfDay, 'giorno', 'invalid day is ignored');
   const match = press(night, 'down', 'ok').state;
   assert.equal(match.choices.surface, 'clay');
   assert.equal(match.choices.timeOfDay, 'notte');
@@ -225,9 +241,9 @@ test('menu: Gioca left/right cycles every option on its step and wraps around', 
   // Step 1: surface hard → clay → indoor (left wraps to the last).
   assert.equal(press(venue, 'right').state.choices.surface, 'clay');
   assert.equal(press(venue, 'left').state.choices.surface, 'indoor');
-  // Step 2: time of day auto → giorno; left wraps to notte.
+  // Step 2: time of day giorno → tramonto; left wraps to notte.
   const day = toDay(venue);
-  assert.equal(press(day, 'right').state.choices.timeOfDay, 'giorno');
+  assert.equal(press(day, 'right').state.choices.timeOfDay, 'tramonto');
   assert.equal(press(day, 'left').state.choices.timeOfDay, 'notte');
   // Step 3: opponent, difficulty, format, mode and players.
   const m = toMatch(venue);
@@ -250,7 +266,7 @@ test('menu: Gioca OK on «Inizia» starts the match with the chosen values; Pers
     m,
     'right', // venue hard → clay
     'down', 'ok', // step 2 (day)
-    'right', 'right', // auto → giorno → tramonto
+    'right', // giorno → tramonto
     'down', 'ok', // step 3 (match)
     'down', 'right', // difficulty hard
     'down', 'right', // format 1set

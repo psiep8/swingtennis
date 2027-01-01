@@ -157,7 +157,8 @@ test('V0: wind time is relative to startup, because epoch seconds freeze in the 
     assert.ok(Math.fround(t + 1 / 60) > Math.fround(t), `relative time ${t} s must advance every frame in float32`);
   }
   const main = readApp();
-  assert.ok(main.includes('const windStartWall = nowMs();'), 'startup timestamp taken once');
+  assert.ok(main.includes('let windStartWall = nowMs();'), 'startup timestamp taken once');
+  assert.ok(main.includes('windStartWall = nowMs();'), 'clock reset only at kickoff / preview start');
   assert.ok(main.includes('const windT = Math.max(0, (frameWall - windStartWall) / 1000);'), 'relative, non-negative wind time');
   assert.ok(main.includes('updateWind(windSeed, windDay, windT,'), 'uniforms use the relative time');
   assert.ok(main.includes('updateWindArrow(windT)'), 'debug arrow uses the same relative time');

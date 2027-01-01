@@ -218,13 +218,16 @@ export function buildClubBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibra
   }
 
   const topY = H + (spec.far.rows - 1) * spec.far.rise;
+  // Four light towers just outside the green bowl (same rig as every outdoor venue).
+  const tx = backX + 2.2;
+  const tz = backZ + 2.2;
   return {
     slots,
     topY,
     wallTop: topY + parapet,
     outer: { x: backX, z: backZ },
     outerOff: Math.max(backX - I.x, backZ - I.z),
-    towers: [],
+    towers: [[-tx, -tz], [-tx, tz], [tx, -tz], [tx, tz]],
     screen: null,
   };
 }

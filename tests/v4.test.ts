@@ -215,9 +215,9 @@ test('V4 weather light: with cloud shadows active the key light does not dim glo
   assert.ok(lightSrc.includes('weatherLightMix(spec, surface, cover, cloudShadowActive())'), 'applyWeatherLight asks the cloud shadow helper');
   assert.ok(lightSrc.includes('cloudShadow ? 1 : lerp(1, L.keyMin, c)'), 'keyMul = 1 when cloud shadow is active');
   const mainSrc = readApp();
-  assert.ok(mainSrc.includes('applyWeatherLight(stage, skyFor(surface), surface, sunCover)'), 'main call unchanged (V3 contract)');
+  assert.ok(mainSrc.includes('applyWeatherLight(stage, skyNow, surface, sunCover)'), 'main applies the light mix of the current sky');
   assert.ok(
-    mainSrc.indexOf('cloudShadows.update(weatherNow, dbgT, weatherSun)') < mainSrc.indexOf('applyWeatherLight(stage, skyFor(surface), surface, sunCover)'),
+    mainSrc.indexOf('cloudShadows.update(weatherNow, cloudT, weatherSun)') < mainSrc.indexOf('applyWeatherLight(stage, skyNow, surface, sunCover)'),
     'shadow uniforms updated before the light mix reads the active flag',
   );
 });
@@ -356,8 +356,9 @@ test('V4 cloud shadow wiring: tier selects texture (bassa off, media 64 px, alta
   assert.ok(mainSrc.includes('const cloudShadows = createCloudShadows(surface, initialTier);'), 'created with the weather view');
   assert.ok(mainSrc.includes('cloudShadows.attach(stage.scene);'), 'scene attached after venue and players load');
   assert.ok(mainSrc.includes('cloudShadows.setQuality(tier);'), 'quality tier updates the shadow');
-  assert.ok(mainSrc.includes('cloudShadows.update(weatherNow, dbgT, weatherSun);'), 'updated every frame from match time (same shadow in replays)');
+  assert.ok(mainSrc.includes('cloudShadows.update(weatherNow, cloudT, weatherSun);'), 'updated every frame (match time, or preview wind clock in Gioca)');
   assert.ok(mainSrc.includes('weather: weatherState, weatherView, cloudShadows,'), 'dev probe exposes the shadow view');
   assert.ok(!mainSrc.includes('cloudShadowStrength'), 'no duplicated shadow fields in the weather state');
-  assert.ok(mainSrc.indexOf('const sunTuple = skySunDir(skyFor(surface));') < mainSrc.indexOf('const weatherNow = weatherFor('), 'photo sun computed once, not every frame');
+  assert.ok(mainSrc.indexOf('const sunTuple = skySunDir(skyFor(surface));') < mainSrc.indexOf('const weatherNow = weatherFor('), 'photo sun computed once per sky change, not every frame');
+  assert.ok(mainSrc.includes('let weatherSun ='), 'sun can change with the live Gioca preview');
 });

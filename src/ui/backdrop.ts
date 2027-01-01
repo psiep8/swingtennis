@@ -1,17 +1,18 @@
 // Modern menu backdrop (G9 UI-1/UI-2): real in-game TV footage of the four venues.
 // - Home / Impostazioni / Come si gioca: a 10 s TV clip per venue in loop, cross-faded on two <video> layers.
-// - Gioca: the chosen venue and time of day are pinned and cross-faded as soon as the choice changes.
+// - Gioca → Sede: the chosen venue clip is pinned and cross-faded as soon as the choice changes.
+// - Gioca → Giornata / Partita: hidden, because the live 3D scene shows the real sky, weather and wind of the match.
 // - Pausa / fine partita: hidden, so the frozen live court stays behind the panel.
 // - «Riduci movimento»: clips stay paused on their poster still; the montage timer does not run.
 import type { SurfaceName } from '../sim/ball.ts';
-import type { MenuScreen, TimeOfDayChoice } from './menu.ts';
-import { MONTAGE_SHOTS, MENU_SHOT_MS, assetUrl, posterFile, timeFile } from './venues.ts';
+import { isLivePlayPreview, type MenuScreen, type PlayStep } from './menu.ts';
+import { MONTAGE_SHOTS, MENU_SHOT_MS, assetUrl, posterFile, tvFile } from './venues.ts';
 
 export type BackdropState = {
   open: boolean;
   screen: MenuScreen | null;
+  playStep: PlayStep | null;
   surface: SurfaceName;
-  timeOfDay: TimeOfDayChoice;
   reducedMotion: boolean;
 };
 
@@ -126,7 +127,7 @@ export function createMenuBackdrop(): MenuBackdrop {
       const desired: 'hidden' | 'montage' | 'pinned' = !state.open
         ? 'hidden'
         : state.screen === 'play'
-          ? 'pinned'
+          ? (isLivePlayPreview(state.screen, state.playStep) ? 'hidden' : 'pinned')
           : state.screen === 'home' || state.screen === 'settings' || state.screen === 'controls'
             ? 'montage'
             : 'hidden';
@@ -138,7 +139,7 @@ export function createMenuBackdrop(): MenuBackdrop {
       if (!root) return;
       if (desired === 'pinned') {
         stopTimer();
-        setVideo(timeFile(state.surface, state.timeOfDay), posterFile(state.surface, state.timeOfDay), !state.reducedMotion);
+        setVideo(tvFile(state.surface), posterFile(state.surface), !state.reducedMotion);
       } else {
         showMontage(state.reducedMotion);
       }

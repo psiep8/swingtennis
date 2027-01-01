@@ -331,7 +331,7 @@ test('G2 menu setting Indicatori: Completi / Minimi / Nessuno, default Completi,
   assert.deepEqual(INDICATOR_ORDER, ['full', 'min', 'none']);
   assert.deepEqual(INDICATOR_ORDER.map((k) => INDICATOR_LABEL[k]), ['Completi', 'Minimi', 'Nessuno']);
   assert.equal(DEFAULT_SETTINGS.indicators, 'full');
-  const base = { players: 1, difficulty: 'normal', real: false, surface: 'hard', quality: 'auto', opponent: 'donna', timeOfDay: 'auto', format: '3set' } as const;
+  const base = { players: 1, difficulty: 'normal', real: false, surface: 'hard', quality: 'auto', opponent: 'donna', timeOfDay: 'giorno', format: '3set' } as const;
   let state: MenuState = newPausedMenu({ ...base });
   const press = (m: MenuState, ...keys: ('down' | 'left' | 'right' | 'ok')[]) => {
     let st = m;

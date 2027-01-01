@@ -1,8 +1,9 @@
-// G9 menu card thumbnails: real in-game angle shots of the four venues (12 stills).
-// Per venue: panorama / orizzonte / lato with the venue's own sky. The 12 Gioca day thumbnails come from the
-// real day TV clips instead (tools/menu-thumbnails.py); the moving menu backdrops come from tools/menu-videos.mjs.
+// G9 menu card thumbnails: real in-game stills of the four venues.
+// Per venue: panorama / orizzonte / lato with the venue's own sky, plus the 12 Gioca day-card thumbnails
+// (venue × giorno/tramonto/notte) captured from the live scene with the real sky, stars and floodlights.
+// The moving Home/Sede backdrops come from tools/menu-videos.mjs.
 // Uses the running dev server and Edge headless.
-// Uso: node tools/menu-shots.mjs [http://127.0.0.1:5173/] [public/menu/venues] [hard|clay|grass|indoor]
+// Uso: node tools/menu-shots.mjs [http://127.0.0.1:5173/] [public/menu/venues] [hard|clay|grass|indoor|''] [giornata]
 // Scrive PNG 1600x900: dopo, python tools/menu-webp.py converte in WebP 640 px e toglie i PNG.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { join, resolve } from 'node:path';
 const BASE = process.argv[2] || 'http://127.0.0.1:5173/';
 const OUT = resolve(process.argv[3] || 'public/menu/venues');
 const ONLY = (process.argv[4] || '').toLowerCase();
+const ONLY_DAY = (process.argv[5] || '').toLowerCase() === 'giornata';
 mkdirSync(OUT, { recursive: true });
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9300 + Math.floor(Math.random() * 400);
@@ -75,7 +77,7 @@ const SHOTS = [
 const VENUES = ['hard', 'clay', 'grass', 'indoor'].filter((id) => !ONLY || id === ONLY);
 
 for (const venue of VENUES) {
-  for (const shot of SHOTS) {
+  if (!ONLY_DAY) for (const shot of SHOTS) {
     const q = new URLSearchParams({ avvio: '1', qualita: 'media', superficie: venue });
     const url = `${BASE}?${q.toString()}`;
     const t0 = Date.now();
@@ -109,5 +111,42 @@ for (const venue of VENUES) {
     console.log('SCATTO', venue, shot.name, res, `${((Date.now() - t0) / 1000).toFixed(1)}s`);
   }
 }
+// Gioca → Giornata cards: one live frame per venue and time of day (same seed as the old clips: varied sky).
+const TIMES = ['giorno', 'tramonto', 'notte'];
+for (const venue of VENUES) {
+  for (const time of TIMES) {
+    const q = new URLSearchParams({ avvio: '1', qualita: 'media', superficie: venue, ora: time, meteo: 'variabile', seedmeteo: '7' });
+    const t0 = Date.now();
+    await send('Page.navigate', { url: `${BASE}?${q.toString()}` });
+    const ready = await waitFor(`(() => { try { return window.surface === ${JSON.stringify(venue)} && document.body.classList.contains('pronto') && window.menu.open === false && !!window.views; } catch { return false; } })()`, 120000);
+    if (!ready) { console.log('TIMEOUT', venue, time); continue; }
+    await sleep(1800);
+    await evaluate(`(async () => {
+      document.querySelectorAll('#hud,#pair,#menu,#creator,#message,#training,#shot-tint,#wind-arrow,#boot').forEach((n) => { n.style.display = 'none'; });
+      window.renderer.setAnimationLoop(null);
+      const cams = await import('/src/render/cameras.ts');
+      const venues = await import('/src/render/venues/index.ts');
+      const cam = window.camera;
+      const m = window.match;
+      const at = { playerX: m.playerX, playerZ: m.playerZ, ball: { x: 0, y: 1, z: 0 } };
+      const kind = ${JSON.stringify(time === 'giorno' ? 'venue' : 'horizon')};
+      if (kind === 'venue') cams.applyReplayCamera(cam, 'venue', at, 0.5, venues.VENUES[${JSON.stringify(venue)}].overview);
+      else {
+        cam.fov = 42; cam.updateProjectionMatrix();
+        cam.position.set(-24.2, 7.3, 15.2);
+        cam.lookAt(12.0, 3.2, -5.5);
+      }
+      cam.updateMatrixWorld(true);
+      window.post.render();
+      return 'ok';
+    })()`);
+    await sleep(350);
+    const png = await send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(join(OUT, `${venue}-${time}.png`), Buffer.from(png.result.data, 'base64'));
+    console.log('GIORNATA', venue, time, `${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  }
+}
 console.log('ERRORI:', JSON.stringify(errors.slice(0, 5)));
+await send('Browser.close').catch(() => {});
+ws.close();
 process.exit(0);

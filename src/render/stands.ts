@@ -26,24 +26,25 @@ import { addCubeScreen, addLedRing } from './palaceGear.ts';
 import { addTunnel } from './palaceTunnel.ts';
 import { loadPbr } from './pbr.ts';
 import { addClubBoard, type ClubBoard } from './clubBoard.ts';
+import { createFloodlightRig, type FloodlightRig } from './floodlights.ts';
 
 export type { Slot } from './bowl.ts';
-export type VenueView = { slots: Slot[]; crowdDim?: number; flashes?: boolean; bench?: boolean; board?: ClubBoard };
+export type VenueView = { slots: Slot[]; crowdDim?: number; flashes?: boolean; bench?: boolean; board?: ClubBoard; floodlights?: FloodlightRig };
 
 const SCOREBOARD_FILE = 'models/stadium/scoreboard-3dassets.glb';
 const TOWER_FILE = 'models/stadium/stand-vinish-stadium-floodlight-tower.glb';
 const SCOREBOARD_HEIGHT = 3.0; // m, board height
-const TOWER_HEIGHT = 27; // m
+const towerHeight = (surface: SurfaceName): number => (surface === 'hard' ? 27 : 24); // m: big bowl vs club grounds
 const Y = new THREE.Vector3(0, 1, 0);
 
-function placeTowers(court: THREE.Group, gltf: { scene: THREE.Group } | null, spots: [number, number][]): void {
+function placeTowers(court: THREE.Group, gltf: { scene: THREE.Group } | null, spots: [number, number][], height: number): void {
   if (!gltf || spots.length === 0) return;
   const o = gltf.scene;
   o.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(o);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
-  const k = TOWER_HEIGHT / Math.max(0.01, size.y);
+  const k = height / Math.max(0.01, size.y);
   const parts: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
   o.traverse((n) => {
     const m = n as THREE.Mesh;
@@ -104,7 +105,7 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
   const [scoreboard, tower, pbr] = await Promise.all([
     lm.includes('scoreboard') ? load(SCOREBOARD_FILE) : Promise.resolve(null),
-    lm.includes('floodlights') ? load(TOWER_FILE) : Promise.resolve(null),
+    surface !== 'indoor' ? load(TOWER_FILE) : Promise.resolve(null),
     loadPbr(base), // concrete, brick and metal photos (pbr.ts); empty when offline -> flat colours
   ]);
 
@@ -114,8 +115,13 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   // Big screen on top of the far end stand of the oval bowl; it shows the live game score (board).
   let board: ClubBoard | undefined;
   if (lm.includes('screen') && bowl.screen) board = addBigScreen(court, bowl.screen.x, bowl.screen.y, bowl.screen.z, bowl.screen.yaw);
-  // Floodlight towers just outside the bowl (spots come from the bowl builder).
-  if (lm.includes('floodlights')) placeTowers(court, tower, bowl.towers);
+  // Floodlight towers and lamp banks just outside the bowl (spots come from the bowl builder; every outdoor venue).
+  let floodlights: FloodlightRig | undefined;
+  if (surface !== 'indoor' && tower && bowl.towers.length) {
+    const h = towerHeight(surface);
+    placeTowers(court, tower, bowl.towers, h);
+    floodlights = createFloodlightRig(court, bowl.towers, h);
+  }
   // Arena antica (terra): brick arcade behind the tall sides, cypresses and pines, deck umbrellas.
   const arena = { outerOff: bowl.outerOff, wallTop: bowl.wallTop };
   if (lm.includes('arcade')) addArcade(court, spec, bowl.outerOff, bowl.wallTop, pbr);
@@ -144,5 +150,5 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   if (lm.includes('cubescreen')) board = addCubeScreen(court);
   if (lm.includes('ledring')) addLedRing(court);
   if (lm.includes('tunnel')) await addTunnel(court, base, pbr);
-  return { slots: bowl.slots, crowdDim: spec.style.crowdDim, flashes: spec.style.flashes, bench: spec.style.bench, board };
+  return { slots: bowl.slots, crowdDim: spec.style.crowdDim, flashes: spec.style.flashes, bench: spec.style.bench, board, floodlights };
 }

@@ -13,7 +13,7 @@ export type MenuQuality = 'auto' | QualityTier;
 // 27/12: the giant "readable" ball (12 cm) and its menu row are gone; the game always plays with the real ball.
 // M6: real = modalità Reale (velocità e spin pro, impatto racchetta); false = Arcade.
 export type OpponentId = 'donna' | 'uomo';
-export type TimeOfDayChoice = 'auto' | 'giorno' | 'tramonto' | 'notte';
+export type TimeOfDayChoice = 'giorno' | 'tramonto' | 'notte';
 export type MatchFormat = '1set' | '3set';
 
 export type MenuChoices = {
@@ -23,7 +23,7 @@ export type MenuChoices = {
   surface: SurfaceName;
   quality: MenuQuality;
   opponent: OpponentId; // UI-2: avversario (atleta donna o uomo)
-  timeOfDay: TimeOfDayChoice; // UI-2: momento della giornata (auto = cielo della sede)
+  timeOfDay: TimeOfDayChoice; // UI-2: momento della giornata scelto in Gioca (giorno, tramonto, notte)
   format: MatchFormat; // UI-2: formato della partita
 };
 
@@ -34,7 +34,7 @@ export const DEFAULT_CHOICES: MenuChoices = {
   surface: 'hard',
   quality: 'auto',
   opponent: 'donna',
-  timeOfDay: 'auto',
+  timeOfDay: 'giorno',
   format: '3set',
 };
 
@@ -91,11 +91,16 @@ export const WINDBALL_ORDER: WindBallMode[] = ['off', 'light', 'real'];
 export const WINDBALL_LABEL: Record<WindBallMode, string> = { off: 'No', light: 'Leggero', real: 'Reale' };
 export const OPPONENT_ORDER: OpponentId[] = ['donna', 'uomo'];
 export const OPPONENT_LABEL: Record<OpponentId, string> = { donna: 'Atleta donna', uomo: 'Atleta uomo' };
-export const TIME_ORDER: TimeOfDayChoice[] = ['auto', 'giorno', 'tramonto', 'notte'];
-export const TIME_LABEL: Record<TimeOfDayChoice, string> = { auto: 'Come la sede', giorno: 'Giorno', tramonto: 'Tramonto', notte: 'Notte' };
+export const TIME_ORDER: TimeOfDayChoice[] = ['giorno', 'tramonto', 'notte'];
+export const TIME_LABEL: Record<TimeOfDayChoice, string> = { giorno: 'Giorno', tramonto: 'Tramonto', notte: 'Notte' };
 export const FORMAT_ORDER: MatchFormat[] = ['3set', '1set'];
 export const FORMAT_LABEL: Record<MatchFormat, string> = { '3set': 'Al meglio dei 3 set', '1set': 'Set singolo' };
 export const SURFACE_ORDER: SurfaceName[] = [...VENUE_ORDER];
+
+/** True on the Gioca steps where the live 3D scene replaces the TV clips (Giornata and Partita). */
+export function isLivePlayPreview(screen: MenuScreen | null, step?: PlayStep | null): boolean {
+  return screen === 'play' && (step === 'day' || step === 'match');
+}
 const DIFF_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
 const DIFF_LABEL: Record<Difficulty, string> = { easy: 'Facile', normal: 'Normale', hard: 'Difficile' };
 const QUALITY_ORDER: MenuQuality[] = ['auto', ...QUALITY_TIERS];
@@ -180,7 +185,7 @@ export function sanitizeChoices(raw: unknown): MenuChoices {
     surface,
     quality,
     opponent: r.opponent === 'uomo' ? 'uomo' : 'donna',
-    timeOfDay: r.timeOfDay === 'giorno' || r.timeOfDay === 'tramonto' || r.timeOfDay === 'notte' ? r.timeOfDay : 'auto',
+    timeOfDay: r.timeOfDay === 'tramonto' || r.timeOfDay === 'notte' ? r.timeOfDay : 'giorno', // old 'auto' saves become 'giorno'
     format: r.format === '1set' ? '1set' : '3set',
   };
 }
@@ -200,7 +205,7 @@ export function decodeChoices(text: string | null): MenuChoices | null {
  * Choices from the address and the saved Gioca choices (UI-2 «ricorda le scelte»).
  * URL parameters present in the address win; missing ones come from `saved` (or the defaults).
  * ?giocatori=2, ?difficolta=..., ?modalita=reale, ?superficie=..., ?qualita=..., ?avversario=uomo|donna,
- * ?ora=auto|giorno|tramonto|notte, ?set=1|formato=1set.
+ * ?ora=giorno|tramonto|notte, ?set=1|formato=1set.
  */
 export function choicesFromQuery(search: string, saved?: unknown): MenuChoices {
   const out = sanitizeChoices(saved);
@@ -216,7 +221,7 @@ export function choicesFromQuery(search: string, saved?: unknown): MenuChoices {
   if (q.has('avversario')) out.opponent = (q.get('avversario') ?? '').toLowerCase() === 'uomo' ? 'uomo' : 'donna';
   if (q.has('ora')) {
     const t = (q.get('ora') ?? '').toLowerCase();
-    out.timeOfDay = t === 'giorno' || t === 'tramonto' || t === 'notte' ? t : 'auto';
+    out.timeOfDay = t === 'tramonto' || t === 'notte' ? t : 'giorno';
   }
   if (q.has('formato')) {
     const f = (q.get('formato') ?? '').toLowerCase();
@@ -230,7 +235,9 @@ export function choicesFromQuery(search: string, saved?: unknown): MenuChoices {
  * Address to reload the game with these choices (`?avvio=1` skips the menu at load).
  * Unrelated parameters (?nomi=, ?stadio=0, ?vista=, ...) are kept; default values are left out.
  */
-export function menuUrl(c: MenuChoices, search: string): string {
+export type MenuUrlOptions = { seed?: number; previewDay?: boolean };
+
+export function menuUrl(c: MenuChoices, search: string, opts: MenuUrlOptions = {}): string {
   const ch = sanitizeChoices(c);
   const q = new URLSearchParams(search);
   q.set('avvio', '1');
@@ -246,12 +253,19 @@ export function menuUrl(c: MenuChoices, search: string): string {
   else q.delete('qualita');
   if (ch.opponent === 'uomo') q.set('avversario', 'uomo');
   else q.delete('avversario');
-  if (ch.timeOfDay !== 'auto') q.set('ora', ch.timeOfDay);
+  if (ch.timeOfDay !== 'giorno') q.set('ora', ch.timeOfDay);
   else q.delete('ora');
   if (ch.format === '1set') q.set('set', '1');
   else q.delete('set');
   q.delete('formato');
   q.delete('pallareale'); // old giant-ball option (removed 27/12): never carried into the next address
+  q.delete('gioca'); // internal step marker: never carried into the next address
+  q.delete('previsione'); // internal forecast seed: only set here when crossing a reload
+  if (opts.seed !== undefined) q.set('previsione', String(opts.seed >>> 0));
+  if (opts.previewDay) {
+    q.delete('avvio');
+    q.set('gioca', 'giornata');
+  }
   return `?${q.toString()}`;
 }
 
@@ -387,7 +401,7 @@ export function newPlayMenu(choices: MenuChoices, settings: MenuSettings = DEFAU
   const subtitle = step === 'venue'
     ? 'Prima la sede: quattro campi, quattro atmosfere. Lo sfondo mostra il campo scelto.'
     : step === 'day'
-      ? 'Poi la giornata: cielo, luci e meteo veri cambiano davvero sullo sfondo del campo.'
+      ? 'Poi la giornata: cielo, luci e meteo sono quelli veri della partita. Lo sfondo è il campo dal vivo.'
       : 'Ultimi dettagli: avversario, difficoltà, formato e modalità. Le scelte restano memorizzate.';
   const m: MenuState = {
     screen: 'play',

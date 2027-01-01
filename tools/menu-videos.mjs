@@ -1,9 +1,9 @@
 // G9 menu backdrops: real in-game TV footage of the four venues (not stills).
-// Home / Gioca auto: 4 clips of 10 s, each with 3 camera shots and hard TV cuts.
-// Gioca day choice: 12 clips of 6 s (venue × giorno/tramonto/notte), each with 2 camera shots.
+// Home / Sede: 4 clips of 10 s, each with 3 camera shots and hard TV cuts (one per venue).
+// Gioca → Giornata shows the live 3D scene, so there are no per-day clips any more.
 // Uses the running dev server and Edge headless; records the live WebGL canvas with MediaRecorder, then
 // remuxes the WebM with ffmpeg (copy, fast duration) into public/menu/venues.
-// Dopo: python tools/menu-thumbnails.py rifà le 12 miniature Giornata dai frame di queste clip.
+// Dopo: node tools/menu-shots.mjs <base> <out> <venue|''> giornata e python tools/menu-webp.py rifanno le 12 miniature Giornata dalla scena viva.
 // Uso: node tools/menu-videos.mjs [http://127.0.0.1:5173/] [hard|clay|grass|indoor] [hard-tv|clay-tv|...]
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -95,33 +95,15 @@ const HOME_SHOTS = {
     { kind: 'horizon', dur: 3.4, dir: -1 },
   ],
 };
-const TIME_SHOTS = {
-  giorno: [
-    { kind: 'venue', dur: 3.1, u0: 0.1, u1: 0.8 },
-    { kind: 'gradoni', dur: 2.9, u0: 0.0, u1: 1.0 },
-  ],
-  tramonto: [
-    { kind: 'horizon', dur: 3.1, dir: 1 },
-    { kind: 'venue', dur: 2.9, u0: 0.4, u1: 0.95 },
-  ],
-  notte: [
-    { kind: 'court', dur: 2.8, u0: 0.0, u1: 1.0 },
-    { kind: 'venue', dur: 3.2, u0: 0.1, u1: 0.85 },
-  ],
-};
 const CLIPS = [];
 for (const venue of ['hard', 'clay', 'grass', 'indoor']) {
-  CLIPS.push({ name: `${venue}-tv`, venue, time: 'auto', shots: HOME_SHOTS[venue], bitrate: 1300000 });
-  for (const time of ['giorno', 'tramonto', 'notte']) {
-    CLIPS.push({ name: `${venue}-${time}-tv`, venue, time, shots: TIME_SHOTS[time], bitrate: 800000 });
-  }
+  CLIPS.push({ name: `${venue}-tv`, venue, shots: HOME_SHOTS[venue], bitrate: 1300000 });
 }
 const todo = CLIPS.filter((c) => (!ONLY_VENUE || c.venue === ONLY_VENUE) && (!ONLY_CLIP || c.name === ONLY_CLIP));
 
 for (const clip of todo) {
   const total = clip.shots.reduce((s, x) => s + x.dur, 0);
   const q = new URLSearchParams({ avvio: '1', qualita: 'media', superficie: clip.venue });
-  if (clip.time !== 'auto') q.set('ora', clip.time);
   const t0 = Date.now();
   await send('Page.navigate', { url: `${BASE}?${q.toString()}` });
   const ready = await waitFor('!!(window.menu && window.renderer && window.match && window.menu.open === false && window.views)', 120000);

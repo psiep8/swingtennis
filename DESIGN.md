@@ -82,12 +82,12 @@ components:
 
 ## Overview
 **Creative North Star: «La regia in vetro»**
-In TV the four venues play like a broadcast: each menu backdrop is real in-game footage (WebM clips recorded from the live WebGL court) with camera moves and hard internal cuts, a new venue every 10 seconds in loop, no CSS zoom and no drift. The menu is one **centred frosted-glass card**: the footage behind is blurred by the overlay (`backdrop-filter`) and darkened by a translucent vignette; text, titles, cards, help and footer are centred; only option rows keep label-left / value-right. In match the HUD stays equipment: a dark translucent scoreboard, the pause button, the shot card and the point outcome, with nothing else on screen.
+In TV the four venues play like a broadcast: in Home and Sede the menu backdrop is real in-game footage (WebM clips recorded from the live WebGL court) with camera moves and hard internal cuts, a new venue every 10 seconds in loop, no CSS zoom and no drift. In Gioca → Giornata the backdrop is the live 3D venue behind the glass (same sky, weather, wind, stars and floodlights as the match), so the preview and forecast are real. The menu is one **centred frosted-glass card**: the footage behind is blurred by the overlay (`backdrop-filter`) and darkened by a translucent vignette; text, titles, cards, help and footer are centred; only option rows keep label-left / value-right. In match the HUD stays equipment: a dark translucent scoreboard, the pause button, the shot card and the point outcome, with nothing else on screen.
 
 **Key Characteristics:**
-- Centred glass card (`--ui-panel` rgba(7, 14, 16, 0.62), 1px hairline, 24px radius) over blurred moving venue footage; pair QR stays right and clear of the card.
+- Centred glass card (`--ui-panel` rgba(7, 14, 16, 0.58), 1px hairline, 24px radius) over barely blurred (2px) venue footage or the live scene; pair QR stays right and clear of the card above 900px, and in a compact bottom bar below 900px.
 - Two OFL families: **Fraunces** (500) for display titles, **Schibsted Grotesk** (500 / 800) for everything else on TV.
-- Dissolves and blur between screens (`navIn` blur 10px → 0, `navOut` blur 0 → 8px), opacity crossfades on video layers and panels, no sliding columns and no lateral page slide.
+- Dissolves and light blur between screens (`navIn` blur 4px → 0, `navOut` blur 0 → 8px), opacity crossfades on video layers and panels, no sliding columns and no lateral page slide. The background glass blur is only `blur(2px) saturate(1.02)` so the venue stays readable.
 - Paper text, ink panels, one tennis-ball lime accent for what is active or live.
 - No pulsing dots, no side accent bars, no zoom or drift on the footage, no invented tournament or brand names.
 
@@ -120,14 +120,14 @@ Both are SIL Open Font License 1.1, files in `public/fonts/`, credit in `assets/
 - Numerals always `font-variant-numeric: tabular-nums` (clock, points, sets, speed, phone score).
 
 ## Layout
-- **TV menu overlay:** `#menu` fills the screen, flex centred both axes, with `backdrop-filter: blur(16px) saturate(1.06)` and a radial dark translucent vignette. Everything in the card is centred: header, accent line, subtitle, step pills, cards, captions, weather line, summary, help and footer. Option rows stay label-left / value-right for quick scanning.
+- **TV menu overlay:** `#menu` fills the screen, flex centred both axes, with `backdrop-filter: blur(2px) saturate(1.02)` and a light dark vignette so the venue behind stays readable. Everything in the card is centred: header, accent line, subtitle, step pills, cards, captions, weather line, summary, help and footer. Option rows stay label-left / value-right for quick scanning.
 - **TV menu card:** centred glass card, width `min(720px, calc(64vw - 40px))` (Home/Impostazioni/Personaggio), `min(860px, …)` in Gioca, `min(620px, …)` in Gioca → Partita, `min(840px, …)` in Come si gioca; max-height `calc(100vh - 40px)`. Settings and controls use compact spacing so they fit without scrolling at 1440×900.
 - **Pairing ticket:** stays visible on the right as a narrow glass panel (`clamp(200px, 16vw, 320px)`); the card reserve (`64vw - 40px`, below 1160px `56vw - 32px`, below 900px full width) keeps the two from overlapping on desktop.
 - **TV HUD (in match):** scoreboard top-left with clock tag, server chip and serve bar below; speed chip top-right; pairing ticket at right centre; bottom bar with the view tray and keyboard hint (hidden while the TV menu is open). In play only scoreboard, pause button, shot card and point outcome stay visible.
 - **Phone page:** single column, 12px gaps, safe-area padding, gesture area flexes, 48–56px touch targets, Schibsted Grotesk.
 
 ## Elevation & Depth
-Layers: real venue footage on two cross-faded `<video>` layers → dark vignette (`.bg-shade`) → blurred menu overlay (`#menu`) → translucent glass card. In match: 3D court → translucent ink panels.
+Layers: real venue footage on two cross-faded `<video>` layers (Home/Sede) or the live 3D scene (Gioca → Giornata) → dark vignette (`.bg-shade`) → barely blurred menu overlay (`#menu`, 2px) → translucent glass card. In match: 3D court → translucent ink panels.
 - **Shadow Vocabulary:** `--shadow: 0 26px 72px rgba(0, 0, 0, 0.46)` for the menu card, pairing ticket and replay banner. Glass surfaces pair the shadow with a 1px `--ui-line` hairline.
 - **Glass surfaces:** `--ui-panel` for the card, `--ui-panel-strong` for HUD panels over live play; blur lives on the overlay, never on the video via CSS filters.
 
@@ -138,7 +138,7 @@ Layers: real venue footage on two cross-faded `<video>` layers → dark vignette
 ## Components
 - **Menu overlay / card:** centred glass card with hairline border, soft shadow, fade+blur entrance; rows are transparent on the glass; the selected row is a paper bar with ink text (waterfall cursor slides with a damped spring, ~180 ms); disabled option at 45% opacity; arrow buttons transparent, ink tint on the selected row; actions are centred bold full-width buttons.
 - **Menu transition:** old panel becomes an inert absolute ghost and dissolves with blur (`navOut`, 180 ms); new panel dissolves from blur (`navIn`, 280 ms); rows, groups, cards, captions, weather line, summary and step pills enter with a 18 ms stagger (`rowIn`); the whole overlay fades on open/close (`menuIn` / `menuOut`).
-- **Gioca cards:** venue and day cards show a 640px WebP thumbnail (angles from `tools/menu-shots.mjs`; day thumbnails extracted from the real day clips with `tools/menu-thumbnails.py`), centred name and note; selected card gets a ball border; step pills 1 Sede → 2 Giornata → 3 Partita centred above.
+- **Gioca cards:** venue and day cards show a 640px WebP thumbnail (venue angles and live day thumbnails from `tools/menu-shots.mjs` + `tools/menu-webp.py`, with real sky, stars and floodlights), centred name and note; selected card gets a ball border; step pills 1 Sede → 2 Giornata → 3 Partita centred above. Giornata has three cards (Giorno, Tramonto, Notte, default Giorno) and a forecast line (weather, wind and gusts) that matches the upcoming match.
 - **Pairing ticket:** narrow glass panel with hairline border; static status dot (muted / amber waiting / ball connected / clay unavailable); white QR tile; code in ball monospace; URL in muted monospace; folds after pairing, stays open with the QR during the phone pause.
 - **Scoreboard / HUD:** dark translucent scoreboard card; points column ball with ink text; set columns paper-dim with ink text, live column paper; pause button glass square top-right; shot card bottom-left with name, quality word and ball km/h (no side accent bar); point outcome word coloured by quality.
 - **Phone page:** ink-900 ground; gesture area ink-800 with display feedback (ball perfect, green good, amber weak, red bad, paper notice "Partita in pausa"); ball power bar; ball primary button, ink-700 secondary; five-key Menu TV pad (ink-700 keys, ball OK).
@@ -147,7 +147,7 @@ Layers: real venue footage on two cross-faded `<video>` layers → dark vignette
 ### Do:
 - **Do** keep the menu card and all its copy centred; only option rows keep label-left / value-right.
 - **Do** keep the pairing ticket clear of the centred card at every width (test 1440; narrower formula below 1160px and full width below 900px).
-- **Do** use real in-game venue footage in loop (10 s per venue, hard cuts inside the clip), cross-faded on two `<video>` layers with a poster still while loading.
+- **Do** use real in-game venue footage in loop in Home/Sede (10 s per venue, hard cuts inside the clip), cross-faded on two `<video>` layers with a poster still while loading, and the live 3D scene in Gioca → Giornata.
 - **Do** keep the ball accent for the active/primary element only and all numerals tabular.
 - **Do** keep all colour, radius, blur, duration and weight tokens in `src/ui/theme.css`.
 - **Do** keep chevrons in the same 24×24 / 2.6 stroke SVG style and touch targets at least 44px.
