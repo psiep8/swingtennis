@@ -125,6 +125,14 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
     return ring(off).filter((e) => e.side === side && (plan !== 'rectangle' || e.straight));
   };
   const capEdges = (off: number, side: SideName): E[] => ring(off).filter((e) => e.side === side);
+  // Players' corridor (Grande catino): the first rows of the near stand are left open in the middle for the tunnel.
+  const corridor = spec.corridor;
+  const cutEdge = (e: E, side: SideName, t: number, r: number): boolean => {
+    if (!corridor || t !== 0 || side !== corridor.side || r >= corridor.rows) return false;
+    const m = corridor.side === 'near' || corridor.side === 'far' ? e.mz : e.mx;
+    return Math.abs(m) < corridor.halfWidth;
+  };
+  const standPart = (off: number, side: SideName, t: number, r: number): E[] => part(off, side).filter((e) => !cutEdge(e, side, t, r));
 
   const totalWeight = st.seats.reduce((s, [, w]) => s + w, 0);
   const pickSeat = (): number => {
@@ -136,9 +144,12 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
     return st.seats[0]![0];
   };
 
-  // Aluminium cap on top of the front-wall ad boards, all round the court.
+  // Aluminium cap on top of the front-wall ad boards, all round the court (open over the players' corridor).
   for (const side of SIDES) {
-    for (const e of capEdges(-0.02, side)) box(steel, e.len + 0.05, 0.055, 0.08, e.mx, spec.wall.height + 0.005, e.mz, e.yaw);
+    for (const e of capEdges(-0.02, side)) {
+      if (cutEdge(e, side, 0, 0)) continue;
+      box(steel, e.len + 0.05, 0.055, 0.08, e.mx, spec.wall.height + 0.005, e.mz, e.yaw);
+    }
   }
 
   const maxTiers = Math.max(...SIDES.map((s) => spec[s].tiers));
@@ -148,16 +159,16 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
       if (!T) continue;
       const { base, y, rows, rise } = T;
       // Railing of the tier front: glass balustrade or painted steel tubes.
-      addTierRail(steel, glass, part(base + TREAD * 0.22, side), y, glassRail);
+      addTierRail(steel, glass, standPart(base + TREAD * 0.22, side, t, 0), y, glassRail);
       for (let r = 0; r < rows; r++) {
         const off = base + r * TREAD;
         const top = y + r * rise;
         const low = r === 0 ? (t === 0 ? 0 : y - fascia) : y + (r - 1) * rise;
-        const es = part(off, side);
+        const es = standPart(off, side, t, r);
         band(steps, es, low, top); // riser
-        tread(steps, es, part(off + TREAD, side), top); // tread
+        tread(steps, es, standPart(off + TREAD, side, t, r), top); // tread
         // Seats and spectator slots along the row.
-        for (const e of part(off + TREAD * 0.62, side)) {
+        for (const e of standPart(off + TREAD * 0.62, side, t, r)) {
           // Piece tag: s = straight, c = corner, b = behind the cameras (seen only in replays).
           const tag = (e.straight ? 's' : 'c') + (e.side === 'near' && e.straight ? 'b' : '');
           const piece = (t === 0 ? 'lower' : 'upper') + tag;
@@ -180,10 +191,10 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
         }
         if (bench) {
           // Stone bench along the row (one block per edge); the spectators sit on its top.
-          for (const e of part(off + TREAD * 0.5, side)) box(benches, e.len + 0.03, BENCH_H, 0.42, e.mx, top + BENCH_H / 2, e.mz, e.yaw);
+          for (const e of standPart(off + TREAD * 0.5, side, t, r)) box(benches, e.len + 0.03, BENCH_H, 0.42, e.mx, top + BENCH_H / 2, e.mz, e.yaw);
         } else {
           // Steel beam under the seat shells with pedestals down to the step.
-          for (const e of part(off + TREAD * 0.62 + SEAT_BACK, side)) {
+          for (const e of standPart(off + TREAD * 0.62 + SEAT_BACK, side, t, r)) {
             box(steel, e.len + 0.03, 0.10, 0.06, e.mx, top + 0.355, e.mz, e.yaw);
             const ped = Math.max(1, Math.round(e.len / 2.4));
             for (let p = 0; p < ped; p++) {
@@ -292,7 +303,28 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
     if (!st.matte || !set) return pbrMaterial(lib, kind, { color, roughness: rough, metalness: kind === 'concrete' ? 0 : 0.02, side: THREE.DoubleSide, gain });
     return new THREE.MeshLambertMaterial({ color: new THREE.Color(color).multiplyScalar(gain), map: set.map, normalMap: set.normalMap, side: THREE.DoubleSide });
   };
+  // Players' corridor of the Grande catino: dark tunnel box inside the open first rows of the near stand.
+  const tunnel: Pts = [];
+  if (corridor) {
+    const T0 = tiers[corridor.side][0];
+    if (T0) {
+      const H = spec.wall.height;
+      const depth = corridor.rows * TREAD;
+      const half = corridor.halfWidth + 0.15;
+      const ceil = H + (corridor.rows - 1) * T0.rise;
+      const frontX = corridor.side === 'near' ? -inner.x : inner.x;
+      const backX = corridor.side === 'near' ? -inner.x - depth : inner.x + depth;
+      const xc = (frontX + backX) / 2;
+      box(tunnel, depth + 0.1, 0.12, 2 * half + 0.2, xc, ceil + 0.06, 0); // ceiling under the rows above
+      for (const sz of [1, -1]) box(tunnel, depth + 0.1, ceil, 0.12, xc, ceil / 2, sz * half); // side walls
+      box(tunnel, 0.12, ceil, 2 * half + 0.12, backX + (corridor.side === 'near' ? -0.06 : 0.06), ceil / 2, 0); // back wall
+      box(tunnel, depth + 0.02, 0.06, 2 * half, xc, 0.03, 0); // dark floor
+    }
+  }
   addMesh(court, steps, shellMat('concrete', st.concrete, 1.45), 'bowl-steps', true, PBR_TILES.concrete);
+  if (tunnel.length > 0) {
+    addMesh(court, tunnel, new THREE.MeshStandardMaterial({ color: 0x0b1116, roughness: 0.96, metalness: 0, side: THREE.DoubleSide }), 'bowl-tunnel', true);
+  }
   // Walls: painted concrete in the modern venues, exposed terracotta brick in the Arena antica (wallTexture).
   const wallKind = st.wallTexture ?? 'concrete';
   const wallCol = new THREE.Color(spec.wall.material);

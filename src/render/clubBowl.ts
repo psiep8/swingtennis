@@ -1,11 +1,12 @@
 // Circolo dei Pini (plan 'club'): the green rectangular club bowl round the clay court, built on the low green
 // front wall. Four straight stands meet square at the corners: far end and both long sides have the same rows,
-// the near end (behind the cameras) is lower. Steps are solid painted blocks (riser + tread in one), the seats
-// are the same light molded shells as the other bowls in deep club green, and every seat is a spectator slot
-// (the photo crowd of crowd.ts and the scanned people of stadium.ts fill them). The outer walls close the bowl:
-// outside them stand the pines (pines.ts), the garden trees (olives.ts) and the oleanders (mediterranean.ts). The floor, the run-off
-// and the front wall line (INNERS.club) are unchanged, so the clay
-// surface and the players' space stay exactly where they were.
+// the near end (behind the cameras) is lower. 1/1/2027: every side now has TWO tiers (the second ring duplicates
+// the first: two tiers of 9 rows behind the far end and on both long sides, two tiers of 5 rows behind the
+// cameras). Steps are solid painted blocks (riser + tread in one), the seats are the same light molded shells as the
+// other bowls in deep club green, and every seat is a spectator slot (the photo crowd of crowd.ts and the scanned
+// people of stadium.ts fill them). The outer walls close the bowl: outside them stand the pines (pines.ts), the
+// garden trees (olives.ts) and the oleanders (mediterranean.ts). The floor, the run-off and the front wall line
+// (INNERS.club) are unchanged, so the clay surface and the players' space stay exactly where they were.
 import * as THREE from 'three';
 import { innerOf } from './bowlPlan.ts';
 import { box, type Pts } from './bowlSweep.ts';
@@ -24,6 +25,8 @@ export const CLUB_BOWL = {
   rowEnd: 0.45, // first and last seat stay this far from the row end (m)
   parapet: 0.7, // back wall above the last row (m)
   wallT: 0.3, // outer back wall thickness (m)
+  fascia: 1.5, // wall height between the two tiers (m)
+  setback: 1.8, // concourse depth between the two tiers (m)
 } as const;
 
 export type ClubSize = {
@@ -39,6 +42,8 @@ const SIDES: SideName[] = ['near', 'far', 'left', 'right'];
 /** Yaw so a seat (local +z) faces the court, per side. */
 const FACE: Record<SideName, number> = { far: -Math.PI / 2, left: Math.PI, right: 0, near: Math.PI / 2 };
 
+type Tier = { base: number; y: number; rows: number; rise: number; top: number };
+
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
@@ -47,25 +52,53 @@ function seeded(seed: number): () => number {
   };
 }
 
+/** Tiers of one side: the first ring of rows, then the identical second ring above the concourse. */
+function sideTiers(spec: VenueSpec, side: SideName): Tier[] {
+  const S = spec[side];
+  const { tread, fascia, setback } = CLUB_BOWL;
+  const list: Tier[] = [];
+  let base = 0;
+  let y = spec.wall.height;
+  for (let t = 0; t < S.tiers; t++) {
+    const rows = t === 0 ? S.rows : S.upperRows ?? S.rows;
+    const top = y + Math.max(0, rows - 1) * S.rise;
+    list.push({ base, y, rows, rise: S.rise, top });
+    base += rows * tread + setback;
+    y = top + fascia;
+  }
+  return list;
+}
+
+const outerOf = (tiers: Tier[]): number => {
+  const L = tiers[tiers.length - 1]!;
+  return L.base + L.rows * CLUB_BOWL.tread;
+};
+
 /** Footprint and back wall heights of the club bowl from the venue description (pure numbers: tested in node). */
 export function clubSize(spec: VenueSpec): ClubSize {
   const I = innerOf('club');
-  const { tread, parapet, wallT } = CLUB_BOWL;
-  const top = (s: SideName): number => spec.wall.height + Math.max(0, spec[s].rows - 1) * spec[s].rise;
-  const backX = I.x + Math.max(spec.far.rows, spec.left.rows, spec.right.rows) * tread;
-  const backZ = I.z + Math.max(spec.left.rows, spec.right.rows) * tread;
-  const nearX = I.x + Math.max(1, spec.near.rows) * tread;
+  const { parapet, wallT } = CLUB_BOWL;
+  const tiers: Record<SideName, Tier[]> = {
+    near: sideTiers(spec, 'near'), far: sideTiers(spec, 'far'), left: sideTiers(spec, 'left'), right: sideTiers(spec, 'right'),
+  };
+  const top = (s: SideName): number => tiers[s][tiers[s].length - 1]?.top ?? spec.wall.height;
+  const outerFar = outerOf(tiers.far);
+  const outerLeft = outerOf(tiers.left);
+  const outerRight = outerOf(tiers.right);
+  const backX = I.x + Math.max(outerFar, outerLeft, outerRight);
+  const backZ = I.z + Math.max(outerLeft, outerRight);
+  const nearX = I.x + outerOf(tiers.near);
   return {
     backX,
     backZ,
     nearX,
     wallTopFar: top('far') + parapet + wallT,
-    wallTopSide: top(Math.max(spec.left.rows, spec.right.rows) === spec.left.rows ? 'left' : 'right') + parapet + wallT,
+    wallTopSide: top(tiers.left.length >= tiers.right.length ? 'left' : 'right') + parapet + wallT,
     wallTopNear: top('near') + parapet + wallT,
   };
 }
 
-/** Build the club bowl: steps, green seats, spectator slots and outer walls. Returns the bowl result of bowl.ts. */
+/** Build the club bowl: two-tier steps, green seats, spectator slots and outer walls. Returns the bowl result of bowl.ts. */
 export function buildClubBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary = {}): {
   slots: Slot[];
   topY: number;
@@ -77,28 +110,38 @@ export function buildClubBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibra
 } {
   const I = innerOf('club');
   const { tread, pitch, fill, aisleEvery, aisleGap, seatIn, rowEnd, parapet, wallT } = CLUB_BOWL;
-  const H = spec.wall.height;
   const size = clubSize(spec);
   const { backX, backZ, nearX } = size;
+  const tiers: Record<SideName, Tier[]> = {
+    near: sideTiers(spec, 'near'), far: sideTiers(spec, 'far'), left: sideTiers(spec, 'left'), right: sideTiers(spec, 'right'),
+  };
   const rnd = seeded(1201 + spec.name.length * 53);
   const steps: Pts = [];
   const walls: Pts = [];
 
   // ---- Stepped stands as solid blocks: the front face of row 0 is the green front wall round the court. ----
-  for (let r = 0; r < spec.far.rows; r++) {
-    const top = H + r * spec.far.rise;
-    box(steps, tread, top, 2 * backZ, I.x + (r + 0.5) * tread, top / 2, 0);
-  }
-  for (let r = 0; r < spec.near.rows; r++) {
-    const top = H + r * spec.near.rise;
-    box(steps, tread, top, 2 * backZ, -(I.x + (r + 0.5) * tread), top / 2, 0);
-  }
-  for (const side of ['left', 'right'] as const) {
-    const sz = side === 'left' ? 1 : -1;
-    for (let r = 0; r < spec[side].rows; r++) {
-      const top = H + r * spec[side].rise;
-      // 2 cm short of the far and near stands: no coplanar faces in the corners.
-      box(steps, 2 * I.x - 0.02, top, tread, 0, top / 2, sz * (I.z + (r + 0.5) * tread));
+  for (const side of SIDES) {
+    for (let t = 0; t < tiers[side].length; t++) {
+      const T = tiers[side][t]!;
+      const prevTop = t > 0 ? tiers[side][t - 1]!.top : 0;
+      // Concourse slab between the two rings: closes the gap behind the lower ring.
+      if (t > 0) {
+        const len = side === 'far' || side === 'near' ? 2 * backZ : 2 * I.x - 0.02;
+        const prevEnd = tiers[side][t - 1]!.base + tiers[side][t - 1]!.rows * tread;
+        const gap = T.base - prevEnd;
+        const mid = (prevEnd + T.base) / 2;
+        const yc = prevTop - 0.09;
+        if (side === 'far') box(steps, gap + 0.06, 0.18, len, I.x + mid, yc, 0);
+        else if (side === 'near') box(steps, gap + 0.06, 0.18, len, -(I.x + mid), yc, 0);
+        else box(steps, len, 0.18, gap + 0.06, 0, yc, (side === 'left' ? 1 : -1) * (I.z + mid));
+      }
+      for (let r = 0; r < T.rows; r++) {
+        const d = T.base + (r + 0.5) * tread;
+        const top = T.y + r * T.rise;
+        if (side === 'far') box(steps, tread, top, 2 * backZ, I.x + d, top / 2, 0);
+        else if (side === 'near') box(steps, tread, top, 2 * backZ, -(I.x + d), top / 2, 0);
+        else box(steps, 2 * I.x - 0.02, top, tread, 0, top / 2, (side === 'left' ? 1 : -1) * (I.z + d));
+      }
     }
   }
 
@@ -111,17 +154,17 @@ export function buildClubBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibra
     box(walls, sideLen, size.wallTopSide, wallT, (backX - nearX) / 2, size.wallTopSide / 2, sz * (backZ + wallT / 2));
   }
 
-  // ---- Seats and spectator slots along every row ----
+  // ---- Seats and spectator slots along every row of both rings ----
   const seats: { x: number; y: number; z: number; face: number }[] = [];
   const slots: Slot[] = [];
   const put = (x: number, y: number, z: number, face: number, piece: string, row: number): void => {
     seats.push({ x, y, z, face: face + (rnd() - 0.5) * 0.08 });
     if (rnd() < fill) slots.push({ x, y, z, face, piece, row });
   };
-  const rowAlong = (side: SideName, r: number, top: number, half: number): void => {
-    const d = (r + seatIn) * tread;
+  const rowAlong = (side: SideName, t: number, r: number, T: Tier, top: number, half: number): void => {
+    const d = T.base + (r + seatIn) * tread;
     const len = 2 * half;
-    const piece = side === 'near' ? 'lower-b' : 'lower-s';
+    const piece = (t === 0 ? 'lower' : 'upper') + (side === 'near' ? '-b' : '-s');
     let cursor = rowEnd;
     let inSection = 0;
     while (cursor < len - rowEnd) {
@@ -153,7 +196,10 @@ export function buildClubBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibra
   };
   for (const side of SIDES) {
     const half = side === 'far' || side === 'near' ? backZ - 0.1 : I.x - 0.1;
-    for (let r = 0; r < spec[side].rows; r++) rowAlong(side, r, H + r * spec[side].rise, half);
+    for (let t = 0; t < tiers[side].length; t++) {
+      const T = tiers[side][t]!;
+      for (let r = 0; r < T.rows; r++) rowAlong(side, t, r, T, T.y + r * T.rise, half);
+    }
   }
 
   const addMesh = (pts: Pts, mat: THREE.Material, name: string): void => {
@@ -217,7 +263,9 @@ export function buildClubBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibra
     court.add(im);
   }
 
-  const topY = H + (spec.far.rows - 1) * spec.far.rise;
+  const farTiers = tiers.far;
+  const topY = farTiers[farTiers.length - 1]!.top;
+  const outerOff = Math.max(backX - I.x, backZ - I.z);
   // Four light towers just outside the green bowl (same rig as every outdoor venue).
   const tx = backX + 2.2;
   const tz = backZ + 2.2;
@@ -226,9 +274,8 @@ export function buildClubBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibra
     topY,
     wallTop: topY + parapet,
     outer: { x: backX, z: backZ },
-    outerOff: Math.max(backX - I.x, backZ - I.z),
+    outerOff,
     towers: [[-tx, -tz], [-tx, tz], [tx, -tz], [tx, tz]],
     screen: null,
   };
 }
-

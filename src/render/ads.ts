@@ -207,6 +207,10 @@ export function addBanners(court: THREE.Group, spec: VenueSpec, wallH: number): 
   tex.wrapS = THREE.RepeatWrapping;
   tex.anisotropy = 8;
   const es = loop(spec.plan, -0.03);
+  const corridor = spec.corridor;
+  // Front-wall ad boards stop at the sides of the players' corridor (no board across the tunnel mouth).
+  const skip = (e: { side: string; mz: number }): boolean =>
+    !!corridor && e.side === corridor.side && ((corridor.side === 'near' || corridor.side === 'far') ? Math.abs(e.mz) < corridor.halfWidth : false);
   const total = es.reduce((s, e) => s + e.len, 0);
   const y0 = 0.035;
   const y1 = wallH - 0.035;
@@ -214,6 +218,7 @@ export function addBanners(court: THREE.Group, spec: VenueSpec, wallH: number): 
   const pos: number[] = [];
   const uv: number[] = [];
   for (const e of es) {
+    if (skip(e)) continue;
     // Text must read left to right for a viewer on the court: u grows along the viewer's right.
     const flip = (e.bz - e.az) * e.nx - (e.bx - e.ax) * e.nz > 0;
     const uA = (e.at / total) * blocks;

@@ -119,7 +119,7 @@ test('Club del giardino Tappa 12: lighter field and cottage trees keep the high 
   }
 });
 
-test('Club del giardino Tappa 11: continuous parkland hides the HDRI ground, a British village fills the fields', () => {
+test('Club del giardino: continuous parkland with low rolling downs (no tall horizon band), a British village fills the fields', () => {
   assert.ok(Math.abs(parkHeight(0, 0) + 0.15) < 1e-6, 'flat fields at the club');
   assert.equal(parkHeight(PARK_R * Math.cos(0.7), PARK_R * Math.sin(0.7)), -0.15, 'flat out to PARK_R');
   let minCrest = Infinity;
@@ -127,8 +127,14 @@ test('Club del giardino Tappa 11: continuous parkland hides the HDRI ground, a B
     const a = (i / 72) * Math.PI * 2;
     minCrest = Math.min(minCrest, parkHeight(Math.cos(a) * PARK_FAR, Math.sin(a) * PARK_FAR));
   }
-  assert.ok(minCrest > 44, `rolling hills all round above the venue eye line (min crest ${minCrest.toFixed(1)} m)`);
-  assert.ok(parkHeight(PARK_FAR, 0) > parkHeight(PARK_R + 40, 0), 'hills rise smoothly beyond the fields');
+  assert.ok(minCrest > 1 && minCrest < 10, `low rolling downs all round (min crest ${minCrest.toFixed(1)} m), never a tall wall/band`);
+  assert.ok(parkHeight(PARK_FAR, 0) > parkHeight(PARK_R + 40, 0), 'downs rise smoothly beyond the fields');
+  let maxCrest = 0;
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    maxCrest = Math.max(maxCrest, parkHeight(Math.cos(a) * PARK_FAR, Math.sin(a) * PARK_FAR));
+  }
+  assert.ok(maxCrest < 20, `downs stay low behind the stands (max crest ${maxCrest.toFixed(1)} m)`);
   assert.ok(VILLAGE_HOUSES.length >= 40, `${VILLAGE_HOUSES.length} cottages`);
   let minR = Infinity;
   for (const h of VILLAGE_HOUSES) minR = Math.min(minR, Math.hypot(h.x, h.z));

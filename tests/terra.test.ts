@@ -16,8 +16,8 @@ test('terra, green club bowl: spectator seats on the steps of all four sides, no
   const bowl = buildClubBowl(group, c); // no PBR library needed: flat colours, no DOM
   const size = clubSize(c);
   const I = INNERS.club;
-  assert.ok(bowl.slots.length >= 2100 && bowl.slots.length <= 2900, `${bowl.slots.length} spectator slots in the club bowl`);
-  assert.equal(new Set(bowl.slots.map((s) => s.piece)).size, 2, 'stands beside the court (lower-s) and behind the cameras (lower-b)');
+  assert.ok(bowl.slots.length >= 4300 && bowl.slots.length <= 5700, `${bowl.slots.length} spectator slots in the two-ring club bowl`);
+  assert.deepEqual([...new Set(bowl.slots.map((s) => s.piece))].sort(), ['lower-b', 'lower-s', 'upper-b', 'upper-s'], 'two rings beside the court (-s) and behind the cameras (-b)');
   const sides = { far: 0, near: 0, left: 0, right: 0 };
   for (const s of bowl.slots) {
     // Outside the front wall line (the run-off and the clay surface stay free) and inside the outer walls.
@@ -42,9 +42,10 @@ test('terra, green club bowl: spectator seats on the steps of all four sides, no
   assert.equal(seats!.geometry.index!.count / 3, 8, 'light molded shells, 8 triangles each');
   // Painted green steps (front wall included) and green outer walls are two meshes.
   for (const n of ['club-bowl-steps', 'club-bowl-walls']) assert.ok(group.getObjectByName(n), `${n} built`);
-  // Far stand with its back wall: tall enough for nine rows, low enough for the trees and the sky behind it.
-  assert.ok(bowl.topY > 4, `far stand top at ${bowl.topY.toFixed(2)} m`);
-  assert.ok(bowl.wallTop > bowl.topY && size.wallTopFar < 5.6, 'parapet above the last row');
+  // Far stand with its back wall: two rings of nine rows (top about 9.3 m), low enough for the trees and sky behind it.
+  assert.ok(bowl.topY > 8.5 && bowl.topY < 10.5, `far stand two-ring top at ${bowl.topY.toFixed(2)} m`);
+  assert.ok(bowl.wallTop > bowl.topY && size.wallTopFar > bowl.wallTop && size.wallTopFar < 11.2, 'parapet and outer wall above the last row');
+  assert.ok(size.backX > 38 && size.backZ > 28, 'the duplicated bowl reaches past the old single ring (backX 38.7, backZ 29.0)');
   // The front wall line (court world, run-off, tarps and player space) is the one of the clay court all along.
   assert.deepEqual(INNERS.club, INNERS.octagon);
   assert.deepEqual(INNERS.club, { x: 21.6, z: 11.9 });

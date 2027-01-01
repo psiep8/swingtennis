@@ -26,21 +26,18 @@ export const SEA_COLORS = {
 
 export type SeaMood = 'day' | 'dusk' | 'night';
 
-/** Mood tints (linear multipliers) for the unlit horizon bank, the islands and the water colour. */
-const SEA_MOOD: Record<SeaMood, { horizon: [number, number, number]; island: number; water: [number, number, number]; boat: [number, number, number] }> = {
-  day: { horizon: [1, 1, 1], island: 0x93a8b6, water: [1, 1, 1], boat: [1, 1, 1] },
-  // Warm sunset haze on the water; the unlit bank turns peach-mauve so it does not glow cyan at dusk.
-  dusk: { horizon: [0.72, 0.48, 0.38], island: 0x6f626e, water: [0.9, 0.76, 0.72], boat: [0.9, 0.78, 0.72] },
-  // Night: the unlit bank and headlands become dark moonlit silhouettes, never a bright daytime band.
-  night: { horizon: [0.018, 0.032, 0.072], island: 0x131e30, water: [0.24, 0.32, 0.46], boat: [0.32, 0.36, 0.46] },
+/** Mood tints (linear multipliers) for the islands and the water colour. */
+const SEA_MOOD: Record<SeaMood, { island: number; water: [number, number, number]; boat: [number, number, number] }> = {
+  day: { island: 0x93a8b6, water: [1, 1, 1], boat: [1, 1, 1] },
+  // Warm sunset haze on the water so it blends into the warm sky horizon instead of glowing cyan.
+  dusk: { island: 0x6f626e, water: [0.9, 0.76, 0.72], boat: [0.9, 0.78, 0.72] },
+  // Night: headlands become dark moonlit silhouettes, the water a cold dark blue that meets the night horizon.
+  night: { island: 0x131e30, water: [0.24, 0.32, 0.46], boat: [0.32, 0.36, 0.46] },
 };
 
 /** Recolour the clay sea scenery for the chosen sky mood (day, warm dusk, dark night with pale water). */
 export function setSeaMood(sea: THREE.Object3D, mood: SeaMood): void {
   const m = SEA_MOOD[mood];
-  const horizon = sea.getObjectByName('sea-horizon') as THREE.Mesh | undefined;
-  const hMat = horizon?.material as THREE.MeshBasicMaterial | undefined;
-  if (hMat && hMat.isMeshBasicMaterial) hMat.color.setRGB(m.horizon[0], m.horizon[1], m.horizon[2]);
   const water = sea.getObjectByName('sea-water') as THREE.Mesh | undefined;
   const wMat = water?.material as THREE.MeshStandardMaterial | undefined;
   if (wMat) wMat.color.setRGB(m.water[0], m.water[1], m.water[2]);
@@ -122,12 +119,9 @@ function waveNormal(): THREE.DataTexture {
 }
 
 // Flat water profile [radius, height above sea level]: from under the cliff to 600 m, PBR with the swell map.
+// There is no raised horizon wall any more: the old 125 m bank was the flat band over the far stand. The water
+// now fades to pale haze and ends just below the horizon, where the sky dome's own horizon haze continues it.
 const WATER: [number, number][] = [[SEA.inner, 0], [70, 0], [95, 0], [135, 0], [230, 0], [420, 0], [600, 0]];
-// Far horizon bank: the last rings rise to +125 m at 860 m and are unlit (pure vertex colours, no lighting that
-// turns the haze dark). Seen from the court the bank peeks above the far stand at about 7.5 degrees of elevation,
-// like the bright sea horizon of photo 02, while the low sea stays at its real level below the cliff.
-const BANK: [number, number][] = [[540, 0], [640, 14], [720, 42], [800, 86], [SEA.far, 125]];
-const BANK_T: [number, number][] = [[540, 0x2e8ab4], [660, 0x6fa7c2], [760, 0xa9c6d6], [860, 0xc6d9e3]];
 
 /** Water colour at a radius: teal near the coast, open blue, pale haze at the horizon. */
 function seaColor(r: number, out: THREE.Color): THREE.Color {
@@ -139,7 +133,7 @@ function seaColor(r: number, out: THREE.Color): THREE.Color {
 }
 
 /** Water geometry: a ring with the radial profile above, vertex-coloured by distance, UVs in metres. */
-export function seaGeometry(profile: [number, number][] = WATER, hazy = false): THREE.BufferGeometry {
+export function seaGeometry(profile: [number, number][] = WATER): THREE.BufferGeometry {
   const seg = 96;
   const pos: number[] = [];
   const col: number[] = [];
@@ -147,14 +141,7 @@ export function seaGeometry(profile: [number, number][] = WATER, hazy = false): 
   const idx: number[] = [];
   const c = new THREE.Color();
   for (const [r, up] of profile) {
-    if (hazy) {
-      const stops = BANK_T;
-      let k = 0;
-      while (k < stops.length - 2 && r > stops[k + 1]![0]) k++;
-      const [r0, c0] = stops[k]!;
-      const [r1, c1] = stops[k + 1]!;
-      c.setHex(c0).lerp(new THREE.Color(c1), Math.max(0, Math.min(1, (r - r0) / Math.max(1, r1 - r0))));
-    } else seaColor(r, c);
+    seaColor(r, c);
     for (let i = 0; i < seg; i++) {
       const a = (i / seg) * Math.PI * 2;
       const x = Math.cos(a) * r;
@@ -266,13 +253,6 @@ export function addSea(parent: THREE.Group): THREE.Group {
   );
   water.name = 'sea-water';
   group.add(water);
-  // Far horizon bank (unlit): bright azure fading to pale haze, peeks above the far stand from the court.
-  const bank = new THREE.Mesh(
-    seaGeometry(BANK, true),
-    new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }),
-  );
-  bank.name = 'sea-horizon';
-  group.add(bank);
   // Green maquis terrace round the club, under the bowl, the pines and the garden.
   const lawn = new THREE.Mesh(
     new THREE.CircleGeometry(SEA.coast, 96).rotateX(-Math.PI / 2),

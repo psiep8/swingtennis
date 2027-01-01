@@ -1,17 +1,19 @@
 // Cemento — "Grande catino": the oval continuous bowl takes the place of the octagonal ring.
-// Three steep high rings on the far end and on both long sides, a single low ring behind the cameras,
-// a cantilever roof over the left long side only, four floodlight towers, a big screen, the city skyline,
-// a photo-textured club house with paved forecourt and 3D hedges behind the far stand (Tappa 12) and an evening
-// look with the floodlights on.
+// 1/1/2027: TWO tiers on all four sides (the old third ring is gone: the upper ring made it look like a football
+// stadium), the near end behind the cameras is now closed like the other sides and keeps only a dark players'
+// tunnel corridor in its centre. A cantilever roof over the left long side only, four floodlight towers, a big
+// screen, the city skyline, a photo-textured club house with paved forecourt and 3D hedges behind the far stand
+// (Tappa 12) and an evening look with the floodlights on.
 import type { VenueSpec } from './types.ts';
 
 export const HARD: VenueSpec = {
   name: 'Grande catino',
   plan: 'oval',
-  near: { rows: 6, tiers: 1, rise: 0.55, roof: 'none' },
-  far: { rows: 12, tiers: 3, rise: 0.55, roof: 'none' },
-  left: { rows: 12, tiers: 3, rise: 0.55, roof: 'cantilever' },
-  right: { rows: 12, tiers: 3, rise: 0.55, roof: 'none' },
+  near: { rows: 12, tiers: 2, rise: 0.55, roof: 'none' }, // closed behind the player: two rings, plus the tunnel corridor
+  far: { rows: 12, tiers: 2, rise: 0.55, roof: 'none' },
+  left: { rows: 12, tiers: 2, rise: 0.55, roof: 'cantilever' },
+  right: { rows: 12, tiers: 2, rise: 0.55, roof: 'none' },
+  corridor: { side: 'near', rows: 4, halfWidth: 1.45 }, // dark entrance tunnel in the centre of the near stand
   wall: { height: 0.9, material: '#1f417e' },
   landmarks: ['floodlights', 'screen', 'skyline', 'hardclub'],
   style: {

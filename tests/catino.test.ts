@@ -7,7 +7,7 @@ import { applyReplayCamera } from '../src/render/cameras.ts';
 import { insideBowl } from '../src/render/bowlPlan.ts';
 import { CATINO_CLUB, CATINO_HEDGES, CATINO_LAMPS } from '../src/render/hardClub.ts';
 
-const RIM = 23.3; // top of the Grande catino front wall (wallTop in bowl.ts)
+const RIM = 15.65; // top of the Grande catino back wall after the two-ring change (wallTop in bowl.ts)
 
 test('Grande catino club house (Tappa 12): photo materials, lit windows, point glow, 3D hedges from hedges.ts', () => {
   const hc = readFileSync('src/render/hardClub.ts', 'utf8');
@@ -35,9 +35,9 @@ test('Grande catino site: the house stands behind the far stand, outside the bow
   for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z1], [PL.x0, PL.z0], [PL.x0, PL.z1], [PL.x1, PL.z0], [PL.x1, PL.z1]] as const) {
     assert.ok(!insideBowl('oval', x, z), `(${x}, ${z}) is outside the bowl`);
   }
-  assert.ok(x0 > 56, 'façade in front of the outer rim (x 55.6)');
+  assert.ok(x0 > 44, 'façade behind the outer rim of the lower two-ring far stand (x 43.6)');
   assert.ok(PL.x1 === x0, 'the plaza ends at the façade');
-  assert.ok(C.eave < RIM && C.ridge < RIM, 'the main roof stays just below the far stand rim');
+  assert.ok(C.eave > RIM && C.ridge > RIM, 'the two-storey club house now rises above the lower two-ring far stand');
   assert.ok(C.tower.top > 25.5 && C.tower.apex > 28, 'belvedere rises clear above the rim');
   const far = Math.hypot(x1, z0);
   assert.ok(far < 100, `house far corner at ${far.toFixed(1)} m, inside the skyline ring (r 104)`);
@@ -110,13 +110,13 @@ test('Grande catino replay orbit (Tappa 12): r 86 y 40 keeps the full big screen
     cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
     assert.ok(!insideBowl('oval', cam.position.x, cam.position.z), 'camera outside the bowl');
     for (const z of [-6.2, 6.2]) {
-      const p = new THREE.Vector3(56.35, RIM + 6.4, z).project(cam); // top corners of the 12.4 x 6.4 m screen
-      assert.ok(p.y < 0.95 && p.y > 0.6, `screen top corner in frame (ndcY ${p.y.toFixed(2)} at u=${u})`);
+      const p = new THREE.Vector3(44.35, RIM + 6.4, z).project(cam); // top corners of the 12.4 x 6.4 m screen on the lower far rim
+      assert.ok(p.y < 1.0 && p.y > 0.25, `screen top corner in frame (ndcY ${p.y.toFixed(2)} at u=${u})`);
     }
     const apex = new THREE.Vector3(C.tower.cx, C.tower.apex, C.tower.cz);
     const q = apex.clone().project(cam);
     assert.ok(q.y > -1 && q.y < 0.97 && Math.abs(q.x) < 1, 'belvedere apex in frame');
-    // How much of the belvedere front wall shows above the far stand rim (y 23.3): scan its visible bottom height.
+    // How much of the belvedere front wall shows above the far stand rim (RIM): scan its visible bottom height.
     let minVisible = Infinity;
     for (let h = 17; h <= 29.5; h += 0.05) {
       let ok = true;

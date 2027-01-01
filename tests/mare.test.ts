@@ -19,14 +19,11 @@ test('Circolo dei Pini sea: water from the coast to the horizon, boats and headl
   const bb = water.geometry.boundingBox!;
   assert.ok(Math.abs(bb.max.x - 600) < 1 && Math.abs(bb.min.x + 600) < 1, 'flat water reaches 600 m');
   assert.ok(bb.max.y < 0.5, 'low sea stays below the terrace');
-  const bank = g.getObjectByName('sea-horizon') as THREE.Mesh;
-  assert.ok(bank && (bank.material as THREE.MeshBasicMaterial).isMeshBasicMaterial, 'unlit horizon bank');
-  bank.geometry.computeBoundingBox();
-  const top = bank.geometry.boundingBox!.max.y;
-  assert.ok(Math.abs(top - (SEA.level + 125)) < 1, `horizon bank top at ${top.toFixed(1)} m`);
-  // From the court eye (1.62 m) the horizon bank peeks above the far stand top (5.4 m at 41 m = +5.3 deg).
-  const el = (Math.atan((top - 1.62) / SEA.far) * 180) / Math.PI;
-  assert.ok(el > 6.5 && el < 8.5, `bank elevation ${el.toFixed(2)} deg above the court horizon`);
+  // 1/1/2027: the old raised unlit bank (125 m high at 860 m) was the flat band above the far stand: gone.
+  assert.equal(g.getObjectByName('sea-horizon'), undefined, 'no raised horizon bank: the sea fades into the sky horizon');
+  const src = readFileSync('src/render/sea.ts', 'utf8');
+  assert.ok(!src.includes('sea-horizon') && !src.includes('BANK'), 'old horizon wall removed from sea.ts');
+  assert.ok(SEA.far > 600 && SEA.level < 0, 'low sea inside the far plane');
   assert.ok(g.getObjectByName('sea-terrace') && g.getObjectByName('sea-cliff'), 'terrace lawn and cliff skirt');
   const boats = g.children.filter((c) => c.name === 'sea-boat');
   assert.equal(boats.length, BOATS.length);

@@ -267,15 +267,15 @@ test('V3 weather light: key 25-40%, ambient 110-120%, exposure +5-8%, softer sha
   assert.ok(!/PMREMGenerator|fromEquirectangular|environment\s*=/.test(lightSrc), 'does not regenerate the environment map');
 });
 
-test('V3 sky + quality wiring: clean HDRI sun aligned, clouds by tier (2 layers alta/ultra, 1 media, half-res bassa)', () => {
-  assert.equal(SKIES.grass.source, 'kloofendal_43d_clear', 'clean HDRI for the grass field');
+test('V3 sky + quality wiring: real pure-sky photo with aligned sun, no procedural dome, forecast clouds by tier', () => {
+  assert.equal(SKIES.grass.source, 'kloofendal_48d_partly_cloudy_puresky', 'real partly cloudy pure-sky HDRI for the grass field');
   assert.deepEqual(skySunDir(SKIES.hard), null, 'hard has no sun (floodlights)');
   assert.deepEqual(skySunDir(SKIES.indoor), null);
   const gs = skySunDir(SKIES.grass)!;
-  const ge = dirFromAzEl(60.0, 42.9);
+  const ge = dirFromAzEl(58.0, 48.0);
   for (let i = 0; i < 3; i++) assert.ok(Math.abs(gs[i]! - ge[i]!) < 1e-3, `grass photo sun world direction component ${i}`);
   const cs = skySunDir(SKIES.clay)!;
-  const ce = dirFromAzEl(55.0, 19.25);
+  const ce = dirFromAzEl(55.0, 6.0);
   for (let i = 0; i < 3; i++) assert.ok(Math.abs(cs[i]! - ce[i]!) < 1e-3, `clay photo sun world direction component ${i}`);
 
   assert.deepEqual(CLOUDS.tiers.bassa, { layers: 1, halfRes: true });
@@ -291,12 +291,11 @@ test('V3 sky + quality wiring: clean HDRI sun aligned, clouds by tier (2 layers 
   assert.ok(mainSrc.includes('weatherFor(surface, windSeed, weatherT, weatherMode)'), 'main uses forecast time in preview and match time in play');
   assert.ok(mainSrc.includes('sunCoverSmoothed(cloudBase, surface, windSeed, weatherT, weatherSun, weatherMode)'), 'main samples copertoSole from the shared cloud');
   assert.ok(mainSrc.includes('applyWeatherLight(stage, skyNow, surface, sunCover)'), 'main applies weather light');
-  assert.ok(mainSrc.includes('weatherView.setQuality(tier)'), 'quality tier updates the cloud dome');
-  const domeSrc = readFileSync(new URL('../src/render/cloudDome.ts', import.meta.url), 'utf8');
-  assert.ok(domeSrc.includes('surface !== \'indoor\''), 'indoor hides the cloud dome');
-  assert.ok(domeSrc.includes('uVeil'), 'second layer controlled by uVeil');
-  assert.ok(domeSrc.includes('halfRes ? lowTex : highTex'), 'half-res texture on low tier');
-  assert.ok(domeSrc.includes('weather-cloud-dome'), 'cloud dome named for probes');
+  assert.ok(!mainSrc.includes('createWeatherView'), 'no fake procedural cloud dome over the real sky photo');
+  const skySrc = readFileSync(new URL('../src/render/sky.ts', import.meta.url), 'utf8');
+  assert.ok(skySrc.includes("mesh.name = 'sky-hdri'") && skySrc.includes('equirectUv(p)') && skySrc.includes('smoothstep(-0.025, 0.015, el)'), 'visible sky is the real photo with a horizon clamp');
+  const shadowSrc = readFileSync(new URL('../src/render/cloudShadow.ts', import.meta.url), 'utf8');
+  assert.ok(shadowSrc.includes('lvl >= 2') && shadowSrc.includes('downsampleCloudTexture(baseCloudNoise())') && shadowSrc.includes('CLOUD_SHADOWS.tiers'), 'forecast clouds still drive the ground cloud shadows by tier');
   const natureSrc = readFileSync(new URL('../src/render/nature.ts', import.meta.url), 'utf8');
   assert.ok(natureSrc.includes('applyMatrix4(m.matrixWorld)'), 'grass tufts bake the quantized GLB node scale (V3 sky fix)');
 });

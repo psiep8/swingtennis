@@ -317,7 +317,7 @@ export const WEATHER = {
   },
 } as const;
 
-// V3: cupola di nuvole sopra la HDRI pulita (src/render/cloudDome.ts).
+// V3: campo nuvole del meteo (src/sim/cloudField.ts): ombre a terra e copertura del sole; il cielo e la foto HDRI.
 export const CLOUDS = {
   noiseSize: 128, // texture rumore; bassa usa la metà (64 px = metà risoluzione) e metà segmenti
   tiers: {

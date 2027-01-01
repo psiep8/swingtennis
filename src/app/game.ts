@@ -26,7 +26,6 @@ import { dressVenue } from '../render/stands.ts';
 import { venueFor } from '../render/venues/index.ts';
 import { applyVenue } from '../render/venue.ts';
 import { dressSky, setSkyTime, skyFor, skySunDir, type SkyTimeChoice } from '../render/sky.ts';
-import { createStarField } from '../render/stars.ts';
 import { dressApron, loadPbr } from '../render/pbr.ts';
 import { dressBackdrop, setBackdropMood } from '../render/backdrop.ts';
 import { setTreeDetail } from '../render/treeQuality.ts';
@@ -70,7 +69,6 @@ import { windAt, windBallModeFromParam, windBallScale, windDayFromParam, windSee
 import { updateWind } from '../render/windUniforms.ts';
 import { weatherFor, weatherModeFromParam, type WeatherDay, type WeatherMode, type WeatherState } from '../sim/weather.ts';
 import { baseCloudNoise, sunCoverSmoothed } from '../sim/cloudField.ts';
-import { createWeatherView } from '../render/cloudDome.ts';
 import { applyWeatherLight } from '../render/weatherLight.ts';
 import { createCloudShadows } from '../render/cloudShadow.ts';
 import { forecastFor } from '../sim/forecast.ts';
@@ -152,10 +150,8 @@ const court = courtView.group;
 const netView = courtView.net; // net, tape and posts: they bend when the ball hits them
 stage.scene.add(court);
 applyVenue(stage, court, surface);
-// V3: cloud dome over the clean HDRI (hidden indoor) and the values shown by the dev probe.
+// V3/V4: real sky HDRI (sky.ts) and the cloud forecast shared with the cloud shadows; values shown by the dev probe.
 const initialTier = forcedQuality ?? 'media';
-const weatherView = createWeatherView(stage, surface, initialTier);
-const starView = createStarField(stage); // AMB-1: stars on every night sky
 const cloudBase = baseCloudNoise();
 const cloudShadows = createCloudShadows(surface, initialTier); // V4: cloud shadows on lit materials
 // V3/V4: photo sun of the venue, constant per match (null on hard/indoor: floodlights and hall have no sun).
@@ -283,7 +279,7 @@ function prepareNextSeed(): void {
   windStartWall = nowMs();
 }
 
-/** Live Gioca preview: apply the chosen day to the real scene (sky photo, sun/light, stars, floodlights). */
+/** Live Gioca preview: apply the chosen day to the real scene (sky photo, sun/light, floodlights). */
 function applySkyPreview(t: TimeOfDayChoice): void {
   if (t === liveSkyTime) return;
   liveSkyTime = t;
@@ -317,7 +313,6 @@ cloudShadows.attach(stage.scene); // V4: every lit material of the finished scen
 const quality = createQualityControl(forcedQuality, (tier) => {
   stage.setQuality(tier);
   post.setTier(tier); // render chain of the tier: plain / N8AO / N8AO + TAA + bloom (post.ts)
-  weatherView.setQuality(tier); // V3: 1 layer on bassa/media, 2 layers on alta/ultra; half-res texture on bassa
   cloudShadows.setQuality(tier); // V4: no cloud shadow on bassa, half-res texture on media, full on alta/ultra
   weatherState.tier = tier;
   weatherState.layers = CLOUDS.tiers[tier].layers;
@@ -834,7 +829,7 @@ requestAnimationFrame(() => boot.ready());
 if (import.meta.env.DEV) {
   Object.assign(window, {
     renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, shotCues, keys, pad, debug,
-    weather: weatherState, weatherView, cloudShadows, backdrop, stars: starView, floodlights: venueView.floodlights,
+    weather: weatherState, cloudShadows, backdrop, floodlights: venueView.floodlights,
     forecast: () => forecastFor(surface, windSeed, windDay, weatherMode),
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView, felt,
     nature: natureView, // dev probes: setPattern(seed) / setWear(w) on the ground materials
@@ -1421,17 +1416,15 @@ stage.renderer.setAnimationLoop(() => {
   const slowDt = replay ? frameDt * replay.speed : frameDt;
   if (!menuView.open) netView.update(slowDt, stage.camera);
   felt.update(slowDt, stage.renderer.domElement.height);
-  // V3: weather sky (cloud dome) and sun-cover light. In the live Gioca preview the match time is kickoff (0), so the
-  // preview shows exactly the weather and wind of the forecast; clouds still drift with the real wind clock.
+  // V3: weather light and sun-cover light over the real sky photo. In the live Gioca preview the match time is
+  // kickoff (0), so the preview shows exactly the weather and wind of the forecast.
   const previewNow = menuView.open && isLivePlayPreview(menuView.screen, menuView.playStep);
   const weatherT = previewNow ? 0 : dbgT;
   const cloudT = previewNow ? windT : dbgT;
   const skyNow = skyFor(surface);
   const weatherNow = weatherFor(surface, windSeed, weatherT, weatherMode);
   const sunCover = sunCoverSmoothed(cloudBase, surface, windSeed, weatherT, weatherSun, weatherMode);
-  weatherView.update(weatherNow, cloudT, sunCover);
   cloudShadows.update(weatherNow, cloudT, weatherSun); // V4: same cloud field and drift, direct light only
-  starView.update(stage.camera, windT, skyNow.mood === 'night'); // AMB-1: stars on night skies
   const lightMix = applyWeatherLight(stage, skyNow, surface, sunCover);
   Object.assign(weatherState, {
     time: weatherT, seed: windSeed, mode: weatherMode, copertura: weatherNow.copertura, velocitaNubi: weatherNow.velocitaNubi,

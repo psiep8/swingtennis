@@ -72,6 +72,9 @@ export type VenueSpec = {
   // forecourt, lamps and 3D hedges behind the far stand, hardClub.ts)
   landmarks: string[];
   style: Style;
+  // Players' entrance corridor cut through the first rows of one side (Grande catino: the closed near stand keeps
+  // one dark tunnel behind the player instead of an open end).
+  corridor?: { side: SideName; rows: number; halfWidth: number };
   overview?: { r: number; y: number; a?: [number, number] }; // replay 'venue' orbit: radius, height and start/end angle for big bowls
 };
 

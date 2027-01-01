@@ -17,16 +17,16 @@ export type OliveSpot = { kind?: 'b' | 'c'; x: number; z: number; h: number; yaw
 /** Olive trees in the garden outside the club bowl walls (x +29.55 / -26.15, z +-19.85), inside the terrace (r 64). */
 export const OLIVE_SPOTS: OliveSpot[] = [
   // Behind the far stand, both sides of the gap (the trees and sea stay in the middle).
-  { x: 33.4, z: 21.0, h: 6.4, yaw: 0.6 }, { x: 36.6, z: -19.8, h: 5.8, yaw: 2.3 },
-  { x: 42.6, z: 15.4, h: 7.0, yaw: 4.1 }, { x: 43.2, z: -16.4, h: 6.2, yaw: 1.2 },
+  { x: 45.4, z: 21.0, h: 6.4, yaw: 0.6 }, { x: 48.6, z: -19.8, h: 5.8, yaw: 2.3 },
+  { x: 54.6, z: 15.4, h: 7.0, yaw: 4.1 }, { x: 55.2, z: -16.4, h: 6.2, yaw: 1.2 },
   // Left long side (+z), between the pines.
-  { x: 27.6, z: 22.4, h: 5.9, yaw: 3.2 }, { x: 13.0, z: 24.0, h: 6.5, yaw: 5.0 },
-  { x: -2.0, z: 24.6, h: 5.7, yaw: 0.9 }, { x: -16.0, z: 24.2, h: 6.3, yaw: 2.7 },
+  { x: 27.6, z: 30.9, h: 5.9, yaw: 3.2 }, { x: 13.0, z: 32.5, h: 6.5, yaw: 5.0 },
+  { x: -2.0, z: 33.1, h: 5.7, yaw: 0.9 }, { x: -16.0, z: 32.7, h: 6.3, yaw: 2.7 },
   // Right long side (-z).
-  { x: 28.0, z: -22.8, h: 6.1, yaw: 1.8 }, { x: 11.6, z: -24.0, h: 5.8, yaw: 3.9 },
-  { x: -3.0, z: -24.4, h: 6.4, yaw: 0.3 }, { x: -17.2, z: -24.0, h: 5.7, yaw: 4.6 },
+  { x: 28.0, z: -31.3, h: 6.1, yaw: 1.8 }, { x: 11.6, z: -32.5, h: 5.8, yaw: 3.9 },
+  { x: -3.0, z: -32.9, h: 6.4, yaw: 0.3 }, { x: -17.2, z: -32.5, h: 5.7, yaw: 4.6 },
   // Near corners, beside the low near stand (outside the Lontana / TV sight corridor |z| < 7).
-  { x: -31.6, z: 13.6, h: 5.9, yaw: 2.1 }, { x: -32.0, z: -13.4, h: 6.1, yaw: 5.4 },
+  { x: -39.6, z: 13.6, h: 5.9, yaw: 2.1 }, { x: -40.0, z: -13.4, h: 6.1, yaw: 5.4 },
 ];
 
 /**
@@ -36,26 +36,26 @@ export const OLIVE_SPOTS: OliveSpot[] = [
  */
 export const GARDEN_TREES: OliveSpot[] = [
   // Behind the far stand, beside the gap.
-  { kind: 'b', x: 31.6, z: 8.2, h: 10.6, yaw: 0.4 }, { kind: 'c', x: 33.4, z: 12.2, h: 9.4, yaw: 1.7 },
-  { kind: 'b', x: 31.4, z: 16.2, h: 10.2, yaw: 3.0 }, { kind: 'c', x: 36.8, z: 9.6, h: 11.2, yaw: 4.4 },
-  { kind: 'b', x: 31.8, z: -8.4, h: 10.8, yaw: 5.1 }, { kind: 'c', x: 33.8, z: -12.0, h: 9.6, yaw: 0.9 },
-  { kind: 'b', x: 31.5, z: -16.4, h: 10.0, yaw: 2.2 }, { kind: 'c', x: 37.0, z: -9.4, h: 11.0, yaw: 3.6 },
+  { kind: 'b', x: 43.6, z: 8.2, h: 10.6, yaw: 0.4 }, { kind: 'c', x: 45.4, z: 12.2, h: 9.4, yaw: 1.7 },
+  { kind: 'b', x: 43.4, z: 16.2, h: 10.2, yaw: 3.0 }, { kind: 'c', x: 48.8, z: 9.6, h: 11.2, yaw: 4.4 },
+  { kind: 'b', x: 43.8, z: -8.4, h: 10.8, yaw: 5.1 }, { kind: 'c', x: 45.8, z: -12.0, h: 9.6, yaw: 0.9 },
+  { kind: 'b', x: 43.5, z: -16.4, h: 10.0, yaw: 2.2 }, { kind: 'c', x: 49.0, z: -9.4, h: 11.0, yaw: 3.6 },
   // Left long side (+z).
-  { kind: 'b', x: 25.0, z: 21.6, h: 9.8, yaw: 1.1 }, { kind: 'c', x: 19.6, z: 22.0, h: 10.2, yaw: 4.8 },
-  { kind: 'b', x: -7.0, z: 21.8, h: 9.6, yaw: 2.6 }, { kind: 'c', x: -17.0, z: 22.2, h: 10.4, yaw: 0.2 },
-  { kind: 'b', x: -22.6, z: 21.8, h: 9.2, yaw: 3.3 },
+  { kind: 'b', x: 25.0, z: 30.1, h: 9.8, yaw: 1.1 }, { kind: 'c', x: 19.6, z: 30.5, h: 10.2, yaw: 4.8 },
+  { kind: 'b', x: -7.0, z: 30.3, h: 9.6, yaw: 2.6 }, { kind: 'c', x: -17.0, z: 30.7, h: 10.4, yaw: 0.2 },
+  { kind: 'b', x: -22.6, z: 30.3, h: 9.2, yaw: 3.3 },
   // Right long side (-z).
-  { kind: 'c', x: 25.5, z: -21.8, h: 9.9, yaw: 5.3 }, { kind: 'b', x: 20.0, z: -22.1, h: 9.4, yaw: 1.9 },
-  { kind: 'c', x: -7.8, z: -21.9, h: 10.1, yaw: 0.6 }, { kind: 'b', x: -16.8, z: -22.2, h: 9.4, yaw: 4.0 },
+  { kind: 'c', x: 25.5, z: -30.3, h: 9.9, yaw: 5.3 }, { kind: 'b', x: 20.0, z: -30.6, h: 9.4, yaw: 1.9 },
+  { kind: 'c', x: -7.8, z: -30.4, h: 10.1, yaw: 0.6 }, { kind: 'b', x: -16.8, z: -30.7, h: 9.4, yaw: 4.0 },
   // Near corners.
-  { kind: 'b', x: -28.4, z: 8.4, h: 9.6, yaw: 2.9 }, { kind: 'c', x: -29.0, z: -7.6, h: 10.2, yaw: 1.4 },
-  { kind: 'b', x: -28.8, z: 17.6, h: 9.4, yaw: 0.8 },
+  { kind: 'b', x: -36.4, z: 8.4, h: 9.6, yaw: 2.9 }, { kind: 'c', x: -37.0, z: -7.6, h: 10.2, yaw: 1.4 },
+  { kind: 'b', x: -36.8, z: 17.6, h: 9.4, yaw: 0.8 },
   // Second ring: the old palm places, wider trees further out.
-  { kind: 'c', x: 32.2, z: 6.9, h: 8.6, yaw: 3.7 }, { kind: 'b', x: 32.4, z: -7.2, h: 8.2, yaw: 5.6 },
-  { kind: 'c', x: 36.6, z: 15.8, h: 9.2, yaw: 2.0 }, { kind: 'b', x: 36.0, z: -17.2, h: 8.8, yaw: 0.3 },
-  { kind: 'c', x: 26.4, z: 22.2, h: 8.0, yaw: 4.9 }, { kind: 'b', x: 1.6, z: 24.0, h: 8.4, yaw: 1.5 },
-  { kind: 'c', x: 24.6, z: -22.8, h: 8.2, yaw: 3.1 }, { kind: 'b', x: -6.0, z: -24.0, h: 7.8, yaw: 5.8 },
-  { kind: 'c', x: -24.8, z: 22.8, h: 8.0, yaw: 2.4 }, { kind: 'b', x: -25.6, z: -22.6, h: 8.2, yaw: 0.7 },
+  { kind: 'c', x: 44.2, z: 6.9, h: 8.6, yaw: 3.7 }, { kind: 'b', x: 44.4, z: -7.2, h: 8.2, yaw: 5.6 },
+  { kind: 'c', x: 48.6, z: 15.8, h: 9.2, yaw: 2.0 }, { kind: 'b', x: 48.0, z: -17.2, h: 8.8, yaw: 0.3 },
+  { kind: 'c', x: 26.4, z: 30.7, h: 8.0, yaw: 4.9 }, { kind: 'b', x: 1.6, z: 32.5, h: 8.4, yaw: 1.5 },
+  { kind: 'c', x: 24.6, z: -31.3, h: 8.2, yaw: 3.1 }, { kind: 'b', x: -6.0, z: -32.5, h: 7.8, yaw: 5.8 },
+  { kind: 'c', x: -24.8, z: 31.3, h: 8.0, yaw: 2.4 }, { kind: 'b', x: -25.6, z: -31.1, h: 8.2, yaw: 0.7 },
 ];
 
 type Part = { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; leaves: boolean };

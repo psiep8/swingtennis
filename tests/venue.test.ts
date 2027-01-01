@@ -24,19 +24,20 @@ test('venues: one description per surface, camera side always the lowest', () =>
   }
 });
 
-test('Grande catino (cemento): oval, three high rings, cantilever roof on one long side only, its own landmarks', () => {
+test('Grande catino (cemento): oval, two rings closed on all four sides with a players\' tunnel, cantilever roof on one long side only', () => {
   const g = VENUES.hard;
   assert.equal(g.plan, 'oval');
-  assert.equal(g.near.tiers, 1);
-  for (const k of ['far', 'left', 'right'] as const) {
-    assert.equal(g[k].tiers, 3, `${k}: three rings`);
+  // 1/1/2027: the old third ring is gone (football-stadium look) and the near end is closed like the others.
+  for (const k of SIDES) {
+    assert.equal(g[k].tiers, 2, `${k}: two rings`);
     assert.ok(g[k].rows >= 10, `${k}: high rings`);
     assert.equal(g[k].rise, 0.55);
   }
+  assert.ok(g.corridor && g.corridor.side === 'near' && g.corridor.rows >= 3 && g.corridor.halfWidth >= 1, 'players\' corridor cut in the centre of the closed near stand');
   const roofs = SIDES.filter((k) => g[k].roof !== 'none');
   assert.equal(roofs.length, 1);
   assert.ok(roofs[0] === 'left' || roofs[0] === 'right', 'roof on one long side');
-  assert.equal(g[roofs[0]!].tiers, 3);
+  assert.equal(g[roofs[0]!].tiers, 2);
   for (const l of ['floodlights', 'screen', 'skyline']) assert.ok(g.landmarks.includes(l));
   assert.ok(g.overview && g.overview.r > 40 && g.overview.y > 25, 'replay orbit outside the new bowl');
   // The other venues do not get the cemento landmarks for free.
@@ -210,13 +211,15 @@ test('Circolo dei Pini (terra): green club bowl with stands on all four sides, p
   assert.equal(c.name, 'Circolo dei Pini');
   assert.equal(c.plan, 'club');
   for (const k of ['far', 'left', 'right'] as const) {
-    assert.equal(c[k].rows, 9, `${k}: nine rows`);
-    assert.equal(c[k].tiers, 1);
+    assert.equal(c[k].rows, 9, `${k}: nine rows per ring`);
+    assert.equal(c[k].tiers, 2, `${k}: two rings (second ring added 1/1/2027)`);
+    assert.equal(c[k].upperRows ?? c[k].rows, 9, `${k}: the second ring duplicates the first`);
     assert.equal(c[k].rise, 0.42, `${k}: gentle steps`);
     assert.equal(c[k].roof, 'none', `${k}: no roof`);
   }
   assert.ok(c.near.rows >= 3 && c.near.rows < c.far.rows, 'lower stand behind the cameras');
-  assert.equal(c.near.tiers, 1);
+  assert.equal(c.near.tiers, 2, 'two rings behind the cameras too');
+  assert.equal(c.near.upperRows ?? c.near.rows, 5, 'the second near ring duplicates the first');
   assert.ok(c.wall.height >= 0.8 && c.wall.height <= 1.3, 'low club front wall (about one metre)');
   // Green like the reference photo: front wall, painted steps and every seat colour are club green.
   const green = (col: number | string): boolean => {

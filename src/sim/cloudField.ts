@@ -1,6 +1,6 @@
 // V3 (CONTINUAZIONE.md, Parte B §5.2-5.3): one cloud field shared by the sky shader and the sun-cover light
 // sample. Pure TS: deterministic tileable noise texture, CPU bilinear sampling, drift and sun coverage.
-// The shader in src/render/cloudDome.ts mirrors cloudUV + cloudOpacity on the GPU.
+// The cloud-shadow shader in src/render/cloudShadow.ts mirrors cloudUV + cloudOpacity on the GPU.
 import { CLOUDS, CLOUD_SHADOWS, WEATHER } from '../config.ts';
 import { weatherFor, type Weather, type WeatherMode } from './weather.ts';
 import type { SurfaceName } from './ball.ts';
@@ -144,7 +144,7 @@ function ramp(n: number, lo: number, width: number): number {
   return u * u * (3 - 2 * u);
 }
 
-/** Cloud opacity from a noise sample and coverage (0..1); mirrors coverAlpha in cloudDome.ts. */
+/** Cloud opacity from a noise sample and coverage (0..1); mirrors the cloud shadow mask in cloudShadow.ts. */
 export function cloudOpacity(noise: number, coverage: number): number {
   const th = lerp(CLOUDS.thresholdClear, CLOUDS.thresholdCovered, clamp01(coverage));
   return ramp(noise, th, CLOUDS.softness);

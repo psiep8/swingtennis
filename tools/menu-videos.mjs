@@ -1,10 +1,12 @@
-// G9 menu backdrops: real in-game TV footage of the four venues (not stills).
-// Home / Sede: 4 clips of 10 s, each with 3 camera shots and hard TV cuts (one per venue).
-// The recorded venue is EMPTY and unused: players, ball, aim ring and every in-field indicator are hidden
-// before recording, and no HUD/menu element is in frame. Gioca → Giornata shows the live 3D scene.
-// Uses the running dev server and Edge headless; records the live WebGL canvas with MediaRecorder, then
-// remuxes the WebM with ffmpeg (copy, fast duration) into public/menu/venues.
-// Dopo: node tools/menu-shots.mjs <base> <out> <venue|''> giornata e python tools/menu-webp.py rifanno le 12 miniature Giornata dalla scena viva.
+// G9 menu backdrops: real in-game TV footage of the four venues, recorded frame by frame in FULL HD.
+// Home / Sede: 4 clips (10 s each, loop matches MENU_SHOT_MS) with 3 camera shots and hard TV cuts (one per venue).
+// 1/1/2027: the old MediaRecorder capture (1280x720, ~1 Mbps VP9, variable timestamps) looked blurry. Now every
+// frame is rendered offline at 1920x1080, 30 fps exact, saved as a high-quality JPEG and encoded by ffmpeg (WebM,
+// AV1 via libsvtav1, CRF 40, yuv420p, constant 30 fps): sharp clips with the same camera moves and the same empty venue.
+// The recorded venue is EMPTY and unused: players, ball, aim ring and every in-field indicator are hidden before
+// recording, and no HUD/menu element is in frame. Gioca → Giornata shows the live 3D scene.
+// Uses the running dev server and Edge headless.
+// Dopo: node tools/menu-shots.mjs <base> <out> <venue|''> giornata e python tools/menu-webp.py rifanno le miniature.
 // Uso: node tools/menu-videos.mjs [http://127.0.0.1:5173/] [hard|clay|grass|indoor] [hard-tv|clay-tv|...]
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -15,6 +17,9 @@ const ONLY_VENUE = (process.argv[3] || '').toLowerCase();
 const ONLY_CLIP = (process.argv[4] || '').toLowerCase();
 const OUT = resolve('public/menu/venues');
 const TMP = resolve('.freebuff/clips');
+const W = 1920;
+const H = 1080;
+const FPS = 30;
 mkdirSync(OUT, { recursive: true });
 mkdirSync(TMP, { recursive: true });
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -23,7 +28,7 @@ const profile = resolve(process.env.TEMP || '.', `edge-menu-video-${PORT}`);
 spawn(EDGE, [
   '--headless=new', '--no-first-run', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist',
   '--hide-scrollbars', '--force-device-scale-factor=1', `--remote-debugging-port=${PORT}`,
-  `--user-data-dir=${profile}`, '--window-size=1280,720', 'about:blank',
+  `--user-data-dir=${profile}`, `--window-size=${W},${H}`, 'about:blank',
 ], { stdio: 'ignore', detached: true }).unref();
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -70,15 +75,16 @@ const waitFor = async (expr, ms) => {
 };
 await send('Page.enable');
 await send('Runtime.enable');
-await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 
 // Camera shots: every move starts and ends on a proven camera pose of the venue.
-// kind: venue = crane/orbit overview; gradoni = side-stand dolly; court = low net-side pan; horizon = sky/venue crane pan.
+// kind: venue = crane/orbit overview; gradoni = side-stand dolly; court = low net-side pan; tv = broadcast replay
+// camera behind the baseline; horizon = side crane showing the sky/stands.
 const HOME_SHOTS = {
   hard: [
-    { kind: 'venue', dur: 3.6, u0: 0.0, u1: 0.55 },
-    { kind: 'gradoni', dur: 3.0, u0: 0.0, u1: 1.0 },
-    { kind: 'horizon', dur: 3.4, dir: 1 },
+    { kind: 'tv', dur: 3.6, u0: 0.0, u1: 1.0 },
+    { kind: 'gradoni', dur: 3.2, u0: 0.0, u1: 1.0 },
+    { kind: 'court', dur: 3.2, u0: 0.0, u1: 1.0 },
   ],
   clay: [
     { kind: 'horizon', dur: 3.4, dir: -1 },
@@ -88,7 +94,7 @@ const HOME_SHOTS = {
   grass: [
     { kind: 'gradoni', dur: 3.2, u0: 0.2, u1: 1.0 },
     { kind: 'horizon', dur: 3.2, dir: 1 },
-    { kind: 'venue', dur: 3.6, u0: 0.1, u1: 0.8 },
+    { kind: 'tv', dur: 3.6, u0: 0.0, u1: 1.0 },
   ],
   indoor: [
     { kind: 'venue', dur: 3.8, u0: 0.05, u1: 0.95 },
@@ -98,19 +104,20 @@ const HOME_SHOTS = {
 };
 const CLIPS = [];
 for (const venue of ['hard', 'clay', 'grass', 'indoor']) {
-  CLIPS.push({ name: `${venue}-tv`, venue, shots: HOME_SHOTS[venue], bitrate: 1300000 });
+  CLIPS.push({ name: `${venue}-tv`, venue, shots: HOME_SHOTS[venue] });
 }
 const todo = CLIPS.filter((c) => (!ONLY_VENUE || c.venue === ONLY_VENUE) && (!ONLY_CLIP || c.name === ONLY_CLIP));
 
 for (const clip of todo) {
   const total = clip.shots.reduce((s, x) => s + x.dur, 0);
+  const frameCount = Math.round(total * FPS);
   const q = new URLSearchParams({ avvio: '1', qualita: 'media', superficie: clip.venue });
   const t0 = Date.now();
   await send('Page.navigate', { url: `${BASE}?${q.toString()}` });
   const ready = await waitFor('!!(window.menu && window.renderer && window.match && window.menu.open === false && window.views)', 120000);
   if (!ready) { console.log('TIMEOUT', clip.name); continue; }
   await sleep(1800);
-  const b64 = await evaluate(`(async () => {
+  const setup = await evaluate(`(async () => {
     const canvas = document.querySelector('#game');
     document.querySelectorAll('#hud,#pair,#menu,#creator,#message,#training,#shot-tint,#wind-arrow,#replay-banner,#replay-btn,#views,#regia-btn,#hint').forEach((n) => { n.style.display = 'none'; });
     window.renderer.setAnimationLoop(null);
@@ -133,12 +140,12 @@ for (const clip of todo) {
     const at = { playerX: m.playerX, playerZ: m.playerZ, ball: { x: 0, y: 1, z: 0 } };
     const overview = venues.VENUES[${JSON.stringify(clip.venue)}].overview;
     const shots = ${JSON.stringify(clip.shots)};
-    const total = ${total};
     const ease = (t) => t * t * (3 - 2 * t);
     const pose = (shot, k, t) => {
       if (shot.kind === 'venue') cams.applyReplayCamera(cam, 'venue', at, shot.u0 + (shot.u1 - shot.u0) * k, overview);
       else if (shot.kind === 'gradoni') cams.applyReplayCamera(cam, 'gradoni', at, shot.u0 + (shot.u1 - shot.u0) * k);
       else if (shot.kind === 'court') cams.applyReplayCamera(cam, 'court', at, shot.u0 + (shot.u1 - shot.u0) * k);
+      else if (shot.kind === 'tv') cams.applyReplayCamera(cam, 'tv', at, shot.u0 + (shot.u1 - shot.u0) * k);
       else {
         const a = (shot.dir ?? 1) >= 0 ? k : 1 - k;
         cam.fov = 42; cam.updateProjectionMatrix();
@@ -158,40 +165,33 @@ for (const clip of todo) {
       pose(shot, ease(local), t);
       window.post.render();
     };
+    window.__menuFrame = (t) => {
+      renderAt(t);
+      return canvas.toDataURL('image/jpeg', 0.95);
+    };
     renderAt(0);
-    const stream = canvas.captureStream(30);
-    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: ${clip.bitrate} });
-    const chunks = [];
-    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    const done = new Promise((res) => { rec.onstop = res; });
-    rec.start(250);
-    let frames = 0;
-    const start = performance.now();
-    await new Promise((finish) => {
-      const loop = (now) => {
-        const t = Math.min(total, (now - start) / 1000);
-        renderAt(t);
-        frames++;
-        if (t >= total) finish(); else requestAnimationFrame(loop);
-      };
-      requestAnimationFrame(loop);
-    });
-    await new Promise((r) => setTimeout(r, 250));
-    rec.stop();
-    await done;
-    const blob = new Blob(chunks, { type: mime });
-    const b64 = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
-    return JSON.stringify({ b64, frames, canvas: [canvas.width, canvas.height] });
+    return { w: canvas.width, h: canvas.height, shots: shots.length, total: ${total} };
   })()`);
-  const res = JSON.parse(b64);
-  const raw = join(TMP, `${clip.name}.webm`);
-  const out = join(OUT, `${clip.name}.webm`);
-  writeFileSync(raw, Buffer.from(res.b64, 'base64'));
-  const remux = spawnSync('ffmpeg', ['-y', '-v', 'error', '-fflags', '+genpts', '-i', raw, '-c', 'copy', '-t', String(total), '-map_metadata', '-1', out], { encoding: 'utf8' });
-  if (remux.status !== 0) console.log('FFMPEG ERR', clip.name, remux.stderr.slice(0, 200));
-  rmSync(raw, { force: true });
-  console.log('CLIP', clip.name, 'frames', res.frames, 'canvas', res.canvas.join('x'), 'size', Math.round(statSync(out).size / 1024) + 'KB', `${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  const dir = join(TMP, clip.name);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  console.log('START', clip.name, `${setup.w}x${setup.h}`, `${frameCount} frames @ ${FPS} fps`, `${total}s`);
+  for (let f = 0; f < frameCount; f++) {
+    const t = f / FPS;
+    const url = await evaluate(`window.__menuFrame(${t})`);
+    if (typeof url !== 'string' || !url.startsWith('data:image/jpeg')) throw new Error(`frame ${f}: bad capture`);
+    writeFileSync(join(dir, `f${String(f).padStart(4, '0')}.jpg`), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+    if (f % 60 === 59) console.log('  frame', f + 1, '/', frameCount);
+  }
+  const rawOut = join(OUT, `${clip.name}.webm`);
+  const enc = spawnSync('ffmpeg', [
+    '-y', '-v', 'error', '-framerate', String(FPS), '-i', join(dir, 'f%04d.jpg'),
+    '-c:v', 'libsvtav1', '-preset', '6', '-crf', '40', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-g', '60',
+    '-an', '-map_metadata', '-1', rawOut,
+  ], { encoding: 'utf8' });
+  if (enc.status !== 0) { console.log('FFMPEG ERR', clip.name, enc.stderr.slice(0, 300)); continue; }
+  rmSync(dir, { recursive: true, force: true });
+  console.log('CLIP', clip.name, `${setup.w}x${setup.h}`, `${frameCount} frames`, 'size', Math.round(statSync(rawOut).size / 1024) + 'KB', `${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }
 console.log('ERRORI:', JSON.stringify(errors.slice(0, 5)));
 await send('Browser.close').catch(() => {});

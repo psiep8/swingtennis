@@ -154,6 +154,9 @@ for (const venue of VENUES) {
       const at = { playerX: m.playerX, playerZ: m.playerZ, ball: { x: 0, y: 1, z: 0 } };
       const kind = ${JSON.stringify(time === 'giorno' ? 'venue' : 'horizon')};
       if (kind === 'venue') cams.applyReplayCamera(cam, 'venue', at, 0.5, venues.VENUES[${JSON.stringify(venue)}].overview);
+      // The Grande catino's two-ring bowl now fills the spot used by the old free camera: use its TV replay
+      // camera (high behind the baseline) so sunset/night cards show court, crowd and lamps, never a roof slab.
+      else if (${JSON.stringify(venue)} === 'hard') cams.applyReplayCamera(cam, 'tv', at, 0.5);
       else {
         cam.fov = 42; cam.updateProjectionMatrix();
         cam.position.set(-24.2, 7.3, 15.2);

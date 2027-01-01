@@ -1,15 +1,28 @@
 // V4 (CONTINUAZIONE.md, Parte B §5.4 + §8): cloud shadows on the court.
 // One helper adds the shadow to every lit standard material (ground, grass, clay, stands, trees, crowd, players, ball):
 // after three.js lighting it scales ONLY direct light (diffuse + specular) by the cloud field at the world position.
-// Same noise, drift and threshold as the cloud dome (formulas mirrored by src/sim/cloudField.ts); existing
+// Same noise, drift and threshold as the weather forecast (formulas mirrored by src/sim/cloudField.ts); existing
 // onBeforeCompile hooks (grass/clay wear, cloth, wind) are kept. Off on bassa (V3 global light stays), hard and indoor.
+// The sky itself is the real HDRI photo (sky.ts): no procedural cloud dome is drawn over it.
 import * as THREE from 'three';
 import { CLOUDS, CLOUD_SHADOWS } from '../config.ts';
-import { baseCloudNoise, cloudDrift, downsampleCloudTexture, type CloudDir } from '../sim/cloudField.ts';
+import { baseCloudNoise, cloudDrift, downsampleCloudTexture, type CloudDir, type CloudTextureData } from '../sim/cloudField.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { QualityTier } from './quality.ts';
 import type { Weather } from '../sim/weather.ts';
-import { cloudTexture } from './cloudDome.ts';
+
+/** Linear, repeat-wrapped RGBA data texture of a cloud field (shared by the cloud shadows). */
+export function cloudTexture(tex: CloudTextureData): THREE.DataTexture {
+  const t = new THREE.DataTexture(tex.data, tex.size, tex.size, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.NoColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
 
 // GLSL float literal: keeps a decimal point (vec2 / 950 is invalid, vec2 / 950.0 is valid).
 const f = (v: number): string => {

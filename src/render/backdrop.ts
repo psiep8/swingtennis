@@ -277,14 +277,15 @@ function addNightLights(group: THREE.Group, rnd: () => number, surface: SurfaceN
   };
   const rad = Math.PI / 180;
   if (surface === 'clay') {
-    // Distant bay-side villages across the water (seen above the far stand from the court and the TV replays):
-    // small clusters of warm windows on the dark coastal bank, plus the mainland town on the west side.
+    // Distant harbour lights on the far headlands and boats (seen just above the far stand from the court): tiny
+    // warm points low on the horizon line, never the old tall floating lights on the removed horizon wall. Plus the
+    // mainland town on the west side.
     const bays = [-52, -36, -22, -8, 6].map((d) => d * rad);
-    for (let i = 0; i < 52; i++) {
-      const a = bays[i % bays.length]! + (rnd() - 0.5) * 0.14;
-      const r = 610 + rnd() * 190;
-      const h = 26 + Math.pow(rnd(), 1.4) * 58;
-      add(Math.cos(a) * r, SEA.level + h, Math.sin(a) * r, 4.2 + rnd() * 5.6, rnd() < 0.75 ? 0 : 2);
+    for (let i = 0; i < 22; i++) {
+      const a = bays[i % bays.length]! + (rnd() - 0.5) * 0.12;
+      const r = 520 + rnd() * 60;
+      const h = 0.8 + rnd() * 2.2;
+      add(Math.cos(a) * r, SEA.level + h, Math.sin(a) * r, 2.0 + rnd() * 1.6, rnd() < 0.75 ? 0 : 2);
     }
     for (let i = 0; i < 26; i++) {
       const a = (138 + rnd() * 84) * rad;
@@ -322,7 +323,7 @@ function addNightLights(group: THREE.Group, rnd: () => number, surface: SurfaceN
   if (lights.children.length > 0) group.add(lights);
 }
 
-/** Apply the sky mood to the background: clay sea horizon colours, night windows/lights, club-house windows. */
+/** Apply the sky mood to the background: clay sea colours, night windows/lights, club-house windows. */
 export function setBackdropMood(scene: THREE.Scene, mood: SeaMood): void {
   const back = scene.getObjectByName('backdrop');
   if (back) {

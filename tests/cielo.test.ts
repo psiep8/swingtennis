@@ -16,7 +16,6 @@ test('cielo: momento della giornata (auto, giorno, tramonto, notte) sceglie ciel
       assert.ok(spec.sun !== null && spec.sun.elevation > 40, `${s}: high sun`);
       assert.equal(spec.key.source, 'sun');
       assert.ok(skySunDir(spec) !== null, `${s}: sun direction exists`);
-      assert.equal(spec.veil, undefined, `${s}: no evening veil in daylight`);
       assert.equal(spec.fill, undefined, `${s}: no extra hemisphere fill in daylight`);
     }
     // Tramonto: warm afternoon HDRI, low sun, warm key.
@@ -43,7 +42,7 @@ test('cielo: momento della giornata (auto, giorno, tramonto, notte) sceglie ciel
       // Night lights the whole venue: the hemisphere fill is strong enough to read stands, trees and walls.
       assert.ok(spec.fill !== undefined && spec.fill.intensity >= 0.4 && spec.fill.intensity <= 0.8, `${s}: wide night fill`);
       assert.ok(spec.fill!.sky !== spec.fill!.ground, `${s}: cool sky / warmer ground hemispheres`);
-      assert.ok(spec.background <= 0.16, `${s}: dark visible sky stays dark`);
+      assert.ok(spec.background >= 0.35 && spec.background <= 0.65, `${s}: real night HDRI bright enough to show its real stars`);
     }
     assert.equal(skyFor('indoor').key.source, 'hall');
     // Shadow camera of the clay club is kept with any chosen sky.

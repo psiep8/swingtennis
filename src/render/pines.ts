@@ -19,31 +19,31 @@ type Spot = { kind: 'a' | 'b' | 'c'; x: number; z: number; h: number; yaw: numbe
 /** Pines outside the club bowl (metres from the centre): behind the far stand, both sides, near corners. */
 export const PINE_SPOTS: Spot[] = [
   // Far end: tall belt behind the far stand, with a gap in the middle for the sea and sky.
-  { kind: 'a', x: 32.9, z: 10.4, h: 15.8, yaw: 0.4 },
-  { kind: 'b', x: 33.3, z: -11.0, h: 16.4, yaw: 2.1 },
-  { kind: 'b', x: 38.6, z: 12.6, h: 17.2, yaw: 1.2 },
-  { kind: 'a', x: 39.2, z: -12.4, h: 17.6, yaw: 3.9 },
-  { kind: 'a', x: 40.8, z: 7.4, h: 17.0, yaw: 5.0 },
-  { kind: 'c', x: 41.0, z: -7.6, h: 16.8, yaw: 0.9 },
-  { kind: 'a', x: 37.4, z: 15.2, h: 17.4, yaw: 1.9 }, // Tappa 5: fuller belt, like the pines of photo 02
-  { kind: 'a', x: 37.8, z: -15.4, h: 17.0, yaw: 4.4 },
+  { kind: 'a', x: 42.9, z: 10.4, h: 15.8, yaw: 0.4 },
+  { kind: 'b', x: 43.3, z: -11.0, h: 16.4, yaw: 2.1 },
+  { kind: 'b', x: 48.6, z: 12.6, h: 17.2, yaw: 1.2 },
+  { kind: 'a', x: 49.2, z: -12.4, h: 17.6, yaw: 3.9 },
+  { kind: 'a', x: 50.8, z: 7.4, h: 17.0, yaw: 5.0 },
+  { kind: 'c', x: 51.0, z: -7.6, h: 16.8, yaw: 0.9 },
+  { kind: 'a', x: 47.4, z: 15.2, h: 17.4, yaw: 1.9 }, // Tappa 5: fuller belt, like the pines of photo 02
+  { kind: 'a', x: 47.8, z: -15.4, h: 17.0, yaw: 4.4 },
   // Left long side (+z): just behind the back wall; the four of them cast shadows across the clay.
-  { kind: 'b', x: 15.2, z: 22.4, h: 14.8, yaw: 0.9, shadow: true },
-  { kind: 'a', x: 6.4, z: 23.2, h: 15.4, yaw: 2.8, shadow: true },
-  { kind: 'b', x: -2.6, z: 22.6, h: 14.6, yaw: 4.1, shadow: true },
-  { kind: 'a', x: -11.0, z: 23.4, h: 15.8, yaw: 1.7, shadow: true },
-  { kind: 'c', x: -20.0, z: 24.2, h: 15.0, yaw: 5.6 },
-  { kind: 'b', x: 22.4, z: 23.0, h: 15.8, yaw: 1.4 }, // taller near the far corner, crown over the wall
+  { kind: 'b', x: 15.2, z: 31.4, h: 14.8, yaw: 0.9, shadow: true },
+  { kind: 'a', x: 6.4, z: 32.2, h: 15.4, yaw: 2.8, shadow: true },
+  { kind: 'b', x: -2.6, z: 31.6, h: 14.6, yaw: 4.1, shadow: true },
+  { kind: 'a', x: -11.0, z: 32.4, h: 15.8, yaw: 1.7, shadow: true },
+  { kind: 'c', x: -20.0, z: 33.2, h: 15.0, yaw: 5.6 },
+  { kind: 'b', x: 22.4, z: 32.0, h: 15.8, yaw: 1.4 }, // taller near the far corner, crown over the wall
   // Right long side (-z).
-  { kind: 'a', x: 14.0, z: -23.4, h: 15.4, yaw: 3.3 },
-  { kind: 'b', x: 5.2, z: -22.8, h: 14.8, yaw: 0.2 },
-  { kind: 'a', x: -3.4, z: -23.6, h: 15.6, yaw: 1.1 },
-  { kind: 'c', x: -12.2, z: -22.8, h: 14.6, yaw: 2.6 },
-  { kind: 'a', x: -21.2, z: -23.6, h: 16.0, yaw: 4.8 },
-  { kind: 'b', x: 22.0, z: -23.2, h: 15.4, yaw: 2.2 },
+  { kind: 'a', x: 14.0, z: -32.4, h: 15.4, yaw: 3.3 },
+  { kind: 'b', x: 5.2, z: -31.8, h: 14.8, yaw: 0.2 },
+  { kind: 'a', x: -3.4, z: -32.6, h: 15.6, yaw: 1.1 },
+  { kind: 'c', x: -12.2, z: -31.8, h: 14.6, yaw: 2.6 },
+  { kind: 'a', x: -21.2, z: -32.6, h: 16.0, yaw: 4.8 },
+  { kind: 'b', x: 22.0, z: -32.2, h: 15.4, yaw: 2.2 },
   // Near corners, beside the main camera and outside the lower near stand.
-  { kind: 'b', x: -27.4, z: 14.4, h: 13.4, yaw: 2.0 },
-  { kind: 'a', x: -28.2, z: -14.8, h: 14.2, yaw: 0.7 },
+  { kind: 'b', x: -35.4, z: 14.4, h: 13.4, yaw: 2.0 },
+  { kind: 'a', x: -36.2, z: -14.8, h: 14.2, yaw: 0.7 },
 ];
 
 type Part = { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; leaf: boolean };

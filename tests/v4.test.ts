@@ -357,7 +357,7 @@ test('V4 cloud shadow wiring: tier selects texture (bassa off, media 64 px, alta
   assert.ok(mainSrc.includes('cloudShadows.attach(stage.scene);'), 'scene attached after venue and players load');
   assert.ok(mainSrc.includes('cloudShadows.setQuality(tier);'), 'quality tier updates the shadow');
   assert.ok(mainSrc.includes('cloudShadows.update(weatherNow, cloudT, weatherSun);'), 'updated every frame (match time, or preview wind clock in Gioca)');
-  assert.ok(mainSrc.includes('weather: weatherState, weatherView, cloudShadows,'), 'dev probe exposes the shadow view');
+  assert.ok(mainSrc.includes('weather: weatherState, cloudShadows,'), 'dev probe exposes the shadow view');
   assert.ok(!mainSrc.includes('cloudShadowStrength'), 'no duplicated shadow fields in the weather state');
   assert.ok(mainSrc.indexOf('const sunTuple = skySunDir(skyFor(surface));') < mainSrc.indexOf('const weatherNow = weatherFor('), 'photo sun computed once per sky change, not every frame');
   assert.ok(mainSrc.includes('let weatherSun ='), 'sun can change with the live Gioca preview');
