@@ -10,6 +10,7 @@ import bpy
 import bmesh
 import numpy as np
 import g8_mpfb as mp
+import g8_glb as glb
 
 FORME = ("altezza", "peso", "muscolo", "viso")
 ALTEZZA_FORMA = 1.04
@@ -206,7 +207,7 @@ def _togli_prefisso_lod(path):
         for it in (js.get("nodes") or []) + (js.get("meshes") or []):
             if isinstance(it.get("name"), str) and it["name"].startswith("LOD_"):
                 it["name"] = it["name"][4:]
-    mp._riscrivi_json_glb(path, modifica)
+    glb._riscrivi_json_glb(path, modifica)
 
 
 def export_lods(built, out_dir):
@@ -241,7 +242,7 @@ def export_lods(built, out_dir):
                 ratio *= 0.90
             _scala_texture(max_tex)
             path = os.path.join(out_dir, f"atleta-{key}-{level}.glb")
-            mp._export(path, [rig] + copies, mp.CARD_MODES.get(key, "BLEND"), morph=False)
+            glb._export(path, [rig] + copies, glb.CARD_MODES.get(key, "BLEND"), morph=False)
             _togli_prefisso_lod(path)
             print("LOD", level, key, "tri", tot, "su", total, "rapporto", round(ratio, 3),
                   {c.name.split("_", 1)[1]: mp._tris(c) for c in copies})

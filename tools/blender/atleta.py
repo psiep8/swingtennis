@@ -17,6 +17,7 @@ sys.path.insert(0, HERE)
 import g8_mpfb as mp  # noqa: E402
 import g8_forme as forme  # noqa: E402
 import g8_vestiti as vestiti  # noqa: E402
+import g8_glb as glb  # noqa: E402
 
 ART = os.path.join(ROOT, "art")
 OUT = os.path.join(ROOT, "public", "models", "characters", "g8")
@@ -269,11 +270,11 @@ def main():
         objs = {o.name.split("_")[0]: o for o in col.objects if o.type == "MESH"}
         forme.applica_forme(objs, varianti)
     if DO_EXPORT:
-        mp.set_labels({k: (ASETTO[k]["maglia"][0], ASETTO[k]["pantaloncini"][0], ASETTO[k]["scarpe"][0]) for k in ("uomo", "donna")})
+        glb.set_labels({k: (ASETTO[k]["maglia"][0], ASETTO[k]["pantaloncini"][0], ASETTO[k]["scarpe"][0]) for k in ("uomo", "donna")})
         # Ciglia e sopracciglia: ritaglio netto (MASK) per l'uomo, morbide (BLEND) per la donna; i capelli sono
         # sempre BLEND con la texture ad alfa indurito.
-        mp.set_card_modes({k: ("MASK" if ASETTO[k]["hair"].startswith("short") else "BLEND") for k in ("uomo", "donna")})
-        mp.export_glbs(built, OUT, ART)
+        glb.set_card_modes({k: ("MASK" if ASETTO[k]["hair"].startswith("short") else "BLEND") for k in ("uomo", "donna")})
+        glb.export_glbs(built, OUT, ART)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ART, "atleta.blend"))
     print("SALVATO", os.path.join(ART, "atleta.blend"))
     if DO_RENDER:
