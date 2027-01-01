@@ -993,7 +993,7 @@ stage.renderer.setAnimationLoop(() => {
       replay.cursor += (frameDt * replay.speed) / DT;
       if (replay.cursor >= replay.to - 1) stopReplay();
     } else {
-    // With a phone on slot 0 the character moves by itself (autopilot); on the keyboard alone every move is manual.
+    // Phone on slot 0 = phone input (swings); movement help comes from Impostazioni → Aiuto movimento (GIO-1).
     const phoneAuto = link.status().slots.includes(0);
     const accStart = acc + frameDt * pace;
     let steps = 0;
@@ -1040,6 +1040,7 @@ stage.renderer.setAnimationLoop(() => {
         padMove: pad.move(),
         padMoveX: pad.moveX(),
         auto: phoneAuto,
+        moveHelp: uiSettings.moveHelp,
         swing: pendingSwing,
         swingLead: pendingLead,
         shot: keyHeld ?? pendingShot,

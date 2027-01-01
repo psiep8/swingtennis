@@ -11,6 +11,13 @@ Stato di avanzamento del piano `docs/PIANO-G9.md`. Una riga per ogni codice del 
 - Versione corrente: **0.2.0** (01/01/2027). Ramo di lavoro: **`g9`**. Punto di ritorno: tag **`v0.2.0`**.
 - **Punto esatto a fine sessione (01/01/2027)**: fase **0.3.0** (REG, COD, UI) implementata sul ramo `g9`, più il secondo, il terzo e il **quarto giro UI** chiesti dall'autore: schermata di caricamento e stile critico in linea; riprese TV vere dei 4 venue in loop in Home/Sede; **anteprima viva e previsione reale in Gioca → Giornata** (meteo, vento e raffiche uguali alla partita); **menu centrale in vetro con sfocatura minima (2 px)**; font **Fraunces + Schibsted Grotesk**; **notte vera in partita** (cielo stellato, 4 torri con riflettori forti per ogni sede all'aperto, indoor invariato come luci) su tutte le 4 sedi; niente «Come la sede»; **layout stretto sotto 900 px** con QR in barra compatta in basso, mai sopra la scheda. Test e build verdi, scatti guardati con occhi; **quinto giro**: clip del menu con **venue vuota** (niente giocatori, palla, arbitro, giudici, raccattapalle né indicatori), **notte illuminata su tutto il campo** (luce artificiale diffusa, pubblico scurito, luci calde all'orizzonte), **orizzonte terra corretto** (banca del mare tinta di notte/tramonto, nuvole sfumate prima dell'orizzonte) e nuova **ripresa replay TV** alta dietro la base; **in attesa del sì dell'autore** per unione in `master`, versione 0.3.0, changelog e tag (V-4). La versione resta 0.2.0. Prossima fase dopo l'approvazione: **0.4.0** (GIO, CTL, IND).
 
+## Prova della fase 0.4.0 (02/01/2027)
+
+- **GIO-1 — Aiuto movimento (Pieno, Parziale, Manuale):**
+  - Impostazioni → Comandi ha la voce «Aiuto movimento» (Pieno / Parziale / Manuale, predefinita Pieno, salvata in `swingtennis.ui.v1` con `src/app/settings.ts`). In `src/sim/match.ts` il livello `moveHelp` decide il movimento a ogni passo: **Pieno** = autopilota laterale + profondità (come prima col telefono), **Parziale** = autopilota solo laterale e profondità manuale, **Manuale** = nessun movimento automatico; `auto` resta il flag telefono/tastiera e i vecchi input senza `moveHelp` mantengono il comportamento di prima. Nuovi test `tests/gio1.test.ts` (5 test) e riga «Aiuto movimento» aggiornata in `tests/menu.test.ts`.
+  - In Edge (Home → Impostazioni) la voce si vede e cambia da «Pieno» a «Parziale» salvando `moveHelp: partial`; in una partita avviata dal menu, con la stessa pallina diritta sul giocatore, con **Pieno** il giocatore passa da x −12,35 a −8,26 e da z 1,6 a 2,11 (lato + avanti), con **Parziale** x resta −12,35 e z passa da 1,6 a 2,11 (solo lato). Schermate di Impostazioni e partita guardate; zero errori in console. **Manuale** verificato con i test di simulazione e il ciclo del menu.
+  - Comandi: `npx tsc --noEmit` 0; `npm test` **524/524**; `npm run build` riuscita.
+
 ## Prova della fase 0.3.0 (01/01/2027)
 
 - **Settimo giro (01/01/2027, richieste dell'autore: clip del menu più leggere e senza dipendenza da AV1; togliere lo skyline finto da `hard-panorama`/`hard-giorno` e la torre da `grass-panorama`):**
@@ -93,7 +100,7 @@ Stato di avanzamento del piano `docs/PIANO-G9.md`. Una riga per ogni codice del 
 
 | Codice | Cosa chiede | Stato | Prova |
 | --- | --- | --- | --- |
-| GIO-1 | Movimento semiautomatico: reazione 0,15–0,3 s, corsa al contatto con passi veri, appoggio, recupero, ritorno in posizione; aiuto Pieno (predefinito su telefono), Parziale, Manuale | da fare | — |
+| GIO-1 | Movimento semiautomatico: reazione 0,15–0,3 s, corsa al contatto con passi veri, appoggio, recupero, ritorno in posizione; aiuto Pieno (predefinito su telefono), Parziale, Manuale | fatto | `tests/gio1.test.ts` (5 test) + `tests/menu.test.ts`; Edge: voce in Impostazioni, Pieno e Parziale provati in partita con schermate guardate (Manuale coperto da test); `npx tsc --noEmit` 0, `npm test` 524/524, `npm run build` ok |
 | GIO-2 | Non arriva su tutto: accelerazione, velocità e reazione realistiche | da fare | — |
 | GIO-3 | Carica tenendo premuto mentre si corre, mira durante la carica, rilascio a tempo | da fare | — |
 | GIO-4 | Ellisse d'errore della mira che cresce con corsa, allungo, potenza, palla difficile e fatica | da fare | — |

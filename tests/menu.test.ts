@@ -425,7 +425,7 @@ test('menu: Impostazioni has Audio, Comandi, Grafica, Replay, Accessibilità and
   const s = press(p, 'down', 'ok').state;
   assert.equal(s.screen, 'settings');
   assert.deepEqual(menuRows(s).map(rowId), [
-    '#Audio', 'volume', '#Comandi', 'view', 'indicators', 'windBall', 'controlsTable',
+    '#Audio', 'volume', '#Comandi', 'view', 'indicators', 'windBall', 'moveHelp', 'controlsTable',
     '#Grafica', 'quality', '#Replay', 'replay', '#Accessibilità', 'reducedMotion', 'back',
   ]);
   assert.equal(optionValue(s, 'indicators'), 'Completi');
@@ -452,15 +452,22 @@ test('menu: Impostazioni has Audio, Comandi, Grafica, Replay, Accessibilità and
   const onWind = press(onInd, 'down').state;
   assert.equal(press(onWind, 'right').state.settings.windBall, 'light');
   assert.equal(press(onWind, 'left').state.settings.windBall, 'real');
+  // GIO-1: movement help cycles Pieno, Parziale, Manuale (Pieno by default).
+  const onHelp = press(onWind, 'down').state;
+  assert.equal(rowId(menuRows(onHelp)[onHelp.row]!), 'moveHelp');
+  assert.equal(optionValue(onHelp, 'moveHelp'), 'Pieno');
+  assert.equal(press(onHelp, 'right').state.settings.moveHelp, 'partial');
+  assert.equal(press(onHelp, 'right', 'right').state.settings.moveHelp, 'manual');
+  assert.equal(press(onHelp, 'right', 'right', 'right').state.settings.moveHelp, 'full');
   // Controls table opens from the settings; back returns to the settings.
-  const c = press(onWind, 'down', 'ok').state;
+  const c = press(onHelp, 'down', 'ok').state;
   assert.equal(c.screen, 'controls');
   assert.deepEqual(menuRows(c).map(rowId), ['back']);
   assert.equal(press(c, 'ok').state.screen, 'settings');
   const back = press(c, 'ok').state;
   assert.equal(back.settings.volume, s.settings.volume);
   // Grafica → Qualità cycles auto, bassa, media, alta, ultra.
-  const onQuality = press(onWind, 'down', 'down').state;
+  const onQuality = press(onHelp, 'down', 'down').state;
   assert.equal(rowId(menuRows(onQuality)[onQuality.row]!), 'quality');
   assert.equal(press(onQuality, 'right').state.choices.quality, 'bassa');
   assert.equal(press(onQuality, 'left').state.choices.quality, 'ultra');

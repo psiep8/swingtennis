@@ -11,7 +11,8 @@ export function loadUiSettings(): MenuSettings {
       const windBall: MenuSettings['windBall'] = raw.windBall === 'light' || raw.windBall === 'real' ? raw.windBall : 'off';
       const replay = raw.replay !== false;
       const reducedMotion = raw.reducedMotion === true;
-      return { volume: clampVolume(raw.volume), view: raw.view as MenuViewId, indicators, windBall, replay, reducedMotion };
+      const moveHelp: MenuSettings['moveHelp'] = raw.moveHelp === 'partial' || raw.moveHelp === 'manual' ? raw.moveHelp : 'full';
+      return { volume: clampVolume(raw.volume), view: raw.view as MenuViewId, indicators, windBall, replay, reducedMotion, moveHelp };
     }
   } catch {
     // private mode or broken data: fall back to the defaults

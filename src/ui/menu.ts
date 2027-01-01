@@ -1,6 +1,7 @@
 // Pure model of the TV menu (G9 UI-1..UI-3): Home, Gioca, Impostazioni, Come si gioca, Pausa, fine partita and
 // the phone-wait pause. No DOM: the screens live in src/ui/screens, the single navigation manager in navigation.ts.
 import type { SurfaceName } from '../sim/ball.ts';
+import type { MoveHelp } from '../sim/matchTypes.ts';
 import { isDifficulty, type Difficulty } from '../sim/ai.ts';
 import { isRealMode } from '../sim/impact.ts';
 import { AI, type IndicatorsMode } from '../config.ts';
@@ -50,12 +51,13 @@ export type MenuSettings = {
   windBall: WindBallMode;
   replay: boolean; // UI-3: replay automatico dopo i punti
   reducedMotion: boolean; // UI-3/UI-6: riduci movimento
+  moveHelp: MoveHelp; // GIO-1: aiuto movimento (Pieno predefinito)
 };
 export type MenuBack = 'home' | 'play' | 'settings' | 'paused' | 'over';
 
 export type MenuOptionId =
   | 'players' | 'difficulty' | 'mode' | 'surface' | 'quality'
-  | 'volume' | 'view' | 'indicators' | 'windBall'
+  | 'volume' | 'view' | 'indicators' | 'windBall' | 'moveHelp'
   | 'opponent' | 'timeOfDay' | 'format' | 'replay' | 'reducedMotion';
 export type MenuActionId =
   | 'play' | 'character' | 'settings' | 'controls' | 'start' | 'rematch' | 'to-play' | 'new-match'
@@ -80,7 +82,9 @@ export type MenuState = {
   overTitle?: string; // over screen title kept when going to play and back
 };
 
-export const DEFAULT_SETTINGS: MenuSettings = { volume: 90, view: 'lontana', indicators: 'full', windBall: 'off', replay: true, reducedMotion: false };
+export const DEFAULT_SETTINGS: MenuSettings = { volume: 90, view: 'lontana', indicators: 'full', windBall: 'off', replay: true, reducedMotion: false, moveHelp: 'full' };
+export const MOVE_HELP_ORDER: MoveHelp[] = ['full', 'partial', 'manual'];
+export const MOVE_HELP_LABEL: Record<MoveHelp, string> = { full: 'Pieno', partial: 'Parziale', manual: 'Manuale' };
 export const VIEW_ORDER: MenuViewId[] = ['lontana', 'media', 'vicina', 'pov', 'tv'];
 const VIEW_LABEL: Record<MenuViewId, string> = { lontana: 'Lontana', media: 'Media', vicina: 'Vicina', pov: 'POV occhi', tv: 'Regia TV' };
 // G2: in-field indicators setting — full (ring, arc, reticle, flash, trail, text), min (ring and text), none.
@@ -345,6 +349,7 @@ export function menuRows(m: MenuState): MenuRow[] {
       { kind: 'option', id: 'view', label: 'Vista', value: VIEW_LABEL[s.view], disabled: false },
       { kind: 'option', id: 'indicators', label: 'Indicatori', value: INDICATOR_LABEL[s.indicators], disabled: false },
       { kind: 'option', id: 'windBall', label: 'Vento sulla palla', value: WINDBALL_LABEL[s.windBall], disabled: false },
+      { kind: 'option', id: 'moveHelp', label: 'Aiuto movimento', value: MOVE_HELP_LABEL[s.moveHelp], disabled: false },
       { kind: 'action', id: 'controlsTable', label: 'Tabella comandi' },
       { kind: 'header', label: 'Grafica' },
       { kind: 'option', id: 'quality', label: 'Qualità', value: QUALITY_LABEL[q], disabled: false },
@@ -592,6 +597,7 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
     else if (cur.id === 'view') settings.view = cycle(VIEW_ORDER, settings.view, dir);
     else if (cur.id === 'indicators') settings.indicators = cycle(INDICATOR_ORDER, settings.indicators, dir);
     else if (cur.id === 'windBall') settings.windBall = cycle(WINDBALL_ORDER, settings.windBall, dir);
+    else if (cur.id === 'moveHelp') settings.moveHelp = cycle(MOVE_HELP_ORDER, settings.moveHelp, dir);
     else if (cur.id === 'replay') settings.replay = !settings.replay;
     else if (cur.id === 'reducedMotion') settings.reducedMotion = !settings.reducedMotion;
   } else if (key === 'ok') {

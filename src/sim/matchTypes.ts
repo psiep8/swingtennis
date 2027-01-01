@@ -11,6 +11,8 @@ import type { IntentState } from './intent.ts';
 import type { SwingType } from '../net/protocol.ts';
 
 export type MatchPhase = 'serve' | 'serveFlight' | 'rally' | 'dead' | 'over';
+/** GIO-1: movement help for player 0: full autopilot (lateral + depth), lateral-only assist, or manual. */
+export type MoveHelp = 'full' | 'partial' | 'manual';
 export type HitLabel = 'perfect' | 'good' | 'weak';
 export type PointReason = 'ace' | 'winner' | 'out' | 'net' | 'doubleFault';
 export type HitTiming = 'early' | 'late'; // F4: human swing far from the sweet moment (Presto / Tardi)
@@ -51,8 +53,10 @@ export type MatchInput = {
   /** G7: joystick right stick, analog: always steers the aim cursor (even outside the hook). */
   aimPadX?: number;
   aimPadY?: number;
-  /** Autopilot for player 0 when no key is pressed. Default true (phone play); false = keyboard only, no automatic movement. */
+  /** Phone / direct input for player 0: true = phone player, false = keyboard / pad player. Default true. Also keeps the old movement default: true = full help, false = manual. */
   auto?: boolean;
+  /** GIO-1: movement help for player 0. Overrides the default from `auto` (true → full, false → manual). */
+  moveHelp?: MoveHelp;
   swing: boolean;
   swingLead?: number;
   shot?: SwingType;

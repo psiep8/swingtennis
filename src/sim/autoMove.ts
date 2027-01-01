@@ -220,10 +220,14 @@ function stepLateral(auto: AutoMoveState, playerZ: number, move: -1 | 0 | 1, v: 
  * the match uses stepAutoMoveAll). move !== 0 (arrow key) bypasses the autopilot and moves at PLAYER.speed.
  * side: which player is moving (0 = near side, 1 = far side in two-player mode).
  */
-export function stepAutoMove(auto: AutoMoveState, playerZ: number, move: -1 | 0 | 1, v: AutoMoveView, dt = DT, side: Player = 0): number {
+export function stepAutoMove(
+  auto: AutoMoveState, playerZ: number, move: -1 | 0 | 1, v: AutoMoveView, dt = DT, side: Player = 0, slow = 1, vig = 1,
+): number {
   const cfg = PLAYER.auto;
   const zLim = spaceOf(v.surface).zLimit; // A6: per-venue sideways limit
-  const rates = autoRates(v.surface, 1, auto.burstT > 0);
+  const scale = slow * vig;
+  const maxV = cfg.speed * scale;
+  const rates = autoRates(v.surface, vig, auto.burstT > 0);
   if (!v.incoming) auto.planId = -1;
   else if (auto.planId !== v.ballId) {
     auto.planId = v.ballId;
@@ -234,10 +238,10 @@ export function stepAutoMove(auto: AutoMoveState, playerZ: number, move: -1 | 0 
     auto.repredictT -= dt;
     if (auto.repredictT <= 0) {
       auto.repredictT = 0.2; // refresh while the ball flies (the bounce changes the path)
-      applyPrediction(auto, playerZ, predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side, undefined, false), v, zLim, cfg.speed, rates, dt);
+      applyPrediction(auto, playerZ, predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side, undefined, false), v, zLim, maxV, rates, dt);
     }
   }
-  const nextZ = stepLateral(auto, playerZ, move, v, dt, zLim, 1, rates, active);
+  const nextZ = stepLateral(auto, playerZ, move, v, dt, zLim, scale, rates, active);
   if (auto.burstT > 0) auto.burstT = Math.max(0, auto.burstT - dt);
   return nextZ;
 }

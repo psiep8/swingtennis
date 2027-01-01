@@ -7,15 +7,15 @@ import { gaussian, newRng, next, range } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { backLostX, dirOf, hitQuality, inBackReach, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
 import { AI_X, chooseAiShot, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
-import { keysRates, newAutoMove, resetAutoMove, stepAutoMoveAll } from './autoMove.ts';
-import { stepManual2D } from './footwork.ts';
+import { keysRates, newAutoMove, resetAutoMove, stepAutoMove, stepAutoMoveAll } from './autoMove.ts';
+import { stepManual, stepManual2D } from './footwork.ts';
 import { chooseStroke } from './stroke.ts';
 import { hitSpot, idealRelease, inMemory, inRacketBoxNow, newIntent, releaseDev, resetIntent, spotDistance } from './intent.ts';
 import { drainRun, drainSlide, powerCap, recover, speedMul } from './stamina.ts';
 import { ballView, clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
 import { incomingDifficulty } from './ballDifficulty.ts';
 import { SERVE_T, precisionAt, serveBounceBall, serveTossBall, serveTypeOf, type ServeBall } from './serve.ts';
-import type { MatchEvent, MatchInput, MatchState, PointReason } from './matchTypes.ts';
+import type { MatchEvent, MatchInput, MatchState, MoveHelp, PointReason } from './matchTypes.ts';
 import type { SwingType } from '../net/protocol.ts';
 
 export type * from './matchTypes.ts';
@@ -483,22 +483,26 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   // Ball in flight ('serveFlight' or 'rally').
   const sw = PLAYER.swing;
   const b = s.ball;
-  // Player 0 movement. With a phone (auto = true) the autopilot moves him sideways and in depth when no key is
-  // pressed: it follows the ball line, steps in for short rally balls and walks him back behind the baseline
-  // once the ball is hit; arrows always win. With the keyboard alone (auto = false) nothing moves by itself:
-  // the keys steer sideways (move) and forward/back (moveX).
+  // Player 0 movement (GIO-1 help level):
+  //   full    — autopilot moves him sideways and in depth when no key is pressed: it follows the ball line, steps
+  //             in for short rally balls and walks him back behind the baseline once the ball is hit; keys always win.
+  //   partial — autopilot handles the sideways run to the ball and the return to the middle; depth stays manual.
+  //   manual  — nothing moves by itself: keys/pad steer sideways (move) and forward/back (moveX).
+  // `auto` only says who plays player 0 (phone/direct input vs keyboard/pad shot cycle); old inputs without
+  // moveHelp keep their behaviour: auto false → manual, auto true (or absent) → full.
   const px0 = s.playerX; // F8: positions at the start of the step, for the distance run
   const pz0 = s.playerZ;
   const ax0 = s.ai.x;
   const az0 = s.ai.z;
-  const auto = input.auto ?? true;
+  const phoneInput = input.auto ?? true;
+  const help: MoveHelp = input.moveHelp ?? (phoneInput ? 'full' : 'manual');
   const incomingHuman = s.lastHitBy === 1 && b.v.x < 0;
   const view = ballView(s, incomingHuman);
   const vig0 = speedMul(s.stamina[0]); // F8: tired legs move slower and start slower
   // G1: the shot intent (preparation, armed command, hook) belongs to the keyboard / pad player (no autopilot).
   const I = s.intent;
   const A = ASSIST[s.difficulty];
-  const manual = !auto;
+  const manual = !phoneInput;
   const volley = !s.isServe; // a rally ball may be met in the air (volley); a serve must bounce first
   if (manual) {
     if (incomingHuman && I.targetId !== s.ballId) {
@@ -565,18 +569,29 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   s.aimActive = manual && incomingHuman && s.swingT < 0 && (keysAim || padAiming || s.aimX !== 0 || s.aimY !== 0);
   // While a key is held (or the command is armed) outside the hook the player runs slower (PLAYER.chargeSlow).
   const slow = manual ? (s.holding || I.armed) && !hooked ? PLAYER.chargeSlow : 1 : s.holding ? PLAYER.chargeSlow : 1;
-  if (auto || hooked) {
-    // Phone autopilot, or (G1) the hooked keyboard player: the autopilot's own feet (same engine and limits) run the
-    // last steps to the ball; a hooked keyboard player sends no move keys (the arrows steer the aim cursor instead),
-    // but G7: the joystick left stick keeps moving him.
+  const pushZ = clamp(input.move + (input.padMove ?? 0), -1, 1);
+  const pushX = clamp((input.moveX ?? 0) + (input.padMoveX ?? 0), -1, 1);
+  const mv = Math.sign(pushZ) as -1 | 0 | 1;
+  const mvX = Math.sign(pushX) as -1 | 0 | 1;
+  if (help === 'full' || hooked) {
+    // Full help, or (G1) the hooked keyboard player: the autopilot's own feet (same engine and limits) run the
+    // whole run; keys/joystick still win on an axis when pressed.
     const slideBefore = s.auto.slideId; // F9: entering a slide costs stamina once (F8 drainSlide)
-    // G3: the phone autopilot override keeps its digital arrows (the joystick moves analogically in manual play).
-    const mv = Math.sign(auto ? input.move + (input.padMove ?? 0) : input.padMove ?? 0) as -1 | 0 | 1;
-    const mvX = Math.sign(auto ? (input.moveX ?? 0) + (input.padMoveX ?? 0) : input.padMoveX ?? 0) as -1 | 0 | 1;
-    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, mv, mvX, view, dt, 0, auto ? slow : 1, vig0);
+    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, mv, mvX, view, dt, 0, help === 'full' ? slow : 1, vig0);
     s.playerX = pos.x;
     s.playerZ = pos.z;
     if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
+  } else if (help === 'partial') {
+    // Partial help: sideways autopilot only. Depth keeps the manual footwork law and stays where the player leaves it.
+    const slideBefore = s.auto.slideId;
+    s.playerZ = stepAutoMove(s.auto, s.playerZ, mv, view, dt, 0, slow, vig0);
+    if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
+    const sp = spaceOf(s.surface);
+    const rates = keysRates(s.surface, vig0);
+    const maxV = PLAYER.speed * slow * vig0 * (input.sprint ? PAD.sprintMul : 1);
+    const sx = stepManual(s.playerX, s.auto.vx, mvX, sp.xMin, PLAYER.xMax, maxV, rates, dt);
+    s.playerX = sx.p;
+    s.auto.vx = sx.v;
   } else {
     // M2 keyboard-only movement: the same footwork law as the autopilot (start from rest, brake on release,
     // turn to reverse). The keys no longer teleport the speed to PLAYER.speed.
@@ -591,10 +606,8 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     const maxV = PLAYER.speed * slow * vig0 * (input.sprint ? PAD.sprintMul : 1); // G3: pad right trigger sprint
     // Diagonal runs are capped at the same total speed (stepManual2D): no faster diagonally than straight.
     // G7: keyboard keys and joystick left stick both move the player.
-    const stepX = clamp((input.moveX ?? 0) + (input.padMoveX ?? 0), -1, 1);
-    const stepZ = clamp(input.move + (input.padMove ?? 0), -1, 1);
     const st = stepManual2D(
-      s.playerX, s.auto.vx, s.playerZ, s.auto.vz, stepX, stepZ,
+      s.playerX, s.auto.vx, s.playerZ, s.auto.vz, pushX, pushZ,
       { xLo: sp.xMin, xHi: PLAYER.xMax, zLo: -sp.zLimit, zHi: sp.zLimit }, maxV, rates, dt,
     );
     s.playerX = st.x;
