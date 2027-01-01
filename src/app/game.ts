@@ -53,6 +53,8 @@ import { createGamepad } from '../input/gamepad.ts';
 import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, shotFeedbackFor, tvUiHidden, type FeedbackTone } from '../ui/hud.ts';
 import { createPairing } from '../ui/pairing.ts';
 import { createMenuView } from '../ui/menuView.ts';
+import { createMenuBackdrop } from '../ui/backdrop.ts';
+import { createBoot } from '../ui/components/boot.ts';
 import { createCharacterScreen } from '../ui/screens/character.ts';
 import { hasSavedCharacter, loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from '../character/character.ts';
 import { choicesFromQuery, menuUrl, type MenuChoices, type MenuCommand, type MenuSettings } from '../ui/menu.ts';
@@ -79,12 +81,16 @@ const SHOT_NAMES: Record<string, string> = {
 export async function startGame(): Promise<void> {
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
+const boot = createBoot();
+boot.progress(0.06, 'Accendo la grafica…');
 
 // three.js needs WebGL2: if the browser cannot create it, say so plainly instead of leaving a black page.
 let stage: Stage;
 try {
   stage = createStage(canvas);
+  boot.progress(0.16, 'Preparo il campo…');
 } catch (err) {
+  boot.ready();
   const m = document.querySelector<HTMLDivElement>('#message');
   if (m) {
     m.textContent = 'Questo browser non riesce ad avviare la grafica 3D (WebGL2). Aggiorna Chrome, Edge o Firefox, oppure attiva l’accelerazione hardware nelle impostazioni del browser.';
@@ -244,6 +250,7 @@ const playerFile = mpfb ? atletaCompleto('uomo', lodAtleta) : playerModel.file;
 const opponentFile = mpfb ? atletaCompleto(startChoices.opponent, lodAtleta) : 'opponent.glb';
 // Tappa 2 / Tappa 6: live state map only on the cement floors (no photo texture: no streaks).
 const floorDetail = dressFloorDetail(court, surface);
+boot.progress(0.34, 'Preparo campo, spalti e cielo…');
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`, ballRadius),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerFile}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, clothDebug, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
@@ -255,9 +262,11 @@ const [ballView, playerView, aiView, , venueView, natureView] = await Promise.al
   courtsidePromise,
   pbrPromise,
 ]);
+boot.progress(0.78, 'Preparo il pubblico e le luci…');
 const stadiumView: StadiumView | null = stadiumOn
   ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes })
   : null;
+boot.progress(0.92, 'Ultimi ritocchi…');
 cloudShadows.attach(stage.scene); // V4: every lit material of the finished scene (ground, stands, trees, crowd, players, ball)
 // Quality can change at runtime (auto pick, button, key Q): update renderer, bloom, crowd, grass tufts, clay marks
 // and the tree set (full trees on alta/ultra, light ones on media/bassa: treeQuality.ts).
@@ -291,7 +300,15 @@ updateHint();
 // Tappa 3: in play the TV hides bottom bar, hints, clock and phone panel; the H key (or ?comandi=1) shows them again.
 let showUi = query.get('comandi') === '1';
 menuSig = `${JSON.stringify(uiSettings)}|${quality.auto ? 'auto' : quality.current}`;
-const menuView = createMenuView(onMenuCommand, (s, c) => applyMenuSettings(s, c), uiSettings); // TV menu: Home, Gioca, Impostazioni, Pausa, fine partita, attesa telefono
+const backdrop = createMenuBackdrop(); // G9 UI-1/UI-2: venue shots behind the menu, pinned venue+time in Gioca
+const menuView = createMenuView(onMenuCommand, (s, c) => applyMenuSettings(s, c), uiSettings, (change) => {
+  backdrop.update({
+    open: change.open,
+    screen: change.screen,
+    surface: change.choices?.surface ?? surface,
+    timeOfDay: change.choices?.timeOfDay ?? startChoices.timeOfDay,
+  });
+}); // TV menu: Home, Gioca, Impostazioni, Pausa, fine partita, attesa telefono
 const creatorView = createCharacterScreen(); // F10/UI-1: Personaggio screen on top of the menu
 let phoneNeed: PhoneNeed = [false, false]; // phone slots the running match waits for while they are missing
 let pauseKey = ''; // last phone-pause screen shown (missing slots + mode): rebuilt only when it changes
@@ -719,11 +736,14 @@ if (query.get('avvio') !== '1') menuView.openHome(startChoices);
 // first point was played: the first point looked stained and bumpy, then it flattened out at the second.
 applySurfaceWear();
 if ((collaudo || provinoFermo) && menuView.open) menuView.close(); // M7 collaudo / G8 provino: niente menu iniziale
+// G9: the loading screen fades out only after the menu (or the direct match) is ready on the first frame.
+boot.progress(1, 'Pronto');
+requestAnimationFrame(() => boot.ready());
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
     renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, shotCues, keys, pad, debug,
-    weather: weatherState, weatherView, cloudShadows,
+    weather: weatherState, weatherView, cloudShadows, backdrop,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView, felt,
     nature: natureView, // dev probes: setPattern(seed) / setWear(w) on the ground materials
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing; opts: F7 power, calibrated

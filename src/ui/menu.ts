@@ -7,6 +7,7 @@ import { AI, type IndicatorsMode } from '../config.ts';
 import { QUALITY_TIERS, isQuality, type QualityTier } from '../render/quality.ts';
 import type { MenuKey } from '../net/protocol.ts';
 import type { WindBallMode } from '../sim/wind.ts';
+import { VENUE_INFO } from './venues.ts';
 
 export type MenuQuality = 'auto' | QualityTier;
 // 27/12: the giant "readable" ball (12 cm) and its menu row are gone; the game always plays with the real ball.
@@ -38,6 +39,8 @@ export const DEFAULT_CHOICES: MenuChoices = {
 };
 
 export type MenuScreen = 'home' | 'play' | 'settings' | 'controls' | 'pause' | 'paused' | 'over';
+// Gioca in steps by priority (UI-2): 1 venue, 2 time of day and weather, 3 match settings.
+export type PlayStep = 'venue' | 'day' | 'match';
 export type MenuCommand = 'start' | 'rematch' | 'new-match' | 'quit' | 'character' | 'resume' | 'keyboard' | null;
 export type MenuViewId = 'lontana' | 'media' | 'vicina' | 'pov' | 'tv';
 export type MenuSettings = {
@@ -56,7 +59,7 @@ export type MenuOptionId =
   | 'opponent' | 'timeOfDay' | 'format' | 'replay' | 'reducedMotion';
 export type MenuActionId =
   | 'play' | 'character' | 'settings' | 'controls' | 'start' | 'rematch' | 'to-play' | 'new-match'
-  | 'quit' | 'resume' | 'back' | 'keyboard' | 'controlsTable';
+  | 'quit' | 'resume' | 'back' | 'keyboard' | 'controlsTable' | 'next';
 
 export type MenuRow =
   | { kind: 'header'; label: string }
@@ -65,6 +68,7 @@ export type MenuRow =
 
 export type MenuState = {
   screen: MenuScreen;
+  playStep?: PlayStep; // Gioca only: venue → day → match
   choices: MenuChoices;
   settings: MenuSettings;
   row: number; // selected row (index into menuRows; always a selectable row — never a header)
@@ -91,7 +95,6 @@ export const TIME_ORDER: TimeOfDayChoice[] = ['auto', 'giorno', 'tramonto', 'not
 export const TIME_LABEL: Record<TimeOfDayChoice, string> = { auto: 'Come la sede', giorno: 'Giorno', tramonto: 'Tramonto', notte: 'Notte' };
 export const FORMAT_ORDER: MatchFormat[] = ['3set', '1set'];
 export const FORMAT_LABEL: Record<MatchFormat, string> = { '3set': 'Al meglio dei 3 set', '1set': 'Set singolo' };
-const SURFACE_LABEL: Record<SurfaceName, string> = { hard: 'Cemento', clay: 'Terra', grass: 'Erba', indoor: 'Indoor' };
 export const SURFACE_ORDER: SurfaceName[] = ['hard', 'clay', 'grass', 'indoor'];
 const DIFF_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
 const DIFF_LABEL: Record<Difficulty, string> = { easy: 'Facile', normal: 'Normale', hard: 'Difficile' };
@@ -283,6 +286,9 @@ export function menuBack(m: MenuState): MenuState {
     return m.from === 'paused' ? newPausedMenu(m.choices, m.settings) : newHomeMenu(m.choices, m.settings);
   }
   if (m.screen === 'play') {
+    const step = m.playStep ?? 'venue';
+    if (step === 'match') return newPlayMenu(m.choices, m.settings, m.from ?? 'home', m.overTitle, 'day');
+    if (step === 'day') return newPlayMenu(m.choices, m.settings, m.from ?? 'home', m.overTitle, 'venue');
     if (m.from === 'over') return newOverMenu(m.choices, m.overTitle ?? 'Partita finita', m.settings);
     return newHomeMenu(m.choices, m.settings);
   }
@@ -340,11 +346,24 @@ export function menuRows(m: MenuState): MenuRow[] {
   }
   const c = m.choices;
   const two = c.players === 2;
+  const step = m.playStep ?? 'venue';
+  if (step === 'venue') {
+    return [
+      { kind: 'option', id: 'surface', label: 'Sede', value: VENUE_INFO[c.surface].name, disabled: false },
+      { kind: 'action', id: 'next', label: 'Avanti: giornata' },
+      { kind: 'action', id: 'back', label: 'Indietro' },
+    ];
+  }
+  if (step === 'day') {
+    return [
+      { kind: 'option', id: 'timeOfDay', label: 'Giornata', value: TIME_LABEL[c.timeOfDay], disabled: false },
+      { kind: 'action', id: 'next', label: 'Avanti: partita' },
+      { kind: 'action', id: 'back', label: 'Indietro' },
+    ];
+  }
   return [
     { kind: 'option', id: 'opponent', label: 'Avversario', value: OPPONENT_LABEL[c.opponent], disabled: false },
     { kind: 'option', id: 'difficulty', label: 'Difficoltà', value: two ? 'Non serve' : DIFF_LABEL[c.difficulty], disabled: two },
-    { kind: 'option', id: 'surface', label: 'Superficie', value: SURFACE_LABEL[c.surface], disabled: false },
-    { kind: 'option', id: 'timeOfDay', label: 'Momento della giornata', value: TIME_LABEL[c.timeOfDay], disabled: false },
     { kind: 'option', id: 'format', label: 'Formato', value: FORMAT_LABEL[c.format], disabled: false },
     { kind: 'option', id: 'mode', label: 'Modalità', value: c.real ? 'Reale' : 'Arcade', disabled: false },
     { kind: 'option', id: 'players', label: 'Giocatori', value: two ? '2 giocatori' : '1 giocatore', disabled: false },
@@ -364,14 +383,20 @@ export function newHomeMenu(choices: MenuChoices, settings: MenuSettings = DEFAU
   };
 }
 
-export function newPlayMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS, from: MenuBack = 'home', overTitle?: string): MenuState {
+export function newPlayMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS, from: MenuBack = 'home', overTitle?: string, step: PlayStep = 'venue'): MenuState {
+  const subtitle = step === 'venue'
+    ? 'Prima la sede: quattro campi, quattro atmosfere. Lo sfondo mostra il campo scelto.'
+    : step === 'day'
+      ? 'Poi la giornata: cielo, luci e meteo veri cambiano davvero sullo sfondo del campo.'
+      : 'Ultimi dettagli: avversario, difficoltà, formato e modalità. Le scelte restano memorizzate.';
   const m: MenuState = {
     screen: 'play',
+    playStep: step,
     choices: sanitizeChoices(choices),
     settings: { ...settings },
     row: 0,
     title: 'Gioca',
-    subtitle: 'Avversario, difficoltà, campo, momento della giornata e formato. Le scelte restano memorizzate.',
+    subtitle,
     from,
     overTitle,
   };
@@ -439,6 +464,19 @@ export function newPauseMenu(choices: MenuChoices, missing: readonly number[], n
   return { screen: 'pause', choices: ch, settings: { ...DEFAULT_SETTINGS }, row: 0, title: 'Partita in pausa', subtitle, canSkip };
 }
 
+/** Pick an exact value from a card/chip click (venue, day, opponent, format); invalid values leave the menu unchanged. */
+export function menuChoose(m: MenuState, row: number, value: string): MenuState {
+  const r = menuRows(m)[row];
+  if (!r || r.kind !== 'option' || r.disabled) return m;
+  const choices = { ...m.choices };
+  if (r.id === 'surface' && SURFACE_ORDER.includes(value as SurfaceName)) choices.surface = value as SurfaceName;
+  else if (r.id === 'timeOfDay' && TIME_ORDER.includes(value as TimeOfDayChoice)) choices.timeOfDay = value as TimeOfDayChoice;
+  else if (r.id === 'opponent' && OPPONENT_ORDER.includes(value as OpponentId)) choices.opponent = value as OpponentId;
+  else if (r.id === 'format' && FORMAT_ORDER.includes(value as MatchFormat)) choices.format = value as MatchFormat;
+  else return m;
+  return { ...m, choices, row };
+}
+
 /** Select a row with the mouse: clamps to the nearest selectable (non-header) row. */
 export function menuSelect(m: MenuState, row: number): MenuState {
   const rows = menuRows(m);
@@ -483,7 +521,7 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
       }
     }
     const next = { ...m, screen, from, choices, settings, row };
-    return { menu: screen === 'play' ? { ...next, row: firstSelectable(menuRows(next)), title: 'Gioca' } : next, command };
+    return { menu: screen === 'play' ? newPlayMenu(choices, settings, from, m.overTitle, 'venue') : next, command };
   }
 
   const cur = rows[row]!;
@@ -510,6 +548,10 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
         from = 'settings';
       } else if (cur.id === 'back') {
         return { menu: menuBack(m), command: null };
+      } else if (cur.id === 'next') {
+        const step = m.playStep ?? 'venue';
+        const nextStep: PlayStep | null = step === 'venue' ? 'day' : step === 'day' ? 'match' : null;
+        if (nextStep) return { menu: newPlayMenu(choices, settings, m.from ?? 'home', m.overTitle, nextStep), command: null };
       }
       if (screen !== m.screen) {
         const base = { ...m, screen, from, choices, settings };

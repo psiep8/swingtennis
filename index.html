@@ -4,9 +4,35 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SwingTennis — Partita</title>
+    <!-- Critical boot styles: before the JS stylesheet arrives (dev server), hide the raw HUD/pairing and show
+         the modern loading screen at once, so the old initial layout never flashes. Variables stay in src/ui/theme.css. -->
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #081214; }
+      body:not(.pronto) #hud,
+      body:not(.pronto) #pair,
+      body:not(.pronto) #menu-backdrop,
+      body:not(.pronto) #shot-tint,
+      body:not(.pronto) #training,
+      body:not(.pronto) #message,
+      body:not(.pronto) #replay-banner { visibility: hidden; }
+      #boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; color: #f3eedd; text-align: center; background: radial-gradient(1100px 620px at 50% 42%, rgba(35, 74, 78, 0.72) 0%, rgba(8, 18, 20, 0) 64%), linear-gradient(180deg, #0b1a1c 0%, #050b0d 100%); font-family: "Segoe UI", system-ui, sans-serif; }
+      #boot .boot-mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(243, 238, 221, 0.16); }
+      #boot .boot-mark i { width: 16px; height: 16px; border-radius: 50%; background: #d9e353; }
+      #boot .boot-brand { margin: 4px 0 0; font-size: 52px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+      #boot .boot-tag { margin: 0; color: #a9bab5; font-size: 15px; }
+      #boot .boot-track { width: min(320px, 62vw); height: 3px; margin-top: 12px; border-radius: 999px; background: rgba(243, 238, 221, 0.14); overflow: hidden; }
+      #boot .boot-track i { display: block; width: 100%; height: 100%; background: #d9e353; transform: scaleX(0.06); transform-origin: left center; }
+      #boot .boot-step { margin: 0; color: #a9bab5; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+    </style>
   </head>
   <body>
     <canvas id="game" aria-label="Campo da tennis"></canvas>
+    <!-- G9 UI-1/UI-2: real venue shots behind the menu (montage every 10 s, or the chosen venue and time in Gioca) -->
+    <div id="menu-backdrop" hidden aria-hidden="true">
+      <div class="bg-layer"></div>
+      <div class="bg-layer"></div>
+      <div class="bg-shade"></div>
+    </div>
     <div id="shot-tint" aria-hidden="true"></div>
     <div id="hud">
       <button id="pause-btn" type="button" aria-label="Pausa" title="Pausa (Esc)">
@@ -80,6 +106,14 @@
       </div>
     </section>
     <section id="menu" hidden aria-label="Menu partita"></section>
+    <!-- Modern boot screen: covers the raw HUD and pairing panel while the stadium loads, then fades out -->
+    <div id="boot" role="status" aria-live="polite" aria-valuemin="0" aria-valuemax="100">
+      <div class="boot-mark" aria-hidden="true"><i></i></div>
+      <p class="boot-brand">SwingTennis</p>
+      <p class="boot-tag">Il tennis in TV, con il telefono come racchetta.</p>
+      <div class="boot-track" aria-hidden="true"><i id="boot-bar"></i></div>
+      <p class="boot-step" id="boot-step">Accendo lo stadio…</p>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,6 +1,8 @@
-// Renders one menu screen (Home, Gioca, Impostazioni, Come si gioca, Pausa, fine partita, attesa telefono).
+// Renders one menu screen (Home, Gioca in steps, Impostazioni, Come si gioca, Pausa, fine partita, attesa telefono).
 // Pure view: the navigation manager owns the state and passes pointer/touch intentions through ScreenApi.
-import { menuRows, type MenuState } from '../menu.ts';
+import { menuRows, TIME_LABEL, TIME_ORDER, type MenuState, type PlayStep, type TimeOfDayChoice } from '../menu.ts';
+import type { SurfaceName } from '../../sim/ball.ts';
+import { VENUE_INFO, VENUE_ORDER, TIME_NOTE, angleFile, assetUrl, timeFile } from '../venues.ts';
 import { chevron, el } from '../components/dom.ts';
 import { renderControlsGrid } from './controls.ts';
 
@@ -9,6 +11,8 @@ export type ScreenApi = {
   select(row: number): void;
   /** Change an option value with the arrow buttons (left = -1, right = +1). */
   arrow(row: number, dir: -1 | 1): void;
+  /** Set an option to an exact value from a card/chip click (venue, day, ...). */
+  choose(row: number, value: string): void;
   /** Activate an action row (click on its label). */
   action(row: number): void;
 };
@@ -25,13 +29,126 @@ const HELP: Record<MenuState['screen'], string> = {
   pause: 'Invio oppure OK sul telefono: continua con la tastiera',
 };
 
+const PLAY_STEPS: [PlayStep, string][] = [['venue', 'Sede'], ['day', 'Giornata'], ['match', 'Partita']];
+
+function playHelp(step: PlayStep): string {
+  if (step === 'venue') return '← →: cambia sede · Invio: avanti · Esc: indietro';
+  if (step === 'day') return '← →: cambia giornata · Invio: avanti · Esc: indietro';
+  return HELP.play;
+}
+
+function withIndex<T extends HTMLElement>(node: T, i: number): T {
+  node.style.setProperty('--row-i', String(i));
+  return node;
+}
+
+function renderPlaySteps(step: PlayStep): HTMLElement {
+  const list = el('ol', 'play-steps');
+  list.setAttribute('aria-label', 'Passi di Gioca');
+  const current = PLAY_STEPS.findIndex(([id]) => id === step);
+  PLAY_STEPS.forEach(([, label], i) => {
+    const li = el('li', `play-step${i === current ? ' on' : ''}${i < current ? ' done' : ''}`);
+    if (i === current) li.setAttribute('aria-current', 'step');
+    li.append(el('span', 'play-step-num', String(i + 1)), el('span', '', label));
+    list.append(withIndex(li, i));
+  });
+  return list;
+}
+
+function renderVenueStep(m: MenuState, api: ScreenApi): HTMLElement {
+  const c = m.choices;
+  const wrap = el('div', 'step-body');
+  const grid = el('div', 'venue-grid');
+  VENUE_ORDER.forEach((s: SurfaceName, i) => {
+    const info = VENUE_INFO[s];
+    const selected = c.surface === s;
+    const card = el('button', `venue-card${selected ? ' selected' : ''}`) as HTMLButtonElement;
+    card.type = 'button';
+    card.dataset.surface = s;
+    card.setAttribute('aria-pressed', String(selected));
+    const thumb = el('span', 'venue-thumb');
+    thumb.style.backgroundImage = `url("${assetUrl(angleFile(s, info.cardAngle))}")`;
+    thumb.setAttribute('aria-hidden', 'true');
+    const body = el('span', 'venue-card-body');
+    body.append(el('span', 'venue-kicker', info.surface), el('strong', 'venue-name', info.name), el('span', 'venue-place', info.place));
+    card.append(thumb, body);
+    card.addEventListener('click', (e) => {
+      e.stopPropagation();
+      api.choose(0, s);
+    });
+    grid.append(withIndex(card, i));
+  });
+  wrap.append(grid);
+  const info = VENUE_INFO[c.surface];
+  const caption = withIndex(el('div', 'venue-caption'), 4);
+  const head = el('span', 'venue-caption-head');
+  head.append(el('strong', '', info.name), el('span', 'venue-caption-meta', `${info.surface} · ${info.autoTime}`));
+  caption.append(head, el('p', 'venue-caption-desc', info.description));
+  wrap.append(caption);
+  return wrap;
+}
+
+function renderDayStep(m: MenuState, api: ScreenApi): HTMLElement {
+  const c = m.choices;
+  const info = VENUE_INFO[c.surface];
+  const wrap = el('div', 'step-body');
+  const weather = withIndex(el('div', 'weather-line'), 0);
+  weather.append(
+    el('span', 'weather-dot'),
+    el('strong', '', `${info.name} · ${info.surface}`),
+    el('span', 'weather-meta', 'Meteo e vento reali: cambiano a ogni partita'),
+  );
+  wrap.append(weather);
+  const grid = el('div', 'day-grid');
+  TIME_ORDER.forEach((t: TimeOfDayChoice, i) => {
+    const selected = c.timeOfDay === t;
+    const card = el('button', `day-card${selected ? ' selected' : ''}`) as HTMLButtonElement;
+    card.type = 'button';
+    card.dataset.time = t;
+    card.setAttribute('aria-pressed', String(selected));
+    const thumb = el('span', 'day-thumb');
+    thumb.style.backgroundImage = `url("${assetUrl(timeFile(c.surface, t))}")`;
+    thumb.setAttribute('aria-hidden', 'true');
+    const body = el('span', 'day-card-body');
+    body.append(el('strong', 'day-name', TIME_LABEL[t]), el('span', 'day-note', TIME_NOTE[t]));
+    card.append(thumb, body);
+    card.addEventListener('click', (e) => {
+      e.stopPropagation();
+      api.choose(0, t);
+    });
+    grid.append(withIndex(card, i + 1));
+  });
+  wrap.append(grid);
+  return wrap;
+}
+
+function renderMatchSummary(m: MenuState): HTMLElement {
+  const c = m.choices;
+  const info = VENUE_INFO[c.surface];
+  const summary = withIndex(el('div', 'match-summary'), 0);
+  summary.append(
+    el('span', 'summary-kicker', 'Sede e giornata'),
+    el('strong', 'summary-value', `${info.name} · ${TIME_LABEL[c.timeOfDay]}`),
+    el('span', 'summary-extra', `${info.surface} · ${info.place}`),
+  );
+  return summary;
+}
+
 export function renderMenuScreen(m: MenuState, api: ScreenApi, footer: HTMLElement): RenderedScreen {
   const panel = el('div', 'nav-panel');
   panel.dataset.screen = m.screen;
   const head = el('header', 'nav-head');
   head.append(el('h2', 'nav-title', m.title), el('p', 'nav-sub', m.subtitle));
+  const playStep: PlayStep | null = m.screen === 'play' ? (m.playStep ?? 'venue') : null;
+  if (playStep) {
+    panel.dataset.step = playStep;
+    head.append(renderPlaySteps(playStep));
+  }
   panel.append(head);
   if (m.screen === 'controls') panel.append(renderControlsGrid());
+  else if (m.screen === 'play' && playStep === 'venue') panel.append(renderVenueStep(m, api));
+  else if (m.screen === 'play' && playStep === 'day') panel.append(renderDayStep(m, api));
+  else if (m.screen === 'play' && playStep === 'match') panel.append(renderMatchSummary(m));
 
   const list = el('ul', 'menu-rows');
   list.setAttribute('role', 'listbox');
@@ -42,14 +159,14 @@ export function renderMenuScreen(m: MenuState, api: ScreenApi, footer: HTMLEleme
 
   menuRows(m).forEach((r, i) => {
     if (r.kind === 'header') {
-      const li = el('li', 'menu-group', r.label);
+      const li = withIndex(el('li', 'menu-group', r.label), i);
       li.setAttribute('role', 'presentation');
       list.append(li);
       return;
     }
     const selected = i === m.row;
     const disabled = r.kind === 'option' && r.disabled;
-    const li = el('li', `menu-row ${r.kind}${selected ? ' selected' : ''}${disabled ? ' disabled' : ''}`);
+    const li = withIndex(el('li', `menu-row ${r.kind}${selected ? ' selected' : ''}${disabled ? ' disabled' : ''}`), i);
     li.dataset.row = String(i);
     li.setAttribute('role', 'option');
     li.setAttribute('aria-selected', selected ? 'true' : 'false');
@@ -88,7 +205,9 @@ export function renderMenuScreen(m: MenuState, api: ScreenApi, footer: HTMLEleme
   });
   panel.append(list);
 
-  const help = m.screen === 'pause' ? (m.canSkip ? HELP.pause : '') : HELP[m.screen];
+  const help = m.screen === 'pause'
+    ? (m.canSkip ? HELP.pause : '')
+    : playStep ? playHelp(playStep) : HELP[m.screen];
   if (help) panel.append(el('p', 'menu-help', help));
   panel.append(footer);
   return { panel };

@@ -8,6 +8,7 @@ import {
   DEFAULT_SETTINGS,
   MENU_KEY_BY_CODE,
   menuBack,
+  menuChoose,
   menuKey,
   menuRows,
   menuSelect,
@@ -166,74 +167,112 @@ test('menu: Home has Gioca, Personaggio, Impostazioni, Come si gioca; Gioca open
   assert.equal(press(home, 'down', 'down', 'down', 'ok', 'ok').state.screen, 'home');
 });
 
-test('menu: Gioca rows list opponent, difficulty, surface, time of day, format, mode, players, start and back', () => {
-  const play = newPlayMenu(base);
-  assert.equal(play.screen, 'play');
-  const rows = menuRows(play);
-  assert.deepEqual(rows.map(rowId), ['opponent', 'difficulty', 'surface', 'timeOfDay', 'format', 'mode', 'players', 'start', 'back']);
-  assert.deepEqual(rows.map((r) => (r.kind === 'option' ? r.value : r.label)), [
-    'Atleta donna', 'Normale', 'Cemento', 'Come la sede', 'Al meglio dei 3 set', 'Arcade', '1 giocatore', 'Inizia', 'Indietro',
+const toDay = (m: MenuState): MenuState => press(m, 'down', 'ok').state;
+const toMatch = (m: MenuState): MenuState => press(toDay(m), 'down', 'ok').state;
+
+test('menu: Gioca is in 3 steps by priority (venue, day, match) with venue names and day cards', () => {
+  const venue = newPlayMenu(base);
+  assert.equal(venue.screen, 'play');
+  assert.equal(venue.playStep, 'venue');
+  assert.deepEqual(menuRows(venue).map(rowId), ['surface', 'next', 'back']);
+  assert.deepEqual(menuRows(venue).map((r) => (r.kind === 'option' ? r.value : r.label)), [
+    'Grande catino', 'Avanti: giornata', 'Indietro',
   ]);
-  assert.ok(!rows.some((r) => r.kind !== 'header' && (r.id as string) === 'ball'), 'the giant ball option is gone from the menu');
-  assert.deepEqual(menuRows(newPlayMenu({ ...base, real: true }))[5], { kind: 'option', id: 'mode', label: 'Modalità', value: 'Reale', disabled: false });
-  assert.equal(optionValue(newPlayMenu({ ...base, timeOfDay: 'notte' }), 'timeOfDay'), 'Notte');
-  assert.equal(optionValue(newPlayMenu({ ...base, format: '1set' }), 'format'), 'Set singolo');
-  assert.equal(optionValue(newPlayMenu({ ...base, opponent: 'uomo' }), 'opponent'), 'Atleta uomo');
+  const day = toDay(venue);
+  assert.equal(day.playStep, 'day');
+  assert.deepEqual(menuRows(day).map(rowId), ['timeOfDay', 'next', 'back']);
+  assert.deepEqual(menuRows(day).map((r) => (r.kind === 'option' ? r.value : r.label)), [
+    'Come la sede', 'Avanti: partita', 'Indietro',
+  ]);
+  const match = toMatch(venue);
+  assert.equal(match.playStep, 'match');
+  assert.deepEqual(menuRows(match).map(rowId), ['opponent', 'difficulty', 'format', 'mode', 'players', 'start', 'back']);
+  assert.deepEqual(menuRows(match).map((r) => (r.kind === 'option' ? r.value : r.label)), [
+    'Atleta donna', 'Normale', 'Al meglio dei 3 set', 'Arcade', '1 giocatore', 'Inizia', 'Indietro',
+  ]);
+  assert.ok(!menuRows(match).some((r) => r.kind !== 'header' && (r.id as string) === 'ball'), 'the giant ball option is gone from the menu');
+  const real = newPlayMenu({ ...base, real: true }, DEFAULT_SETTINGS, 'home', undefined, 'match');
+  assert.deepEqual(menuRows(real)[3], { kind: 'option', id: 'mode', label: 'Modalità', value: 'Reale', disabled: false });
+  const step = (s: MenuState['playStep'], c: MenuChoices) => newPlayMenu(c, DEFAULT_SETTINGS, 'home', undefined, s);
+  assert.equal(optionValue(step('venue', { ...base, surface: 'grass' }), 'surface'), 'Club del giardino');
+  assert.equal(optionValue(step('day', { ...base, timeOfDay: 'notte' }), 'timeOfDay'), 'Notte');
+  assert.equal(optionValue(step('match', { ...base, format: '1set' }), 'format'), 'Set singolo');
+  assert.equal(optionValue(step('match', { ...base, opponent: 'uomo' }), 'opponent'), 'Atleta uomo');
 });
 
-test('menu: Gioca left/right cycles every option and wraps around', () => {
-  const m = newPlayMenu(base);
-  // Row 0: opponent donna → uomo, wraps on both sides.
+test('menu: Gioca direct card choices (venue, day) and step-by-step back navigation', () => {
+  const venue = newPlayMenu(base);
+  const clay = menuChoose(venue, 0, 'clay');
+  assert.equal(clay.choices.surface, 'clay');
+  assert.equal(clay.playStep, 'venue');
+  assert.equal(menuChoose(venue, 0, 'luna').choices.surface, 'hard', 'invalid venue is ignored');
+  const day = toDay(clay);
+  const night = menuChoose(day, 0, 'notte');
+  assert.equal(night.choices.timeOfDay, 'notte');
+  assert.equal(menuChoose(day, 0, 'domani').choices.timeOfDay, 'auto', 'invalid day is ignored');
+  const match = press(night, 'down', 'ok').state;
+  assert.equal(match.choices.surface, 'clay');
+  assert.equal(match.choices.timeOfDay, 'notte');
+  // Indietro / Esc goes back one step: match → day → venue → Home.
+  assert.equal(press(match, 'down', 'down', 'down', 'down', 'down', 'down', 'ok').state.playStep, 'day');
+  assert.equal(menuBack(match).playStep, 'day');
+  assert.equal(menuBack(menuBack(match)).playStep, 'venue');
+  assert.equal(menuBack(menuBack(menuBack(match))).screen, 'home');
+});
+
+test('menu: Gioca left/right cycles every option on its step and wraps around', () => {
+  const venue = newPlayMenu(base);
+  // Step 1: surface hard → clay → indoor (left wraps to the last).
+  assert.equal(press(venue, 'right').state.choices.surface, 'clay');
+  assert.equal(press(venue, 'left').state.choices.surface, 'indoor');
+  // Step 2: time of day auto → giorno; left wraps to notte.
+  const day = toDay(venue);
+  assert.equal(press(day, 'right').state.choices.timeOfDay, 'giorno');
+  assert.equal(press(day, 'left').state.choices.timeOfDay, 'notte');
+  // Step 3: opponent, difficulty, format, mode and players.
+  const m = toMatch(venue);
   assert.equal(press(m, 'right').state.choices.opponent, 'uomo');
   assert.equal(press(m, 'left').state.choices.opponent, 'uomo');
-  // Row 1: difficulty normal → hard → easy.
   assert.equal(press(m, 'down', 'right').state.choices.difficulty, 'hard');
   assert.equal(press(m, 'down', 'left').state.choices.difficulty, 'easy');
-  // Row 2: surface hard → clay → indoor (left wraps to the last).
-  assert.equal(press(m, 'down', 'down', 'right').state.choices.surface, 'clay');
-  assert.equal(press(m, 'down', 'down', 'left').state.choices.surface, 'indoor');
-  // Row 3: time of day auto → giorno; left wraps to notte.
-  assert.equal(press(m, 'down', 'down', 'down', 'right').state.choices.timeOfDay, 'giorno');
-  assert.equal(press(m, 'down', 'down', 'down', 'left').state.choices.timeOfDay, 'notte');
-  // Row 4: format 3set → 1set.
-  assert.equal(press(m, 'down', 'down', 'down', 'down', 'right').state.choices.format, '1set');
-  assert.equal(press(m, 'down', 'down', 'down', 'down', 'left').state.choices.format, '1set');
-  // Row 5: Modalità Arcade/Reale switches on left or right.
-  assert.equal(press(m, 'down', 'down', 'down', 'down', 'down', 'right').state.choices.real, true);
-  assert.equal(press(m, 'down', 'down', 'down', 'down', 'down', 'left').state.choices.real, true);
-  assert.equal(press(m, 'down', 'down', 'down', 'down', 'down', 'right', 'right').state.choices.real, false);
-  // Row 6: players 1 ↔ 2.
-  assert.equal(press(m, 'down', 'down', 'down', 'down', 'down', 'down', 'right').state.choices.players, 2);
+  assert.equal(press(m, 'down', 'down', 'right').state.choices.format, '1set');
+  assert.equal(press(m, 'down', 'down', 'left').state.choices.format, '1set');
+  assert.equal(press(m, 'down', 'down', 'down', 'right').state.choices.real, true);
+  assert.equal(press(m, 'down', 'down', 'down', 'left').state.choices.real, true);
+  assert.equal(press(m, 'down', 'down', 'down', 'right', 'right').state.choices.real, false);
+  assert.equal(press(m, 'down', 'down', 'down', 'down', 'right').state.choices.players, 2);
 });
 
 test('menu: Gioca OK on «Inizia» starts the match with the chosen values; Personaggio returns from Play', () => {
   const m = newPlayMenu(base);
-  // difficulty=hard, surface=clay, time=tramonto, format=1set, mode=Reale, players=2.
+  // surface clay, time tramonto, difficulty hard, format 1set, mode Reale, 2 players.
   const r = press(
     m,
+    'right', // venue hard → clay
+    'down', 'ok', // step 2 (day)
+    'right', 'right', // auto → giorno → tramonto
+    'down', 'ok', // step 3 (match)
     'down', 'right', // difficulty hard
-    'down', 'right', // surface clay
-    'down', 'right', 'right', // time of day tramonto
     'down', 'right', // format 1set
     'down', 'right', // real
     'down', 'right', // 2 players
     'down', // Inizia
   );
-  assert.equal(r.state.row, 7);
+  assert.equal(r.state.row, 5);
   assert.equal(r.command, null);
   assert.deepEqual(r.state.choices, {
     ...base, difficulty: 'hard', surface: 'clay', timeOfDay: 'tramonto', format: '1set', real: true, players: 2,
   });
   assert.equal(press(r.state, 'ok').command, 'start');
   assert.equal(press(r.state, 'right').command, 'start');
-  // Indietro returns to Home.
-  assert.equal(press(r.state, 'down', 'ok').state.screen, 'home');
+  // Indietro from the match step goes back to day, then venue, then Home.
+  assert.equal(press(r.state, 'down', 'ok').state.playStep, 'day');
   // Home → Personaggio opens the character screen (F10).
   assert.equal(press(newHomeMenu(base), 'down', 'ok').command, 'character');
 });
 
 test('menu: with 2 players the difficulty row is disabled («Non serve») and does not change', () => {
-  let s = press(newPlayMenu(base), 'down', 'down', 'down', 'down', 'down', 'down', 'right').state; // 2 players
+  let s = press(toMatch(newPlayMenu(base)), 'down', 'down', 'down', 'down', 'right').state; // 2 players
   s = menuSelect(s, 1); // difficulty row
   const row = menuRows(s)[1];
   assert.equal(row?.kind === 'option' && row.value, 'Non serve');
@@ -242,15 +281,15 @@ test('menu: with 2 players the difficulty row is disabled («Non serve») and do
   assert.equal(after.choices.difficulty, 'normal');
   assert.equal(after.row, 1); // OK on a disabled row stays there
   // Mode stays selectable with 2 players; the choices keep the disabled value when back to 1 player.
-  assert.equal(menuRows(s).length, 9);
+  assert.equal(menuRows(s).length, 7);
 });
 
 test('menu: up/down move with wrap and skip headers; OK on an option confirms and goes to the next row', () => {
-  const play = newPlayMenu(base);
-  assert.equal(press(play, 'up').state.row, 8);
+  const play = newPlayMenu(base, DEFAULT_SETTINGS, 'home', undefined, 'match');
+  assert.equal(press(play, 'up').state.row, 6);
   assert.equal(press(play, 'down', 'up').state.row, 0);
   assert.equal(press(play, 'ok').state.row, 1);
-  assert.equal(menuSelect(play, 99).row, 8);
+  assert.equal(menuSelect(play, 99).row, 6);
   assert.equal(menuSelect(play, -3).row, 0);
   // Settings: a header is never selected.
   const s = newSettingsMenu(base);
@@ -283,8 +322,8 @@ test('menu: end-of-match screen offers Rigioca and Cambia impostazioni; Cambia o
   const play = press(over, 'down', 'ok').state;
   assert.equal(menuBack(play).screen, 'over');
   assert.equal(menuBack(play).title, 'Ha vinto MARCO');
-  // Starting from that Gioca screen uses its choices (7 steps down to «Inizia»).
-  assert.equal(press(play, 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'ok').command, 'start');
+  // Starting from that Gioca screen: venue → day → match steps, then 5 rows down to «Inizia».
+  assert.equal(press(play, 'down', 'ok', 'down', 'ok', 'down', 'down', 'down', 'down', 'down', 'ok').command, 'start');
 });
 
 test('menu: pause screen when the slot-0 phone is missing offers the keyboard', () => {

@@ -1,0 +1,140 @@
+// G9 menu backdrops: real in-game shots of the four venues for the modern TV menu.
+// For every venue: 3 camera angles with the venue's own sky (panorama / orizzonte / lato) and 3 time-of-day
+// shots (giorno / tramonto / notte) from the panorama camera. Uses the running dev server and Edge headless.
+// Uso: node tools/menu-shots.mjs [http://127.0.0.1:5173/] [public/menu/venues] [hard|clay|grass|indoor]
+// Scrive PNG 1600x900: dopo, python tools/menu-webp.py converte in WebP 1600 px e toglie i PNG.
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const BASE = process.argv[2] || 'http://127.0.0.1:5173/';
+const OUT = resolve(process.argv[3] || 'public/menu/venues');
+const ONLY = (process.argv[4] || '').toLowerCase();
+mkdirSync(OUT, { recursive: true });
+const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const PORT = 9300 + Math.floor(Math.random() * 400);
+const profile = resolve(process.env.TEMP || '.', `edge-menu-${PORT}`);
+spawn(EDGE, [
+  '--headless=new', '--no-first-run', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist',
+  '--hide-scrollbars', '--force-device-scale-factor=1', `--remote-debugging-port=${PORT}`,
+  `--user-data-dir=${profile}`, '--window-size=1600,900', 'about:blank',
+], { stdio: 'ignore', detached: true }).unref();
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function json(path) {
+  for (let i = 0; i < 100; i++) {
+    try { return await (await fetch(`http://127.0.0.1:${PORT}${path}`)).json(); } catch { await sleep(250); }
+  }
+  throw new Error('Edge non risponde');
+}
+await json('/json/version');
+const list = await json('/json/list');
+let tab = list.find((t) => t.type === 'page');
+if (!tab) tab = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: 'PUT' })).json();
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+let id = 0;
+const pending = new Map();
+const errors = [];
+ws.onmessage = (ev) => {
+  const m = JSON.parse(ev.data);
+  if (m.method === 'Runtime.exceptionThrown') {
+    const d = m.params?.exceptionDetails;
+    errors.push([d?.text, String(d?.exception?.description ?? '').split('\n')[0].slice(0, 180)].join(' '));
+  }
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+};
+const send = (method, params = {}) => new Promise((r) => {
+  const n = ++id;
+  pending.set(n, r);
+  ws.send(JSON.stringify({ id: n, method, params }));
+});
+const evaluate = async (expression) => {
+  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.text + ' ' + (r.result.exceptionDetails.exception?.description ?? ''));
+  return r.result?.result?.value;
+};
+const waitFor = async (expr, ms) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try { if (await evaluate(expr)) return true; } catch { /* page loading */ }
+    await sleep(500);
+  }
+  return false;
+};
+await send('Page.enable');
+await send('Runtime.enable');
+
+const VENUES = [
+  { id: 'hard', shots: [
+    { name: 'panorama', kind: 'venue', u: 0.5 },
+    { name: 'orizzonte', kind: 'horizon' },
+    { name: 'lato', kind: 'gradoni', u: 0.5 },
+    { name: 'giorno', time: 'giorno', kind: 'horizon' },
+    { name: 'tramonto', time: 'tramonto', kind: 'horizon' },
+    { name: 'notte', time: 'notte', kind: 'horizon' },
+  ] },
+  { id: 'clay', shots: [
+    { name: 'panorama', kind: 'venue', u: 0.5 },
+    { name: 'orizzonte', kind: 'horizon' },
+    { name: 'lato', kind: 'gradoni', u: 0.5 },
+    { name: 'giorno', time: 'giorno', kind: 'horizon' },
+    { name: 'tramonto', time: 'tramonto', kind: 'horizon' },
+    { name: 'notte', time: 'notte', kind: 'horizon' },
+  ] },
+  { id: 'grass', shots: [
+    { name: 'panorama', kind: 'venue', u: 0.5 },
+    { name: 'orizzonte', kind: 'horizon' },
+    { name: 'lato', kind: 'gradoni', u: 0.5 },
+    { name: 'giorno', time: 'giorno', kind: 'horizon' },
+    { name: 'tramonto', time: 'tramonto', kind: 'horizon' },
+    { name: 'notte', time: 'notte', kind: 'horizon' },
+  ] },
+  { id: 'indoor', shots: [
+    { name: 'panorama', kind: 'venue', u: 0.5 },
+    { name: 'orizzonte', kind: 'horizon' },
+    { name: 'lato', kind: 'gradoni', u: 0.5 },
+    { name: 'giorno', time: 'giorno', kind: 'horizon' },
+    { name: 'tramonto', time: 'tramonto', kind: 'horizon' },
+    { name: 'notte', time: 'notte', kind: 'horizon' },
+  ] },
+].filter((v) => !ONLY || v.id === ONLY);
+
+for (const venue of VENUES) {
+  for (const shot of venue.shots) {
+    const q = new URLSearchParams({ avvio: '1', qualita: 'media', superficie: venue.id });
+    if (shot.time) q.set('ora', shot.time);
+    const url = `${BASE}?${q.toString()}`;
+    const t0 = Date.now();
+    await send('Page.navigate', { url });
+    const ready = await waitFor('!!(window.menu && window.renderer && window.match && window.menu.open === false && window.views)', 120000);
+    if (!ready) { console.log('TIMEOUT', venue.id, shot.name); continue; }
+    await sleep(2200);
+    const file = join(OUT, `${venue.id}-${shot.name}.webp`);
+    const res = await evaluate(`(async () => {
+      document.querySelectorAll('#hud,#pair,#menu,#creator,#message,#training,#shot-tint,#wind-arrow').forEach((n) => { n.style.display = 'none'; });
+      window.renderer.setAnimationLoop(null);
+      const cams = await import('/src/render/cameras.ts');
+      const venues = await import('/src/render/venues/index.ts');
+      const cam = window.camera;
+      const m = window.match;
+      const at = { playerX: m.playerX, playerZ: m.playerZ, ball: { x: 0, y: 1, z: 0 } };
+      if (${JSON.stringify(shot.kind)} === 'venue') cams.applyReplayCamera(cam, 'venue', at, ${shot.u ?? 0.5}, venues.VENUES[${JSON.stringify(venue.id)}].overview);
+      else if (${JSON.stringify(shot.kind)} === 'gradoni') cams.applyReplayCamera(cam, 'gradoni', at, ${shot.u ?? 0.5});
+      else {
+        cam.fov = 42; cam.updateProjectionMatrix();
+        cam.position.set(-23, 6.8, 14.5);
+        cam.lookAt(13, 2.8, -6);
+        cam.updateMatrixWorld(true);
+      }
+      window.post.render();
+      return 'ok';
+    })()`);
+    await sleep(350);
+    const png = await send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(file.replace(/\.webp$/, '.png'), Buffer.from(png.result.data, 'base64'));
+    console.log('SCATTO', venue.id, shot.name, res, `${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  }
+}
+console.log('ERRORI:', JSON.stringify(errors.slice(0, 5)));
+process.exit(0);

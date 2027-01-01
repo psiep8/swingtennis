@@ -1,8 +1,10 @@
 // Single navigation manager (G9 UI-5, UI-6, UI-8): owns the menu state, renders the active screen, slides the
 // cursor with a damped spring and turns pointer, touch, keyboard, gamepad and phone keys into menu commands.
+// Screen changes cross-fade (old panel fades out, new panel slides in); closing the menu fades out too.
 import {
   DEFAULT_SETTINGS,
   menuBack,
+  menuChoose,
   menuKey,
   menuSelect,
   newHomeMenu,
@@ -16,16 +18,26 @@ import {
   type MenuScreen,
   type MenuSettings,
   type MenuState,
+  type PlayStep,
 } from './menu.ts';
 import type { MenuKey } from '../net/protocol.ts';
 import { prefersReducedMotion, springCursor } from './components/cursor.ts';
 import { renderMenuScreen, type ScreenApi } from './screens/menu.ts';
+
+export type MenuChange = {
+  open: boolean;
+  screen: MenuScreen | null;
+  playStep: PlayStep | null;
+  choices: MenuChoices | null;
+};
 
 export type NavigationOptions = {
   root: HTMLElement;
   hud: HTMLElement | null;
   onCommand: (cmd: Exclude<MenuCommand, null>, choices: MenuChoices) => void;
   onSettings?: (settings: MenuSettings, choices: MenuChoices) => void;
+  /** Called after every state change (open, screen/step, choice, close): drives the venue backdrop. */
+  onChange?: (change: MenuChange) => void;
   initialSettings?: MenuSettings;
   footer: () => HTMLElement;
 };
@@ -33,6 +45,8 @@ export type NavigationOptions = {
 export type Navigation = {
   readonly open: boolean;
   readonly screen: MenuScreen | null;
+  readonly playStep: PlayStep | null;
+  readonly choices: MenuChoices | null;
   readonly settings: MenuSettings;
   openHome(choices: MenuChoices, settings?: MenuSettings): void;
   openPlay(choices: MenuChoices, settings?: MenuSettings): void;
@@ -40,27 +54,36 @@ export type Navigation = {
   openPaused(choices: MenuChoices, settings?: MenuSettings): void;
   openPause(choices: MenuChoices, missing: readonly number[], names: readonly [string, string]): void;
   close(): void;
-  /** Escape / Indietro on sub-screens: back to the parent screen. */
+  /** Escape / Indietro on sub-screens: back to the parent screen or previous Gioca step. */
   back(): void;
   /** Apply a key to the open menu. Returns the command it triggered, if any. */
   key(k: MenuKey): MenuCommand;
 };
 
+const FADE_MS = 180;
+const screenKeyOf = (m: MenuState | null): string | null => (m ? `${m.screen}:${m.playStep ?? ''}` : null);
+
 export function createNavigation(opts: NavigationOptions): Navigation {
   const { root, hud } = opts;
   let state: MenuState | null = null;
   let current: MenuSettings = { ...(opts.initialSettings ?? DEFAULT_SETTINGS) };
-  let renderedScreen: MenuScreen | null = null;
+  let renderedKey: string | null = null;
   let cursorEl: HTMLElement | null = null;
   let cursorY = 0;
   let cursorV = 0;
   let raf = 0;
+  let closeTimer = 0;
 
   const springReduced = (): boolean => state?.settings.reducedMotion === true || prefersReducedMotion();
 
   const stopSpring = (): void => {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+  };
+
+  const clearCloseTimer = (): void => {
+    if (closeTimer) window.clearTimeout(closeTimer);
+    closeTimer = 0;
   };
 
   const placeCursor = (el: HTMLElement, y: number): void => {
@@ -92,30 +115,87 @@ export function createNavigation(opts: NavigationOptions): Navigation {
     raf = requestAnimationFrame(step);
   };
 
+  const emitChange = (): void => {
+    opts.onChange?.({
+      open: state !== null,
+      screen: state?.screen ?? null,
+      playStep: state?.playStep ?? null,
+      choices: state?.choices ?? null,
+    });
+  };
+
+  /** Clone the current panel as a fading ghost at the same box (only transform/opacity animate). */
+  const makeGhost = (old: HTMLElement): HTMLElement => {
+    const ghost = old.cloneNode(true) as HTMLElement;
+    ghost.classList.remove('screen-in', 'screen-out');
+    ghost.classList.add('screen-out');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.removeAttribute('data-screen');
+    const rr = root.getBoundingClientRect();
+    const or = old.getBoundingClientRect();
+    ghost.style.left = `${or.left - rr.left}px`;
+    ghost.style.top = `${or.top - rr.top}px`;
+    ghost.style.width = `${or.width}px`;
+    ghost.style.height = `${or.height}px`;
+    return ghost;
+  };
+
+  const fadeOutMenu = (old: HTMLElement | null, reduced: boolean): void => {
+    clearCloseTimer();
+    root.classList.remove('closing');
+    if (!old || reduced) {
+      root.hidden = true;
+      root.replaceChildren();
+      return;
+    }
+    const ghost = makeGhost(old);
+    root.replaceChildren(ghost);
+    root.hidden = false;
+    root.classList.add('closing'); // opacity fade on the menu overlay, 180 ms
+    closeTimer = window.setTimeout(() => {
+      closeTimer = 0;
+      if (state !== null) return; // reopened in the meantime
+      root.classList.remove('closing');
+      root.hidden = true;
+      root.replaceChildren();
+    }, FADE_MS);
+  };
+
   const render = (): void => {
-    const sameScreen = state !== null && renderedScreen === state.screen;
+    const oldPanel = root.querySelector<HTMLElement>('.nav-panel:not(.screen-out)');
+    const nextKey = screenKeyOf(state);
+    const sameKey = nextKey !== null && renderedKey === nextKey;
+    const reduced = springReduced();
     stopSpring();
-    root.replaceChildren();
-    // While the menu covers the court, the HUD underneath cannot be used or read by a screen reader.
     hud?.toggleAttribute('inert', state !== null);
     hud?.classList.toggle('menu-open', state !== null);
     cursorEl = null;
+
     if (!state) {
-      root.hidden = true;
+      renderedKey = null;
       root.removeAttribute('data-screen');
-      renderedScreen = null;
+      root.removeAttribute('data-step');
       cursorY = 0;
       cursorV = 0;
+      fadeOutMenu(oldPanel, reduced);
+      emitChange();
       return;
     }
+
+    clearCloseTimer();
+    root.classList.remove('closing');
     const m = state;
     root.hidden = false;
     root.dataset.screen = m.screen;
-    if (!sameScreen) {
+    if (m.playStep) root.dataset.step = m.playStep;
+    else root.removeAttribute('data-step');
+
+    if (!sameKey) {
       cursorY = 0;
-      cursorV = 0; // a new screen starts with the cursor already on its row (only the panel fades in)
+      cursorV = 0; // a new screen/step starts with the cursor already on its row (the panel fades and slides in)
     }
-    renderedScreen = m.screen;
+    renderedKey = nextKey;
+
     const api: ScreenApi = {
       select(row) {
         if (!state) return;
@@ -127,6 +207,14 @@ export function createNavigation(opts: NavigationOptions): Navigation {
         state = menuSelect(state, row);
         send(dir < 0 ? 'left' : 'right');
       },
+      choose(row, value) {
+        if (!state) return;
+        const picked = menuChoose(state, row, value);
+        if (picked === state) return;
+        state = picked;
+        render();
+        notify();
+      },
       action(row) {
         if (!state) return;
         state = menuSelect(state, row);
@@ -134,25 +222,33 @@ export function createNavigation(opts: NavigationOptions): Navigation {
       },
     };
     const { panel } = renderMenuScreen(m, api, opts.footer());
-    if (!sameScreen) panel.classList.add('screen-in');
-    root.append(panel);
+    if (!sameKey) panel.classList.add('screen-in');
+    const ghost = !sameKey && oldPanel && !reduced ? makeGhost(oldPanel) : null;
+    root.replaceChildren(panel);
+    if (ghost) {
+      root.append(ghost);
+      window.setTimeout(() => ghost.remove(), FADE_MS + 40);
+    }
     cursorEl = panel.querySelector<HTMLElement>('.menu-cursor');
     const row = panel.querySelector<HTMLElement>('.menu-row.selected');
     if (!cursorEl || !row) {
       if (cursorEl) cursorEl.style.opacity = '0';
+      emitChange();
       return;
     }
-    row.scrollIntoView({ block: 'nearest' }); // long screens (Impostazioni, Come si gioca): keep the selected row visible
+    row.scrollIntoView({ block: 'nearest' }); // long screens: keep the selected row visible
     const target = row.offsetTop;
     cursorEl.style.height = `${row.offsetHeight}px`;
     cursorEl.style.opacity = '1';
-    if (!sameScreen || springReduced()) {
+    if (!sameKey || reduced) {
       cursorY = target;
       cursorV = 0;
       placeCursor(cursorEl, target);
     } else {
+      placeCursor(cursorEl, cursorY);
       animateCursor(cursorEl, target);
     }
+    emitChange();
   };
 
   function notify(): void {
@@ -195,6 +291,12 @@ export function createNavigation(opts: NavigationOptions): Navigation {
     },
     get screen() {
       return state ? state.screen : null;
+    },
+    get playStep() {
+      return state?.playStep ?? null;
+    },
+    get choices() {
+      return state ? state.choices : null;
     },
     get settings() {
       return state ? state.settings : current;
