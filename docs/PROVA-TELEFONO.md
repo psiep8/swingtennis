@@ -1,6 +1,6 @@
 # Prova con un telefono vero (23/12)
 
-Sito da usare: **anteprima** https://tennis-phone-dicqqb-preview.freebuff.site (HTTPS, sensori e WebRTC attivi). La produzione non è pubblicata: quando si vorrà, basta pubblicare lo stesso manifesto con il via libera dell'utente.
+Sito da usare: **anteprima** https://swingtennis-cnlofy-preview.freebuff.site (HTTPS, sensori e WebRTC attivi). La produzione non è pubblicata: quando si vorrà, basta pubblicare lo stesso manifesto con il via libera dell'utente.
 
 Cosa serve: PC con il gioco aperto, telefono con fotocamera e browser aggiornato (Safari su iPhone, Chrome su Android), telefono con spazio libero intorno. Il telefono può stare sulla stessa Wi-Fi del PC o su un'altra rete (il collegamento passa da Internet).
 
@@ -42,7 +42,7 @@ Cosa serve: PC con il gioco aperto, telefono con fotocamera e browser aggiornato
 13. **Schermo del telefono**: durante il gioco lo schermo resta acceso; se blocchi il telefono o cambi scheda, al ritorno deve riprendere senza ricaricare (può comparire «Telefono scollegato dal PC: riprovo…» per qualche secondo).
 14. **Riconnessione**: allontana il telefono dalla Wi-Fi (dati mobili) o spegni e riaccendi il Wi-Fi: il PC deve mettere in pausa e riprendere quando il telefono torna collegato; la partita non deve bloccarsi.
 15. **Due giocatori** (`?giocatori=2` sul PC): un secondo telefono inquadra lo stesso QR (oppure il codice del Posto 2) → due telefoni compaiono sul PC, ognuno con il proprio punteggio; ogni telefono controlla il proprio giocatore.
-16. **Prima di giocare in produzione**: se va tutto bene, dire «pubblica» per aggiornare anche https://tennis-phone-dicqqb.freebuff.site.
+16. **Prima di giocare in produzione**: se va tutto bene, dire «pubblica» per aggiornare anche https://swingtennis-cnlofy.freebuff.site.
 
 ## Cosa guardare e cosa segnalare
 

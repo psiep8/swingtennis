@@ -1,5 +1,5 @@
 {
-  "siteId": "ab24c394-cc73-473b-a56a-611aef9797a1",
+  "siteId": "5abb2d4c-caa6-4292-b4f4-277cb44525df",
   "name": "swingtennis",
-  "note": "Sito del gioco (anteprima e produzione). Dopo npm run build, distribuire sites.manifest.json. Vedi docs/PUBBLICAZIONE.md."
+  "note": "Sito del gioco SwingTennis (anteprima e produzione): anteprima https://swingtennis-cnlofy-preview.freebuff.site. Dopo npm run build, distribuire sites.manifest.json. Vedi docs/PUBBLICAZIONE.md."
 }
