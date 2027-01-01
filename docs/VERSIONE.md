@@ -1,6 +1,6 @@
 # Versione dell'app
 
-Versione corrente: **0.1.0** (28/12/2026), la prima versione numerata di SwingTennis, dopo la Tappa 13.
+Versione corrente: **0.2.0** (01/01/2027): l'atleta nuovo fatto in Blender e tutto ciò che è entrato dopo la 0.1.0. È la versione di partenza del piano G9 (`docs/PIANO-G9.md`); dalla 0.2.0 il lavoro del piano si fa sul ramo `g9` e lo stato dei codici è in `docs/G9-STATO.md`.
 
 ## Dove vive il numero
 
@@ -30,4 +30,5 @@ Passi:
 
 | Versione | Data | Cosa |
 | --- | --- | --- |
+| 0.2.0 | 01/01/2027 | Atleta nuovo in Blender (MPFB), movimento reale, meteo e vento, suoni veri, gradazione; base del piano G9 |
 | 0.1.0 | 28/12/2026 | Prima versione numerata: tutto quello che c'era fino alla Tappa 13 |

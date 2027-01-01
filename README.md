@@ -2,11 +2,12 @@
 
 Gioco di tennis 3D nel browser: il PC (collegato alla TV) mostra la partita, il telefono aperto dal codice QR è la racchetta.
 
-Versione corrente: **0.1.0** (prima versione numerata, 28/12/2026). Il numero compare in fondo al menu TV e alla pagina del telefono; dove vive e come si cambia: `docs/VERSIONE.md`; elenco delle versioni: `CHANGELOG.md`.
+Versione corrente: **0.2.0** (01/01/2027): atleta nuovo fatto in Blender e tutto ciò che è entrato dopo la 0.1.0. È il punto di partenza del piano `docs/PIANO-G9.md`; lo stato dei codici è in `docs/G9-STATO.md`. Il numero compare in fondo al menu TV e alla pagina del telefono; dove vive e come si cambia: `docs/VERSIONE.md`; elenco delle versioni: `CHANGELOG.md`.
 
 ## Cosa c'è
 - `AGENTS.md`: le regole che Freebuff legge a ogni chat.
-- `CHANGELOG.md` e `docs/VERSIONE.md`: versioni numerate del gioco (versione corrente 0.1.0), regole per cambiarle.
+- `CHANGELOG.md` e `docs/VERSIONE.md`: versioni numerate del gioco (versione corrente 0.2.0), regole per cambiarle.
+- `docs/PIANO-G9.md` e `docs/G9-STATO.md`: piano della simulazione completa e stato di ogni codice.
 - `.agents/skills/`: 9 skill `tennis-*` scritte per questo progetto e 12 skill open source selezionate.
 - `src/sim/`, `tests/`: fisica della palla e punteggio, con test automatici (`npm test`, serve Node 22.6 o successivo).
 - `third-party-licenses/`: licenze delle skill di terzi.

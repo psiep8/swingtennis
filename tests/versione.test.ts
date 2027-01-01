@@ -16,7 +16,7 @@ test('versione: un solo numero, allineato in codice, pacchetto, changelog e docu
   assert.ok(changelog.includes(`## [${APP_VERSION}]`), 'CHANGELOG.md has an entry for the current version');
   assert.ok(readFileSync('README.md', 'utf8').includes(APP_VERSION), 'README.md shows the current version');
   assert.ok(readFileSync('docs/VERSIONE.md', 'utf8').includes(APP_VERSION), 'docs/VERSIONE.md shows the current version');
-  assert.equal(APP_VERSION, '0.1.0', 'first numbered version');
+  assert.equal(APP_VERSION, '0.2.0', 'version 0.2.0 (G9, sezione V)');
 });
 
 test('versione in gioco: menu TV e pagina del telefono mostrano APP_VERSION', () => {
