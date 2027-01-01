@@ -116,6 +116,21 @@ con più di 700 triangoli, texture ridotte con `img.scale`, poi export con lo st
 In gioco il livello si sceglie con `?lod=alta|media|bassa` oppure dalla qualità (`bassa` → LOD bassa, `media` → LOD
 media, altrimenti alta): `livelloAtleta` e `atletaCompleto` in `src/render/parts.ts`, usati in `src/main.ts`.
 
+## In gioco: predefinito e provini
+
+- **Predefinito**: senza un personaggio Grab3D salvato dal menu "Personaggio", il giocatore è l'atleta uomo e
+  l'avversaria è l'atleta donna (stesso LOD della qualità scelta). `?atleta=mpfb` li forza anche con un salvataggio;
+  `?atleta=base` riporta ai vecchi modelli Grab3D.
+- **Provini**: `tools/foto.mjs` fa i fogli di provini nel gioco con Edge headless (`?provino=fermo`, solo sviluppo).
+  Modo `fermo`: 5 viste (fronte, lato, dietro, 3/4, viso). Modo `azione` (`?provino=fermo&collaudo=1`): lo scambio
+  di collaudo scorre, si mette in pausa (Esc) sull'istante del momento e si girano 4 viste (fronte, lato, dietro,
+  3/4) attorno al soggetto; il servizio usa la vista larga (`window.provino.intero`), che inquadra tutto il corpo
+  con braccio e racchetta alzati.
+  `node tools/foto.mjs "http://127.0.0.1:5173/?provino=fermo&collaudo=1&atleta=mpfb&qualita=alta" docs/g8/gioco azione-uomo player azione`
+  `node tools/foto.mjs "http://127.0.0.1:5173/?provino=fermo&collaudo=1&atleta=mpfb&qualita=alta" docs/g8/gioco azione-donna ai azione`
+  Immagini: `docs/g8/gioco/azione-uomo-*.jpg` (servizio, attesa, dritto, rovescio, corsa, volée) e
+  `azione-donna-*.jpg` (attesa, corsa, colpo-backhand2, colpo-smash, colpo-volleyBh), con i fogli `azione-*-foglio.jpg`.
+
 ## Pose estreme (Fase 1)
 
 `tools/blender/pose.py` apre `art/atleta.blend`, mette lo scheletro in 8 pose estreme (servizio a braccio alto,

@@ -63,7 +63,7 @@ import { createMenuView } from './ui/menuView.ts';
 import { createCreatorView } from './ui/creatorView.ts';
 import { createTrainingView } from './ui/trainingView.ts';
 import { newTraining, stepTraining, trainingDone, trainingTitle, type TrainingState } from './sim/training.ts';
-import { loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
+import { hasSavedCharacter, loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
 import { choicesFromQuery, clampVolume, DEFAULT_SETTINGS, menuUrl, MENU_KEY_BY_CODE, VIEW_ORDER, type MenuChoices, type MenuCommand, type MenuSettings, type MenuViewId } from './ui/menu.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
@@ -114,7 +114,8 @@ if (collaudo) {
   startChoices.real = CHECK_RALLY.real;
 }
 const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.quality;
-// G8 (solo sviluppo): ?provino=fermo mostra il personaggio fermo in campo, con camera da provino (tools/foto.mjs).
+// G8 (solo sviluppo): ?provino=fermo mette la camera da provino attorno al giocatore e toglie menu e pausa telefono
+// (tools/foto.mjs: provini da fermo, o in azione con ?collaudo=1).
 const provinoFermo = import.meta.env.DEV && query.get('provino') === 'fermo';
 // V0: wind day from ?vento=calmo|brezza|forte (default brezza) and seed from ?seedmeteo=123. Without ?seedmeteo the
 // seed changes at every new match (Math.random is fine here, outside src/sim). Indoor hall: always still.
@@ -281,10 +282,10 @@ const profile = loadCharacter();
 const playerModel = modelOf(profile);
 // V2: ?debug=stoffa colours the cloth weights on both players and in the creator (all chosen models).
 const clothDebug = query.get('debug') === 'stoffa';
-// G8 Fase 0: predefinito il personaggio Grab3D (base), intero. L'atleta nuovo fatto in Blender (art/atleta.blend,
-// public/models/characters/g8/) si carica solo con ?atleta=mpfb; ?atleta=base forza il Grab3D anche con un salvataggio.
+// G8: predefinito l'atleta nuovo fatto in Blender (art/atleta.blend, public/models/characters/g8/). ?atleta=mpfb lo
+// forza anche con un personaggio Grab3D salvato dal menu; ?atleta=base torna ai modelli Grab3D.
 const atleta = query.get('atleta');
-const mpfb = atleta === 'mpfb';
+const mpfb = atleta === 'mpfb' || (atleta !== 'base' && !hasSavedCharacter());
 // LOD dell'atleta (Fase 1): ?lod=alta|media|bassa vince; altrimenti segue la qualità scelta all'avvio.
 const lodAtleta = livelloAtleta(query.get('lod'), forcedQuality);
 const playerFile = mpfb ? atletaCompleto('uomo', lodAtleta) : playerModel.file;
@@ -438,10 +439,12 @@ function setRegia(r: 'tv' | 'manuale'): void {
   else viewCam.reset(); // back to the live views: start from the exact pose, no swoop
   updateViewButtons();
 }
-// G8 provino (?provino=fermo, solo sviluppo): il personaggio resta fermo nella posa di attesa e la camera gira attorno.
+// G8 provino (?provino=fermo, solo sviluppo): camera attorno al soggetto (fermo, o in movimento con ?collaudo=1).
 // Offset [dx, y, dz, fov] rispetto al soggetto (dx positivo = davanti a chi guarda verso il campo).
+// provinoIntero = vista larga (x1,6, bersaglio a 0,70 h): inquadra tutto il corpo anche con braccio e racchetta alzati.
 let provinoView = 'fronte';
 let provinoTarget: 'player' | 'ai' = 'player';
+let provinoIntero = false; // vista larga: inquadra tutto il corpo anche con braccio e racchetta alzati (servizio)
 const PROVINO_VIEWS: Record<string, [number, number, number, number]> = {
   fronte: [4.4, 1.0, 0, 26], lato: [0, 1.0, 4.4, 26], dietro: [-4.4, 1.0, 0, 26],
   trequarti: [3.1, 1.25, 3.1, 26], viso: [1.9, 0, 0.05, 11],
@@ -479,8 +482,10 @@ function applyProvinoCamera(): void {
     cam.position.set(headP.x + fwd.x * v[0] + left.x * v[2], ty + 0.03, headP.z + fwd.z * v[0] + left.z * v[2]);
     cam.lookAt(headP.x, ty, headP.z);
   } else {
-    cam.position.set(hipsP.x + fwd.x * v[0] + left.x * v[2], v[1], hipsP.z + fwd.z * v[0] + left.z * v[2]);
-    cam.lookAt(hipsP.x, h * 0.5, hipsP.z);
+    const k = provinoIntero ? 1.6 : 1; // vista larga: distanza x1,6, camera un po' piu' alta, bersaglio a 0,70 h
+    const cy = provinoIntero ? 1.35 : v[1];
+    cam.position.set(hipsP.x + (fwd.x * v[0] + left.x * v[2]) * k, cy, hipsP.z + (fwd.z * v[0] + left.z * v[2]) * k);
+    cam.lookAt(hipsP.x, h * (provinoIntero ? 0.70 : 0.5), hipsP.z);
   }
 }
 viewButtons.forEach((b) => b.addEventListener('click', () => setCamMode(b.dataset.view as CameraMode)));
@@ -1017,6 +1022,7 @@ if (import.meta.env.DEV) {
     provino: {
       view: (n: string) => { provinoView = n; },
       soggetto: (s: 'player' | 'ai') => { provinoTarget = s; },
+      intero: (on: boolean) => { provinoIntero = on; },
       get viewName() { return provinoView; },
     },
     cam: {
