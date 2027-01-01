@@ -161,6 +161,8 @@ export type Crowd = {
   mesh: THREE.InstancedMesh; // crowd cards
   flashes: THREE.InstancedMesh | null; // camera flashes (null unless the venue asks for them)
   setQuality(tier: QualityTier): void;
+  /** Night floodlights: unlit crowd cards are tinted down like the lit stands around them. */
+  setNight(on: boolean): void;
   /** Start a crowd reaction: mood picks the mix (point, big, error, ooh), strength 0.4..1.4. */
   cheer(strength: number, mood?: EventMood): void;
   update(dt: number): void;
@@ -253,6 +255,9 @@ export function createCrowd(
     mat = new THREE.MeshBasicMaterial({ map: cardTexture(), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
   }
   const cards = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
+  // Basic-material cards bypass the scene lights: keep the day photo colours and dim them under the night lamps.
+  const dayCardColor = mat.color.clone();
+  const nightCardColor = new THREE.Color().setRGB(0.29, 0.33, 0.41);
   const base: { x: number; y: number; z: number; face: number; k: number; scan: boolean }[] = [];
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
@@ -429,6 +434,9 @@ export function createCrowd(
     mesh: cards,
     flashes,
     setQuality: applyTier,
+    setNight(on) {
+      mat.color.copy(on ? nightCardColor : dayCardColor);
+    },
     cheer(strengthArg, moodArg = 'point') {
       strength = Math.max(0.4, Math.min(1.4, strengthArg));
       mood = moodArg;

@@ -15,7 +15,11 @@ import { identityQ, stepQuat, visualSpin, type V3 } from './ballSpin.ts';
 
 // (x, y, z) position; `spin` = true angular velocity w from the sim (rad/s) and `dt` the seconds to turn for:
 // the ball rolls on screen at SPIN_VISUAL_SCALE of the true spin about the same axis (see ballSpin.ts).
-export type BallView = { update(x: number, y: number, z: number, spin?: V3, dt?: number): void };
+export type BallView = {
+  update(x: number, y: number, z: number, spin?: V3, dt?: number): void;
+  /** Show or hide the ball and its ground blob (unused-venue previews hide gameplay objects). */
+  setVisible(visible: boolean): void;
+};
 
 function feltTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -266,6 +270,10 @@ export async function createBallView(scene: THREE.Scene, url?: string, radius: n
       const k = 1 + h * 0.12;
       blob.scale.set(k, k, k);
       (blob.material as THREE.MeshBasicMaterial).opacity = 0.62 * Math.max(0.25, 1 - h / 7);
+    },
+    setVisible(visible) {
+      ball.visible = visible;
+      blob.visible = visible;
     },
   };
 }

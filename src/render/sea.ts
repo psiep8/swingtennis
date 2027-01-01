@@ -24,6 +24,45 @@ export const SEA_COLORS = {
   cliffRock: 0x3d4234,
 } as const;
 
+export type SeaMood = 'day' | 'dusk' | 'night';
+
+/** Mood tints (linear multipliers) for the unlit horizon bank, the islands and the water colour. */
+const SEA_MOOD: Record<SeaMood, { horizon: [number, number, number]; island: number; water: [number, number, number]; boat: [number, number, number] }> = {
+  day: { horizon: [1, 1, 1], island: 0x93a8b6, water: [1, 1, 1], boat: [1, 1, 1] },
+  // Warm sunset haze on the water; the unlit bank turns peach-mauve so it does not glow cyan at dusk.
+  dusk: { horizon: [0.72, 0.48, 0.38], island: 0x6f626e, water: [0.9, 0.76, 0.72], boat: [0.9, 0.78, 0.72] },
+  // Night: the unlit bank and headlands become dark moonlit silhouettes, never a bright daytime band.
+  night: { horizon: [0.018, 0.032, 0.072], island: 0x131e30, water: [0.24, 0.32, 0.46], boat: [0.32, 0.36, 0.46] },
+};
+
+/** Recolour the clay sea scenery for the chosen sky mood (day, warm dusk, dark night with pale water). */
+export function setSeaMood(sea: THREE.Object3D, mood: SeaMood): void {
+  const m = SEA_MOOD[mood];
+  const horizon = sea.getObjectByName('sea-horizon') as THREE.Mesh | undefined;
+  const hMat = horizon?.material as THREE.MeshBasicMaterial | undefined;
+  if (hMat && hMat.isMeshBasicMaterial) hMat.color.setRGB(m.horizon[0], m.horizon[1], m.horizon[2]);
+  const water = sea.getObjectByName('sea-water') as THREE.Mesh | undefined;
+  const wMat = water?.material as THREE.MeshStandardMaterial | undefined;
+  if (wMat) wMat.color.setRGB(m.water[0], m.water[1], m.water[2]);
+  let islandDone = false;
+  sea.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mat = mesh.material as THREE.MeshStandardMaterial | THREE.MeshBasicMaterial | undefined;
+    if (!mat) return;
+    if (mesh.name === 'sea-island' && !islandDone && 'isMeshBasicMaterial' in mat) {
+      mat.color.setHex(m.island);
+      islandDone = true;
+    }
+    if (mesh.name === 'sea-boat' || mesh.parent?.name === 'sea-boat') {
+      const base = mat.userData.seaDayColor as THREE.Color | undefined;
+      if (!base) mat.userData.seaDayColor = mat.color.clone();
+      const c = (mat.userData.seaDayColor as THREE.Color).clone();
+      mat.color.copy(c).multiply(new THREE.Color(m.boat[0], m.boat[1], m.boat[2]));
+    }
+  });
+}
+
 export type BoatSpot = { x: number; z: number; yaw: number; s: number };
 /** White sailing boats on the open sea: one large on the right like photo 02, two smaller far away. */
 export const BOATS: BoatSpot[] = [

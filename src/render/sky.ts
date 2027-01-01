@@ -38,6 +38,9 @@ export type SkySpec = {
   fogNear: number;
   fogFar: number;
   sun: { azimuth: number; elevation: number } | null; // photo sun in degrees, in the image before rotation (null: no sun)
+  // Artificial floodlight fill for the whole venue at night (not only the court): sky/ground tints and strength
+  // of the hemisphere fill, so stands, trees and outer walls stay readable under the lamps while the sky stays dark.
+  fill?: { sky: number; ground: number; intensity: number };
   // Optional colour veil baked into the background copy of the photo (never the light): warm sunset glow for the
   // orange-red evening of the Grande catino and a soft golden haze for the clay afternoon.
   veil?: {
@@ -151,16 +154,18 @@ const TIME_SKIES: Record<Exclude<SkyTimeChoice, 'auto'>, SkySpec> = {
     veil: { azimuth: 55, spread: 62, horizon: 0xff9a52, mid: 0xffb377, top: 0x6f5670, aHorizon: 0.55, aMid: 0.25, aTop: 0.12 },
     key: { source: 'sun', azimuth: 55.0, elevation: 14.0, color: 0xffb06a, intensity: 2.6, distance: 60 },
   },
-  // Notte vera: cielo profondo con stelle (stars.ts), ambiente lunare basso e fari forti e freddi sul campo.
-  // I fari accesi (floodlights.ts) sono visibili su tutte le sedi all'aperto; l'ambiente resta scuro per staccare
-  // il campo illuminato dagli spalti e dagli alberi.
+  // Notte vera: cielo profondo con stelle (stars.ts) e luce artificiale su TUTTO il campo, non solo un alone sul
+  // rettangolo. I fari accesi (floodlights.ts) restano visibili su tutte le sedi all'aperto; in piu' una luce
+  // d'ambiente fredda (fill) e la direzionale riempiono spalti, alberi, muri e strutture come sotto i riflettori,
+  // mentre il fondo del cielo resta scuro (background basso, separato dall'ambiente).
   notte: {
     file: 'night.hdr', source: 'qwantani_moonrise_puresky', rotation: 0,
-    background: 0.12, environment: 0.005, exposure: 0.56, toneMapping: 'aces', mood: 'night',
-    fog: 0x050912, fogNear: 60, fogFar: 240,
+    background: 0.08, environment: 0.12, exposure: 0.72, toneMapping: 'aces', mood: 'night',
+    fog: 0x0a1220, fogNear: 70, fogFar: 300,
     sun: null,
-    // Soft moonlit fill with shadows; the strong court light comes from the four SpotLights of floodlights.ts.
-    key: { source: 'floodlights', azimuth: 50.2, elevation: 58.0, color: 0xe9f2ff, intensity: 0.14, distance: 60 },
+    fill: { sky: 0xdce8ff, ground: 0x59665f, intensity: 0.58 },
+    // Cool floodlit key with soft shadows; the tight beams on the court come from floodlights.ts SpotLights.
+    key: { source: 'floodlights', azimuth: 50.2, elevation: 58.0, color: 0xeaf3ff, intensity: 0.45, distance: 60 },
   },
 };
 

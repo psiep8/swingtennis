@@ -28,7 +28,7 @@ import { applyVenue } from '../render/venue.ts';
 import { dressSky, setSkyTime, skyFor, skySunDir, type SkyTimeChoice } from '../render/sky.ts';
 import { createStarField } from '../render/stars.ts';
 import { dressApron, loadPbr } from '../render/pbr.ts';
-import { dressBackdrop } from '../render/backdrop.ts';
+import { dressBackdrop, setBackdropMood } from '../render/backdrop.ts';
 import { setTreeDetail } from '../render/treeQuality.ts';
 import { dressCourtside } from '../render/courtside.ts';
 import { dressFloorDetail } from '../render/floorDetail.ts';
@@ -296,7 +296,10 @@ function applySkyPreview(t: TimeOfDayChoice): void {
   if (night !== nightMood) {
     nightMood = night;
     venueView.floodlights?.setNight(night);
+    stadiumView?.setNight(night);
   }
+  // Day <-> dusk also changes the clay sea tint and the lit hazy hills, so refresh the backdrop on every sky change.
+  setBackdropMood(stage.scene, skyFor(surface).mood);
   void dressSky(stage, base, surface).then(() => {
     if (seq !== skySeq) void dressSky(stage, base, surface); // a newer change won: load the latest sky too
   });
@@ -305,6 +308,8 @@ function applySkyPreview(t: TimeOfDayChoice): void {
 const stadiumView: StadiumView | null = stadiumOn
   ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes })
   : null;
+stadiumView?.setNight(nightMood); // floodlights: dim the unlit crowd cards at night
+setBackdropMood(stage.scene, skyFor(surface).mood); // clay horizon, warm night windows, lit club-house glass
 boot.progress(0.92, 'Ultimi ritocchi…');
 cloudShadows.attach(stage.scene); // V4: every lit material of the finished scene (ground, stands, trees, crowd, players, ball)
 // Quality can change at runtime (auto pick, button, key Q): update renderer, bloom, crowd, grass tufts, clay marks

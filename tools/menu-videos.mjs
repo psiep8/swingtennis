@@ -1,6 +1,7 @@
 // G9 menu backdrops: real in-game TV footage of the four venues (not stills).
 // Home / Sede: 4 clips of 10 s, each with 3 camera shots and hard TV cuts (one per venue).
-// Gioca → Giornata shows the live 3D scene, so there are no per-day clips any more.
+// The recorded venue is EMPTY and unused: players, ball, aim ring and every in-field indicator are hidden
+// before recording, and no HUD/menu element is in frame. Gioca → Giornata shows the live 3D scene.
 // Uses the running dev server and Edge headless; records the live WebGL canvas with MediaRecorder, then
 // remuxes the WebM with ffmpeg (copy, fast duration) into public/menu/venues.
 // Dopo: node tools/menu-shots.mjs <base> <out> <venue|''> giornata e python tools/menu-webp.py rifanno le 12 miniature Giornata dalla scena viva.
@@ -111,8 +112,20 @@ for (const clip of todo) {
   await sleep(1800);
   const b64 = await evaluate(`(async () => {
     const canvas = document.querySelector('#game');
-    document.querySelectorAll('#hud,#pair,#menu,#creator,#message,#training,#shot-tint,#wind-arrow').forEach((n) => { n.style.display = 'none'; });
+    document.querySelectorAll('#hud,#pair,#menu,#creator,#message,#training,#shot-tint,#wind-arrow,#replay-banner,#replay-btn,#views,#regia-btn,#hint').forEach((n) => { n.style.display = 'none'; });
     window.renderer.setAnimationLoop(null);
+    // Empty venue: no players, no ball, no shadows or field indicators (timing ring, power arc, aim reticle, flash).
+    window.views.player.root.visible = false;
+    window.views.ai.root.visible = false;
+    window.views.ball.setVisible(false);
+    window.aimMark.visible = false;
+    const contact = window.scene.getObjectByName('contact-shadows');
+    if (contact) contact.visible = false;
+    // No match officials on court either: seated umpire, line judges and ball kids (their chair, benches and props stay).
+    window.scene.traverse((o) => {
+      if (o.name === 'umpire' || o.name.startsWith('judge-') || o.name === 'courtProp-ballkid-a' || o.name === 'courtProp-ballkid-b') o.visible = false;
+    });
+    window.shotCues.update({ show: false, mode: 'none', feetX: 0, feetZ: 0, ring: { show: false }, arc: { show: false, power: 0 }, reticle: { show: false }, flash: null });
     const cams = await import('/src/render/cameras.ts');
     const venues = await import('/src/render/venues/index.ts');
     const cam = window.camera;

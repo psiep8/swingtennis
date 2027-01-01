@@ -241,14 +241,15 @@ export class ShotShake {
 }
 
 // ---- Slow-motion replay shots ----
-export type ReplayShot = 'venue' | 'contatto' | 'contatto2' | 'semivicino' | 'court' | 'spalla' | 'gradoni';
+export type ReplayShot = 'venue' | 'tv' | 'contatto' | 'contatto2' | 'semivicino' | 'court' | 'spalla' | 'gradoni';
 // 'contatto' / 'contatto2' (27/12): ~1.0 m from the ball (34-36°), two sides on the +x half (the net mesh never hides it):
 // seam, felt, net pocket. 'semivicino' (27/12): 2.4 m, 30°, slightly above: ball, racket, a slice of court.
 // 'spalla' (29/12): the whole near player, head to feet, from behind his right shoulder; it rides with him, so the
 // first step and the turnaround stay in frame (it used to chase the ball and cut the feet).
-export const REPLAY_SHOTS: ReplayShot[] = ['contatto', 'contatto2', 'semivicino', 'venue', 'court', 'spalla', 'gradoni'];
+export const REPLAY_SHOTS: ReplayShot[] = ['contatto', 'contatto2', 'semivicino', 'venue', 'tv', 'court', 'spalla', 'gradoni'];
 export const REPLAY_LABEL: Record<ReplayShot, string> = {
   venue: 'Venue dall’alto',
+  tv: 'Ripresa TV',
   contatto: 'Primo piano palla',
   contatto2: 'Primo piano palla 2',
   semivicino: 'Mezzo primo piano',
@@ -258,7 +259,7 @@ export const REPLAY_LABEL: Record<ReplayShot, string> = {
 };
 
 export type ReplayOverview = { r: number; y: number; a?: [number, number] }; // orbit radius, height and angle sweep of the 'venue' shot
-const REPLAY_FOV: Record<ReplayShot, number> = { contatto: 34, contatto2: 36, semivicino: 30, spalla: 42, venue: 44, court: 44, gradoni: 44 };
+const REPLAY_FOV: Record<ReplayShot, number> = { contatto: 34, contatto2: 36, semivicino: 30, spalla: 42, venue: 44, tv: 38, court: 44, gradoni: 44 };
 
 /** Cinematic camera for a replay frame. `u` goes from 0 (start) to 1 (end) of the replay. */
 export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayShot, at: CameraTarget, u: number, overview?: ReplayOverview): void {
@@ -297,6 +298,13 @@ export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayS
       const r = overview?.r ?? 33;
       camera.position.set(-1.5 + Math.cos(a) * r, (overview?.y ?? 15.5) - u * 2, Math.sin(a) * r);
       camera.lookAt(-1 + at.ball.x * 0.12, 0.8, at.ball.z * 0.3);
+      break;
+    }
+    case 'tv': {
+      // Broadcast replay camera: high behind the near baseline, slow crane drift to the side; the whole court,
+      // the stands and the horizon behind the far end stay in frame (the reference night replay framing).
+      camera.position.set(-25.4 + u * 2.4, 8.9 + u * 0.8, 8.2 - u * 2.6);
+      camera.lookAt(8.5 + at.ball.x * 0.08, 2.5, -2.6 + at.ball.z * 0.12);
       break;
     }
     case 'court': {

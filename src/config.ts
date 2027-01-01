@@ -340,8 +340,10 @@ export const CLOUDS = {
   veilOffset: [0.37, 0.61],
   veilOpacity: 0.56,
   veilSoftness: 0.24,
-  horizonFadeMin: 0.015,
-  horizonFadeMax: 0.11,
+  // Clouds vanish into haze a little above the horizon (was 0.015..0.11): at grazing angles the flat noise
+  // projection stretched into vertical columns over the horizon band (clay sea bank), so fade them out earlier.
+  horizonFadeMin: 0.06,
+  horizonFadeMax: 0.22,
   hardOpacity: 0.42, // cemento serale: nuvole scure leggere, luce dei fari invariata
   sunRegionDeg: 6, // apertura attorno al sole campionata per copertoSole (media sulla massa nuvolosa)
 } as const;

@@ -85,3 +85,27 @@ test('replay shot spalla: rides with the player, ignores the ball, keeps the who
     wholeInFrame(b, { playerX: PLAYER.x, playerZ: 5 }, `${s} baseline z=5`);
   }
 });
+
+test('replay shot tv: broadcast framing high behind the near baseline, whole far court in frame in every venue', () => {
+  assert.ok(REPLAY_SHOTS.includes('tv'), 'tv is one of the automatic replay shots');
+  assert.equal(REPLAY_LABEL.tv, 'Ripresa TV');
+  for (const s of SURFACES) {
+    for (const u of [0, 0.5, 1]) {
+      const cam = newCam();
+      applyReplayCamera(cam, 'tv', { playerX: PLAYER.x, playerZ: 0, ball: { x: 8, y: 1.2, z: -3 } }, u, undefined);
+      assert.ok(cam.position.x > -27 && cam.position.x < -21, `${s} u=${u}: camera high behind the near baseline (x ${cam.position.x.toFixed(2)})`);
+      assert.ok(cam.position.y > 7.5, `${s} u=${u}: camera above the near stand and the court (y ${cam.position.y.toFixed(2)})`);
+      assert.ok(Math.abs(cam.position.z) < 10, `${s} u=${u}: camera stays in the central broadcast box (z ${cam.position.z.toFixed(2)})`);
+      for (const [x, z] of [[11.885, -5.485], [11.885, 5.485], [0, 0]] as const) {
+        const p = ndc(cam, x, 0, z);
+        assert.ok(Math.abs(p.x) < 0.95 && Math.abs(p.y) < 0.95, `${s} u=${u}: court point (${x}, ${z}) in frame (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`);
+      }
+      // Slow crane drift: the camera moves a couple of metres sideways and rises slightly through the shot.
+      if (u === 1) {
+        const start = newCam();
+        applyReplayCamera(start, 'tv', { playerX: PLAYER.x, playerZ: 0, ball: { x: 0, y: 1, z: 0 } }, 0, undefined);
+        assert.ok(cam.position.distanceTo(start.position) > 2, `${s}: tv camera drifts slowly through the replay`);
+      }
+    }
+  }
+});

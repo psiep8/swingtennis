@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 import { bakedGeometry, gltfLoader } from './gltf.ts';
 import type { SurfaceName } from '../sim/ball.ts';
-import { addSea } from './sea.ts';
+import { addSea, SEA, setSeaMood, type SeaMood } from './sea.ts';
 import { addParkland } from './parkland.ts';
-import { addVillage, VILLAGE_HOUSES, nearVillage } from './village.ts';
+import { addVillage, VILLAGE_CHURCH, VILLAGE_HOUSES, nearVillage } from './village.ts';
 
 type G = { scene: THREE.Group } | null;
 
@@ -42,8 +42,8 @@ function hazeCopy(gltf: G, height: number, color: number, opacity = 1, glow = fa
     const src = m.material as THREE.MeshStandardMaterial;
     if (!src || !src.isMeshStandardMaterial) return;
     if (opacity < 1) {
-      // Soft unlit clouds: flat haze colour, no hard lit edges.
-      m.material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: true });
+      // Soft hazy hills: still lit by the scene lights, so they darken at night instead of glowing as flat colour.
+      m.material = new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0, transparent: true, opacity, depthWrite: opacity > 0.9, fog: true });
       m.castShadow = false;
       m.receiveShadow = false;
       return;
@@ -240,6 +240,107 @@ function addAt(parent: THREE.Group, o: THREE.Object3D | null, x: number, y: numb
   parent.add(w);
 }
 
+/** Soft round glow used by the warm village and coastal lights that switch on at night. */
+function nightGlowTexture(): THREE.CanvasTexture {
+  const S = 64;
+  const cv = document.createElement('canvas');
+  cv.width = S;
+  cv.height = S;
+  const g = cv.getContext('2d')!;
+  const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.18, 'rgba(255,244,214,0.95)');
+  grad.addColorStop(0.46, 'rgba(255,214,150,0.42)');
+  grad.addColorStop(1, 'rgba(255,190,110,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, S, S);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Warm/cool lights along the night horizon (distant towns, windows, city ring). Hidden in daylight. */
+function addNightLights(group: THREE.Group, rnd: () => number, surface: SurfaceName): void {
+  const lights = new THREE.Group();
+  lights.name = 'night-horizon-lights';
+  lights.visible = false;
+  const tex = nightGlowTexture();
+  const mats = [0xffd8a0, 0xffb766, 0xd7e6ff].map(
+    (color) => new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }),
+  );
+  const add = (x: number, y: number, z: number, size: number, kind = 0): void => {
+    const s = new THREE.Sprite(mats[kind % mats.length]!);
+    s.position.set(x, y, z);
+    s.scale.set(size, size, 1);
+    s.renderOrder = 1;
+    lights.add(s);
+  };
+  const rad = Math.PI / 180;
+  if (surface === 'clay') {
+    // Distant bay-side villages across the water (seen above the far stand from the court and the TV replays):
+    // small clusters of warm windows on the dark coastal bank, plus the mainland town on the west side.
+    const bays = [-52, -36, -22, -8, 6].map((d) => d * rad);
+    for (let i = 0; i < 52; i++) {
+      const a = bays[i % bays.length]! + (rnd() - 0.5) * 0.14;
+      const r = 610 + rnd() * 190;
+      const h = 26 + Math.pow(rnd(), 1.4) * 58;
+      add(Math.cos(a) * r, SEA.level + h, Math.sin(a) * r, 4.2 + rnd() * 5.6, rnd() < 0.75 ? 0 : 2);
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = (138 + rnd() * 84) * rad;
+      const r = 102 + rnd() * 112;
+      add(Math.cos(a) * r, 2 + rnd() * 7, Math.sin(a) * r, 1.8 + rnd() * 2.2, rnd() < 0.6 ? 1 : 0);
+    }
+  }
+  if (surface === 'grass') {
+    // Warm cottage and church windows round the village, plus a few far farm lights on the parkland edge.
+    VILLAGE_HOUSES.forEach((h, i) => {
+      if (i % 2 === 1) return;
+      for (let k = 0; k < 2; k++) {
+        const lx = (rnd() - 0.5) * h.w * 0.66;
+        const lz = h.d / 2 + 0.15;
+        const x = h.x + Math.cos(h.yaw) * lx + Math.sin(h.yaw) * lz;
+        const z = h.z - Math.sin(h.yaw) * lx + Math.cos(h.yaw) * lz;
+        add(x, h.storeys === 2 ? 4.5 : 2.2, z, 1.5 + rnd() * 1.1, k === 0 ? 0 : 1);
+      }
+    });
+    add(VILLAGE_CHURCH.x, 7.5, VILLAGE_CHURCH.z, 2.4, 0);
+    for (let i = 0; i < 16; i++) {
+      const a = rnd() * Math.PI * 2;
+      const r = 165 + rnd() * 130;
+      add(Math.cos(a) * r, 1.6 + rnd() * 2.4, Math.sin(a) * r, 2.6 + rnd() * 2.2, rnd() < 0.7 ? 0 : 1);
+    }
+  }
+  if (surface === 'hard') {
+    // Warm and cool window glints along the city ring beyond the oval bowl; the city model already has lit panes.
+    for (let i = 0; i < 46; i++) {
+      const a = -1.75 + (i / 45) * 3.5 + (rnd() - 0.5) * 0.08;
+      const r = 108 + rnd() * 30;
+      add(Math.cos(a) * r, 7 + rnd() * 38, Math.sin(a) * r, 2.6 + rnd() * 3.8, rnd() < 0.68 ? 0 : 2);
+    }
+  }
+  if (lights.children.length > 0) group.add(lights);
+}
+
+/** Apply the sky mood to the background: clay sea horizon colours, night windows/lights, club-house windows. */
+export function setBackdropMood(scene: THREE.Scene, mood: SeaMood): void {
+  const back = scene.getObjectByName('backdrop');
+  if (back) {
+    const sea = back.getObjectByName('sea');
+    if (sea) setSeaMood(sea, mood);
+    const lights = back.getObjectByName('night-horizon-lights');
+    if (lights) lights.visible = mood === 'night';
+  }
+  scene.traverse((o) => {
+    if (o.name !== 'club-house-glass') return;
+    const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (mat && mat.emissive) {
+      mat.emissive.setHex(mood === 'night' ? 0xffb55e : 0x000000);
+      mat.emissiveIntensity = mood === 'night' ? 1.25 : 0;
+    }
+  });
+}
+
 export async function dressBackdrop(scene: THREE.Scene, base: string, surface: SurfaceName, sky: Promise<boolean> = Promise.resolve(false)): Promise<void> {
   // With the HDRI sky (sky.ts) the photo is the sky: the painted dome, the sun/moon discs and the soft cloud
   // sprites are only the offline fallback.
@@ -249,6 +350,7 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
   const group = new THREE.Group();
   group.name = 'backdrop';
   const rnd = seeded(surface === 'clay' ? 4411 : surface === 'grass' ? 5522 : 6633);
+  addNightLights(group, rnd, surface);
 
   if (surface === 'hard') {
     // Evening at the Grande catino: dusk sky with a warm horizon, dark ground and a ring of lit city blocks.

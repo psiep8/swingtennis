@@ -87,8 +87,19 @@ for (const venue of VENUES) {
     await sleep(2200);
     const file = join(OUT, `${venue}-${shot.name}.webp`);
     const res = await evaluate(`(async () => {
-      document.querySelectorAll('#hud,#pair,#menu,#creator,#message,#training,#shot-tint,#wind-arrow').forEach((n) => { n.style.display = 'none'; });
+      document.querySelectorAll('#hud,#pair,#menu,#creator,#message,#training,#shot-tint,#wind-arrow,#replay-banner,#replay-btn,#views,#regia-btn,#hint').forEach((n) => { n.style.display = 'none'; });
       window.renderer.setAnimationLoop(null);
+      // Unused venue: no players, ball, officials, contact shadows or field indicators.
+      if (window.views?.player?.root) window.views.player.root.visible = false;
+      if (window.views?.ai?.root) window.views.ai.root.visible = false;
+      window.views?.ball?.setVisible?.(false);
+      if (window.aimMark) window.aimMark.visible = false;
+      const contact = window.scene.getObjectByName('contact-shadows');
+      if (contact) contact.visible = false;
+      window.scene.traverse((o) => {
+        if (o.name === 'umpire' || o.name.startsWith('judge-') || o.name === 'courtProp-ballkid-a' || o.name === 'courtProp-ballkid-b') o.visible = false;
+      });
+      window.shotCues?.update({ show: false, mode: 'none', feetX: 0, feetZ: 0, ring: { show: false }, arc: { show: false, power: 0 }, reticle: { show: false }, flash: null });
       const cams = await import('/src/render/cameras.ts');
       const venues = await import('/src/render/venues/index.ts');
       const cam = window.camera;
@@ -122,8 +133,20 @@ for (const venue of VENUES) {
     if (!ready) { console.log('TIMEOUT', venue, time); continue; }
     await sleep(1800);
     await evaluate(`(async () => {
-      document.querySelectorAll('#hud,#pair,#menu,#creator,#message,#training,#shot-tint,#wind-arrow,#boot').forEach((n) => { n.style.display = 'none'; });
+      document.querySelectorAll('#hud,#pair,#menu,#creator,#message,#training,#shot-tint,#wind-arrow,#boot,#replay-banner,#replay-btn,#views,#regia-btn,#hint').forEach((n) => { n.style.display = 'none'; });
       window.renderer.setAnimationLoop(null);
+      // Unused venue: hide players, ball, contact shadows and field indicators.
+      if (window.views?.player?.root) window.views.player.root.visible = false;
+      if (window.views?.ai?.root) window.views.ai.root.visible = false;
+      window.views?.ball?.setVisible?.(false);
+      if (window.aimMark) window.aimMark.visible = false;
+      const contact = window.scene.getObjectByName('contact-shadows');
+      if (contact) contact.visible = false;
+      // No match officials on court either: seated umpire, line judges and ball kids.
+      window.scene.traverse((o) => {
+        if (o.name === 'umpire' || o.name.startsWith('judge-') || o.name === 'courtProp-ballkid-a' || o.name === 'courtProp-ballkid-b') o.visible = false;
+      });
+      window.shotCues?.update({ show: false, mode: 'none', feetX: 0, feetZ: 0, ring: { show: false }, arc: { show: false, power: 0 }, reticle: { show: false }, flash: null });
       const cams = await import('/src/render/cameras.ts');
       const venues = await import('/src/render/venues/index.ts');
       const cam = window.camera;

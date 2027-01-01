@@ -17,6 +17,7 @@ test('cielo: momento della giornata (auto, giorno, tramonto, notte) sceglie ciel
       assert.equal(spec.key.source, 'sun');
       assert.ok(skySunDir(spec) !== null, `${s}: sun direction exists`);
       assert.equal(spec.veil, undefined, `${s}: no evening veil in daylight`);
+      assert.equal(spec.fill, undefined, `${s}: no extra hemisphere fill in daylight`);
     }
     // Tramonto: warm afternoon HDRI, low sun, warm key.
     setSkyTime('tramonto');
@@ -27,6 +28,7 @@ test('cielo: momento della giornata (auto, giorno, tramonto, notte) sceglie ciel
       assert.ok(spec.sun !== null && spec.sun.elevation < 25, `${s}: low sun`);
       assert.equal(spec.key.source, 'sun');
       assert.ok(spec.key.intensity > 2);
+      assert.equal(spec.fill, undefined, `${s}: no extra hemisphere fill at dusk`);
     }
     // Notte: night sky and floodlights outside; the indoor hall keeps its own lamps.
     setSkyTime('notte');
@@ -36,8 +38,12 @@ test('cielo: momento della giornata (auto, giorno, tramonto, notte) sceglie ciel
       assert.equal(spec.sun, null);
       assert.equal(spec.mood, 'night');
       assert.equal(spec.key.source, 'floodlights');
-      assert.ok(spec.key.intensity >= 0.05 && spec.key.intensity <= 0.4, `${s}: soft moonlit fill; strong light comes from the tower SpotLights`);
-      assert.ok(spec.environment <= 0.1, `${s}: low night ambient so the lights pool on the court`);
+      assert.ok(spec.key.intensity >= 0.05 && spec.key.intensity <= 0.6, `${s}: soft floodlit key; strong light comes from the tower SpotLights`);
+      assert.ok(spec.environment > 0.05 && spec.environment <= 0.2, `${s}: controlled night ambient (${spec.environment})`);
+      // Night lights the whole venue: the hemisphere fill is strong enough to read stands, trees and walls.
+      assert.ok(spec.fill !== undefined && spec.fill.intensity >= 0.4 && spec.fill.intensity <= 0.8, `${s}: wide night fill`);
+      assert.ok(spec.fill!.sky !== spec.fill!.ground, `${s}: cool sky / warmer ground hemispheres`);
+      assert.ok(spec.background <= 0.16, `${s}: dark visible sky stays dark`);
     }
     assert.equal(skyFor('indoor').key.source, 'hall');
     // Shadow camera of the clay club is kept with any chosen sky.

@@ -16,6 +16,8 @@ import type { Slot } from './stands.ts';
 export type StadiumView = {
   update(dt: number, ball?: { x: number; y: number; z: number }): void;
   setQuality(tier: QualityTier): void; // low: flat cards crowd; medium and up: real scanned people in the front rows
+  /** Match the unlit crowd cards to the night floodlights. */
+  setNight(on: boolean): void;
   /** Crowd reaction when a point ends: per-person mix of applause, roar, "ooh", hands on head, standing ovation. */
   cheer(strength: number, mood?: EventMood): void;
   /** The crowd gasps: "ooh" at a net-cord let. */
@@ -274,6 +276,7 @@ export async function dressAudience(
 
   return {
     setQuality: crowd.setQuality,
+    setNight: crowd.setNight,
     cheer(strength, mood = 'point') {
       crowd.cheer(strength, mood);
     },
