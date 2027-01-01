@@ -1,5 +1,5 @@
-// Pure model of the TV menu: choices (players, difficulty, mode, surface, quality), rows, key navigation and the
-// address used to reload the game on another court. No DOM: the screen part lives in menuView.ts.
+// Pure model of the TV menu (G9 UI-1..UI-3): Home, Gioca, Impostazioni, Come si gioca, Pausa, fine partita and
+// the phone-wait pause. No DOM: the screens live in src/ui/screens, the single navigation manager in navigation.ts.
 import type { SurfaceName } from '../sim/ball.ts';
 import { isDifficulty, type Difficulty } from '../sim/ai.ts';
 import { isRealMode } from '../sim/impact.ts';
@@ -11,29 +11,72 @@ import type { WindBallMode } from '../sim/wind.ts';
 export type MenuQuality = 'auto' | QualityTier;
 // 27/12: the giant "readable" ball (12 cm) and its menu row are gone; the game always plays with the real ball.
 // M6: real = modalità Reale (velocità e spin pro, impatto racchetta); false = Arcade.
-export type MenuChoices = { players: 1 | 2; difficulty: Difficulty; real: boolean; surface: SurfaceName; quality: MenuQuality };
-export type MenuScreen = 'setup' | 'over' | 'pause' | 'paused' | 'settings' | 'controls';
-export type MenuCommand = 'start' | 'training' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | null;
+export type OpponentId = 'donna' | 'uomo';
+export type TimeOfDayChoice = 'auto' | 'giorno' | 'tramonto' | 'notte';
+export type MatchFormat = '1set' | '3set';
+
+export type MenuChoices = {
+  players: 1 | 2;
+  difficulty: Difficulty;
+  real: boolean;
+  surface: SurfaceName;
+  quality: MenuQuality;
+  opponent: OpponentId; // UI-2: avversario (atleta donna o uomo)
+  timeOfDay: TimeOfDayChoice; // UI-2: momento della giornata (auto = cielo della sede)
+  format: MatchFormat; // UI-2: formato della partita
+};
+
+export const DEFAULT_CHOICES: MenuChoices = {
+  players: 1,
+  difficulty: AI.defaultDifficulty,
+  real: false,
+  surface: 'hard',
+  quality: 'auto',
+  opponent: 'donna',
+  timeOfDay: 'auto',
+  format: '3set',
+};
+
+export type MenuScreen = 'home' | 'play' | 'settings' | 'controls' | 'pause' | 'paused' | 'over';
+export type MenuCommand = 'start' | 'rematch' | 'new-match' | 'quit' | 'character' | 'resume' | 'keyboard' | null;
 export type MenuViewId = 'lontana' | 'media' | 'vicina' | 'pov' | 'tv';
-export type MenuSettings = { volume: number; view: MenuViewId; indicators: IndicatorsMode; windBall: WindBallMode };
-export type MenuBack = 'paused' | 'settings' | 'controls';
+export type MenuSettings = {
+  volume: number;
+  view: MenuViewId;
+  indicators: IndicatorsMode;
+  windBall: WindBallMode;
+  replay: boolean; // UI-3: replay automatico dopo i punti
+  reducedMotion: boolean; // UI-3/UI-6: riduci movimento
+};
+export type MenuBack = 'home' | 'play' | 'settings' | 'paused' | 'over';
+
+export type MenuOptionId =
+  | 'players' | 'difficulty' | 'mode' | 'surface' | 'quality'
+  | 'volume' | 'view' | 'indicators' | 'windBall'
+  | 'opponent' | 'timeOfDay' | 'format' | 'replay' | 'reducedMotion';
+export type MenuActionId =
+  | 'play' | 'character' | 'settings' | 'controls' | 'start' | 'rematch' | 'to-play' | 'new-match'
+  | 'quit' | 'resume' | 'back' | 'keyboard' | 'controlsTable';
 
 export type MenuRow =
-  | { kind: 'option'; id: 'players' | 'difficulty' | 'mode' | 'surface' | 'quality' | 'volume' | 'view' | 'indicators' | 'windBall'; label: string; value: string; disabled: boolean }
-  | { kind: 'action'; id: 'start' | 'training' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | 'resume' | 'settings' | 'controls' | 'back' | 'abandon'; label: string };
+  | { kind: 'header'; label: string }
+  | { kind: 'option'; id: MenuOptionId; label: string; value: string; disabled: boolean }
+  | { kind: 'action'; id: MenuActionId; label: string };
 
 export type MenuState = {
   screen: MenuScreen;
   choices: MenuChoices;
   settings: MenuSettings;
-  row: number; // selected row (index into menuRows)
+  row: number; // selected row (index into menuRows; always a selectable row — never a header)
   title: string;
   subtitle: string;
-  canSkip?: boolean; // pause screen only: slot 0 is missing, so "Continua con la tastiera" is offered
-  from?: MenuBack; // sub-screen only: where Escape / "Indietro" goes back to
+  canSkip?: boolean; // phone-wait screen only: slot 0 is missing, so "Continua con la tastiera" is offered
+  from?: MenuBack; // where Escape / "Indietro" goes back to
+  settingsFrom?: MenuBack; // controls opened from settings: where settings came from
+  overTitle?: string; // over screen title kept when going to play and back
 };
 
-export const DEFAULT_SETTINGS: MenuSettings = { volume: 90, view: 'lontana', indicators: 'full', windBall: 'off' };
+export const DEFAULT_SETTINGS: MenuSettings = { volume: 90, view: 'lontana', indicators: 'full', windBall: 'off', replay: true, reducedMotion: false };
 export const VIEW_ORDER: MenuViewId[] = ['lontana', 'media', 'vicina', 'pov', 'tv'];
 const VIEW_LABEL: Record<MenuViewId, string> = { lontana: 'Lontana', media: 'Media', vicina: 'Vicina', pov: 'POV occhi', tv: 'Regia TV' };
 // G2: in-field indicators setting — full (ring, arc, reticle, flash, trail, text), min (ring and text), none.
@@ -42,13 +85,26 @@ export const INDICATOR_LABEL: Record<IndicatorsMode, string> = { full: 'Completi
 // V6: wind on the ball, off by default (no = identical trajectories to before).
 export const WINDBALL_ORDER: WindBallMode[] = ['off', 'light', 'real'];
 export const WINDBALL_LABEL: Record<WindBallMode, string> = { off: 'No', light: 'Leggero', real: 'Reale' };
+export const OPPONENT_ORDER: OpponentId[] = ['donna', 'uomo'];
+export const OPPONENT_LABEL: Record<OpponentId, string> = { donna: 'Atleta donna', uomo: 'Atleta uomo' };
+export const TIME_ORDER: TimeOfDayChoice[] = ['auto', 'giorno', 'tramonto', 'notte'];
+export const TIME_LABEL: Record<TimeOfDayChoice, string> = { auto: 'Come la sede', giorno: 'Giorno', tramonto: 'Tramonto', notte: 'Notte' };
+export const FORMAT_ORDER: MatchFormat[] = ['3set', '1set'];
+export const FORMAT_LABEL: Record<MatchFormat, string> = { '3set': 'Al meglio dei 3 set', '1set': 'Set singolo' };
+const SURFACE_LABEL: Record<SurfaceName, string> = { hard: 'Cemento', clay: 'Terra', grass: 'Erba', indoor: 'Indoor' };
+export const SURFACE_ORDER: SurfaceName[] = ['hard', 'clay', 'grass', 'indoor'];
+const DIFF_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
+const DIFF_LABEL: Record<Difficulty, string> = { easy: 'Facile', normal: 'Normale', hard: 'Difficile' };
+const QUALITY_ORDER: MenuQuality[] = ['auto', ...QUALITY_TIERS];
+const QUALITY_LABEL: Record<MenuQuality, string> = { auto: 'Auto', bassa: 'Bassa', media: 'Media', alta: 'Alta', ultra: 'Ultra' };
+const YES_NO = (v: boolean): string => (v ? 'Sì' : 'No');
 
 /** Clamp a saved or cycled volume (0..100) and snap it to steps of 10 like the settings rows. */
 export function clampVolume(v: number): number {
   return Math.max(0, Math.min(100, Math.round(v / 10) * 10));
 }
 
-/** Keyboard, gamepad and phone commands shown on the Comandi screen (arcade pause menu). */
+/** Keyboard, gamepad and phone commands shown on the Come si gioca screen. */
 export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
   {
     title: 'Tastiera',
@@ -94,17 +150,6 @@ export const MENU_KEY_BY_CODE: Record<string, MenuKey> = {
   NumpadEnter: 'ok',
 };
 
-const SURFACES: { id: SurfaceName; label: string }[] = [
-  { id: 'hard', label: 'Cemento' },
-  { id: 'clay', label: 'Terra' },
-  { id: 'grass', label: 'Erba' },
-  { id: 'indoor', label: 'Indoor' },
-];
-const DIFF_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
-const DIFF_LABEL: Record<Difficulty, string> = { easy: 'Facile', normal: 'Normale', hard: 'Difficile' };
-const QUALITY_ORDER: MenuQuality[] = ['auto', ...QUALITY_TIERS];
-const QUALITY_LABEL: Record<MenuQuality, string> = { auto: 'Auto', bassa: 'Bassa', media: 'Media', alta: 'Alta', ultra: 'Ultra' };
-
 /** Court from ?superficie= (aliases: terra/clay, erba/grass, indoor, outdoor/hard; anything else = hard). */
 export function surfaceFromParam(raw: string): SurfaceName {
   const s = raw.toLowerCase();
@@ -114,23 +159,68 @@ export function surfaceFromParam(raw: string): SurfaceName {
   return 'hard';
 }
 
-/** Quality from ?qualita= (bassa|media|alta; anything else = auto, picked from the frame time). */
+/** Quality from ?qualita= (bassa|media|alta|ultra; anything else = auto, picked from the frame time). */
 export function qualityFromParam(raw: string): MenuQuality {
   const q = raw.toLowerCase();
   return isQuality(q) ? q : 'auto';
 }
 
-/** Initial choices from the address: ?giocatori=2&difficolta=easy|normal|hard&modalita=reale&superficie=...&qualita=... */
-export function choicesFromQuery(search: string): MenuChoices {
-  const q = new URLSearchParams(search);
-  const d = q.get('difficolta') ?? '';
+/** Accept anything (old saves, partial literals in tests) and return valid choices with defaults for missing fields. */
+export function sanitizeChoices(raw: unknown): MenuChoices {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof MenuChoices, unknown>>;
+  const surface: SurfaceName = r.surface === 'clay' || r.surface === 'grass' || r.surface === 'indoor' || r.surface === 'hard' ? r.surface : 'hard';
+  const quality = typeof r.quality === 'string' && (r.quality === 'auto' || isQuality(r.quality)) ? (r.quality as MenuQuality) : 'auto';
   return {
-    players: q.get('giocatori') === '2' ? 2 : 1,
-    difficulty: isDifficulty(d) ? d : AI.defaultDifficulty,
-    real: isRealMode(q.get('modalita')),
-    surface: surfaceFromParam(q.get('superficie') ?? ''),
-    quality: qualityFromParam(q.get('qualita') ?? ''),
+    players: r.players === 2 ? 2 : 1,
+    difficulty: typeof r.difficulty === 'string' && isDifficulty(r.difficulty) ? r.difficulty : AI.defaultDifficulty,
+    real: r.real === true,
+    surface,
+    quality,
+    opponent: r.opponent === 'uomo' ? 'uomo' : 'donna',
+    timeOfDay: r.timeOfDay === 'giorno' || r.timeOfDay === 'tramonto' || r.timeOfDay === 'notte' ? r.timeOfDay : 'auto',
+    format: r.format === '1set' ? '1set' : '3set',
   };
+}
+
+/** Compact text for localStorage when a save must be validated; null when the text is not a choices JSON object. */
+export function decodeChoices(text: string | null): MenuChoices | null {
+  if (!text) return null;
+  try {
+    const raw = JSON.parse(text) as unknown;
+    return raw && typeof raw === 'object' ? sanitizeChoices(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Choices from the address and the saved Gioca choices (UI-2 «ricorda le scelte»).
+ * URL parameters present in the address win; missing ones come from `saved` (or the defaults).
+ * ?giocatori=2, ?difficolta=..., ?modalita=reale, ?superficie=..., ?qualita=..., ?avversario=uomo|donna,
+ * ?ora=auto|giorno|tramonto|notte, ?set=1|formato=1set.
+ */
+export function choicesFromQuery(search: string, saved?: unknown): MenuChoices {
+  const out = sanitizeChoices(saved);
+  const q = new URLSearchParams(search);
+  if (q.has('giocatori')) out.players = q.get('giocatori') === '2' ? 2 : 1;
+  if (q.has('difficolta')) {
+    const d = q.get('difficolta') ?? '';
+    out.difficulty = isDifficulty(d) ? d : AI.defaultDifficulty;
+  }
+  if (q.has('modalita')) out.real = isRealMode(q.get('modalita'));
+  if (q.has('superficie')) out.surface = surfaceFromParam(q.get('superficie') ?? '');
+  if (q.has('qualita')) out.quality = qualityFromParam(q.get('qualita') ?? '');
+  if (q.has('avversario')) out.opponent = (q.get('avversario') ?? '').toLowerCase() === 'uomo' ? 'uomo' : 'donna';
+  if (q.has('ora')) {
+    const t = (q.get('ora') ?? '').toLowerCase();
+    out.timeOfDay = t === 'giorno' || t === 'tramonto' || t === 'notte' ? t : 'auto';
+  }
+  if (q.has('formato')) {
+    const f = (q.get('formato') ?? '').toLowerCase();
+    out.format = f === '1' || f === '1set' || f === 'singolo' ? '1set' : '3set';
+  }
+  if (q.has('set')) out.format = q.get('set') === '1' ? '1set' : '3set';
+  return out;
 }
 
 /**
@@ -138,18 +228,26 @@ export function choicesFromQuery(search: string): MenuChoices {
  * Unrelated parameters (?nomi=, ?stadio=0, ?vista=, ...) are kept; default values are left out.
  */
 export function menuUrl(c: MenuChoices, search: string): string {
+  const ch = sanitizeChoices(c);
   const q = new URLSearchParams(search);
   q.set('avvio', '1');
-  if (c.players === 2) q.set('giocatori', '2');
+  if (ch.players === 2) q.set('giocatori', '2');
   else q.delete('giocatori');
-  if (c.difficulty !== AI.defaultDifficulty) q.set('difficolta', c.difficulty);
+  if (ch.difficulty !== AI.defaultDifficulty) q.set('difficolta', ch.difficulty);
   else q.delete('difficolta');
-  if (c.real) q.set('modalita', 'reale');
+  if (ch.real) q.set('modalita', 'reale');
   else q.delete('modalita');
-  if (c.surface !== 'hard') q.set('superficie', c.surface);
+  if (ch.surface !== 'hard') q.set('superficie', ch.surface);
   else q.delete('superficie');
-  if (c.quality !== 'auto') q.set('qualita', c.quality);
+  if (ch.quality !== 'auto') q.set('qualita', ch.quality);
   else q.delete('qualita');
+  if (ch.opponent === 'uomo') q.set('avversario', 'uomo');
+  else q.delete('avversario');
+  if (ch.timeOfDay !== 'auto') q.set('ora', ch.timeOfDay);
+  else q.delete('ora');
+  if (ch.format === '1set') q.set('set', '1');
+  else q.delete('set');
+  q.delete('formato');
   q.delete('pallareale'); // old giant-ball option (removed 27/12): never carried into the next address
   return `?${q.toString()}`;
 }
@@ -159,6 +257,38 @@ const cycle = <T>(order: readonly T[], cur: T, dir: 1 | -1): T => {
   return order[(i + dir + order.length) % order.length]!;
 };
 
+const firstSelectable = (rows: readonly MenuRow[]): number => {
+  const i = rows.findIndex((r) => r.kind !== 'header');
+  return i < 0 ? 0 : i;
+};
+
+const stepSelectable = (rows: readonly MenuRow[], from: number, dir: 1 | -1): number => {
+  const n = rows.length;
+  if (n === 0) return 0;
+  let i = from;
+  for (let k = 0; k < n; k++) {
+    i = (i + dir + n) % n;
+    if (rows[i]!.kind !== 'header') return i;
+  }
+  return from;
+};
+
+/** Escape / Indietro: the controls table returns to settings or Home, settings to pause or Home. */
+export function menuBack(m: MenuState): MenuState {
+  if (m.screen === 'controls') {
+    if (m.from === 'settings') return newSettingsMenu(m.choices, m.settings, m.settingsFrom ?? 'home');
+    return newHomeMenu(m.choices, m.settings);
+  }
+  if (m.screen === 'settings') {
+    return m.from === 'paused' ? newPausedMenu(m.choices, m.settings) : newHomeMenu(m.choices, m.settings);
+  }
+  if (m.screen === 'play') {
+    if (m.from === 'over') return newOverMenu(m.choices, m.overTitle ?? 'Partita finita', m.settings);
+    return newHomeMenu(m.choices, m.settings);
+  }
+  return m;
+}
+
 export function menuRows(m: MenuState): MenuRow[] {
   if (m.screen === 'pause') {
     return m.canSkip ? [{ kind: 'action', id: 'keyboard', label: 'Continua con la tastiera' }] : [];
@@ -166,26 +296,42 @@ export function menuRows(m: MenuState): MenuRow[] {
   if (m.screen === 'over') {
     return [
       { kind: 'action', id: 'rematch', label: 'Rigioca' },
-      { kind: 'action', id: 'to-setup', label: 'Cambia impostazioni' },
+      { kind: 'action', id: 'to-play', label: 'Cambia impostazioni' },
     ];
   }
   if (m.screen === 'paused') {
     return [
       { kind: 'action', id: 'resume', label: 'Riprendi' },
       { kind: 'action', id: 'settings', label: 'Impostazioni' },
-      { kind: 'action', id: 'controls', label: 'Comandi' },
-      { kind: 'action', id: 'abandon', label: 'Esci dalla partita' },
+      { kind: 'action', id: 'new-match', label: 'Nuova partita' },
+      { kind: 'action', id: 'quit', label: 'Esci' },
+    ];
+  }
+  if (m.screen === 'home') {
+    return [
+      { kind: 'action', id: 'play', label: 'Gioca' },
+      { kind: 'action', id: 'character', label: 'Personaggio' },
+      { kind: 'action', id: 'settings', label: 'Impostazioni' },
+      { kind: 'action', id: 'controls', label: 'Come si gioca' },
     ];
   }
   if (m.screen === 'settings') {
     const s = m.settings;
+    const q = m.choices.quality;
     return [
+      { kind: 'header', label: 'Audio' },
       { kind: 'option', id: 'volume', label: 'Volume', value: `${s.volume}%`, disabled: false },
+      { kind: 'header', label: 'Comandi' },
       { kind: 'option', id: 'view', label: 'Vista', value: VIEW_LABEL[s.view], disabled: false },
       { kind: 'option', id: 'indicators', label: 'Indicatori', value: INDICATOR_LABEL[s.indicators], disabled: false },
       { kind: 'option', id: 'windBall', label: 'Vento sulla palla', value: WINDBALL_LABEL[s.windBall], disabled: false },
-      { kind: 'option', id: 'quality', label: 'Qualità', value: QUALITY_LABEL[m.choices.quality], disabled: false },
-      { kind: 'action', id: 'controls', label: 'Comandi' },
+      { kind: 'action', id: 'controlsTable', label: 'Tabella comandi' },
+      { kind: 'header', label: 'Grafica' },
+      { kind: 'option', id: 'quality', label: 'Qualità', value: QUALITY_LABEL[q], disabled: false },
+      { kind: 'header', label: 'Replay' },
+      { kind: 'option', id: 'replay', label: 'Replay automatico', value: YES_NO(s.replay), disabled: false },
+      { kind: 'header', label: 'Accessibilità' },
+      { kind: 'option', id: 'reducedMotion', label: 'Riduci movimento', value: YES_NO(s.reducedMotion), disabled: false },
       { kind: 'action', id: 'back', label: 'Indietro' },
     ];
   }
@@ -195,81 +341,89 @@ export function menuRows(m: MenuState): MenuRow[] {
   const c = m.choices;
   const two = c.players === 2;
   return [
-    { kind: 'option', id: 'players', label: 'Giocatori', value: two ? '2 giocatori' : '1 giocatore', disabled: false },
+    { kind: 'option', id: 'opponent', label: 'Avversario', value: OPPONENT_LABEL[c.opponent], disabled: false },
     { kind: 'option', id: 'difficulty', label: 'Difficoltà', value: two ? 'Non serve' : DIFF_LABEL[c.difficulty], disabled: two },
+    { kind: 'option', id: 'surface', label: 'Superficie', value: SURFACE_LABEL[c.surface], disabled: false },
+    { kind: 'option', id: 'timeOfDay', label: 'Momento della giornata', value: TIME_LABEL[c.timeOfDay], disabled: false },
+    { kind: 'option', id: 'format', label: 'Formato', value: FORMAT_LABEL[c.format], disabled: false },
     { kind: 'option', id: 'mode', label: 'Modalità', value: c.real ? 'Reale' : 'Arcade', disabled: false },
-    { kind: 'option', id: 'surface', label: 'Superficie', value: SURFACES.find((s) => s.id === c.surface)!.label, disabled: false },
-    { kind: 'option', id: 'quality', label: 'Qualità', value: QUALITY_LABEL[c.quality], disabled: false },
-    { kind: 'action', id: 'character', label: 'Personaggio' }, // F10: opens the character creator
-    { kind: 'action', id: 'training', label: 'Allenamento guidato · 1 minuto' }, // G6: one-minute guided drills
-    { kind: 'action', id: 'start', label: 'Inizia a giocare' },
+    { kind: 'option', id: 'players', label: 'Giocatori', value: two ? '2 giocatori' : '1 giocatore', disabled: false },
+    { kind: 'action', id: 'start', label: 'Inizia' },
+    { kind: 'action', id: 'back', label: 'Indietro' },
   ];
 }
 
-export function newSetupMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS): MenuState {
+export function newHomeMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS): MenuState {
   return {
-    screen: 'setup',
-    choices: { ...choices },
+    screen: 'home',
+    choices: sanitizeChoices(choices),
     settings: { ...settings },
     row: 0,
     title: 'SwingTennis',
-    subtitle: 'Scegli come giocare e premi «Inizia a giocare».',
+    subtitle: 'Il tennis in TV, con il telefono come racchetta.',
   };
+}
+
+export function newPlayMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS, from: MenuBack = 'home', overTitle?: string): MenuState {
+  const m: MenuState = {
+    screen: 'play',
+    choices: sanitizeChoices(choices),
+    settings: { ...settings },
+    row: 0,
+    title: 'Gioca',
+    subtitle: 'Avversario, difficoltà, campo, momento della giornata e formato. Le scelte restano memorizzate.',
+    from,
+    overTitle,
+  };
+  return { ...m, row: firstSelectable(menuRows(m)) };
 }
 
 export function newOverMenu(choices: MenuChoices, title: string, settings: MenuSettings = DEFAULT_SETTINGS): MenuState {
-  return { screen: 'over', choices: { ...choices }, settings: { ...settings }, row: 0, title, subtitle: 'Vuoi giocare ancora?' };
+  return { screen: 'over', choices: sanitizeChoices(choices), settings: { ...settings }, row: 0, title, subtitle: 'Vuoi giocare ancora?', overTitle: title };
 }
 
-/** Manual pause (Esc / P): arcade game pad with resume, settings, controls and quit to the setup menu. */
+/** Manual pause (Esc / P): resume, settings, new match with the same choices, exit to Home (UI-3). */
 export function newPausedMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS): MenuState {
   return {
     screen: 'paused',
-    choices: { ...choices },
+    choices: sanitizeChoices(choices),
     settings: { ...settings },
     row: 0,
     title: 'Pausa',
-    subtitle: 'Partita ferma. Scegli una voce o premi Esc per riprendere.',
+    subtitle: 'La partita è ferma. Scegli una voce o premi Esc per riprendere.',
   };
 }
 
-export function newSettingsMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS, from: MenuBack = 'paused'): MenuState {
-  return {
+export function newSettingsMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS, from: MenuBack = 'home'): MenuState {
+  const m: MenuState = {
     screen: 'settings',
-    choices: { ...choices },
+    choices: sanitizeChoices(choices),
     settings: { ...settings },
     row: 0,
     title: 'Impostazioni',
-    subtitle: 'Volume, vista, indicatori, vento sulla palla e qualità si applicano subito.',
+    subtitle: 'Audio, comandi, grafica, replay e accessibilità si applicano subito.',
     from,
   };
+  return { ...m, row: firstSelectable(menuRows(m)) };
 }
 
-export function newControlsMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS, from: MenuBack = 'paused'): MenuState {
+export function newControlsMenu(choices: MenuChoices, settings: MenuSettings = DEFAULT_SETTINGS, from: MenuBack = 'home', settingsFrom?: MenuBack): MenuState {
   return {
     screen: 'controls',
-    choices: { ...choices },
+    choices: sanitizeChoices(choices),
     settings: { ...settings },
     row: 0,
-    title: 'Comandi',
+    title: 'Come si gioca',
     subtitle: 'Tastiera, joystick e telefono.',
     from,
+    settingsFrom,
   };
 }
 
-/** Escape / Indietro on a sub-screen: controls and settings go back to where they were opened. */
-export function menuBack(m: MenuState): MenuState {
-  if (m.screen === 'controls') return m.from === 'settings' ? newSettingsMenu(m.choices, m.settings) : newPausedMenu(m.choices, m.settings);
-  if (m.screen === 'settings') return newPausedMenu(m.choices, m.settings);
-  return m;
-}
-
-/**
- * Automatic pause while a phone the match needs is missing. `missing` lists the empty slots (0 = Posto 1, 1 = Posto 2);
- * `names` are the two scoreboard names. "Continua con la tastiera" is offered only when slot 0 is the missing phone.
- */
+/** Phone-wait pause: the match waits while a needed phone is missing; slot 0 can continue on the keyboard. */
 export function newPauseMenu(choices: MenuChoices, missing: readonly number[], names: readonly [string, string]): MenuState {
-  const two = choices.players === 2;
+  const ch = sanitizeChoices(choices);
+  const two = ch.players === 2;
   const canSkip = missing.length === 1 && missing[0] === 0; // player 1 can play on the keyboard
   const again = 'Inquadra di nuovo lo stesso QR con quel telefono: la partita riprende da sola.';
   let subtitle: string;
@@ -282,63 +436,88 @@ export function newPauseMenu(choices: MenuChoices, missing: readonly number[], n
   } else {
     subtitle = `Il telefono si è scollegato. ${again} Oppure premi Invio (o OK sul telefono) per continuare con la tastiera.`;
   }
-  return { screen: 'pause', choices: { ...choices }, settings: { ...DEFAULT_SETTINGS }, row: 0, title: 'Partita in pausa', subtitle, canSkip };
+  return { screen: 'pause', choices: ch, settings: { ...DEFAULT_SETTINGS }, row: 0, title: 'Partita in pausa', subtitle, canSkip };
 }
 
-/** Select a row with the mouse. */
+/** Select a row with the mouse: clamps to the nearest selectable (non-header) row. */
 export function menuSelect(m: MenuState, row: number): MenuState {
-  const n = menuRows(m).length;
-  return { ...m, row: Math.max(0, Math.min(n - 1, row)) };
+  const rows = menuRows(m);
+  if (rows.length === 0) return { ...m, row: 0 };
+  let i = Math.max(0, Math.min(rows.length - 1, row));
+  if (rows[i]!.kind === 'header') i = stepSelectable(rows, i, 1);
+  return { ...m, row: i };
 }
 
 /**
- * Apply one key to the menu. Returns the new menu state and, when the key activates an action, the command:
- * 'start' (setup: begin the match), 'rematch' (over: play again), 'to-setup' (over: back to the choices).
+ * Apply one key to the menu. Returns the new menu state and, when the key activates a command that leaves the
+ * menu, that command: start, rematch, new-match, quit, character, resume or keyboard.
  */
 export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command: MenuCommand } {
   if (m.screen === 'pause') {
-    // One possible action ("Continua con la tastiera"); without it the screen just waits for the phone.
     const command: MenuCommand = key === 'ok' && m.canSkip ? 'keyboard' : null;
     return { menu: { ...m, choices: { ...m.choices }, settings: { ...m.settings }, row: 0 }, command };
   }
   const rows = menuRows(m);
+  if (rows.length === 0) return { menu: m, command: null };
   let row = m.row;
   let screen = m.screen;
   let from = m.from;
   const choices = { ...m.choices };
   const settings = { ...m.settings };
   let command: MenuCommand = null;
-  if (rows.length === 0) return { menu: m, command };
-  if (key === 'up') row = (row - 1 + rows.length) % rows.length;
-  else if (key === 'down') row = (row + 1) % rows.length;
+
+  if (key === 'up') row = stepSelectable(rows, row, -1);
+  else if (key === 'down') row = stepSelectable(rows, row, 1);
 
   if (m.screen === 'over') {
     // Two actions: left/right move between them too, OK activates the selected one.
-    if (key === 'left' || key === 'right') row = (row + 1) % rows.length;
+    if (key === 'left' || key === 'right') row = stepSelectable(rows, row, 1);
     if (key === 'ok') {
       const r = rows[row]!;
-      if (r.kind === 'action') command = r.id === 'rematch' ? 'rematch' : 'to-setup';
+      if (r.kind === 'action') {
+        if (r.id === 'rematch') command = 'rematch';
+        else if (r.id === 'to-play') {
+          screen = 'play';
+          from = 'over';
+        }
+      }
     }
-    return { menu: { ...m, choices, row }, command };
+    const next = { ...m, screen, from, choices, settings, row };
+    return { menu: screen === 'play' ? { ...next, row: firstSelectable(menuRows(next)), title: 'Gioca' } : next, command };
   }
 
   const cur = rows[row]!;
+  if (cur.kind === 'header') return { menu: m, command };
   if (cur.kind === 'action') {
     if (key === 'ok' || key === 'right') {
-      if (cur.id === 'character') command = 'character';
-      else if (cur.id === 'training') command = 'training';
+      if (cur.id === 'play') {
+        screen = 'play';
+        from = 'home';
+      } else if (cur.id === 'character') command = 'character';
       else if (cur.id === 'start') command = 'start';
+      else if (cur.id === 'rematch') command = 'rematch';
       else if (cur.id === 'resume') command = 'resume';
-      else if (cur.id === 'abandon') command = 'to-setup';
+      else if (cur.id === 'new-match') command = 'new-match';
+      else if (cur.id === 'quit') command = 'quit';
       else if (cur.id === 'settings') {
         screen = 'settings';
-        row = 0;
+        from = m.screen === 'paused' ? 'paused' : 'home';
       } else if (cur.id === 'controls') {
-        from = m.screen === 'settings' ? 'settings' : 'paused';
         screen = 'controls';
-        row = 0;
+        from = 'home';
+      } else if (cur.id === 'controlsTable') {
+        screen = 'controls';
+        from = 'settings';
       } else if (cur.id === 'back') {
         return { menu: menuBack(m), command: null };
+      }
+      if (screen !== m.screen) {
+        const base = { ...m, screen, from, choices, settings };
+        const fresh = screen === 'settings' ? newSettingsMenu(choices, settings, from)
+          : screen === 'controls' ? newControlsMenu(choices, settings, from, m.from)
+            : screen === 'play' ? newPlayMenu(choices, settings, from, m.overTitle)
+              : base;
+        return { menu: fresh, command: null };
       }
     }
   } else if (cur.disabled) {
@@ -347,15 +526,20 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
     const dir = key === 'left' ? -1 : 1;
     if (cur.id === 'players') choices.players = choices.players === 1 ? 2 : 1;
     else if (cur.id === 'difficulty') choices.difficulty = cycle(DIFF_ORDER, choices.difficulty, dir);
-    else if (cur.id === 'mode') choices.real = !choices.real; // two values: left or right both switch
-    else if (cur.id === 'surface') choices.surface = cycle(SURFACES.map((s) => s.id), choices.surface, dir);
+    else if (cur.id === 'mode') choices.real = !choices.real;
+    else if (cur.id === 'surface') choices.surface = cycle(SURFACE_ORDER, choices.surface, dir);
+    else if (cur.id === 'timeOfDay') choices.timeOfDay = cycle(TIME_ORDER, choices.timeOfDay, dir);
+    else if (cur.id === 'format') choices.format = cycle(FORMAT_ORDER, choices.format, dir);
+    else if (cur.id === 'opponent') choices.opponent = cycle(OPPONENT_ORDER, choices.opponent, dir);
     else if (cur.id === 'quality') choices.quality = cycle(QUALITY_ORDER, choices.quality, dir);
     else if (cur.id === 'volume') settings.volume = clampVolume(settings.volume + dir * 10);
     else if (cur.id === 'view') settings.view = cycle(VIEW_ORDER, settings.view, dir);
     else if (cur.id === 'indicators') settings.indicators = cycle(INDICATOR_ORDER, settings.indicators, dir);
     else if (cur.id === 'windBall') settings.windBall = cycle(WINDBALL_ORDER, settings.windBall, dir);
+    else if (cur.id === 'replay') settings.replay = !settings.replay;
+    else if (cur.id === 'reducedMotion') settings.reducedMotion = !settings.reducedMotion;
   } else if (key === 'ok') {
-    row = (row + 1) % rows.length; // OK on a choice confirms it and moves to the next row
+    row = stepSelectable(rows, row, 1); // OK on a choice confirms it and moves to the next row
   }
   return { menu: { ...m, screen, from, choices, settings, row }, command };
 }

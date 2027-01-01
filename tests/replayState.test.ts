@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 // Replay at 0.25x: the player view restarts from the state shown live at the window start, and the replay
 // feeds the views the same inputs as live (mood, slide, recorded ball). Pure state snapshots + wiring checks.
 import { test } from 'node:test';
@@ -93,7 +94,7 @@ test('replay state: mocap driver snapshot/restore keeps the stroke frame and the
 });
 
 test('replay state wiring: replay starts from the recorded live snapshot and gets the live inputs', () => {
-  const main = read('src/main.ts');
+  const main = readApp();
   const player = read('src/render/player.ts');
   assert.match(main, /playerView\.restore\(sn\.p\)/);
   assert.match(main, /aiView\.restore\(sn\.a\)/);

@@ -23,7 +23,7 @@ test('versione in gioco: menu TV e pagina del telefono mostrano APP_VERSION', ()
   const menu = readFileSync('src/ui/menuView.ts', 'utf8');
   assert.ok(menu.includes("import { APP_VERSION } from '../version.ts';"), 'menuView imports APP_VERSION');
   assert.ok(menu.includes('menu-foot') && menu.includes('v${APP_VERSION}'), 'TV menu shows the version');
-  const css = readFileSync('src/style.css', 'utf8');
+  const css = readFileSync('src/ui/theme.css', 'utf8');
   assert.ok(css.includes('.menu-foot {'), 'TV menu has a style for the version line');
   const html = readFileSync('controller.html', 'utf8');
   assert.ok(html.includes('<footer id="ctrl-foot"></footer>'), 'phone page has the version footer');

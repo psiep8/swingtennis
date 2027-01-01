@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -34,7 +35,7 @@ test('cemento outdoor e indoor (28/12): superficie liscia senza rigature dipinte
   assert.ok(!floor.includes('normalMap') && !floor.includes('roughnessMap') && !floor.includes('tAsphalt') && !floor.includes('asphalt-diff') && !floor.includes('asphalt-nor') && !floor.includes('asphalt-rough'), 'no asphalt photo maps on the cement floor');
   assert.ok(!floor.includes('KTX2Loader'), 'no KTX2 photo loading for the cement floor');
   assert.ok(floor.includes('export function dressFloorDetail(court: THREE.Group, surface: SurfaceName): FloorDetail'), 'dressFloorDetail takes the court and the surface only');
-  assert.ok(readFileSync('src/main.ts', 'utf8').includes('const floorDetail = dressFloorDetail(court, surface);'), 'main.ts attaches the live state map directly');
+  assert.ok(readApp().includes('const floorDetail = dressFloorDetail(court, surface);'), 'main.ts attaches the live state map directly');
   assert.ok(court.includes('no photo texture') && !court.includes('KTX2 asphalt photo base'), 'court.ts comments: paint, clear coat and state map only');
   // footfall, scuff or bounce marks that could read as streaks: the cement floor is only paint, lines and clear coat.
   assert.ok(!floor.includes('tState') && !floor.includes('StateMap') && !floor.includes('onBeforeCompile'), 'no state map shader on the cement floor');

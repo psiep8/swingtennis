@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -6,7 +7,7 @@ test('erba: manto florido all\'avvio, consumato ai fondocampi più lentamente de
   const nature = readFileSync('src/render/nature.ts', 'utf8');
   const court = readFileSync('src/render/court.ts', 'utf8');
   const fx = readFileSync('src/render/effects.ts', 'utf8');
-  const mainTs = readFileSync('src/main.ts', 'utf8');
+  const mainTs = readApp();
 
   // Base lawn: the old Poly Haven "Leafy Grass" photo with its old colours (owner's review 27/12: the short-mown photo
   // trial Grass005/Grass008 was more saturated and less real, so it was dropped); the ×16 transform of gltfpack is

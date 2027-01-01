@@ -133,7 +133,7 @@ for (const c of CASI) {
 
 test('G8 C1: il gioco non modifica la mesh (poseFix e bodyMask eliminati)', () => {
   for (const f of ['src/render/poseFix.ts', 'src/render/bodyMask.ts']) assert.equal(fs.existsSync(f), false, `${f} eliminato`);
-  for (const f of ['src/render/human.ts', 'src/render/hands.ts', 'src/render/racket.ts', 'src/main.ts']) {
+  for (const f of ['src/render/human.ts', 'src/render/hands.ts', 'src/render/racket.ts', 'src/main.ts', 'src/app/game.ts', 'src/camera/liveCamera.ts']) {
     const src = fs.readFileSync(f, 'utf8');
     assert.doesNotMatch(src, /poseFix|bodyMask|alignAthleteToSkeleton|maskBodyUnderClothes/, `${f} senza toppe sulla mesh`);
   }

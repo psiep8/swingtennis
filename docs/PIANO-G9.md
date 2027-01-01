@@ -24,6 +24,7 @@ Segui `docs/VERSIONE.md`.
 - `REG-1` AGENTS.md chiede lo stile arcade: aggiornalo allo stile moderno di questo documento.
 - `REG-2` Restano obbligatorie le CONDIZIONI e le fasi di `PIANO-G8.md` (personaggio in Blender, umano, personalizzabile, movimenti registrati, nessuna toppa sulla mesh). Riporta in `G9-STATO.md` ciò che di G8 non è ancora fatto.
 - `REG-3` Dal gioco di riferimento si prendono **idee**: niente suo codice, asset, nome, logo, scritte, colori di marca o sede. I suoi video non si committano.
+- `REG-4` **Blender 5.2 e realismo umano** (aggiunto dall'autore il 01/01/2027): movimenti, corpi umani e personaggi devono essere il più possibile simili a un essere umano reale (condizione C4 di `docs/PIANO-G8.md`); sorgenti, script ed esportazioni usano Blender 5.2.
 
 ## 1. Cosa mostrano i video di riferimento (agitennis.online)
 Tre video: partita orizzontale su terra (15 s), filmato promozionale (49 s), partita su telefono in verticale (20 s). Le durate indicate sono stime.

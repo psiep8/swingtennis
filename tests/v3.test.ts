@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -284,7 +285,7 @@ test('V3 sky + quality wiring: clean HDRI sun aligned, clouds by tier (2 layers 
   assert.equal(CLOUDS.tiers.alta.halfRes, false);
   assert.equal(CLOUDS.hardOpacity > 0.2 && CLOUDS.hardOpacity < 0.7, true, 'hard: dark light clouds');
 
-  const mainSrc = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const mainSrc = readApp();
   assert.ok(mainSrc.includes('weatherModeFromParam(query.get(\'meteo\'))'), 'main reads ?meteo');
   assert.ok(mainSrc.includes('weatherFor(surface, windSeed, dbgT, weatherMode)'), 'main uses match time (same sky in replays)');
   assert.ok(mainSrc.includes('sunCoverSmoothed(cloudBase, surface, windSeed, dbgT, weatherSun, weatherMode)'), 'main samples copertoSole from the shared cloud');

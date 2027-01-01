@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -155,7 +156,7 @@ test('V0: wind time is relative to startup, because epoch seconds freeze in the 
   for (const t of [1 / 60, 10, 3600, 86400]) {
     assert.ok(Math.fround(t + 1 / 60) > Math.fround(t), `relative time ${t} s must advance every frame in float32`);
   }
-  const main = read('src/main.ts');
+  const main = readApp();
   assert.ok(main.includes('const windStartWall = nowMs();'), 'startup timestamp taken once');
   assert.ok(main.includes('const windT = Math.max(0, (frameWall - windStartWall) / 1000);'), 'relative, non-negative wind time');
   assert.ok(main.includes('updateWind(windSeed, windDay, windT,'), 'uniforms use the relative time');
@@ -195,7 +196,7 @@ test('V0-V1: every plant family hooks the wind; tree shadows use a wind depth ma
   const pines = read('src/render/pines.ts');
   assert.ok(pines.includes('windDepthMaterial('), 'pine shadow casters must move with the wind');
   assert.ok(pines.includes('customDepthMaterial'), 'shadow depth material on the caster');
-  const main = read('src/main.ts');
+  const main = readApp();
   assert.ok(main.includes('windDayFromParam(query.get(\'vento\'))'));
   assert.ok(main.includes("windSeedFromParam(query.get('seedmeteo'))"));
   assert.ok(main.includes('updateWind(windSeed, windDay'));

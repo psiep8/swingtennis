@@ -1,25 +1,19 @@
-// F10 — TV character creator screen: a list of choices on the right, the rotating 3D preview on the left.
-// Keys come from the PC keyboard or the phone's "Menu TV" pad; the mouse works too.
-import { characterRows, cycleCharacter, loadCharacter, type Character, type CharacterRowId } from '../character/character.ts';
-import type { MenuKey } from '../net/protocol.ts';
-import { createAvatarPreview, type AvatarPreview } from '../render/avatarPreview.ts';
+// F10 — Personaggio screen (G9 UI-1/UI-8): choice list on the left, the rotating 3D preview on the right over the
+// live stadium. Keys come from the PC keyboard or the phone's "Menu TV" pad; mouse and touch work too.
+import { characterRows, cycleCharacter, loadCharacter, type Character, type CharacterRowId } from '../../character/character.ts';
+import type { MenuKey } from '../../net/protocol.ts';
+import { createAvatarPreview, type AvatarPreview } from '../../render/avatarPreview.ts';
+import { chevron, el } from '../components/dom.ts';
 
-export type CreatorView = {
+export type CharacterScreen = {
   readonly open: boolean;
-  /** Show the creator; onDone gets the new character (or null when cancelled). */
+  /** Show the screen; onDone gets the new character (or null when cancelled). */
   show(onDone: (c: Character | null) => void): void;
   cancel(): void;
   key(k: MenuKey): void;
 };
 
-const el = (tag: string, cls: string, text?: string): HTMLElement => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text !== undefined) n.textContent = text;
-  return n;
-};
-
-export function createCreatorView(): CreatorView {
+export function createCharacterScreen(): CharacterScreen {
   let root: HTMLElement | null = null;
   let list: HTMLElement | null = null;
   let preview: AvatarPreview | null = null;
@@ -48,13 +42,14 @@ export function createCreatorView(): CreatorView {
     const rows = characterRows(draft);
     const addRow = (i: number, label: string, value: string, onLeft?: () => void, onRight?: () => void, onOk?: () => void): void => {
       const li = el('li', `creator-row${i === row ? ' selected' : ''}${onLeft ? ' option' : ' action'}`);
-      li.append(el('span', 'creator-label', label));
       if (onLeft && onRight) {
+        li.append(el('span', 'creator-label', label));
         const val = el('span', 'creator-value');
-        const mk = (txt: string, fn: () => void): HTMLButtonElement => {
-          const b = el('button', 'creator-arrow', txt) as HTMLButtonElement;
+        const mk = (dir: -1 | 1, fn: () => void): HTMLButtonElement => {
+          const b = el('button', 'creator-arrow') as HTMLButtonElement;
           b.type = 'button';
-          b.setAttribute('aria-label', txt === '‹' ? `Diminuisci ${label}` : `Aumenta ${label}`);
+          b.setAttribute('aria-label', `${dir < 0 ? 'Diminuisci' : 'Aumenta'} ${label}`);
+          b.append(chevron(dir < 0 ? 'left' : 'right'));
           b.addEventListener('click', (e) => {
             e.stopPropagation();
             row = i;
@@ -62,7 +57,7 @@ export function createCreatorView(): CreatorView {
           });
           return b;
         };
-        val.append(mk('‹', onLeft), el('b', '', value), mk('›', onRight));
+        val.append(mk(-1, onLeft), el('b', '', value), mk(1, onRight));
         li.append(val);
       } else {
         const b = el('button', 'creator-action', value) as HTMLButtonElement;
@@ -114,7 +109,7 @@ export function createCreatorView(): CreatorView {
     preview?.stop();
   }
 
-  const view: CreatorView = {
+  const view: CharacterScreen = {
     get open() {
       return open;
     },

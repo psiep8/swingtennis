@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -220,7 +221,7 @@ test('V6 setting and HUD: off by default, light/real/indoor rules, menu row and 
   const hud = read('src/ui/hud.ts');
   for (const t of ['setWind(w)', 'rotate(${deg}deg)', 'Vento ${speed.toFixed(1)} m/s', 'windEl.classList.toggle(\'hidden\', !on)']) assert.ok(hud.includes(t), `hud.ts: ${t}`);
   assert.ok(read('src/style.css').includes('#sb-wind.hidden'), 'wind chip hidden style');
-  const main = read('src/main.ts');
+  const main = readApp();
   assert.ok(!main.includes('ballWind'), 'no duplicate wind state in main: match.wind is the only source');
   for (const t of [
     'windBallModeFromParam(query.get(\'ventopalla\'))',

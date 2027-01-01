@@ -4,6 +4,7 @@ import {
   choicesFromQuery,
   clampVolume,
   CONTROL_GROUPS,
+  decodeChoices,
   DEFAULT_SETTINGS,
   MENU_KEY_BY_CODE,
   menuBack,
@@ -12,19 +13,25 @@ import {
   menuSelect,
   menuUrl,
   newControlsMenu,
+  newHomeMenu,
   newOverMenu,
   newPauseMenu,
   newPausedMenu,
+  newPlayMenu,
   newSettingsMenu,
-  newSetupMenu,
   qualityFromParam,
+  sanitizeChoices,
   surfaceFromParam,
   type MenuChoices,
   type MenuState,
 } from '../src/ui/menu.ts';
+import { CURSOR_OMEGA, CURSOR_SETTLE_MS, springCursor } from '../src/ui/components/cursor.ts';
 import { parseMessage, type MenuKey } from '../src/net/protocol.ts';
 
-const base: MenuChoices = { players: 1, difficulty: 'normal', real: false, surface: 'hard', quality: 'auto' };
+const base: MenuChoices = {
+  players: 1, difficulty: 'normal', real: false, surface: 'hard', quality: 'auto',
+  opponent: 'donna', timeOfDay: 'auto', format: '3set',
+};
 
 const press = (m: MenuState, ...keys: MenuKey[]) => {
   let state = m;
@@ -37,14 +44,20 @@ const press = (m: MenuState, ...keys: MenuKey[]) => {
   return { state, command };
 };
 
-test('menu: choices from the address, with defaults and aliases', () => {
-  assert.deepEqual(choicesFromQuery(''), { players: 1, difficulty: 'normal', real: false, surface: 'hard', quality: 'auto' });
+const rowId = (r: ReturnType<typeof menuRows>[number]): string => (r.kind === 'header' ? `#${r.label}` : r.id);
+const optionValue = (m: MenuState, id: string): string | undefined => {
+  const r = menuRows(m).find((x) => x.kind === 'option' && x.id === id);
+  return r && r.kind === 'option' ? r.value : undefined;
+};
+
+test('menu: choices from the address, with defaults, aliases and UI-2 fields', () => {
+  assert.deepEqual(choicesFromQuery(''), base);
   assert.deepEqual(choicesFromQuery('?giocatori=2&difficolta=hard&superficie=terra&qualita=alta'), {
-    players: 2, difficulty: 'hard', real: false, surface: 'clay', quality: 'alta',
+    ...base, players: 2, difficulty: 'hard', surface: 'clay', quality: 'alta',
   });
-  // M6: the mode comes from ?modalita=reale (aliases real, 1) or from the TV menu row «Modalità».
+  // M6: the mode comes from ?modalita=reale (aliases real, 1) or the TV menu row «Modalità».
   assert.deepEqual(choicesFromQuery('?giocatori=2&difficolta=hard&modalita=reale&superficie=terra&qualita=alta'), {
-    players: 2, difficulty: 'hard', real: true, surface: 'clay', quality: 'alta',
+    ...base, players: 2, difficulty: 'hard', real: true, surface: 'clay', quality: 'alta',
   });
   assert.equal(choicesFromQuery('?modalita=real').real, true);
   assert.equal(choicesFromQuery('?modalita=1').real, true);
@@ -57,6 +70,18 @@ test('menu: choices from the address, with defaults and aliases', () => {
   assert.equal(choicesFromQuery('?superficie=grass').surface, 'grass');
   assert.equal(choicesFromQuery('?superficie=indoor').surface, 'indoor');
   assert.equal(choicesFromQuery('?superficie=outdoor').surface, 'hard');
+  // UI-2: opponent, time of day and match format.
+  assert.equal(choicesFromQuery('?avversario=uomo').opponent, 'uomo');
+  assert.equal(choicesFromQuery('?avversario=donna').opponent, 'donna');
+  assert.equal(choicesFromQuery('?avversario=altro').opponent, 'donna');
+  assert.equal(choicesFromQuery('?ora=giorno').timeOfDay, 'giorno');
+  assert.equal(choicesFromQuery('?ora=tramonto').timeOfDay, 'tramonto');
+  assert.equal(choicesFromQuery('?ora=notte').timeOfDay, 'notte');
+  assert.equal(choicesFromQuery('?ora=mattina').timeOfDay, 'auto');
+  assert.equal(choicesFromQuery('?set=1').format, '1set');
+  assert.equal(choicesFromQuery('?set=3').format, '3set');
+  assert.equal(choicesFromQuery('?formato=1set').format, '1set');
+  assert.equal(choicesFromQuery('?formato=singolo').format, '1set');
   // Unknown values fall back to the defaults; ultra is a valid quality tier.
   assert.deepEqual(choicesFromQuery('?giocatori=3&difficolta=impossible&superficie=luna&qualita=impossibile'), base);
   assert.equal(choicesFromQuery('?qualita=ultra').quality, 'ultra');
@@ -66,14 +91,42 @@ test('menu: choices from the address, with defaults and aliases', () => {
   assert.equal(qualityFromParam(''), 'auto');
 });
 
+test('menu: saved Gioca choices fill missing URL parameters; URL parameters win (UI-2 «ricorda le scelte»)', () => {
+  const saved = sanitizeChoices({
+    players: 2, difficulty: 'easy', real: true, surface: 'grass', quality: 'media',
+    opponent: 'uomo', timeOfDay: 'notte', format: '1set',
+  });
+  assert.deepEqual(choicesFromQuery('', saved), saved);
+  assert.deepEqual(choicesFromQuery('?difficolta=hard', saved), { ...saved, difficulty: 'hard' });
+  assert.deepEqual(choicesFromQuery('?superficie=indoor&ora=giorno&avversario=donna', saved), {
+    ...saved, surface: 'indoor', timeOfDay: 'giorno', opponent: 'donna',
+  });
+  // decodeChoices validates localStorage text; partial or broken data never throws.
+  assert.deepEqual(decodeChoices(JSON.stringify(saved)), saved);
+  assert.deepEqual(decodeChoices('{"surface":"clay"}'), { ...base, surface: 'clay' });
+  assert.equal(decodeChoices('not json'), null);
+  assert.equal(decodeChoices('null'), null);
+  assert.equal(decodeChoices(''), null);
+  assert.equal(decodeChoices(null), null);
+  // sanitizeChoices ignores unknown fields (old saves with the removed giant-ball option).
+  assert.deepEqual(sanitizeChoices({ ...base, pallareale: 1, surface: 'clay' }), { ...base, surface: 'clay' });
+});
+
 test('menu: menuUrl writes the choices with avvio=1 and keeps unrelated parameters', () => {
-  const url = menuUrl({ players: 2, difficulty: 'hard', real: false, surface: 'clay', quality: 'bassa' }, '?nomi=MARCO,GIULIA&stadio=0&avvio=1&modalita=reale');
+  const full: MenuChoices = {
+    players: 2, difficulty: 'hard', real: false, surface: 'clay', quality: 'bassa',
+    opponent: 'uomo', timeOfDay: 'tramonto', format: '1set',
+  };
+  const url = menuUrl(full, '?nomi=MARCO,GIULIA&stadio=0&avvio=1&modalita=reale');
   const q = new URLSearchParams(url.slice(1));
   assert.equal(q.get('avvio'), '1');
   assert.equal(q.get('giocatori'), '2');
   assert.equal(q.get('difficolta'), 'hard');
   assert.equal(q.get('superficie'), 'clay');
   assert.equal(q.get('qualita'), 'bassa');
+  assert.equal(q.get('avversario'), 'uomo');
+  assert.equal(q.get('ora'), 'tramonto');
+  assert.equal(q.get('set'), '1');
   assert.equal(q.has('modalita'), false, 'Arcade drops the mode parameter');
   assert.equal(q.get('nomi'), 'MARCO,GIULIA');
   assert.equal(q.get('stadio'), '0');
@@ -82,103 +135,136 @@ test('menu: menuUrl writes the choices with avvio=1 and keeps unrelated paramete
   const old = new URLSearchParams(menuUrl(base, '?palla=3dassets&pallareale=1').slice(1));
   assert.equal(old.has('pallareale'), false, 'old giant-ball parameter removed');
   assert.equal(old.get('palla'), '3dassets', 'ball model parameter kept');
-  const d = new URLSearchParams(menuUrl(base, '?giocatori=2&difficolta=hard&superficie=indoor&qualita=alta&pallareale=1').slice(1));
-  assert.equal(d.get('avvio'), '1');
-  for (const k of ['giocatori', 'difficolta', 'superficie', 'qualita', 'pallareale']) assert.equal(d.has(k), false);
-  // Round-trip, Arcade and Reale.
-  const c: MenuChoices = { players: 2, difficulty: 'easy', real: true, surface: 'grass', quality: 'media' };
+  const clean = new URLSearchParams(menuUrl(base, '?avvio=1').slice(1));
+  for (const k of ['giocatori', 'difficolta', 'modalita', 'superficie', 'qualita', 'avversario', 'ora', 'set', 'formato']) {
+    assert.equal(clean.has(k), false, `default choice ${k} is not written`);
+  }
+  // Round-trip, Arcade and Reale, and the new UI-2 choices.
+  const c: MenuChoices = { ...base, players: 2, difficulty: 'easy', real: true, surface: 'grass', quality: 'media', opponent: 'uomo', timeOfDay: 'notte', format: '1set' };
   assert.equal(new URLSearchParams(menuUrl(c, '').slice(1)).get('modalita'), 'reale');
   assert.deepEqual(choicesFromQuery(menuUrl(c, '')), c);
   const arcade: MenuChoices = { ...c, real: false };
   assert.deepEqual(choicesFromQuery(menuUrl(arcade, '')), arcade);
 });
 
-test('menu: setup rows list players, difficulty, mode, surface, quality, character, training and start (no ball row)', () => {
-  const rows = menuRows(newSetupMenu(base));
-  assert.deepEqual(rows.map((r) => r.id), ['players', 'difficulty', 'mode', 'surface', 'quality', 'character', 'training', 'start']);
-  assert.deepEqual(rows.map((r) => (r.kind === 'option' ? r.value : r.label)), ['1 giocatore', 'Normale', 'Arcade', 'Cemento', 'Auto', 'Personaggio', 'Allenamento guidato · 1 minuto', 'Inizia a giocare']);
-  assert.ok(!rows.some((r) => (r.id as string) === 'ball'), 'the giant ball option is gone from the menu');
-  assert.deepEqual(rows[2], { kind: 'option', id: 'mode', label: 'Modalità', value: 'Arcade', disabled: false });
-  assert.deepEqual(menuRows(newSetupMenu({ ...base, real: true }))[2], { kind: 'option', id: 'mode', label: 'Modalità', value: 'Reale', disabled: false });
-  assert.deepEqual(menuRows(newSetupMenu({ ...base, quality: 'ultra' }))[4], { kind: 'option', id: 'quality', label: 'Qualità', value: 'Ultra', disabled: false });
+test('menu: Home has Gioca, Personaggio, Impostazioni, Come si gioca; Gioca opens the play screen', () => {
+  const home = newHomeMenu(base);
+  assert.equal(home.screen, 'home');
+  assert.equal(home.title, 'SwingTennis');
+  assert.deepEqual(menuRows(home), [
+    { kind: 'action', id: 'play', label: 'Gioca' },
+    { kind: 'action', id: 'character', label: 'Personaggio' },
+    { kind: 'action', id: 'settings', label: 'Impostazioni' },
+    { kind: 'action', id: 'controls', label: 'Come si gioca' },
+  ]);
+  const play = press(home, 'ok');
+  assert.equal(play.state.screen, 'play');
+  assert.equal(play.command, null);
+  assert.equal(press(home, 'down', 'ok').command, 'character');
+  assert.equal(press(home, 'down', 'down', 'ok').state.screen, 'settings');
+  assert.equal(press(home, 'down', 'down', 'down', 'ok').state.screen, 'controls');
+  assert.equal(press(home, 'down', 'down', 'down', 'ok', 'ok').state.screen, 'home');
 });
 
-test('menu: left/right cycles every option and wraps around', () => {
-  const m = newSetupMenu(base);
-  assert.equal(press(m, 'right').state.choices.players, 2);
-  assert.equal(press(m, 'right', 'right').state.choices.players, 1);
+test('menu: Gioca rows list opponent, difficulty, surface, time of day, format, mode, players, start and back', () => {
+  const play = newPlayMenu(base);
+  assert.equal(play.screen, 'play');
+  const rows = menuRows(play);
+  assert.deepEqual(rows.map(rowId), ['opponent', 'difficulty', 'surface', 'timeOfDay', 'format', 'mode', 'players', 'start', 'back']);
+  assert.deepEqual(rows.map((r) => (r.kind === 'option' ? r.value : r.label)), [
+    'Atleta donna', 'Normale', 'Cemento', 'Come la sede', 'Al meglio dei 3 set', 'Arcade', '1 giocatore', 'Inizia', 'Indietro',
+  ]);
+  assert.ok(!rows.some((r) => r.kind !== 'header' && (r.id as string) === 'ball'), 'the giant ball option is gone from the menu');
+  assert.deepEqual(menuRows(newPlayMenu({ ...base, real: true }))[5], { kind: 'option', id: 'mode', label: 'Modalità', value: 'Reale', disabled: false });
+  assert.equal(optionValue(newPlayMenu({ ...base, timeOfDay: 'notte' }), 'timeOfDay'), 'Notte');
+  assert.equal(optionValue(newPlayMenu({ ...base, format: '1set' }), 'format'), 'Set singolo');
+  assert.equal(optionValue(newPlayMenu({ ...base, opponent: 'uomo' }), 'opponent'), 'Atleta uomo');
+});
+
+test('menu: Gioca left/right cycles every option and wraps around', () => {
+  const m = newPlayMenu(base);
+  // Row 0: opponent donna → uomo, wraps on both sides.
+  assert.equal(press(m, 'right').state.choices.opponent, 'uomo');
+  assert.equal(press(m, 'left').state.choices.opponent, 'uomo');
+  // Row 1: difficulty normal → hard → easy.
   assert.equal(press(m, 'down', 'right').state.choices.difficulty, 'hard');
   assert.equal(press(m, 'down', 'left').state.choices.difficulty, 'easy');
-  // Modalità Arcade/Reale: left and right both switch; two presses bring it back.
-  assert.equal(press(m, 'down', 'down', 'right').state.choices.real, true);
-  assert.equal(press(m, 'down', 'down', 'left').state.choices.real, true);
-  assert.equal(press(m, 'down', 'down', 'right', 'right').state.choices.real, false);
-  assert.equal(press(m, 'down', 'down', 'down', 'right').state.choices.surface, 'clay');
-  assert.equal(press(m, 'down', 'down', 'down', 'left').state.choices.surface, 'indoor');
-  assert.equal(press(m, 'down', 'down', 'down', 'down', 'left').state.choices.quality, 'ultra'); // auto wraps back to ultra
-  assert.equal(press(m, 'down', 'down', 'down', 'down', 'right').state.choices.quality, 'bassa');
-  assert.equal(press(m, 'down', 'down', 'down', 'down', 'right', 'right').state.choices.quality, 'media');
+  // Row 2: surface hard → clay → indoor (left wraps to the last).
+  assert.equal(press(m, 'down', 'down', 'right').state.choices.surface, 'clay');
+  assert.equal(press(m, 'down', 'down', 'left').state.choices.surface, 'indoor');
+  // Row 3: time of day auto → giorno; left wraps to notte.
+  assert.equal(press(m, 'down', 'down', 'down', 'right').state.choices.timeOfDay, 'giorno');
+  assert.equal(press(m, 'down', 'down', 'down', 'left').state.choices.timeOfDay, 'notte');
+  // Row 4: format 3set → 1set.
+  assert.equal(press(m, 'down', 'down', 'down', 'down', 'right').state.choices.format, '1set');
+  assert.equal(press(m, 'down', 'down', 'down', 'down', 'left').state.choices.format, '1set');
+  // Row 5: Modalità Arcade/Reale switches on left or right.
+  assert.equal(press(m, 'down', 'down', 'down', 'down', 'down', 'right').state.choices.real, true);
+  assert.equal(press(m, 'down', 'down', 'down', 'down', 'down', 'left').state.choices.real, true);
+  assert.equal(press(m, 'down', 'down', 'down', 'down', 'down', 'right', 'right').state.choices.real, false);
+  // Row 6: players 1 ↔ 2.
+  assert.equal(press(m, 'down', 'down', 'down', 'down', 'down', 'down', 'right').state.choices.players, 2);
 });
 
-test('menu: up/down move with wrap; OK on an option confirms and goes to the next row', () => {
-  const m = newSetupMenu(base);
-  assert.equal(press(m, 'up').state.row, 7);
-  assert.equal(press(m, 'down', 'down').state.row, 2);
-  assert.equal(press(m, 'ok').state.row, 1);
-  assert.equal(menuSelect(m, 99).row, 7);
-  assert.equal(menuSelect(m, -3).row, 0);
-});
-
-test('menu: OK or right on «Inizia a giocare» starts the match with the chosen values', () => {
-  const m = newSetupMenu(base);
-  // difficulty=hard, mode=Reale, surface=clay, quality=bassa, then down past character to the start row.
-  const r = press(m, 'down', 'right', 'down', 'right', 'down', 'right', 'down', 'right', 'down', 'down', 'down');
+test('menu: Gioca OK on «Inizia» starts the match with the chosen values; Personaggio returns from Play', () => {
+  const m = newPlayMenu(base);
+  // difficulty=hard, surface=clay, time=tramonto, format=1set, mode=Reale, players=2.
+  const r = press(
+    m,
+    'down', 'right', // difficulty hard
+    'down', 'right', // surface clay
+    'down', 'right', 'right', // time of day tramonto
+    'down', 'right', // format 1set
+    'down', 'right', // real
+    'down', 'right', // 2 players
+    'down', // Inizia
+  );
   assert.equal(r.state.row, 7);
   assert.equal(r.command, null);
-  assert.deepEqual(r.state.choices, { players: 1, difficulty: 'hard', real: true, surface: 'clay', quality: 'bassa' });
+  assert.deepEqual(r.state.choices, {
+    ...base, difficulty: 'hard', surface: 'clay', timeOfDay: 'tramonto', format: '1set', real: true, players: 2,
+  });
   assert.equal(press(r.state, 'ok').command, 'start');
   assert.equal(press(r.state, 'right').command, 'start');
-  // 2 players: difficulty stays as it was, the mode stays selectable.
-  const two = press(m, 'right').state;
-  assert.deepEqual(two.choices, { ...base, players: 2 });
-  assert.deepEqual(press(two, 'down', 'down', 'right').state.choices, { ...base, players: 2, real: true });
-});
-
-test('menu: the «Personaggio» row opens the character creator (F10)', () => {
-  const m = newSetupMenu(base);
-  const r = press(m, 'down', 'down', 'down', 'down', 'down');
-  assert.equal(r.state.row, 5);
-  assert.equal(press(r.state, 'ok').command, 'character');
-  assert.equal(press(r.state, 'right').command, 'character');
-});
-
-test('menu: the «Allenamento guidato» row starts the one-minute training (G6)', () => {
-  const m = newSetupMenu(base);
-  const r = press(m, 'down', 'down', 'down', 'down', 'down', 'down');
-  assert.equal(r.state.row, 6);
-  assert.equal(press(r.state, 'ok').command, 'training');
-  assert.equal(press(r.state, 'right').command, 'training');
-  const row = menuRows(r.state)[6];
-  assert.ok(row?.kind === 'action' && row.label.includes('Allenamento'));
+  // Indietro returns to Home.
+  assert.equal(press(r.state, 'down', 'ok').state.screen, 'home');
+  // Home → Personaggio opens the character screen (F10).
+  assert.equal(press(newHomeMenu(base), 'down', 'ok').command, 'character');
 });
 
 test('menu: with 2 players the difficulty row is disabled («Non serve») and does not change', () => {
-  let s = press(newSetupMenu(base), 'right').state; // 2 players
-  s = press(s, 'down').state;
+  let s = press(newPlayMenu(base), 'down', 'down', 'down', 'down', 'down', 'down', 'right').state; // 2 players
+  s = menuSelect(s, 1); // difficulty row
   const row = menuRows(s)[1];
   assert.equal(row?.kind === 'option' && row.value, 'Non serve');
   assert.equal(row?.kind === 'option' && row.disabled, true);
   const after = press(s, 'left', 'right', 'ok').state;
   assert.equal(after.choices.difficulty, 'normal');
   assert.equal(after.row, 1); // OK on a disabled row stays there
+  // Mode stays selectable with 2 players; the choices keep the disabled value when back to 1 player.
+  assert.equal(menuRows(s).length, 9);
 });
 
-test('menu: end-of-match screen offers Rigioca and Cambia impostazioni', () => {
+test('menu: up/down move with wrap and skip headers; OK on an option confirms and goes to the next row', () => {
+  const play = newPlayMenu(base);
+  assert.equal(press(play, 'up').state.row, 8);
+  assert.equal(press(play, 'down', 'up').state.row, 0);
+  assert.equal(press(play, 'ok').state.row, 1);
+  assert.equal(menuSelect(play, 99).row, 8);
+  assert.equal(menuSelect(play, -3).row, 0);
+  // Settings: a header is never selected.
+  const s = newSettingsMenu(base);
+  assert.equal(s.row, 1, 'first selectable row after the Audio header');
+  assert.equal(menuSelect(s, 0).row, 1, 'selecting the header lands on Volume');
+  assert.equal(menuSelect(s, 2).row, 3, 'selecting the Comandi header lands on Vista');
+});
+
+test('menu: end-of-match screen offers Rigioca and Cambia impostazioni; Cambia opens Gioca and back returns here', () => {
   const over = newOverMenu(base, 'Ha vinto MARCO');
   assert.equal(over.screen, 'over');
   assert.deepEqual(menuRows(over), [
     { kind: 'action', id: 'rematch', label: 'Rigioca' },
-    { kind: 'action', id: 'to-setup', label: 'Cambia impostazioni' },
+    { kind: 'action', id: 'to-play', label: 'Cambia impostazioni' },
   ]);
   const rematch = press(over, 'ok');
   assert.equal(rematch.command, 'rematch');
@@ -186,13 +272,19 @@ test('menu: end-of-match screen offers Rigioca and Cambia impostazioni', () => {
   // Rigioca keeps the mode chosen for the match (Reale stays Reale).
   const realOver = newOverMenu({ ...base, real: true }, 'Hai vinto!');
   assert.equal(press(realOver, 'ok').state.choices.real, true);
-  assert.equal(press(realOver, 'down', 'ok').state.choices.real, true);
-  // Down, up, left or right move between the two actions; OK on the second goes back to the setup menu.
-  assert.equal(press(over, 'down', 'ok').command, 'to-setup');
-  assert.equal(press(over, 'right', 'ok').command, 'to-setup');
-  assert.equal(press(over, 'left', 'ok').command, 'to-setup');
-  assert.equal(press(over, 'up', 'ok').command, 'to-setup');
-  assert.equal(press(over, 'down', 'down', 'ok').command, 'rematch');
+  // Down, up, left or right move between the two actions; OK on the second opens the Gioca screen.
+  for (const keys of [['down'], ['right'], ['left'], ['up']] as MenuKey[][]) {
+    const r = press(over, ...keys, 'ok');
+    assert.equal(r.command, null);
+    assert.equal(r.state.screen, 'play');
+    assert.equal(r.state.from, 'over');
+  }
+  // From Gioca, Indietro returns to the end-of-match screen with the same title.
+  const play = press(over, 'down', 'ok').state;
+  assert.equal(menuBack(play).screen, 'over');
+  assert.equal(menuBack(play).title, 'Ha vinto MARCO');
+  // Starting from that Gioca screen uses its choices (7 steps down to «Inizia»).
+  assert.equal(press(play, 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'ok').command, 'start');
 });
 
 test('menu: pause screen when the slot-0 phone is missing offers the keyboard', () => {
@@ -247,73 +339,125 @@ test('menu: keyboard codes map to menu keys; the key message is validated on the
   assert.equal(parseMessage(JSON.stringify({ v: 1, type: 'key', seq: 4, key: 12 })), null);
 });
 
-test('menu: manual pause offers Riprendi, Impostazioni, Comandi and Esci', () => {
+test('menu: Pausa offers Riprendi, Impostazioni, Nuova partita, Esci (UI-3)', () => {
   const m = newPausedMenu(base);
   assert.equal(m.screen, 'paused');
-  assert.deepEqual(menuRows(m).map((r) => r.id), ['resume', 'settings', 'controls', 'abandon']);
+  assert.deepEqual(menuRows(m), [
+    { kind: 'action', id: 'resume', label: 'Riprendi' },
+    { kind: 'action', id: 'settings', label: 'Impostazioni' },
+    { kind: 'action', id: 'new-match', label: 'Nuova partita' },
+    { kind: 'action', id: 'quit', label: 'Esci' },
+  ]);
   assert.equal(press(m, 'ok').command, 'resume');
-  assert.equal(press(m, 'down', 'down', 'down', 'ok').command, 'to-setup');
-  assert.equal(press(m, 'down', 'down', 'down', 'right').command, 'to-setup');
-  // Closing the sub-menu with Escape / Indietro returns to the pause, keeping the settings.
-  assert.equal(menuBack(newSettingsMenu(base, { volume: 60, view: 'pov', indicators: 'full', windBall: 'off' })).screen, 'paused');
-  assert.equal(menuBack(newControlsMenu(base, DEFAULT_SETTINGS, 'settings')).screen, 'settings');
-  assert.equal(menuBack(newControlsMenu(base, DEFAULT_SETTINGS, 'paused')).screen, 'paused');
+  assert.equal(press(m, 'down', 'ok').state.screen, 'settings');
+  assert.equal(press(m, 'down', 'down', 'ok').command, 'new-match');
+  assert.equal(press(m, 'down', 'down', 'right').command, 'new-match');
+  assert.equal(press(m, 'down', 'down', 'down', 'ok').command, 'quit');
+  assert.equal(press(m, 'down', 'down', 'down', 'right').command, 'quit');
+  // Closing a sub-menu with Escape / Indietro returns to the pause, keeping the settings.
+  assert.equal(menuBack(newSettingsMenu(base, { ...DEFAULT_SETTINGS, volume: 60, view: 'pov' }, 'paused')).screen, 'paused');
+  assert.equal(menuBack(newSettingsMenu(base, DEFAULT_SETTINGS, 'paused')).screen, 'paused');
+  assert.equal(menuBack(newSettingsMenu(base)).screen, 'home');
+  assert.equal(menuBack(newControlsMenu(base, DEFAULT_SETTINGS, 'settings', 'paused')).screen, 'settings');
+  const backToPaused = menuBack(menuBack(newControlsMenu(base, DEFAULT_SETTINGS, 'settings', 'paused')));
+  assert.equal(backToPaused.screen, 'paused');
+  // Escape on Pausa itself does nothing (the router resumes with resumeFromPause).
+  assert.equal(menuBack(m), m);
 });
 
-test('menu: pause opens Impostazioni (volume, vista, indicatori, qualita) and Comandi; changes apply live in the state', () => {
+test('menu: Impostazioni has Audio, Comandi, Grafica, Replay, Accessibilità and changes apply live (UI-3, UI-4)', () => {
   const p = newPausedMenu(base);
   const s = press(p, 'down', 'ok').state;
   assert.equal(s.screen, 'settings');
-  assert.deepEqual(menuRows(s).map((r) => r.id), ['volume', 'view', 'indicators', 'windBall', 'quality', 'controls', 'back']);
-  assert.equal(menuRows(s).find((r) => r.id === 'indicators')!.label, 'Indicatori');
-  const indRow = menuRows(s).find((r) => r.id === 'indicators')!;
-  assert.equal(indRow.kind === 'option' && indRow.value, 'Completi');
+  assert.deepEqual(menuRows(s).map(rowId), [
+    '#Audio', 'volume', '#Comandi', 'view', 'indicators', 'windBall', 'controlsTable',
+    '#Grafica', 'quality', '#Replay', 'replay', '#Accessibilità', 'reducedMotion', 'back',
+  ]);
+  assert.equal(optionValue(s, 'indicators'), 'Completi');
+  assert.equal(optionValue(s, 'replay'), 'Sì');
+  assert.equal(optionValue(s, 'reducedMotion'), 'No');
   // Volume steps of 10 clamped to 0..100.
   assert.equal(clampVolume(-20), 0);
   assert.equal(clampVolume(137), 100);
   assert.equal(press(s, 'left').state.settings.volume, 80);
   assert.equal(press({ ...s, settings: { ...s.settings, volume: 0 } }, 'left').state.settings.volume, 0);
   assert.equal(press({ ...s, settings: { ...s.settings, volume: 100 } }, 'right').state.settings.volume, 100);
-  // View cycles through the four cameras and TV direction; indic. through Completi / Minimi / Nessuno; quality auto..ultra.
-  assert.equal(press(s, 'down', 'right').state.settings.view, 'media');
-  assert.equal(press(s, 'down', 'left').state.settings.view, 'tv');
-  assert.equal(press(s, 'down', 'down').state.settings.indicators, 'full', 'landing on a row changes nothing');
-  const ind = press(s, 'down', 'down', 'right');
-  assert.equal(ind.state.settings.indicators, 'min');
-  assert.equal(press(ind.state, 'right').state.settings.indicators, 'none');
-  assert.equal(press(ind.state, 'left').state.settings.indicators, 'full');
-  assert.equal(press(s, 'down', 'down', 'down', 'down', 'right').state.choices.quality, 'bassa');
+  // Row after Volume is Vista (headers are skipped while moving).
+  const onView = press(s, 'down').state;
+  assert.equal(rowId(menuRows(onView)[onView.row]!), 'view');
+  assert.equal(press(onView, 'right').state.settings.view, 'media');
+  assert.equal(press(onView, 'left').state.settings.view, 'tv');
+  const onInd = press(onView, 'down').state;
+  assert.equal(rowId(menuRows(onInd)[onInd.row]!), 'indicators');
+  assert.equal(press(onInd, 'right').state.settings.indicators, 'min');
+  assert.equal(press(onInd, 'right', 'right').state.settings.indicators, 'none');
+  assert.equal(press(onInd, 'left').state.settings.indicators, 'none');
+  assert.equal(press(onInd, 'left', 'left').state.settings.indicators, 'min');
   // V6: wind-on-ball row cycles No / Leggero / Reale.
-  assert.equal(press(s, 'down', 'down', 'down', 'right').state.settings.windBall, 'light');
-  assert.equal(press(s, 'down', 'down', 'down', 'left').state.settings.windBall, 'real');
-  // Controls row opens the Comandi screen from the settings; back returns to the settings.
-  const c = press(s, 'down', 'down', 'down', 'down', 'down', 'ok').state;
+  const onWind = press(onInd, 'down').state;
+  assert.equal(press(onWind, 'right').state.settings.windBall, 'light');
+  assert.equal(press(onWind, 'left').state.settings.windBall, 'real');
+  // Controls table opens from the settings; back returns to the settings.
+  const c = press(onWind, 'down', 'ok').state;
   assert.equal(c.screen, 'controls');
-  assert.deepEqual(menuRows(c).map((r) => r.id), ['back']);
+  assert.deepEqual(menuRows(c).map(rowId), ['back']);
+  assert.equal(press(c, 'ok').state.screen, 'settings');
   const back = press(c, 'ok').state;
-  assert.equal(back.screen, 'settings');
   assert.equal(back.settings.volume, s.settings.volume);
+  // Grafica → Qualità cycles auto, bassa, media, alta, ultra.
+  const onQuality = press(onWind, 'down', 'down').state;
+  assert.equal(rowId(menuRows(onQuality)[onQuality.row]!), 'quality');
+  assert.equal(press(onQuality, 'right').state.choices.quality, 'bassa');
+  assert.equal(press(onQuality, 'left').state.choices.quality, 'ultra');
+  const q = press(onQuality, 'right', 'right', 'right', 'right', 'right').state;
+  assert.equal(q.choices.quality, 'auto');
+  // Replay toggle and Accessibilità → Riduci movimento.
+  const onReplay = press(onQuality, 'down').state;
+  assert.equal(rowId(menuRows(onReplay)[onReplay.row]!), 'replay');
+  assert.equal(press(onReplay, 'right').state.settings.replay, false);
+  assert.equal(press(onReplay, 'right', 'right').state.settings.replay, true);
+  const onMotion = press(onReplay, 'down').state;
+  assert.equal(rowId(menuRows(onMotion)[onMotion.row]!), 'reducedMotion');
+  assert.equal(press(onMotion, 'right').state.settings.reducedMotion, true);
+  assert.equal(press(onMotion, 'right', 'right').state.settings.reducedMotion, false);
   // Indietro from the settings goes back to the pause.
-  assert.equal(press(s, 'down', 'down', 'down', 'down', 'down', 'down', 'ok').state.screen, 'paused');
-  // Pause entry Comandi goes straight to the controls and back to the pause.
-  const c0 = press(p, 'down', 'down', 'ok').state;
-  assert.equal(c0.screen, 'controls');
-  assert.equal(press(c0, 'ok').state.screen, 'paused');
-  // Choices and settings are preserved when going back and forth.
-  const changed = press(s, 'left', 'down', 'right', 'down', 'right', 'down', 'right', 'down', 'right').state;
-  assert.equal(changed.settings.volume, 80);
-  assert.equal(changed.settings.view, 'media');
-  assert.equal(changed.settings.indicators, 'min');
-  assert.equal(changed.settings.windBall, 'light');
-  assert.equal(changed.choices.quality, 'bassa');
-  assert.equal(menuBack(changed).settings.volume, 80);
+  const onBack = press(onMotion, 'down').state;
+  assert.equal(rowId(menuRows(onBack)[onBack.row]!), 'back');
+  assert.equal(press(onBack, 'ok').state.screen, 'paused');
+  // Impostazioni opened from Home returns to Home with Indietro / Esc.
+  const homeSettings = press(newHomeMenu(base), 'down', 'down', 'ok').state;
+  assert.equal(homeSettings.screen, 'settings');
+  assert.equal(homeSettings.from, 'home');
+  assert.equal(menuBack(homeSettings).screen, 'home');
 });
 
-test('menu: the Comandi screen lists keyboard, joystick and phone controls (pause on Esc)', () => {
+test('menu: the Come si gioca screen lists keyboard, joystick and phone controls (pause on Esc)', () => {
   assert.deepEqual(CONTROL_GROUPS.map((g) => g.title), ['Tastiera', 'Joystick', 'Telefono']);
   const text = CONTROL_GROUPS.flatMap((g) => g.rows.flat()).join(' | ');
   assert.ok(text.includes('Esc / P') && text.includes('Pausa'), 'pause key documented');
   assert.ok(text.includes('Spazio / J / K / L / I'), 'shot keys documented');
   assert.ok(text.includes('L1') && text.includes('Drop shot'), 'pad drop shot documented');
   assert.ok(text.includes('QR'), 'phone pairing documented');
+});
+
+test('menu: cursor spring settles in about 180 ms without overshoot (UI-5)', () => {
+  assert.equal(CURSOR_SETTLE_MS, 180);
+  assert.ok(CURSOR_OMEGA >= 35 && CURSOR_OMEGA <= 45);
+  // Simulate 60 fps frames from 0 to 180 ms.
+  let y = 0;
+  let v = 0;
+  const target = 100;
+  for (let i = 0; i < 11; i++) {
+    [y, v] = springCursor(y, target, v, 1 / 60);
+    assert.ok(y <= target + 1e-6, 'critically damped: never overshoots the target');
+  }
+  assert.ok(Math.abs(y - target) < target * 0.02, `after 180 ms the cursor is near the target (${y.toFixed(2)} / ${target})`);
+  // More time snaps exactly to rest.
+  for (let i = 0; i < 60; i++) [y, v] = springCursor(y, target, v, 1 / 60);
+  assert.equal(y, target);
+  assert.equal(v, 0);
+  // Zero dt changes nothing; dt above the 50 ms frame clamp is split in small stable steps.
+  assert.deepEqual(springCursor(12, 50, 0, 0), [12, 0]);
+  const big = springCursor(0, 100, 0, 0.05);
+  assert.ok(big[0] > 0 && big[0] < 100 && Number.isFinite(big[1]));
 });

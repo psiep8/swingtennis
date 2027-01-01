@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -142,7 +143,7 @@ test('V5 palm and indoor: fronds bend by height, pot and hall stay still, monste
   assert.ok(!/monstera[^\n]*applyPropWind/.test(cs), 'monstera is never hooked to the wind');
   assert.ok(!/judge[^\n]*applyPropWind/.test(cs) && !/bench[^\n]*applyPropWind/.test(cs));
   // Indoor: shared uniforms have speed 0 and gust 0 (updateWind), so every prop formula gives no movement.
-  const main = read('src/main.ts');
+  const main = readApp();
   assert.ok(main.includes("updateWind(windSeed, windDay, windT, surface === 'indoor', quality.current !== 'bassa');"), 'indoor wind stays zero');
 });
 
@@ -196,7 +197,7 @@ test('V5 clay dust and wind audio follow the same wind field (rare red puffs, lo
   assert.ok(!fx.includes('windK'), 'no per-particle wind coefficient: one coupling for all dust');
   const fd = read('src/render/footDust.ts');
   assert.ok(fd.includes('gust, update') && fd.includes('wind?: { x: number; z: number }') && fd.includes('p.vx += (wx - p.vx) * 0.55'));
-  const main = read('src/main.ts');
+  const main = readApp();
   assert.ok(main.includes('const windNow = surface === \'indoor\' ? { x: 0, z: 0 } : windAt(windSeed, windT, 0, 0, windDay);'), 'one wind vector from windAt');
   assert.equal((main.match(/camera: stage\.camera \}, windNow\);/g) ?? []).length, 2, 'both live and replay dust updates get the wind');
   assert.ok(main.includes('wind: Math.hypot(windNow.x, windNow.z) });'), 'audio tick follows the same wind vector');

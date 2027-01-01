@@ -24,6 +24,14 @@ Always answer the user in **Italian**, in plain words. The user is not necessari
 7. Physics and feel constants live in one `config` file so they can be tuned without touching logic.
 8. If something needs a real phone or TV to verify, say so and give the user a short test checklist.
 
-## Stile UI (permanente)
-- TV e menu: **stile cabinato arcade** con NES.css e Press Start 2P (vedi `docs/UI-ARCADE.md`); non tornare allo stile club/carta.
-- In partita si vede solo il punteggio (piu i misuratori di servizio/carica in azione); pausa con Esc/P, impostazioni e comandi nel menu pausa.
+## Stile UI (permanente, G9)
+- TV e menu: **stile moderno e minimale** (G9 `UI-4`…`UI-8`, vedi `docs/UI-MODERNO.md`): un solo carattere libero (Anybody, OFL), due pesi (500 e 800), pannelli scuri traslucidi, un solo accento, variabili CSS in un solo file (`src/ui/theme.css`).
+- Niente NES.css, Press Start 2P o stile cabinato arcade.
+- Menu: colonna a sinistra sopra lo stadio vivo; cursore a molla (~180 ms); transizioni 120/180/280 ms; solo `transform` e `opacity`; bersagli di almeno 44 px; rispetto di «riduci movimento».
+- In partita si vede solo: tabellone, pausa, scheda del colpo (km/h), esito del punto e cerchio del tempismo. Pausa con Esc/P o pulsante in alto a destra.
+- `src/ui/`: `screens/`, `components/`, `theme.css` e un unico gestore di navigazione (`src/ui/navigation.ts`).
+
+## Realismo e Blender (obbligatorio)
+- Blender aggiornato alla **5.2** (5.2.6 LTS sulla macchina). Modelli, scheletri, pesi, vestiti e animazioni si fanno in Blender 5.2 con gli script in `tools/blender/` (`docs/PIANO-G8.md`).
+- **Movimenti, corpi umani e personaggi devono essere il più possibile simili a un essere umano reale** (condizione C4 di `docs/PIANO-G8.md`): proporzioni, volto, occhi, mani, pelle, abbigliamento, postura, corsa e colpi credibili. Niente pose legnose, forme stilizzate o manichini.
+- Il server MCP ufficiale di Blender (Blender Lab `blender_mcp`) è configurato nel progetto (`.agents/mcp.json` e `~/.agents/mcp.json`) e l'add-on `mcp` è installato in Blender 5.2.

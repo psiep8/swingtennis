@@ -331,7 +331,7 @@ test('G2 menu setting Indicatori: Completi / Minimi / Nessuno, default Completi,
   assert.deepEqual(INDICATOR_ORDER, ['full', 'min', 'none']);
   assert.deepEqual(INDICATOR_ORDER.map((k) => INDICATOR_LABEL[k]), ['Completi', 'Minimi', 'Nessuno']);
   assert.equal(DEFAULT_SETTINGS.indicators, 'full');
-  const base = { players: 1, difficulty: 'normal', real: false, surface: 'hard', quality: 'auto' } as const;
+  const base = { players: 1, difficulty: 'normal', real: false, surface: 'hard', quality: 'auto', opponent: 'donna', timeOfDay: 'auto', format: '3set' } as const;
   let state: MenuState = newPausedMenu({ ...base });
   const press = (m: MenuState, ...keys: ('down' | 'left' | 'right' | 'ok')[]) => {
     let st = m;
@@ -339,7 +339,7 @@ test('G2 menu setting Indicatori: Completi / Minimi / Nessuno, default Completi,
     return st;
   };
   state = press(state, 'down', 'ok'); // Impostazioni
-  const row = menuRows(state).findIndex((r) => r.id === 'indicators');
+  const row = menuRows(state).findIndex((r) => r.kind === 'option' && r.id === 'indicators');
   assert.ok(row >= 0, 'Indicatori row in the settings');
   const valueOf = (st: MenuState): string | undefined => {
     const r = menuRows(st)[row]!;
@@ -349,9 +349,11 @@ test('G2 menu setting Indicatori: Completi / Minimi / Nessuno, default Completi,
   assert.equal(r0.kind === 'option' && r0.label, 'Indicatori');
   assert.equal(valueOf(state), 'Completi');
   const onView = menuKey(state, 'down').menu;
-  assert.equal(menuRows(onView)[onView.row]!.id, 'view', 'the row after Volume is Vista');
+  const viewRow = menuRows(onView)[onView.row]!;
+  assert.equal(viewRow.kind !== 'header' && viewRow.id, 'view', 'the row after Volume is Vista');
   let s = menuKey(onView, 'down').menu;
-  assert.equal(menuRows(s)[s.row]!.id, 'indicators', 'the row after Vista is Indicatori');
+  const indRow = menuRows(s)[s.row]!;
+  assert.equal(indRow.kind !== 'header' && indRow.id, 'indicators', 'the row after Vista is Indicatori');
   assert.equal(s.settings.indicators, 'full', 'moving onto the row changes nothing');
   s = menuKey(s, 'right').menu;
   assert.equal(s.settings.indicators, 'min', 'right: Minimi');

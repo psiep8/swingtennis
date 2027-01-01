@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -195,7 +196,7 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   assert.ok(world.includes('runBack: { hard: 9.5, clay: 9.75, grass: 9.0, indoor: 9.2 }'), 'clay run-off unchanged (9.75); other venues widened in Tappa 5');
   // Wear over the match: constant in config.ts, counted on the point event in main.ts, reset on a new match.
   assert.ok(world.includes('export const CLAY_WEAR = { pointsFull: 24 } as const;'), 'clay wear constant: full worn look after 24 points');
-  const mainTs = readFileSync('src/main.ts', 'utf8');
+  const mainTs = readApp();
   assert.ok(mainTs.includes('pointsPlayed++;') && mainTs.includes('applySurfaceWear();'), 'every point adds wear (clay and grass, through the same helper)');
   assert.ok(mainTs.includes('const w = full > 0 ? Math.min(1, pointsPlayed / full) : 0;') && mainTs.includes('natureView.setWear(w);') && mainTs.includes('fx.setWear(w);'), 'wear 0..1 shared by the ground look and the bounce effects');
   assert.ok(mainTs.includes('pointsPlayed = 0;') && mainTs.includes('applySurfaceWear(); // freshly dragged clay / fresh lawn at the first point') && mainTs.includes('fx.clearMarks();'), 'a new match starts freshly dragged with no old marks');
@@ -208,7 +209,7 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
   const fxTs = readFileSync('src/render/effects.ts', 'utf8');
   assert.ok(fxTs.includes('clearMarks() {') && fxTs.includes("marks[i]!.alive = false;\n        mMesh.setMatrixAt(i, ZERO);"), 'effects can clear every mark on a re-dragged court');
   // Match format: best of three sets by default (so the set break exists), ?set=1 for a single set.
-  assert.ok(mainTs.includes("const setsToWin = query.get('set') === '1' ? 1 : 2;") && mainTs.includes('newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer)'), 'best of three sets by default, ?set=1 for a single set');
+  assert.ok(mainTs.includes("let setsToWin = startChoices.format === '1set' ? 1 : 2;") && mainTs.includes('newMatchState((Date.now() >>> 0) || 1, difficulty, setsToWin, surface, twoPlayer)'), 'best of three sets by default, Gioca format or ?set=1 for a single set');
   // The oval mark uses the ball direction, live and in the replay (hard/indoor colour of the mark unchanged).
   assert.ok(mainTs.includes('Math.atan2(-bv.z, bv.x) : 0)') && mainTs.includes('Math.atan2(-rvz, rvx) : 0)'), 'bounce rotation from the ball velocity in play and in the replay');
 });
@@ -216,11 +217,11 @@ test('terra: mixed clay ground (photos 03-08), no painted streaks, 7 s bounce ma
 
 test('terra Tappa 10: il primo punto parte davvero spianato e ogni set ha macchie di terra diverse', () => {
   const nature = readFileSync('src/render/nature.ts', 'utf8');
-  const mainTs = readFileSync('src/main.ts', 'utf8');
+  const mainTs = readApp();
   // Root cause of the owner's report (first point stained, second point suddenly clean): with ?avvio=1 the setup menu
   // never calls resetMatch, so applySurfaceWear() never ran before the first point and the clay kept the full-strength
   // photo relief and occlusion until the first point event set wear 1/24.
-  const menu = mainTs.indexOf("if (query.get('avvio') !== '1') menuView.openSetup(startChoices);");
+  const menu = mainTs.indexOf("if (query.get('avvio') !== '1') menuView.openHome(startChoices);");
   assert.ok(menu > 0, 'startup menu line found');
   const firstWear = mainTs.indexOf('applySurfaceWear();', menu);
   assert.ok(firstWear > menu && firstWear - menu < 600 && mainTs.slice(firstWear - 420, firstWear).includes('also the first match'), 'the first match (no menu) is initialised fresh before the game loop');

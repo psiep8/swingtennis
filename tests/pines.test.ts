@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -116,7 +117,7 @@ test('Tree detail by quality tier (29/12 sera): full trees on alta/ultra, light 
   assert.deepEqual([set.full.visible, set.light.visible], [true, false]);
   setTreeDetail('media');
   // Wiring: main.ts switches the set when quality changes; pines.ts and olives.ts load both sets and register them.
-  assert.ok(readFileSync('src/main.ts', 'utf8').includes('setTreeDetail(tier)'), 'main.ts calls setTreeDetail with the tier');
+  assert.ok(readApp().includes('setTreeDetail(tier)'), 'main.ts calls setTreeDetail with the tier');
   const pines = readFileSync('src/render/pines.ts', 'utf8');
   const olives = readFileSync('src/render/olives.ts', 'utf8');
   assert.ok(pines.includes('registerTreeSet({ full, light })') && olives.includes('registerTreeSet({ full, light })'), 'both tree builders register full and light');

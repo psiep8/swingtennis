@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -274,7 +275,7 @@ test('V2 wiring: both players, chosen models, creator debug view and wind', () =
   assert.ok(player.includes('vLeft: -bv.right, vForward: bv.forward'));
   assert.ok(player.includes('windToModel(inp.wind.x, inp.wind.z, human.root.rotation.y)'));
   assert.ok(player.includes('human.cloth.reset()'));
-  const main = read('src/main.ts');
+  const main = readApp();
   assert.ok(main.includes("const clothDebug = query.get('debug') === 'stoffa'"));
   assert.ok((main.match(/clothDebug/g) ?? []).length >= 3, 'clothDebug on the flag and both player views');
   assert.ok((main.match(/wind: windNow/g) ?? []).length === 4, 'wind reaches the live and replay updates of both players');

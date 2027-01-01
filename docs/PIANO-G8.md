@@ -30,6 +30,12 @@ Prova del nove: in un fermo immagine da vicino, una persona che non conosce il g
 - Un file `aspetto.json` descrive il personaggio; il menu di creazione scrive solo quello.
 - Per ora bastano un uomo e una donna fatti bene. La struttura sopra va prevista subito; il menu completo dopo.
 
+### C4. Somiglianza con un essere umano reale (aggiornamento 01/01/2027)
+- **Movimenti, corpi umani e personaggi devono essere il più possibile simili a un essere umano reale**: proporzioni, volto, occhi, mani, pelle, abbigliamento, postura, corsa e colpi credibili; niente pose legnose, forme stilizzate o manichini.
+- Vale per giocatori, pubblico, raccattapalle, giudici e arbitro (G9: `PUB-1`…`PUB-4`, `GIC-1`…`GIC-4`, `PER-1`…`PER-5`).
+- Si lavora con **Blender 5.2** (aggiornato dall'autore il 01/01/2027; sulla macchina 5.2.6 LTS). I provini si rifanno a ogni fase.
+- Prova: fermo immagine da vicino e clip in movimento; una persona che non conosce il gioco deve riconoscere subito un tennista / una persona vera.
+
 ### Punto di controllo
 Prima di animare, mostrami **solo il personaggio fermo**: fronte, lato, dietro, 3/4 e primo piano del viso, renderizzato sia in Blender sia nel gioco. Vai avanti solo dopo il mio sì.
 
@@ -63,7 +69,7 @@ Il vecchio personaggio (`?atleta=base`) è intero e nettamente migliore, pur ess
 3. Crea `tools/foto.mjs`: stessa scena, stessi istanti, 4 angoli (fronte, lato, dietro, 3/4) per attesa, corsa, dritto, rovescio, servizio, volée. Salva un foglio di provini. Si rifà a ogni fase.
 
 ## Fase 1: corpo, in Blender
-Serve Blender 4.2 o più recente con MPFB. Tutto da script ripetibile: `blender -b -P tools/blender/atleta.py`.
+Serve **Blender 5.2** (aggiornato dall'autore il 01/01/2027; 5.2.6 LTS sulla macchina) con MPFB. Tutto da script ripetibile: `blender -b -P tools/blender/atleta.py`.
 1. Corpo maschile e femminile adulti, atletici: altezza 1,85 e 1,75 m, spalle più larghe dei fianchi, circa 7,5 teste.
 2. Scheletro **game engine** di MPFB, con ossa di torsione per braccio, avambraccio e coscia.
 3. Posa di riposo **identica** per mesh e scheletro (applica la posa come riposo prima di esportare). Scala e rotazioni applicate, unità in metri.

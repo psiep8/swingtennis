@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 // P6 debug view math (footprints, steps, strides, swing samples, swing peaks) and M0 wiring (replay 0,25x, key G).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -116,7 +117,7 @@ test('swingPeaks: maxima inside the window, times from impact, order earliest fi
 });
 
 test('M0 wiring: replay at 0,25x and debug view on key G / ?debug=1', () => {
-  const main = read('src/main.ts');
+  const main = readApp();
   assert.match(main, /const REPLAY_SPEED = 0\.25;/);
   assert.match(main, /const REPLAY_SPEED_NET = 0\.19;/);
   assert.match(main, /e\.code === 'KeyG'\) debug\.toggle\(\)/);

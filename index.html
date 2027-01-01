@@ -9,6 +9,9 @@
     <canvas id="game" aria-label="Campo da tennis"></canvas>
     <div id="shot-tint" aria-hidden="true"></div>
     <div id="hud">
+      <button id="pause-btn" type="button" aria-label="Pausa" title="Pausa (Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      </button>
       <div id="topleft">
         <div id="scoreboard" aria-label="Punteggio">
           <div class="sb-tags">
@@ -36,8 +39,8 @@
         <div id="serve-hint"></div>
       </div>
       <div id="speed"></div>
-      <!-- G2: small note near the player after a hit (Perfetto / Buono / Debole / Presto / Tardi + km/h) -->
-      <div id="shot-note" class="hidden" aria-hidden="true"><b></b><span></span></div>
+      <!-- UI-7: shot card in the corner after a hit (shot name, quality word and km/h) -->
+      <div id="shot-note" class="hidden" aria-hidden="true"><b id="shot-name"></b><span id="shot-quality"></span><strong id="shot-speed"></strong></div>
       <!-- V0: debug wind arrow (shown with the debug overlay, key G or ?debug=1) -->
       <div id="wind-arrow" class="hidden" aria-hidden="true"><i id="wind-arrow-icon">↑</i><span id="wind-arrow-text"></span></div>
       <div id="training" class="hidden" aria-live="polite" aria-label="Allenamento guidato">

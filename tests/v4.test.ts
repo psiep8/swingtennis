@@ -1,3 +1,4 @@
+import { readApp } from './sorgenti.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -213,7 +214,7 @@ test('V4 weather light: with cloud shadows active the key light does not dim glo
   const lightSrc = read('src/render/weatherLight.ts');
   assert.ok(lightSrc.includes('weatherLightMix(spec, surface, cover, cloudShadowActive())'), 'applyWeatherLight asks the cloud shadow helper');
   assert.ok(lightSrc.includes('cloudShadow ? 1 : lerp(1, L.keyMin, c)'), 'keyMul = 1 when cloud shadow is active');
-  const mainSrc = read('src/main.ts');
+  const mainSrc = readApp();
   assert.ok(mainSrc.includes('applyWeatherLight(stage, skyFor(surface), surface, sunCover)'), 'main call unchanged (V3 contract)');
   assert.ok(
     mainSrc.indexOf('cloudShadows.update(weatherNow, dbgT, weatherSun)') < mainSrc.indexOf('applyWeatherLight(stage, skyFor(surface), surface, sunCover)'),
@@ -350,7 +351,7 @@ test('V4 cloud shadow wiring: tier selects texture (bassa off, media 64 px, alta
   assert.equal(att.attach(root), 0, 'second attach patches nothing new');
   assert.equal(att.patched, 2);
 
-  const mainSrc = read('src/main.ts');
+  const mainSrc = readApp();
   assert.ok(mainSrc.includes("const initialTier = forcedQuality ?? 'media';"), 'tier picked once');
   assert.ok(mainSrc.includes('const cloudShadows = createCloudShadows(surface, initialTier);'), 'created with the weather view');
   assert.ok(mainSrc.includes('cloudShadows.attach(stage.scene);'), 'scene attached after venue and players load');
