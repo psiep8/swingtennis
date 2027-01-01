@@ -71,13 +71,13 @@ Ogni parte è un GLB a sé in `public/models/characters/g8/parti/<uomo|donna>/`:
 
 Le zone sono i gruppi di vertici del corpo usati da MPFB: in Blender al corpo corrisponde un modificatore "Mask"
 (invertito) sul gruppo `Delete.<nome>`. Le scarpe e la t-shirt della donna hanno il blocco `delete` nel file `.mhclo`
-e la zona arriva da MPFB. Polo, pantaloncini e scarpe della donna no: `_delete_under` in `tools/blender/g8_mpfb.py`
+e la zona arriva da MPFB. Polo, pantaloncini e scarpe della donna no: `_delete_under` in `tools/blender/g8_vestiti.py`
 crea la zona in Blender con un raggio dal vertice della pelle lungo la sua normale (se incontra il capo entro 7–8 cm,
 la pelle lì è coperta). La pelle dei pantaloncini resta fino a 7 cm dentro l'orlo (`min_z`), così il bordo del taglio
 sulla pelle non si vede quando la gamba si muove.
 I capelli non tolgono pelle: sono allargati di 3 mm lungo le normali, così stanno fuori dalla testa senza buchi.
 
-**Orli e vestiti** (tutto in Blender, in `g8_mpfb.py`, stessa topologia in tutte le varianti delle forme):
+**Orli e vestiti** (tutto in Blender, in `g8_vestiti.py`, stessa topologia in tutte le varianti delle forme):
 - polo: via la striscia d'orlo staccata e i due rigonfiamenti davanti; bordo appiattito a 1,015/1,85·h, allungato a
   0,972/1,85·h con flare 1,012 e Solidify 4 mm solo sulla costa; t-shirt donna a 0,976 → 0,969/1,75·h.
 - pantaloncini: taglio netto a `cut_z` (0,31·h uomo, 0,40·h donna), orlo appiattito e svasato del 16% attorno a ogni
@@ -120,8 +120,8 @@ media, altrimenti alta): `livelloAtleta` e `atletaCompleto` in `src/render/parts
 
 `tools/blender/pose.py` apre `art/atleta.blend`, mette lo scheletro in 8 pose estreme (servizio a braccio alto,
 caricamento dritto, rovescio a due mani, affondo, scivolata, braccia conserte, accovacciato, torsione del busto 60°)
-e appoggia le scarpe a terra. I provini sono in `docs/g8/blender/pose/` (`pose-<genere>-<n>-<nome>.png` e
-`pose-<genere>-foglio.png`). Il gioco non fa nulla di tutto questo: è solo verifica in Blender che mesh, vestiti e
+e appoggia le scarpe a terra. I provini sono in `docs/g8/blender/pose/` (`pose-<genere>-<n>-<nome>.jpg` e
+`pose-<genere>-foglio.jpg`, JPEG di qualità alta). Il gioco non fa nulla di tutto questo: è solo verifica in Blender che mesh, vestiti e
 scheletro tengano le pose senza buchi né compenetrazioni.
 
 ## Aspetto e parametri

@@ -2,7 +2,7 @@
 # scheletro in posa). Ogni posa e' descritta da direzioni nel mondo (il personaggio guarda -Y, la sua sinistra e' +X)
 # per le ossa principali; i bambini seguono il genitore. Le scarpe vengono appoggiate a terra (z=0).
 # Uso: blender -b -P tools/blender/pose.py -- [--only uomo|donna] [--pose nome]
-# Provini: docs/g8/blender/pose/pose-<genere>-<n>-<nome>.png
+# Provini: docs/g8/blender/pose/pose-<genere>-<n>-<nome>.jpg (JPEG qualità 88: leggeri ma nitidi)
 import bpy
 import os
 import sys
@@ -184,6 +184,8 @@ def _scena():
     sc.camera = cam
     sc.render.resolution_x = 720
     sc.render.resolution_y = 900
+    sc.render.image_settings.file_format = "JPEG"
+    sc.render.image_settings.quality = 88
     return cam
 
 
@@ -210,7 +212,7 @@ def main():
                 _aim(rig, osso, direzione, roll)
             _poggia(rig, scarpe)
             _inquadra(cam, rig, alt * tz, az, dist, el)
-            sc.render.filepath = os.path.join(OUT, f"pose-{key}-{i}-{nome}.png")
+            sc.render.filepath = os.path.join(OUT, f"pose-{key}-{i}-{nome}.jpg")
             bpy.ops.render.render(write_still=True)
             print("POSA", key, i, nome, sc.render.filepath)
         _reset(rig)

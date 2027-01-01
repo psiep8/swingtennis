@@ -16,6 +16,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import g8_mpfb as mp  # noqa: E402
 import g8_forme as forme  # noqa: E402
+import g8_vestiti as vestiti  # noqa: E402
 
 ART = os.path.join(ROOT, "art")
 OUT = os.path.join(ROOT, "public", "models", "characters", "g8")
@@ -115,7 +116,7 @@ def build_character(key, aspet=None, tag=None):
     tex = os.path.join(ART, "textures", f"{key}-capelli.png") if tag is None else None
     rampa = mp.HAIR_ALPHA.get(aspet["hair"], (0.08, 0.34))
     mp.add_hair(base, aspet["hair"], col, aspet["colori"]["capelli"], tex_path=tex, alpha_ramp=rampa)
-    mp.add_clothes(base, aspet, col)
+    vestiti.add_clothes(base, aspet, col)
     mp.finish_character(base, aspet)
     # Nomi unici per personaggio: Corpo_uomo, Polo_uomo, ... (parti intercambiabili, C3).
     suffisso = tag or key

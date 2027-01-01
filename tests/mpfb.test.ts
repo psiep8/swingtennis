@@ -6,31 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { TAA_MOTION_VECTORS_READY } from '../src/render/aaa.ts';
-import { atletaCompleto, livelloAtleta } from '../src/render/parts.ts';
-
-async function loadGlb(file: string): Promise<THREE.Object3D> {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
-  const buf = fs.readFileSync(file);
-  const jl = buf.readUInt32LE(12);
-  const json = JSON.parse(buf.subarray(20, 20 + jl).toString('utf8'));
-  delete json.images; delete json.textures; delete json.samplers;
-  for (const m of json.materials ?? []) {
-    delete m.pbrMetallicRoughness?.baseColorTexture; delete m.pbrMetallicRoughness?.metallicRoughnessTexture;
-    delete m.normalTexture; delete m.emissiveTexture; delete m.occlusionTexture;
-  }
-  let js = Buffer.from(JSON.stringify(json));
-  js = Buffer.concat([js, Buffer.alloc((4 - (js.length % 4)) % 4, 0x20)]);
-  const tail = buf.subarray(20 + jl);
-  const header = Buffer.alloc(20);
-  header.write('glTF', 0); header.writeUInt32LE(2, 4); header.writeUInt32LE(20 + js.length + tail.length, 8); header.writeUInt32LE(js.length, 12); header.write('JSON', 16);
-  const ab = Buffer.concat([header, js, tail]);
-  const scene = await new Promise<THREE.Object3D>((res, rej) => {
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(ab.buffer.slice(ab.byteOffset, ab.byteOffset + ab.byteLength), '', (g) => res(g.scene), rej);
-  });
-  scene.updateMatrixWorld(true);
-  return scene;
-}
+import { CASI, loadGlb, nomeParte, skinned } from './mpfbComune.ts';
 
 // Nomi fissi dello scheletro (docs/SCHELETRO.md): 52 ossa di gioco + 6 di torsione + Root.
 const OSSA_FISSE = [
@@ -44,29 +20,6 @@ for (const s of ['Left', 'Right']) {
   for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) for (const j of [1, 2, 3]) OSSA_FISSE.push(`${s}Hand${f}${j}`);
 }
 
-const CASI = [
-  {
-    key: 'uomo', alto: 1.85, braccio: 0.60, scarto: 0.06,
-    file: 'public/models/characters/g8/atleta-uomo.glb',
-    parti: ['corpo', 'capelli', 'maglia', 'pantaloncini', 'scarpe'],
-  },
-  {
-    key: 'donna', alto: 1.75, braccio: 0.53, scarto: 0.06,
-    file: 'public/models/characters/g8/atleta-donna.glb',
-    parti: ['corpo', 'capelli', 'maglia', 'pantaloncini', 'scarpe'],
-  },
-];
-
-function skinned(model: THREE.Object3D): THREE.SkinnedMesh[] {
-  const out: THREE.SkinnedMesh[] = [];
-  model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) out.push(o as THREE.SkinnedMesh); });
-  return out;
-}
-
-// gltfpack (-kn) lascia il nome e gli extra sul nodo nominato, con la mesh skinata in un nodo figlio senza nome.
-function nomeParte(m: THREE.SkinnedMesh): string {
-  return /^mesh_\d+$/.test(m.name) && m.parent?.name ? m.parent.name : m.name;
-}
 function extraParte(m: THREE.SkinnedMesh): Record<string, unknown> {
   // three.js mette i nomi delle shape key in userData.targetNames: non sono extras del GLB.
   for (let o: THREE.Object3D | null = m; o; o = o.parent) {
@@ -177,122 +130,6 @@ for (const c of CASI) {
     assert.deepEqual([...perParte.keys()].sort(), attese.sort(), 'tutte le parti presenti');
   });
 }
-
-// Lato massimo di un'immagine WebP letta dall'intestazione (VP8X esteso, VP8 lossy o VP8L lossless).
-function webpSize(buf: Buffer): { w: number; h: number } {
-  assert.equal(buf.toString('ascii', 0, 4), 'RIFF');
-  assert.equal(buf.toString('ascii', 8, 12), 'WEBP');
-  const cc = buf.toString('ascii', 12, 16);
-  if (cc === 'VP8X') return { w: 1 + buf.readUIntLE(24, 3), h: 1 + buf.readUIntLE(27, 3) };
-  if (cc === 'VP8L') { const b = buf.readUInt32LE(21); return { w: 1 + (b & 0x3fff), h: 1 + ((b >> 14) & 0x3fff) }; }
-  return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff };
-}
-
-// Spostamento massimo (m, spazio locale) dei vertici della mesh quando una forma va a 1 (campione ogni 4 vertici).
-function spostamento(m: THREE.SkinnedMesh, forma: string): number {
-  const d = m.morphTargetDictionary?.[forma];
-  const infl = m.morphTargetInfluences;
-  assert.ok(d !== undefined && infl, `${m.name}: manca la forma ${forma}`);
-  const p = new THREE.Vector3();
-  const n = m.geometry.attributes.position.count;
-  const base: THREE.Vector3[] = [];
-  for (let i = 0; i < n; i += 4) { m.getVertexPosition(i, p); base.push(p.clone()); }
-  infl[d] = 1;
-  let max = 0, k = 0;
-  for (let i = 0; i < n; i += 4) { m.getVertexPosition(i, p); max = Math.max(max, p.distanceTo(base[k++]!)); }
-  infl[d] = 0;
-  return max;
-}
-
-const FORME = ['altezza', 'peso', 'muscolo', 'viso'];
-
-for (const c of CASI) {
-  test(`G8 ${c.key}: 4 shape key C3 su tutte le parti, i vestiti seguono il corpo`, async () => {
-    const model = await loadGlb(c.file);
-    const meshes = skinned(model);
-    for (const m of meshes) {
-      assert.equal(m.morphTargetInfluences?.length, 4, `${nomeParte(m)}: 4 forme`);
-      for (const f of FORME) assert.ok(m.morphTargetDictionary?.[f] !== undefined, `${nomeParte(m)}: forma ${f}`);
-    }
-    const parte = (re: RegExp): THREE.SkinnedMesh => meshes.find((m) => re.test(nomeParte(m)))!;
-    const corpo = parte(/^Corpo_/);
-    // Ogni forma muove la mesh: il corpo cambia; maglia, pantaloncini e capelli seguono (non restano rigidi).
-    for (const m of [corpo, parte(/^(Polo|Tee)_/), parte(/^Shorts_/), parte(/^Capelli_/)]) {
-      assert.ok(spostamento(m, 'peso') > 0.002, `${nomeParte(m)}: si muove con 'peso'`);
-    }
-    assert.ok(spostamento(corpo, 'muscolo') > 0.002, "il corpo si muove con 'muscolo'");
-    assert.ok(spostamento(corpo, 'viso') > 0.001, "la testa si muove con 'viso'");
-    assert.ok(spostamento(parte(/^Sopracciglia_/), 'viso') > 0.001, 'le sopracciglia seguono il viso');
-    // Altezza: con la forma a 1 il personaggio e' il 4% piu' alto e i piedi restano a terra.
-    for (const m of meshes) m.morphTargetInfluences![m.morphTargetDictionary!.altezza!] = 1;
-    const p = new THREE.Vector3();
-    let cima = 0, suola = Infinity;
-    for (const m of meshes) {
-      const n = m.geometry.attributes.position.count;
-      for (let i = 0; i < n; i += 3) {
-        m.getVertexPosition(i, p); p.applyMatrix4(m.matrixWorld);
-        cima = Math.max(cima, p.y);
-        if (/^Shoes_/.test(nomeParte(m))) suola = Math.min(suola, p.y);
-      }
-    }
-    assert.ok(Math.abs(cima - c.alto * 1.04) < 0.05, `altezza con 'altezza'=1: ${cima.toFixed(3)} m`);
-    assert.ok(suola > -0.04 && suola < 0.08, `piedi a terra con 'altezza'=1 (${suola.toFixed(3)} m)`);
-  });
-}
-
-const LODS = [
-  { livello: 'media', tris: 20000, tex: 1024 },
-  { livello: 'bassa', tris: 10000, tex: 512 },
-];
-
-for (const c of CASI) {
-  test(`G8 ${c.key}: LOD media e bassa (budget triangoli e texture, 59 ossa, senza shape key)`, async () => {
-    for (const l of LODS) {
-      const file = c.file.replace(/\.glb$/, `-${l.livello}.glb`);
-      assert.ok(fs.existsSync(file), `${file} esiste`);
-      const buf = fs.readFileSync(file);
-      const jl = buf.readUInt32LE(12);
-      const json = JSON.parse(buf.subarray(20, 20 + jl).toString('utf8'));
-      const bin = 20 + jl + 8;
-      const immagini = (json.images ?? []) as { bufferView?: number }[];
-      assert.ok(immagini.length > 0, `${l.livello}: texture presenti`);
-      for (const im of immagini) {
-        const bv = json.bufferViews[im.bufferView!] as { byteOffset?: number; byteLength: number };
-        const off = bin + (bv.byteOffset ?? 0);
-        const d = webpSize(buf.subarray(off, off + bv.byteLength));
-        assert.ok(Math.max(d.w, d.h) <= l.tex, `${l.livello}: texture ${d.w}x${d.h} entro ${l.tex}`);
-      }
-      for (const m of json.meshes as { primitives: { targets?: unknown }[] }[]) {
-        for (const p of m.primitives) assert.equal(p.targets, undefined, `${l.livello}: nessuna shape key`);
-      }
-      const model = await loadGlb(file);
-      const meshes = skinned(model);
-      assert.equal(meshes.length, 8, `${l.livello}: 8 parti`);
-      const sk = meshes[0]!.skeleton;
-      for (const m of meshes) {
-        assert.equal(m.skeleton, sk, `${l.livello}: uno scheletro`);
-        assert.equal(m.morphTargetInfluences?.length ?? 0, 0, `${l.livello}: senza forme`);
-      }
-      assert.equal(sk.bones.length, 59, `${l.livello}: 59 ossa`);
-      let tris = 0;
-      for (const m of meshes) tris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
-      assert.ok(tris <= l.tris, `${l.livello}: ${tris} triangoli entro ${l.tris}`);
-      assert.ok(tris > l.tris * 0.5, `${l.livello}: ${tris} triangoli (LOD davvero ridotto, non vuoto)`);
-    }
-  });
-}
-
-test('G8 Fase 1: il gioco sceglie il LOD da ?lod= o dalla qualità', () => {
-  assert.equal(livelloAtleta('bassa', 'alta'), 'bassa');
-  assert.equal(livelloAtleta('media', null), 'media');
-  assert.equal(livelloAtleta(null, 'bassa'), 'bassa');
-  assert.equal(livelloAtleta(null, 'media'), 'media');
-  assert.equal(livelloAtleta(null, 'alta'), 'alta');
-  assert.equal(livelloAtleta('sconosciuto', null), 'alta');
-  assert.equal(atletaCompleto('uomo'), 'characters/g8/atleta-uomo.glb');
-  assert.equal(atletaCompleto('donna', 'media'), 'characters/g8/atleta-donna-media.glb');
-  assert.equal(atletaCompleto('uomo', 'bassa'), 'characters/g8/atleta-uomo-bassa.glb');
-});
 
 test('G8 C1: il gioco non modifica la mesh (poseFix e bodyMask eliminati)', () => {
   for (const f of ['src/render/poseFix.ts', 'src/render/bodyMask.ts']) assert.equal(fs.existsSync(f), false, `${f} eliminato`);
