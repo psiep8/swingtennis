@@ -20,7 +20,7 @@ export const GRASS: VenueSpec = {
     roof: 0x2f5a45, // dark green canopy roof
     // Composed crowd in light clothes: cream seats with a few club-green ones.
     seats: [[0xf1ede0, 0.62], [0x1f5a38, 0.25], [0x2c6a48, 0.13]],
-    banners: [['GARDEN CLUB', '#1f4a32'], ['FAIR PLAY', '#f2f1e8'], ['ERBA', '#2c6a48'], ['TENNIS', '#b58a24']],
+    banners: [['GARDEN CLUB', '#1f4a32'], ['FAIR PLAY', '#f2f1e8'], ['ERBA', '#2c6a48'], ['SWINGTENNIS', '#b58a24']],
     flags: [],
     // Composed crowd in light clothes: cream, light blue, sage and beige shirts in the front rows.
     // Courtside: the club's green chair and wooden bench, dark green bags with white straps,

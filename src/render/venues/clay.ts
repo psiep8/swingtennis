@@ -15,12 +15,12 @@ export const CLAY: VenueSpec = {
   left: { rows: 9, tiers: 1, rise: 0.42, roof: 'none' },
   right: { rows: 9, tiers: 1, rise: 0.42, roof: 'none' },
   wall: { height: 1.05, material: '#1f4a32' }, // low green painted front wall carrying the club boards
-  landmarks: ['pines', 'mediterranean'],
+  landmarks: ['pines', 'mediterranean', 'clubboard'],
   style: {
     concrete: 0x2c5a41, // green painted steps and back walls
     rail: 0x2f3a33, // dark green metal railings of the club
     seats: [[0x1f4a32, 0.7], [0x2c6a48, 0.3]], // deep club-green seat shells, empty here and there between the crowd
-    banners: [['CIRCOLO DEI PINI', '#1f4a32'], ['TERRA ROSSA', '#a8553a'], ['FAIR PLAY', '#f1e5d2'], ['TENNIS CLUB', '#2f5a45']],
+    banners: [['CIRCOLO DEI PINI', '#1f4a32'], ['TERRA ROSSA', '#a8553a'], ['FAIR PLAY', '#f1e5d2'], ['SWINGTENNIS', '#2f5a45']],
     flags: [],
     // Members in summer clothes on the stands: cream, linen blue, terracotta and sage.
     court: {

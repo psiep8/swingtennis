@@ -77,7 +77,7 @@ test('terra, Mediterranean garden: flowering oleanders ring the bowl outside its
   const medCode = med.replace(/\/\/.*$/gm, '');
   assert.ok(!/cypress|palm/i.test(medCode), 'no cypress or palm cards left in mediterranean.ts');
   // Behind the far stand there are only trees and sky now: the old club house left the clay venue.
-  assert.deepEqual(VENUES.clay.landmarks, ['pines', 'mediterranean'], 'pines and garden only: no club house in front of the trees');
+  assert.deepEqual(VENUES.clay.landmarks, ['pines', 'mediterranean', 'clubboard'], 'pines, garden and the painted club scoreboard only: no club house in front of the trees');
   // Tall oleanders stand just behind the three tall walls so their pink heads show above the parapets.
   const tallBehind = PLANTS.filter((p) => p.kind === 'oleander' && p.h >= 4.8);
   assert.ok(tallBehind.length >= 12, `${tallBehind.length} tall oleanders behind the walls`);

@@ -1,6 +1,6 @@
-// Physical scoreboard of the "SwingTennis Club" (V5): a dark green board on two posts at the far-left corner of
-// the court, with the same score as the TV HUD (names, set, game, points: 0 0 0 -> 0 0 15).
-// The pure row builder (boardRows) is covered by tests; the board redraws its canvas only when the
+// Painted physical scoreboard ("SWINGTENNIS CLUB"): a dark green board on two posts with the same live score as
+// the TV HUD (names, set, game, points: 0 0 0 -> 0 0 15). Used on the clay court (Circolo dei Pini) behind the
+// far stand. The pure row builder (boardRows) is covered by tests; the board redraws its canvas only when the
 // score text changes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -108,8 +108,8 @@ const POST_Y = 1.45; // bottom of the cabinet above the ground (top of the posts
 const GREEN = 0x16362c;
 const TRIM = 0xe8e2cf;
 
-/** Add the physical scoreboard: `x, z` is the board centre on the ground, `yaw` turns its face to the court. */
-export function addClubBoard(court: THREE.Group, x: number, z: number, yaw: number, names: readonly [string, string]): ClubBoard {
+/** Add the physical scoreboard: `x, z` is the board centre on the ground (yBase lifts the whole frame, e.g. on top of a back wall), `yaw` turns its face to the court. */
+export function addClubBoard(court: THREE.Group, x: number, z: number, yaw: number, names: readonly [string, string], yBase = 0): ClubBoard {
   const parts: THREE.BufferGeometry[] = [];
   // Cabinet (frame around the painted face) and a shallow white-painted roof cap.
   parts.push(paint(new THREE.BoxGeometry(BOARD_W + 0.22, BOARD_H + 0.22, BOARD_D).translate(0, POST_Y + BOARD_H / 2, 0), GREEN));
@@ -154,7 +154,7 @@ export function addClubBoard(court: THREE.Group, x: number, z: number, yaw: numb
   const group = new THREE.Group();
   group.name = 'club-board';
   group.add(frame, face);
-  group.position.set(x, 0, z);
+  group.position.set(x, yBase, z);
   group.rotation.y = yaw;
   court.add(group);
   return { update };
