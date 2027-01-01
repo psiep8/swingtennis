@@ -414,14 +414,16 @@ Gli altri 6 suoni sono nostri, sintetizzati con `tools/make-audio.mjs` e `tools/
 
 ## Font
 
-- **Anybody** (variable, weights 100–900, width 50–150%) — Étienne Ozeray / Google Fonts, https://fonts.google.com/specimen/Anybody — SIL Open Font License 1.1. File in gioco: `public/fonts/anybody-latin.woff2` e `public/fonts/anybody-latin-ext.woff2` (sottoinsiemi latin/latin-ext da fonts.gstatic.com), usati da TV (`src/ui/theme.css`) e telefono (`src/controller/style.css`).
+- **Fraunces** (variable, weights 100–900) — Undercase Type (Phaedra Charles, Flavia Zimbardi) / Google Fonts, https://fonts.google.com/specimen/Fraunces — SIL Open Font License 1.1. File in gioco: `public/fonts/fraunces-latin.woff2` e `public/fonts/fraunces-latin-ext.woff2` (sottoinsiemi latin/latin-ext da fonts.gstatic.com), usato dai titoli della TV in `src/ui/theme.css`.
+- **Schibsted Grotesk** (variable, weights 400–900) — Schibsted / Google Fonts, https://fonts.google.com/specimen/Schibsted+Grotesk — SIL Open Font License 1.1. File in gioco: `public/fonts/schibsted-grotesk-latin.woff2` e `public/fonts/schibsted-grotesk-latin-ext.woff2` (sottoinsiemi latin/latin-ext da fonts.gstatic.com), usato da menu, HUD e testi della TV in `src/ui/theme.css` e dalla pagina telefono in `src/controller/style.css`.
+- **Anybody** (variable, weights 100–900, width 50–150%) — Étienne Ozeray / Google Fonts, https://fonts.google.com/specimen/Anybody — SIL Open Font License 1.1. Usato fino al 01/01/2027; rimosso dal progetto con il menu centrale di questo giro UI (sostituito da Fraunces e Schibsted Grotesk).
 - Skill di design **Impeccable** (Paul Bakaus, https://github.com/pbakaus/impeccable, Apache-2.0): copiata in `.agents/skills/impeccable/` (manuali e strumenti); usata per la revisione grafica di menu, HUD e pagina telefono (regole anti-slop, controllo del contrasto, del font e dell'allineamento). Il motore `impeccable` non è nel repository: si scarica a parte.
 
 - **Club del giardino, Tappa 11 (29/12 notte)**: nuovi asset `public/models/nature/flowers-celandine.glb`, `flowers-periwinkle.glb`, `flowers-gazania.glb` (Poly Haven, CC0 1.0, semplificati con gltfpack e WebP), `public/textures/soil-{color,normal,rough}.webp` (Brown Mud Leaves 01, CC0), `public/textures/park-grass.webp` (Leafy Grass, CC0); rifatto `public/textures/hedgespray-color.webp`. Villaggio e campagna sono geometria nostra con le foto CC0 esistenti. Dettagli in `docs/REALISMO-TAPPE.md` (Tappa 11).
 
 - **Grande catino, Tappa 12 (29/12 notte)**: nessun file di terzi nuovo. La club house, la piazza, i lampioni e le siepi sono geometria nostra (`src/render/hardClub.ts`, `src/render/hedges.ts`) con le foto CC0 gia elencate (brick, White Stucco 02, White Sandstone Bricks 03, Grey Roof Tiles 02, White Planks Clean, cemento, `hedgeleaf`, `hedgespray`). Quattro alberi Poly Haven delle copie leggere gia in progetto (`olive-tree-lo.glb`, `tree-01-lo.glb`, CC0 1.0) ora usati anche attorno al catino (`src/render/backdrop.ts`). Dettagli in `docs/REALISMO-TAPPE.md` (Tappa 12).
 
-- **NES.css** e **Press Start 2P**: rimossi il 01/01/2027 con la fase 0.3.0 (G9 `UI-8`, nessun file nel progetto). La TV usa solo Anybody in `src/ui/theme.css`; dettagli in `docs/UI-MODERNO.md`.
+- **NES.css** e **Press Start 2P**: rimossi il 01/01/2027 con la fase 0.3.0 (G9 `UI-8`, nessun file nel progetto). Dettagli in `docs/UI-MODERNO.md`.
 
 ## Atleta G8 — art/atleta.blend e GLB in `public/models/characters/g8/` (31/12) — MPFB2 / MakeHuman, CC0
 

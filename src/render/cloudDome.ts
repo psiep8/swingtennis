@@ -120,13 +120,28 @@ void main() {
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
+/** Cloud mood from the chosen sky: day (venue sky / giorno), warm dusk (tramonto), dark moonlit night (notte). */
+export type CloudMood = 'day' | 'dusk' | 'night';
+
 /** Cloud colours in linear working space; heavier coverage greys the clouds, dusk hard stays dark and light. */
-function cloudColors(surface: SurfaceName, weather: Weather, sunCover: number): { lit: [number, number, number]; shadow: [number, number, number] } {
+function cloudColors(surface: SurfaceName, weather: Weather, sunCover: number, mood: CloudMood = 'day'): { lit: [number, number, number]; shadow: [number, number, number] } {
   if (surface === 'hard') {
     return { lit: [0.5, 0.27, 0.21], shadow: [0.055, 0.04, 0.07] };
   }
   const over = clamp01((weather.copertura - 0.2) / 0.55);
   const dim = 1 - 0.14 * sunCover; // covered sun: slightly dimmer cloud tops
+  if (mood === 'night') {
+    // Moonlit clouds: dark blue-grey, never white daylight cumulus; the floodlights light the court, not the sky.
+    const k = lerp(1, 0.78, over);
+    return { lit: [0.075 * k, 0.095 * k, 0.15 * k], shadow: [0.012, 0.016, 0.03] };
+  }
+  if (mood === 'dusk') {
+    // Tramonto: warm peach/gold cloud tops with mauve shadows.
+    return {
+      lit: [lerp(1.5, 0.96, over) * dim, lerp(0.9, 0.72, over) * dim, lerp(0.56, 0.62, over) * dim],
+      shadow: [lerp(0.46, 0.29, over) * dim, lerp(0.27, 0.21, over) * dim, lerp(0.26, 0.25, over) * dim],
+    };
+  }
   if (surface === 'clay') {
     return {
       lit: [lerp(1.72, 1.08, over) * dim, lerp(1.36, 1.04, over) * dim, lerp(0.97, 0.99, over) * dim],
@@ -181,6 +196,7 @@ export function createWeatherView(stage: Stage, surface: SurfaceName, initialTie
   stage.scene.add(mesh);
 
   const spec = skyFor(surface);
+  const mood: CloudMood = surface === 'hard' ? 'dusk' : spec.key.source === 'floodlights' ? 'night' : spec.veil ? 'dusk' : 'day';
   const sunTuple = spec.sun ? skySunDir(spec) : spec.veil ? dirFromAzEl(spec.veil.azimuth, 9) : null;
   const sunVec = sunTuple ? new THREE.Vector3(sunTuple[0], sunTuple[1], sunTuple[2]) : new THREE.Vector3(0.3, 0.5, 0.8);
 
@@ -205,9 +221,9 @@ export function createWeatherView(stage: Stage, surface: SurfaceName, initialTie
       const drift = cloudDrift(weather, time);
       uniforms.uDrift.value.set(drift.x, drift.z);
       uniforms.uCoverage.value = weather.copertura;
-      uniforms.uOpacity.value = surface === 'hard' ? CLOUDS.hardOpacity : 1;
+      uniforms.uOpacity.value = surface === 'hard' ? CLOUDS.hardOpacity : mood === 'night' ? 0.7 : 1;
       uniforms.uSunDir.value.copy(sunVec);
-      const c = cloudColors(surface, weather, sunCover);
+      const c = cloudColors(surface, weather, sunCover, mood);
       uniforms.uLit.value.setRGB(c.lit[0], c.lit[1], c.lit[2]);
       uniforms.uShadow.value.setRGB(c.shadow[0], c.shadow[1], c.shadow[2]);
     },

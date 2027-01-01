@@ -1,8 +1,9 @@
-// G9 menu backdrops: real in-game shots of the four venues for the modern TV menu.
-// For every venue: 3 camera angles with the venue's own sky (panorama / orizzonte / lato) and 3 time-of-day
-// shots (giorno / tramonto / notte) from the panorama camera. Uses the running dev server and Edge headless.
+// G9 menu card thumbnails: real in-game angle shots of the four venues (12 stills).
+// Per venue: panorama / orizzonte / lato with the venue's own sky. The 12 Gioca day thumbnails come from the
+// real day TV clips instead (tools/menu-thumbnails.py); the moving menu backdrops come from tools/menu-videos.mjs.
+// Uses the running dev server and Edge headless.
 // Uso: node tools/menu-shots.mjs [http://127.0.0.1:5173/] [public/menu/venues] [hard|clay|grass|indoor]
-// Scrive PNG 1600x900: dopo, python tools/menu-webp.py converte in WebP 1600 px e toglie i PNG.
+// Scrive PNG 1600x900: dopo, python tools/menu-webp.py converte in WebP 640 px e toglie i PNG.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -65,52 +66,24 @@ const waitFor = async (expr, ms) => {
 await send('Page.enable');
 await send('Runtime.enable');
 
-const VENUES = [
-  { id: 'hard', shots: [
-    { name: 'panorama', kind: 'venue', u: 0.5 },
-    { name: 'orizzonte', kind: 'horizon' },
-    { name: 'lato', kind: 'gradoni', u: 0.5 },
-    { name: 'giorno', time: 'giorno', kind: 'horizon' },
-    { name: 'tramonto', time: 'tramonto', kind: 'horizon' },
-    { name: 'notte', time: 'notte', kind: 'horizon' },
-  ] },
-  { id: 'clay', shots: [
-    { name: 'panorama', kind: 'venue', u: 0.5 },
-    { name: 'orizzonte', kind: 'horizon' },
-    { name: 'lato', kind: 'gradoni', u: 0.5 },
-    { name: 'giorno', time: 'giorno', kind: 'horizon' },
-    { name: 'tramonto', time: 'tramonto', kind: 'horizon' },
-    { name: 'notte', time: 'notte', kind: 'horizon' },
-  ] },
-  { id: 'grass', shots: [
-    { name: 'panorama', kind: 'venue', u: 0.5 },
-    { name: 'orizzonte', kind: 'horizon' },
-    { name: 'lato', kind: 'gradoni', u: 0.5 },
-    { name: 'giorno', time: 'giorno', kind: 'horizon' },
-    { name: 'tramonto', time: 'tramonto', kind: 'horizon' },
-    { name: 'notte', time: 'notte', kind: 'horizon' },
-  ] },
-  { id: 'indoor', shots: [
-    { name: 'panorama', kind: 'venue', u: 0.5 },
-    { name: 'orizzonte', kind: 'horizon' },
-    { name: 'lato', kind: 'gradoni', u: 0.5 },
-    { name: 'giorno', time: 'giorno', kind: 'horizon' },
-    { name: 'tramonto', time: 'tramonto', kind: 'horizon' },
-    { name: 'notte', time: 'notte', kind: 'horizon' },
-  ] },
-].filter((v) => !ONLY || v.id === ONLY);
+// Same three angle shots for every venue; id in the file name picks the venue.
+const SHOTS = [
+  { name: 'panorama', kind: 'venue', u: 0.5 },
+  { name: 'orizzonte', kind: 'horizon' },
+  { name: 'lato', kind: 'gradoni', u: 0.5 },
+];
+const VENUES = ['hard', 'clay', 'grass', 'indoor'].filter((id) => !ONLY || id === ONLY);
 
 for (const venue of VENUES) {
-  for (const shot of venue.shots) {
-    const q = new URLSearchParams({ avvio: '1', qualita: 'media', superficie: venue.id });
-    if (shot.time) q.set('ora', shot.time);
+  for (const shot of SHOTS) {
+    const q = new URLSearchParams({ avvio: '1', qualita: 'media', superficie: venue });
     const url = `${BASE}?${q.toString()}`;
     const t0 = Date.now();
     await send('Page.navigate', { url });
     const ready = await waitFor('!!(window.menu && window.renderer && window.match && window.menu.open === false && window.views)', 120000);
-    if (!ready) { console.log('TIMEOUT', venue.id, shot.name); continue; }
+    if (!ready) { console.log('TIMEOUT', venue, shot.name); continue; }
     await sleep(2200);
-    const file = join(OUT, `${venue.id}-${shot.name}.webp`);
+    const file = join(OUT, `${venue}-${shot.name}.webp`);
     const res = await evaluate(`(async () => {
       document.querySelectorAll('#hud,#pair,#menu,#creator,#message,#training,#shot-tint,#wind-arrow').forEach((n) => { n.style.display = 'none'; });
       window.renderer.setAnimationLoop(null);
@@ -119,7 +92,7 @@ for (const venue of VENUES) {
       const cam = window.camera;
       const m = window.match;
       const at = { playerX: m.playerX, playerZ: m.playerZ, ball: { x: 0, y: 1, z: 0 } };
-      if (${JSON.stringify(shot.kind)} === 'venue') cams.applyReplayCamera(cam, 'venue', at, ${shot.u ?? 0.5}, venues.VENUES[${JSON.stringify(venue.id)}].overview);
+      if (${JSON.stringify(shot.kind)} === 'venue') cams.applyReplayCamera(cam, 'venue', at, ${shot.u ?? 0.5}, venues.VENUES[${JSON.stringify(venue)}].overview);
       else if (${JSON.stringify(shot.kind)} === 'gradoni') cams.applyReplayCamera(cam, 'gradoni', at, ${shot.u ?? 0.5});
       else {
         cam.fov = 42; cam.updateProjectionMatrix();
@@ -133,7 +106,7 @@ for (const venue of VENUES) {
     await sleep(350);
     const png = await send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(file.replace(/\.webp$/, '.png'), Buffer.from(png.result.data, 'base64'));
-    console.log('SCATTO', venue.id, shot.name, res, `${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    console.log('SCATTO', venue, shot.name, res, `${((Date.now() - t0) / 1000).toFixed(1)}s`);
   }
 }
 console.log('ERRORI:', JSON.stringify(errors.slice(0, 5)));

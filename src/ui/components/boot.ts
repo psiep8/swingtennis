@@ -19,7 +19,6 @@ export function createBoot(): BootScreen {
       const v = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
       if (bar) bar.style.transform = `scaleX(${v.toFixed(3)})`;
       if (step) step.textContent = label;
-      root?.setAttribute('aria-valuenow', String(Math.round(v * 100)));
     },
     ready() {
       if (done) return;

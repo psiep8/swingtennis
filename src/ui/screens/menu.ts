@@ -2,7 +2,7 @@
 // Pure view: the navigation manager owns the state and passes pointer/touch intentions through ScreenApi.
 import { menuRows, TIME_LABEL, TIME_ORDER, type MenuState, type PlayStep, type TimeOfDayChoice } from '../menu.ts';
 import type { SurfaceName } from '../../sim/ball.ts';
-import { VENUE_INFO, VENUE_ORDER, TIME_NOTE, angleFile, assetUrl, timeFile } from '../venues.ts';
+import { VENUE_INFO, VENUE_ORDER, TIME_NOTE, angleFile, assetUrl, thumbFile } from '../venues.ts';
 import { chevron, el } from '../components/dom.ts';
 import { renderControlsGrid } from './controls.ts';
 
@@ -42,6 +42,33 @@ function withIndex<T extends HTMLElement>(node: T, i: number): T {
   return node;
 }
 
+type CardSpec = {
+  kind: 'venue' | 'day';
+  selected: boolean;
+  index: number;
+  data: ['surface' | 'time', string];
+  file: string;
+  body: HTMLElement;
+  onPick: () => void;
+};
+
+/** Shared venue/day pick card: thumbnail, body, pressed state and stagger index. */
+function choiceCard(spec: CardSpec): HTMLButtonElement {
+  const card = el('button', `${spec.kind}-card${spec.selected ? ' selected' : ''}`) as HTMLButtonElement;
+  card.type = 'button';
+  card.dataset[spec.data[0]] = spec.data[1];
+  card.setAttribute('aria-pressed', String(spec.selected));
+  const thumb = el('span', `${spec.kind}-thumb`);
+  thumb.style.backgroundImage = `url("${assetUrl(spec.file)}")`;
+  thumb.setAttribute('aria-hidden', 'true');
+  card.append(thumb, spec.body);
+  card.addEventListener('click', (e) => {
+    e.stopPropagation();
+    spec.onPick();
+  });
+  return withIndex(card, spec.index);
+}
+
 function renderPlaySteps(step: PlayStep): HTMLElement {
   const list = el('ol', 'play-steps');
   list.setAttribute('aria-label', 'Passi di Gioca');
@@ -62,21 +89,12 @@ function renderVenueStep(m: MenuState, api: ScreenApi): HTMLElement {
   VENUE_ORDER.forEach((s: SurfaceName, i) => {
     const info = VENUE_INFO[s];
     const selected = c.surface === s;
-    const card = el('button', `venue-card${selected ? ' selected' : ''}`) as HTMLButtonElement;
-    card.type = 'button';
-    card.dataset.surface = s;
-    card.setAttribute('aria-pressed', String(selected));
-    const thumb = el('span', 'venue-thumb');
-    thumb.style.backgroundImage = `url("${assetUrl(angleFile(s, info.cardAngle))}")`;
-    thumb.setAttribute('aria-hidden', 'true');
     const body = el('span', 'venue-card-body');
     body.append(el('span', 'venue-kicker', info.surface), el('strong', 'venue-name', info.name), el('span', 'venue-place', info.place));
-    card.append(thumb, body);
-    card.addEventListener('click', (e) => {
-      e.stopPropagation();
-      api.choose(0, s);
-    });
-    grid.append(withIndex(card, i));
+    grid.append(choiceCard({
+      kind: 'venue', selected, index: i, data: ['surface', s], file: angleFile(s, info.cardAngle), body,
+      onPick: () => api.choose(0, s),
+    }));
   });
   wrap.append(grid);
   const info = VENUE_INFO[c.surface];
@@ -102,21 +120,12 @@ function renderDayStep(m: MenuState, api: ScreenApi): HTMLElement {
   const grid = el('div', 'day-grid');
   TIME_ORDER.forEach((t: TimeOfDayChoice, i) => {
     const selected = c.timeOfDay === t;
-    const card = el('button', `day-card${selected ? ' selected' : ''}`) as HTMLButtonElement;
-    card.type = 'button';
-    card.dataset.time = t;
-    card.setAttribute('aria-pressed', String(selected));
-    const thumb = el('span', 'day-thumb');
-    thumb.style.backgroundImage = `url("${assetUrl(timeFile(c.surface, t))}")`;
-    thumb.setAttribute('aria-hidden', 'true');
     const body = el('span', 'day-card-body');
     body.append(el('strong', 'day-name', TIME_LABEL[t]), el('span', 'day-note', TIME_NOTE[t]));
-    card.append(thumb, body);
-    card.addEventListener('click', (e) => {
-      e.stopPropagation();
-      api.choose(0, t);
-    });
-    grid.append(withIndex(card, i + 1));
+    grid.append(choiceCard({
+      kind: 'day', selected, index: i + 1, data: ['time', t], file: thumbFile(c.surface, t), body,
+      onPick: () => api.choose(0, t),
+    }));
   });
   wrap.append(grid);
   return wrap;
@@ -140,10 +149,7 @@ export function renderMenuScreen(m: MenuState, api: ScreenApi, footer: HTMLEleme
   const head = el('header', 'nav-head');
   head.append(el('h2', 'nav-title', m.title), el('p', 'nav-sub', m.subtitle));
   const playStep: PlayStep | null = m.screen === 'play' ? (m.playStep ?? 'venue') : null;
-  if (playStep) {
-    panel.dataset.step = playStep;
-    head.append(renderPlaySteps(playStep));
-  }
+  if (playStep) head.append(renderPlaySteps(playStep));
   panel.append(head);
   if (m.screen === 'controls') panel.append(renderControlsGrid());
   else if (m.screen === 'play' && playStep === 'venue') panel.append(renderVenueStep(m, api));

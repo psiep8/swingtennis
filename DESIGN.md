@@ -1,6 +1,6 @@
 ---
 name: SwingTennis
-description: TV tennis game with the phone as racket — club scoreboard and paper ticket interface
+description: TV tennis game with the phone as racket — centred frosted-glass menu over real venue TV footage, club scoreboard HUD
 colors:
   ink-900: "#0b1618"
   ink-800: "#132428"
@@ -15,37 +15,37 @@ colors:
   ink-text: "#0d1a19"
 typography:
   display:
-    fontFamily: "Anybody, Segoe UI, system-ui, sans-serif"
-    fontSize: "clamp(32px, 4vw, 56px)"
-    fontWeight: 800
+    fontFamily: "Fraunces, Georgia, serif"
+    fontSize: "clamp(42px, 4.8vw, 68px)"
+    fontWeight: 500
     lineHeight: 1
-    letterSpacing: "-0.01em"
+    letterSpacing: "-0.025em"
   title:
-    fontFamily: "Anybody, Segoe UI, system-ui, sans-serif"
-    fontSize: "clamp(19px, 1.9vw, 27px)"
-    fontWeight: 700
+    fontFamily: "Schibsted Grotesk, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(17px, 1.35vw, 22px)"
+    fontWeight: 800
     lineHeight: 1.2
   body:
-    fontFamily: "Anybody, Segoe UI, system-ui, sans-serif"
-    fontSize: "clamp(17px, 1.5vw, 22px)"
+    fontFamily: "Schibsted Grotesk, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(14px, 1.08vw, 17px)"
     fontWeight: 500
-    lineHeight: 1.4
+    lineHeight: 1.5
   label:
-    fontFamily: "Anybody, Segoe UI, system-ui, sans-serif"
-    fontSize: "clamp(14px, 1.1vw, 18px)"
+    fontFamily: "Schibsted Grotesk, Segoe UI, system-ui, sans-serif"
+    fontSize: "12.5px"
     fontWeight: 500
-    lineHeight: 1.4
+    lineHeight: 1.5
 rounded:
   sm: "8px"
-  md: "12px"
-  lg: "16px"
+  md: "14px"
+  lg: "24px"
   pill: "999px"
 spacing:
   xs: "4px"
   sm: "8px"
   md: "12px"
   lg: "20px"
-  xl: "32px"
+  xl: "40px"
 components:
   scoreboard-card:
     backgroundColor: "{colors.ink-800}"
@@ -55,11 +55,11 @@ components:
     backgroundColor: "{colors.ball}"
     textColor: "{colors.ink-text}"
   menu-row:
-    backgroundColor: "{colors.ink-700}"
+    backgroundColor: "transparent"
     textColor: "{colors.paper}"
     rounded: "{rounded.md}"
   menu-row-selected:
-    backgroundColor: "{colors.ball}"
+    backgroundColor: "{colors.paper}"
     textColor: "{colors.ink-text}"
     rounded: "{rounded.md}"
   pairing-panel:
@@ -81,91 +81,93 @@ components:
 # Design System: SwingTennis
 
 ## Overview
-**Creative North Star: "Il segnapunti del circolo"**
-The TV interface looks like the objects around a real court: a dark enamel scoreboard that flips cards for points and sets, and a paper ticket that carries the QR code to the phone. It refuses the glossy broadcast template (orange gradients, glass blur, glowing dots, fake tournament captions) and the dark-neon AI look. The 3D court is the show; the interface is equipment.
+**Creative North Star: «La regia in vetro»**
+In TV the four venues play like a broadcast: each menu backdrop is real in-game footage (WebM clips recorded from the live WebGL court) with camera moves and hard internal cuts, a new venue every 10 seconds in loop, no CSS zoom and no drift. The menu is one **centred frosted-glass card**: the footage behind is blurred by the overlay (`backdrop-filter`) and darkened by a translucent vignette; text, titles, cards, help and footer are centred; only option rows keep label-left / value-right. In match the HUD stays equipment: a dark translucent scoreboard, the pause button, the shot card and the point outcome, with nothing else on screen.
 
 **Key Characteristics:**
-- Ink panels (`#132428` on `#0b1618`), paper text, one tennis-ball accent for what is active or live.
-- Flat fills only: no gradients, no blur, no colored glow. One soft neutral shadow per raised surface.
-- One family everywhere (Anybody, OFL): wide and heavy for titles and names, normal width for labels and body.
-- Selected = ball-yellow fill with ink text; the same language on TV rows, buttons and phone keys.
+- Centred glass card (`--ui-panel` rgba(7, 14, 16, 0.62), 1px hairline, 24px radius) over blurred moving venue footage; pair QR stays right and clear of the card.
+- Two OFL families: **Fraunces** (500) for display titles, **Schibsted Grotesk** (500 / 800) for everything else on TV.
+- Dissolves and blur between screens (`navIn` blur 10px → 0, `navOut` blur 0 → 8px), opacity crossfades on video layers and panels, no sliding columns and no lateral page slide.
+- Paper text, ink panels, one tennis-ball lime accent for what is active or live.
+- No pulsing dots, no side accent bars, no zoom or drift on the footage, no invented tournament or brand names.
 
 ## Colors
 Dark, green-tinted ink neutrals with paper, one ball accent and a clay accent for live/replay markers.
 ### Primary
-- **Ball** (#d9e353): selection, points column, serving row name and dot, primary buttons, brand title.
+- **Ball** (#d9e353): selection, points column, serving row name and dot, primary buttons, brand accent line.
 - **Clay-deep** (#a2401d): replay-on button and "reconnecting" chip (paper text).
 ### Neutral
 - **Ink 900** (#0b1618): page ground, control trays, menu backdrop tint.
-- **Ink 800** (#132428): scoreboard card, menu card, pairing panel, phone gesture area.
-- **Ink 700** (#1d3438): menu rows, secondary buttons, phone pad keys, serving name cell.
+- **Ink 800** (#132428): scoreboard card, pairing panel, phone gesture area.
+- **Ink 700** (#1d3438): secondary buttons, phone pad keys, serving name cell.
 - **Ink 600** (#2b474b): power track, pressed keys.
-- **Paper** (#f3eedd): text on ink, live set column.
+- **Paper** (#f3eedd): text on ink, selected row fill, live set column.
 - **Paper dim** (#dcd6c2): set columns not being played.
 - **Muted** (#a9bab5): hints, help text, secondary phone text.
 - **Ink text** (#0d1a19): text on ball, paper and clay surfaces.
 
-**The One Accent Rule.** Ball yellow means "active" (selected row, points, server, primary action). If two things are yellow in the same view, one is wrong (exception: the Tempo tag and points column, both part of the scoreboard).
+**The One Accent Rule.** Ball yellow means "active" (selected row, points, server, primary action, accent line under the menu title). If two unrelated things are yellow in the same view, one is wrong (exception: the Tempo tag and points column, both part of the scoreboard).
 
 ## Typography
-**Display / Body / Label Fonts:** Anybody (variable 100–900, width 50–150%), fallback Segoe UI, system-ui.
+**Display Font:** Fraunces (variable 500–800, optical serif), fallback Georgia, serif — titles, boot brand, creator title.
+**Body / Label Font:** Schibsted Grotesk (variable 500–800), fallback Segoe UI, system-ui, sans-serif — menu rows, subtitles, cards, HUD, phone page.
+Both are SIL Open Font License 1.1, files in `public/fonts/`, credit in `assets/CREDITS.md`. TV uses only weights **500** and **800**; the phone page uses the same Schibsted Grotesk variable range 500–800.
 ### Hierarchy
-- **Display** (800, `clamp(32px, 4vw, 56px)`, width 115%, line-height 1, tracking -0.01em): menu titles, scoreboard names (width 110%).
-- **Title** (700, `clamp(19px, 1.9vw, 27px)`): menu rows, menu actions, phone buttons.
-- **Body** (500, `clamp(17px, 1.5vw, 22px)`, line-height 1.4, max 62ch): menu subtitles; `text-wrap: pretty`.
-- **Label** (500–600, `clamp(14px, 1.1vw, 18px)`): menu help, hints, pairing text, status chips.
+- **Display** (Fraunces 500, `clamp(42px, 4.8vw, 68px)`, line-height 1, tracking -0.025em): menu titles, boot brand, creator title; short ball accent line above, centred.
+- **Title / Action** (Schibsted Grotesk 800, `clamp(17px, 1.35vw, 22px)`): menu actions, card names, summary values, phone buttons.
+- **Body** (Schibsted Grotesk 500, `clamp(14px, 1.08vw, 17px)`, line-height 1.5): menu subtitles and help; `text-wrap: pretty`, centred, max 100% inside the card.
+- **Label** (Schibsted Grotesk 500–800, 10–12.5px uppercase with tracking): group headers, kickers, step pills, footer, hints, pairing text.
 - Numerals always `font-variant-numeric: tabular-nums` (clock, points, sets, speed, phone score).
 
 ## Layout
-- TV HUD: scoreboard top-left with clock tag, server chip and serve bar below; speed chip top-right; pairing ticket at right centre; bottom bar with the view tray on the left and the keyboard hint on the right (wraps instead of overlapping; hidden while the TV menu is open).
-- TV menu: card `min(860px, 94vw)` centred; on windows up to 1600px the menu keeps clear of the pairing ticket on the right (`padding-right: panel + 4vw`).
-- Phone page: single column, 12px gaps, safe-area padding, gesture area flexes, 48–56px touch targets.
+- **TV menu overlay:** `#menu` fills the screen, flex centred both axes, with `backdrop-filter: blur(16px) saturate(1.06)` and a radial dark translucent vignette. Everything in the card is centred: header, accent line, subtitle, step pills, cards, captions, weather line, summary, help and footer. Option rows stay label-left / value-right for quick scanning.
+- **TV menu card:** centred glass card, width `min(720px, calc(64vw - 40px))` (Home/Impostazioni/Personaggio), `min(860px, …)` in Gioca, `min(620px, …)` in Gioca → Partita, `min(840px, …)` in Come si gioca; max-height `calc(100vh - 40px)`. Settings and controls use compact spacing so they fit without scrolling at 1440×900.
+- **Pairing ticket:** stays visible on the right as a narrow glass panel (`clamp(200px, 16vw, 320px)`); the card reserve (`64vw - 40px`, below 1160px `56vw - 32px`, below 900px full width) keeps the two from overlapping on desktop.
+- **TV HUD (in match):** scoreboard top-left with clock tag, server chip and serve bar below; speed chip top-right; pairing ticket at right centre; bottom bar with the view tray and keyboard hint (hidden while the TV menu is open). In play only scoreboard, pause button, shot card and point outcome stay visible.
+- **Phone page:** single column, 12px gaps, safe-area padding, gesture area flexes, 48–56px touch targets, Schibsted Grotesk.
 
 ## Elevation & Depth
-Two layers: the court (3D) and ink panels on top. Inner controls use tone steps (ink 700 on ink 800), not shadows.
-- **Shadow Vocabulary:** `--shadow: 0 18px 48px rgba(0, 0, 0, 0.5)` for scoreboard card, pairing ticket, replay banner; `0 28px 70px rgba(0, 0, 0, 0.55)` for the menu card. Never combined with a border.
+Layers: real venue footage on two cross-faded `<video>` layers → dark vignette (`.bg-shade`) → blurred menu overlay (`#menu`) → translucent glass card. In match: 3D court → translucent ink panels.
+- **Shadow Vocabulary:** `--shadow: 0 26px 72px rgba(0, 0, 0, 0.46)` for the menu card, pairing ticket and replay banner. Glass surfaces pair the shadow with a 1px `--ui-line` hairline.
+- **Glass surfaces:** `--ui-panel` for the card, `--ui-panel-strong` for HUD panels over live play; blur lives on the overlay, never on the video via CSS filters.
 
 ## Shapes
-- Cards and panels: 16px (`--r-lg`) for menu card, pairing ticket, phone gesture area; 12px (`--r-md`) for scoreboard card, rows, buttons, trays, chips; 8px (`--r-sm`) for small keys and QR tile; pill (999px) only for the folded pairing pill and status chips.
-- Icons: authored inline SVG chevrons, 24×24 viewBox, 2.6 stroke, round caps (menu arrows and phone pad).
+- Cards and panels: 24px (`--ui-radius`) for the menu card and creator card; 14px (`--ui-radius-sm`) for rows, venue/day cards, captions and chips; 16px (`--r-lg`) for pairing ticket and phone gesture area; 12px (`--r-md`) for scoreboard card; 8px (`--r-sm`) for small keys; pill (999px) only for step pills, status chips and folded pairing pill.
+- Icons: authored inline SVG chevrons, 24×24 viewBox, 2.6 stroke, round caps (menu arrows and phone pad). No unicode glyph icons.
 
 ## Components
-- **Scoreboard:** ink-800 card; name cells ink-800 with paper text, serving row ink-700 with ball text and ball dot before the name; points column ball with ink text; set columns paper-dim with ink text, live column paper with a 3px clay top inset; clock tag ball with ink text attached above.
-- **Menu row:** ink-700 band, paper text, 2px transparent border; selected row ball with ink text; disabled option at 50% opacity; chevron buttons transparent white-10% (ink 14% on the selected row); action rows centred, full-width button text.
-- **Pairing ticket:** ink-800 panel with soft shadow; static status dot (muted / amber waiting / ball connected / clay unavailable); white QR tile; code in ball monospace; URL in muted monospace at 0.86em; folds to an ink pill after pairing, stays open with the QR during the phone pause.
-- **Phone page:** flat ink-900 ground; gesture area ink-800 with display feedback (ball perfect, green good, amber weak, red bad, paper notice "Partita in pausa"); ball power bar; ball primary button, ink-700 secondary; five-key Menu TV pad (ink-700 keys, ball OK).
+- **Menu overlay / card:** centred glass card with hairline border, soft shadow, fade+blur entrance; rows are transparent on the glass; the selected row is a paper bar with ink text (waterfall cursor slides with a damped spring, ~180 ms); disabled option at 45% opacity; arrow buttons transparent, ink tint on the selected row; actions are centred bold full-width buttons.
+- **Menu transition:** old panel becomes an inert absolute ghost and dissolves with blur (`navOut`, 180 ms); new panel dissolves from blur (`navIn`, 280 ms); rows, groups, cards, captions, weather line, summary and step pills enter with a 18 ms stagger (`rowIn`); the whole overlay fades on open/close (`menuIn` / `menuOut`).
+- **Gioca cards:** venue and day cards show a 640px WebP thumbnail (angles from `tools/menu-shots.mjs`; day thumbnails extracted from the real day clips with `tools/menu-thumbnails.py`), centred name and note; selected card gets a ball border; step pills 1 Sede → 2 Giornata → 3 Partita centred above.
+- **Pairing ticket:** narrow glass panel with hairline border; static status dot (muted / amber waiting / ball connected / clay unavailable); white QR tile; code in ball monospace; URL in muted monospace; folds after pairing, stays open with the QR during the phone pause.
+- **Scoreboard / HUD:** dark translucent scoreboard card; points column ball with ink text; set columns paper-dim with ink text, live column paper; pause button glass square top-right; shot card bottom-left with name, quality word and ball km/h (no side accent bar); point outcome word coloured by quality.
+- **Phone page:** ink-900 ground; gesture area ink-800 with display feedback (ball perfect, green good, amber weak, red bad, paper notice "Partita in pausa"); ball power bar; ball primary button, ink-700 secondary; five-key Menu TV pad (ink-700 keys, ball OK).
 
 ## Do's and Don'ts
 ### Do:
-- **Do** keep the ball accent for the active/primary element only.
-- **Do** use ink text (`#0d1a19`) on ball, paper and clay surfaces; paper text only on clay-deep and ink.
-- **Do** keep all numerals tabular and all chevrons in the same 24×24 / 2.6 stroke SVG style.
-- **Do** keep the pairing ticket clear of the menu card at every width (test 960, 1280, 1920).
+- **Do** keep the menu card and all its copy centred; only option rows keep label-left / value-right.
+- **Do** keep the pairing ticket clear of the centred card at every width (test 1440; narrower formula below 1160px and full width below 900px).
+- **Do** use real in-game venue footage in loop (10 s per venue, hard cuts inside the clip), cross-faded on two `<video>` layers with a poster still while loading.
+- **Do** keep the ball accent for the active/primary element only and all numerals tabular.
+- **Do** keep all colour, radius, blur, duration and weight tokens in `src/ui/theme.css`.
+- **Do** keep chevrons in the same 24×24 / 2.6 stroke SVG style and touch targets at least 44px.
 ### Don't:
-- **Don't** add gradients, backdrop blur, colored glows, pulsing dots or side accent bars to panels.
-- **Don't** use system fonts or unicode glyphs as icons; use Anybody and the authored SVG chevrons.
-- **Don't** invent tournament or brand names in the HUD (the old "OPEN TENNIS TOURNAMENT" caption is removed).
-- **Don't** show controls under an open menu: the bottom bar hides and the HUD becomes `inert`.
+- **Don't** add CSS zoom, scale, drift or Ken Burns transforms to the venue footage; the movement comes from the real TV clips.
+- **Don't** move the menu to a left column or add a left-side gradient; the overlay is centred glass with blur and opacity.
+- **Don't** use Anybody or system fonts for the UI; use Fraunces and Schibsted Grotesk.
+- **Don't** add pulsing dots, coloured glows or side accent bars to panels.
+- **Don't** invent tournament or brand names, and don't show controls under an open menu: the bottom bar hides and the HUD becomes `inert`.
 
 ## HUD di trasmissione (dal video, 25/12)
-
-La placca della TV in partita segue questo Design System. Tutto il resto resta valido: niente gradienti, niente blur, niente glow.
-
-- **Placca punteggio** (`ink-800`, testo `paper`): due righe; pallino `ball` prima del nome di chi serve; tre colonne numeriche Set · Game · Punti; cella punti `blue-point` (#2f6fc4) con testo bianco (unica eccezione alla regola del solo giallo-palla, come nel video). Niente orologio, stamina o riga Servizio sulla TV.
-- **Chip «Diretta TV»** (`ink-900` al 85%, pillola, etichetta `paper`, 14–16 px): in alto a destra, solo con la camera larga.
-- **Scheda colpo** in basso a sinistra: quadrato numero 56×56 (`rounded.md`) `ball` con testo `ink-text` per il Posto 0 (vicino) e `paper` con testo `ink-text` per il Posto 1 (lontano); pannello `ink-900` all'82% (piatto, senza blur) con titolo (Title, `paper`) e sottotitolo (Label, `muted`).
-- **Scheda statistiche** in basso a destra: pannello come sopra; km/h in Display, giri/min in Title, «NOME · tipo» in Label, cinque tacche 4×10 px (`rounded.sm`): piene `ball`, vuote `ink-600`.
-- **Banner punto** in alto al centro: etichetta «Vincente» (`paper`) + pastiglia `blue-point` con testo `paper` «Punto NOME».
-- **Scheda replay**: come la scheda colpo, sottotitolo «replay al rallentatore».
+La placca della TV in partita segue questo Design System; il vetro e le dissolvenze sono del menu, non della placca.
+- **Placca punteggio** (`ink-800`, testo `paper`): due righe; pallino `ball` prima del nome di chi serve; tre colonne numeriche Set · Game · Punti; cella punti `ball` con testo `ink-text` (unica eccezione alla regola del solo giallo-palla: il punto in modalità Reale può usare `blue-point` come nel video). Niente orologio, stamina o riga Servizio sulla TV in partita.
+- **Scheda colpo** in basso a sinistra: nome colpo in maiuscoletto, qualità e km/h in `ball`; pannello `--ui-panel-strong` con hairline, angoli 14px, senza barra laterale.
+- **Esito punto** in alto al centro: parola colorata per qualità (`--ui-accent`, `--ui-tone-good/warn/bad`), senza banner né scritte extra.
 - **In partita** la barra comandi in basso, i suggerimenti e il riquadro QR sono nascosti (tasto `H` o `?comandi=1` per mostrarli; il QR resta in collegamento e in pausa telefono).
 
-## Titoli e sovrimpressioni (dai video 2–3, fuori partita)
-
-Per menu, nostri video e schermate di presentazione titoli e spiegazioni possono usare uno stile diverso dalla HUD in partita (che resta quella sopra):
-
-- **Parole grandi**: maiuscolo corsivo condensato (Anybody), bianco `paper` con ombra netta; seconda riga e parole chiave in `ball`. Una parola per schermata («FOOTWORK.», «SPEED.»).
-- **Timbro**: parallelogramma `ball` con testo `ink-text` (es. «ALPHA», «CLUB»).
-- **Colori dei tre servizi** (solo per spiegazioni e trailer): piatto `paper`, slice `slice` (#5cc8e8), kick `ball`.
-- **Didascalie tecniche**: pannello `ink-900` piatto (82–90%), testo `paper`, numeri grandi, etichette in `muted`.
-- **Transizione**: striscia diagonale `blue-point` + `ball` larga circa un terzo dello schermo, ~0,25–0,3 s.
+## Titoli e sovrimpressioni (fuori partita)
+Per menu, nostri video e schermate di presentazione:
+- **Parole grandi**: Fraunces 500, `paper`, linea di accento `ball` centrata sopra; una parola o un titolo breve per schermata.
+- **Didascalie tecniche**: pannello scuro traslucido, testo `paper`, numeri grandi, etichette in `muted`.
+- **Colori dei tre servizi** (solo per spiegazioni e trailer): `paper`, `slice` (#5cc8e8), `ball`.
 - Nessun nome o logo di terzi: i nostri sono SwingTennis, Fair Play, Club.

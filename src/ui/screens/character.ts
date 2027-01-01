@@ -105,6 +105,7 @@ export function createCharacterScreen(): CharacterScreen {
 
   function close(): void {
     open = false;
+    document.body.classList.remove('personaggio'); // pairing QR returns when the editor closes
     if (root) root.hidden = true;
     preview?.stop();
   }
@@ -119,6 +120,7 @@ export function createCharacterScreen(): CharacterScreen {
       row = 0;
       done = onDone;
       open = true;
+      document.body.classList.add('personaggio'); // keeps the QR panel from covering this card
       root!.hidden = false;
       renderList();
       preview!.resize();

@@ -7,7 +7,7 @@ import { AI, type IndicatorsMode } from '../config.ts';
 import { QUALITY_TIERS, isQuality, type QualityTier } from '../render/quality.ts';
 import type { MenuKey } from '../net/protocol.ts';
 import type { WindBallMode } from '../sim/wind.ts';
-import { VENUE_INFO } from './venues.ts';
+import { VENUE_INFO, VENUE_ORDER } from './venues.ts';
 
 export type MenuQuality = 'auto' | QualityTier;
 // 27/12: the giant "readable" ball (12 cm) and its menu row are gone; the game always plays with the real ball.
@@ -95,7 +95,7 @@ export const TIME_ORDER: TimeOfDayChoice[] = ['auto', 'giorno', 'tramonto', 'not
 export const TIME_LABEL: Record<TimeOfDayChoice, string> = { auto: 'Come la sede', giorno: 'Giorno', tramonto: 'Tramonto', notte: 'Notte' };
 export const FORMAT_ORDER: MatchFormat[] = ['3set', '1set'];
 export const FORMAT_LABEL: Record<MatchFormat, string> = { '3set': 'Al meglio dei 3 set', '1set': 'Set singolo' };
-export const SURFACE_ORDER: SurfaceName[] = ['hard', 'clay', 'grass', 'indoor'];
+export const SURFACE_ORDER: SurfaceName[] = [...VENUE_ORDER];
 const DIFF_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
 const DIFF_LABEL: Record<Difficulty, string> = { easy: 'Facile', normal: 'Normale', hard: 'Difficile' };
 const QUALITY_ORDER: MenuQuality[] = ['auto', ...QUALITY_TIERS];

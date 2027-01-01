@@ -1,16 +1,18 @@
-// Modern menu backdrop (G9 UI-1/UI-2): real in-game shots of the four venues.
-// - Home / Impostazioni / Come si gioca: a cutaway every 10 s through all four venues, mixed angles, slow drift.
+// Modern menu backdrop (G9 UI-1/UI-2): real in-game TV footage of the four venues.
+// - Home / Impostazioni / Come si gioca: a 10 s TV clip per venue in loop, cross-faded on two <video> layers.
 // - Gioca: the chosen venue and time of day are pinned and cross-faded as soon as the choice changes.
 // - Pausa / fine partita: hidden, so the frozen live court stays behind the panel.
+// - «Riduci movimento»: clips stay paused on their poster still; the montage timer does not run.
 import type { SurfaceName } from '../sim/ball.ts';
 import type { MenuScreen, TimeOfDayChoice } from './menu.ts';
-import { MONTAGE_SHOTS, MENU_SHOT_MS, TIME_NOTE, VENUE_INFO, assetUrl, timeFile } from './venues.ts';
+import { MONTAGE_SHOTS, MENU_SHOT_MS, assetUrl, posterFile, timeFile } from './venues.ts';
 
 export type BackdropState = {
   open: boolean;
   screen: MenuScreen | null;
   surface: SurfaceName;
   timeOfDay: TimeOfDayChoice;
+  reducedMotion: boolean;
 };
 
 export type MenuBackdrop = {
@@ -19,12 +21,11 @@ export type MenuBackdrop = {
   dispose(): void;
 };
 
-const CROSSFADE_MS = 180;
+const FADE_OUT_MS = 180;
 
 export function createMenuBackdrop(): MenuBackdrop {
   const root = document.querySelector<HTMLElement>('#menu-backdrop');
-  const layers = root ? Array.from(root.querySelectorAll<HTMLElement>('.bg-layer')) : [];
-  const preloaded = new Set<string>();
+  const layers = root ? Array.from(root.querySelectorAll<HTMLVideoElement>('.bg-layer')) : [];
   let mode: 'hidden' | 'montage' | 'pinned' = 'hidden';
   let active = 0;
   let currentFile = '';
@@ -32,50 +33,65 @@ export function createMenuBackdrop(): MenuBackdrop {
   let timer = 0;
   let hideTimer = 0;
 
-  const preload = (file: string): void => {
-    if (!file || preloaded.has(file)) return;
-    preloaded.add(file);
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = assetUrl(file);
+  const playLayer = (layer: HTMLVideoElement): void => {
+    const p = layer.play();
+    if (p) void p.catch(() => { /* autoplay blocked or source not ready: the poster stays */ });
   };
-  // Warm the 12 montage shots right away (small local WebP files); time shots load on demand per venue.
-  MONTAGE_SHOTS.forEach((s) => preload(s.file));
 
-  const setImage = (file: string): void => {
-    if (file === currentFile) return;
+  const setVideo = (file: string, poster: string, play: boolean): void => {
+    if (!root || layers.length < 2) return;
+    const cur = layers[active]!;
+    if (file === currentFile) {
+      if (play) {
+        if (cur.paused) playLayer(cur);
+      } else {
+        cur.pause();
+      }
+      return;
+    }
     currentFile = file;
-    if (!layers.length) return;
     const next = layers[1 - active]!;
-    const prev = layers[active]!;
-    next.style.backgroundImage = `url("${assetUrl(file)}")`;
-    // Restart the slow drift and fade from 0 on the incoming layer; only transform/opacity animate.
+    next.pause();
+    next.poster = assetUrl(poster);
+    if (next.dataset.file !== file) {
+      next.dataset.file = file;
+      next.src = assetUrl(file);
+      next.load();
+    }
+    try { next.currentTime = 0; } catch { /* not seekable yet: it starts from the first frame anyway */ }
+    // Restart the cross-fade from 0 on the incoming layer; only opacity animates.
     next.classList.remove('on');
     void next.offsetWidth;
     next.classList.add('on');
-    prev.classList.remove('on');
+    cur.classList.remove('on');
     active = 1 - active;
+    window.setTimeout(() => {
+      if (!cur.classList.contains('on')) cur.pause();
+    }, FADE_OUT_MS);
+    if (play) playLayer(next); else next.pause();
   };
 
   const stopTimer = (): void => {
-    if (timer) {
-      window.clearInterval(timer);
-      timer = 0;
-    }
+    if (!timer) return;
+    window.clearInterval(timer);
+    timer = 0;
   };
 
-  const showMontage = (): void => {
-    const shot = MONTAGE_SHOTS[montageIndex % MONTAGE_SHOTS.length]!;
-    root!.dataset.surface = shot.surface;
-    setImage(shot.file);
-    if (!timer) {
-      timer = window.setInterval(() => {
-        montageIndex = (montageIndex + 1) % MONTAGE_SHOTS.length;
-        const s = MONTAGE_SHOTS[montageIndex]!;
-        if (root) root.dataset.surface = s.surface;
-        setImage(s.file);
-      }, MENU_SHOT_MS);
+  const showMontage = (reducedMotion: boolean): void => {
+    if (!root) return;
+    const shot = MONTAGE_SHOTS[montageIndex]!;
+    setVideo(shot.file, posterFile(shot.surface), !reducedMotion);
+    if (reducedMotion) {
+      stopTimer(); // «Riduci movimento»: keep the still poster, no automatic cutaways
+      return;
     }
+    if (timer) return;
+    timer = window.setInterval(() => {
+      montageIndex = (montageIndex + 1) % MONTAGE_SHOTS.length;
+      if (mode !== 'montage') return;
+      const next = MONTAGE_SHOTS[montageIndex]!;
+      setVideo(next.file, posterFile(next.surface), true);
+    }, MENU_SHOT_MS);
   };
 
   const hide = (): void => {
@@ -90,10 +106,11 @@ export function createMenuBackdrop(): MenuBackdrop {
       if (mode !== 'hidden' || !root) return;
       root.hidden = true;
       root.classList.remove('is-fading');
-    }, CROSSFADE_MS);
+      layers.forEach((v) => v.pause());
+    }, FADE_OUT_MS);
   };
 
-  const show = (next: 'montage' | 'pinned', surface: SurfaceName): void => {
+  const show = (next: 'montage' | 'pinned'): void => {
     if (!root) return;
     if (hideTimer) {
       window.clearTimeout(hideTimer);
@@ -101,12 +118,7 @@ export function createMenuBackdrop(): MenuBackdrop {
     }
     root.hidden = false;
     root.classList.remove('is-fading');
-    root.dataset.mode = next;
     mode = next;
-    if (next === 'pinned') {
-      root.dataset.surface = surface;
-      root.dataset.venue = VENUE_INFO[surface].name;
-    }
   };
 
   return {
@@ -122,23 +134,20 @@ export function createMenuBackdrop(): MenuBackdrop {
         hide();
         return;
       }
-      show(desired, state.surface);
+      show(desired);
       if (!root) return;
       if (desired === 'pinned') {
         stopTimer();
-        root.dataset.timeNote = TIME_NOTE[state.timeOfDay];
-        preload(timeFile(state.surface, 'giorno'));
-        preload(timeFile(state.surface, 'tramonto'));
-        preload(timeFile(state.surface, 'notte'));
-        setImage(timeFile(state.surface, state.timeOfDay));
+        setVideo(timeFile(state.surface, state.timeOfDay), posterFile(state.surface, state.timeOfDay), !state.reducedMotion);
       } else {
-        showMontage();
+        showMontage(state.reducedMotion);
       }
     },
     dispose() {
       stopTimer();
       if (hideTimer) window.clearTimeout(hideTimer);
       hideTimer = 0;
+      layers.forEach((v) => v.pause());
     },
   };
 }

@@ -27,8 +27,8 @@ import { renderMenuScreen, type ScreenApi } from './screens/menu.ts';
 export type MenuChange = {
   open: boolean;
   screen: MenuScreen | null;
-  playStep: PlayStep | null;
   choices: MenuChoices | null;
+  reducedMotion: boolean;
 };
 
 export type NavigationOptions = {
@@ -119,8 +119,8 @@ export function createNavigation(opts: NavigationOptions): Navigation {
     opts.onChange?.({
       open: state !== null,
       screen: state?.screen ?? null,
-      playStep: state?.playStep ?? null,
       choices: state?.choices ?? null,
+      reducedMotion: state?.settings.reducedMotion === true,
     });
   };
 
@@ -130,6 +130,7 @@ export function createNavigation(opts: NavigationOptions): Navigation {
     ghost.classList.remove('screen-in', 'screen-out');
     ghost.classList.add('screen-out');
     ghost.setAttribute('aria-hidden', 'true');
+    ghost.inert = true;
     ghost.removeAttribute('data-screen');
     const rr = root.getBoundingClientRect();
     const or = old.getBoundingClientRect();

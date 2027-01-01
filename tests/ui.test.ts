@@ -29,17 +29,22 @@ test('UI-8: no NES.css or Press Start 2P; ui folders, theme.css and one navigati
   assert.ok(app.includes("from '../ui/screens/character.ts'"), 'game uses the Personaggio screen from screens/');
 });
 
-test('UI-4: one free font with verified licence, two weights, translucent dark panels, one accent, CSS variables in one file', () => {
+test('UI-4: free fonts with verified licence, two weights, translucent dark panels, one accent, CSS variables in one file', () => {
   const theme = read('src/ui/theme.css');
   const style = read('src/style.css');
   const credits = read('assets/CREDITS.md');
-  assert.ok(existsSync('public/fonts/anybody-latin.woff2') && existsSync('public/fonts/anybody-latin-ext.woff2'), 'Anybody font files present');
-  assert.ok(credits.includes('Anybody') && credits.includes('Open Font License'), 'Anybody licence recorded in assets/CREDITS.md');
+  for (const f of ['fraunces-latin.woff2', 'fraunces-latin-ext.woff2', 'schibsted-grotesk-latin.woff2', 'schibsted-grotesk-latin-ext.woff2']) {
+    assert.ok(existsSync(`public/fonts/${f}`), `${f} font file present`);
+  }
+  assert.ok(!existsSync('public/fonts/anybody-latin.woff2'), 'old Anybody files removed');
+  assert.ok(credits.includes('Fraunces') && credits.includes('Schibsted Grotesk') && credits.includes('Open Font License'), 'font licences recorded in assets/CREDITS.md');
   assert.ok(credits.includes('NES.css') === false || credits.includes('rimoss'), 'NES.css no longer an active credit');
   assert.equal((style.match(/:root\s*\{/g) ?? []).length, 0, 'style.css has no :root variables');
   assert.equal((style.match(/@font-face/g) ?? []).length, 0, 'style.css has no @font-face');
   assert.equal((theme.match(/:root\s*\{/g) ?? []).length, 1, 'all CSS variables live in src/ui/theme.css');
-  assert.equal((theme.match(/@font-face/g) ?? []).length, 2, 'latin and latin-ext Anybody faces in theme.css');
+  assert.equal((theme.match(/@font-face/g) ?? []).length, 4, 'latin and latin-ext faces for Fraunces and Schibsted Grotesk in theme.css');
+  assert.ok(theme.includes('--font-display: "Fraunces"') && theme.includes('--font: "Schibsted Grotesk"'), 'editorial display face and clean UI face');
+  assert.ok(!theme.includes('Anybody'), 'Anybody no longer used');
   assert.ok(theme.includes('--ui-weight: 500;') && theme.includes('--ui-weight-strong: 800;'), 'two weights: 500 and 800');
   assert.ok(!/font-weight:\s*(?:400|600|700)\b/.test(theme), 'theme uses only the two weights');
   assert.ok(theme.includes('--ui-panel: rgba(') && theme.includes('backdrop-filter: var(--ui-blur);'), 'translucent dark panel');
@@ -67,13 +72,16 @@ test('UI-5/UI-6: spring cursor, 44 px targets, touch/mouse/keyboard/gamepad/phon
   assert.ok(game.includes("onKey: (k) => (creatorView.open ? creatorView.key(k) : menuView.key(k))"), 'phone Menu TV keys drive the same menu keys');
 });
 
-test('UI-1/UI-2/UI-3: Home over live stadium, Gioca remembers choices, Pausa and Impostazioni required entries', () => {
+test('UI-1/UI-2/UI-3: centred glass menu over venue clips, Gioca remembers choices, Pausa and Impostazioni required entries', () => {
   const game = read('src/app/game.ts');
   const live = read('src/camera/liveCamera.ts');
   const theme = read('src/ui/theme.css');
   const menu = read('src/ui/menu.ts');
   assert.ok(live.includes('applyMenuOrbit(camera, opts.menuT, opts.motion !== false)'), 'Home uses the slow orbit camera');
-  assert.ok(theme.includes('#menu {') && theme.includes('justify-content: flex-start') && theme.includes('linear-gradient(90deg'), 'Home panel on the left over the visible stadium');
+  assert.ok(theme.includes('#menu {') && theme.includes('justify-content: center') && theme.includes('align-items: center'), 'menu block is centred on screen');
+  assert.ok(theme.includes('backdrop-filter: var(--ui-blur)') && theme.includes('.bg-layer') && !theme.includes('bgDrift'), 'blurred moving background, no zoom drift');
+  assert.ok(!theme.includes('justify-content: flex-start') && !theme.includes('linear-gradient(90deg'), 'no left column gradient');
+  assert.ok(theme.includes('body.personaggio #pair') && read('src/ui/screens/character.ts').includes("classList.add('personaggio')"), 'creator hides the pairing QR while open');
   assert.ok(game.includes('setSkyTime(startChoices.timeOfDay);'), 'time of day applies to sky and lights');
   assert.ok(game.includes('choicesFromQuery(location.search, loadPlayChoices())') && menu.includes('?avvia') === false, 'saved choices load before URL parameters');
   assert.ok(game.includes('storePlayChoices(use);') && read('src/app/settings.ts').includes('PLAY_KEY'), 'Gioca choices are stored');

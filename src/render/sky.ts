@@ -131,6 +131,8 @@ export type SkyTimeChoice = 'auto' | 'giorno' | 'tramonto' | 'notte';
 
 // UI-2 / AMB-1: fixed skies for the time of day chosen in Gioca (auto = the venue's own sky above). They reuse the
 // same Poly Haven HDRIs and keep the venue shadow camera; the indoor hall keeps its own lamps as key light.
+// Night and sunset also drive the cloud dome colours (cloudDome.ts): at night the clouds are dark moonlit blue-grey
+// and the sky photo is dimmed, so the floodlit court reads as night instead of a bright cloudy day.
 const TIME_SKIES: Record<Exclude<SkyTimeChoice, 'auto'>, SkySpec> = {
   giorno: {
     file: 'day.hdr', source: 'kloofendal_43d_clear', rotation: -23.8 * D2R,
@@ -141,18 +143,18 @@ const TIME_SKIES: Record<Exclude<SkyTimeChoice, 'auto'>, SkySpec> = {
   },
   tramonto: {
     file: 'afternoon.hdr', source: 'qwantani_late_afternoon', rotation: -18.9 * D2R,
-    background: 0.66, environment: 0.48, exposure: 0.94, toneMapping: 'aces',
-    fog: 0xecd0a6, fogNear: 70, fogFar: 420,
+    background: 0.56, environment: 0.38, exposure: 0.90, toneMapping: 'aces',
+    fog: 0xe2a878, fogNear: 70, fogFar: 420,
     sun: { azimuth: 36.1, elevation: 19.25 },
-    veil: { azimuth: 55, spread: 62, horizon: 0xffc47a, mid: 0xffdfae, top: 0xcdb9a6, aHorizon: 0.3, aMid: 0.1, aTop: 0.03 },
-    key: { source: 'sun', azimuth: 55.0, elevation: 19.25, color: 0xffd7a0, intensity: 3.1, distance: 60 },
+    veil: { azimuth: 55, spread: 62, horizon: 0xff9a52, mid: 0xffb377, top: 0x6f5670, aHorizon: 0.55, aMid: 0.25, aTop: 0.12 },
+    key: { source: 'sun', azimuth: 55.0, elevation: 14.0, color: 0xffb06a, intensity: 2.6, distance: 60 },
   },
   notte: {
     file: 'night.hdr', source: 'qwantani_moonrise_puresky', rotation: 0,
-    background: 0.5, environment: 0.3, exposure: 1.0, toneMapping: 'aces',
-    fog: 0x0a0f1c, fogNear: 55, fogFar: 220,
+    background: 0.24, environment: 0.17, exposure: 0.80, toneMapping: 'aces',
+    fog: 0x070b16, fogNear: 55, fogFar: 220,
     sun: null,
-    key: { source: 'floodlights', azimuth: 50.2, elevation: 59.0, color: 0xf2f7ff, intensity: 3.3, distance: 60 },
+    key: { source: 'floodlights', azimuth: 50.2, elevation: 59.0, color: 0xe6efff, intensity: 2.0, distance: 60 },
   },
 };
 

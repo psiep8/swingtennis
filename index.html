@@ -15,10 +15,10 @@
       body:not(.pronto) #training,
       body:not(.pronto) #message,
       body:not(.pronto) #replay-banner { visibility: hidden; }
-      #boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; color: #f3eedd; text-align: center; background: radial-gradient(1100px 620px at 50% 42%, rgba(35, 74, 78, 0.72) 0%, rgba(8, 18, 20, 0) 64%), linear-gradient(180deg, #0b1a1c 0%, #050b0d 100%); font-family: "Segoe UI", system-ui, sans-serif; }
+      #boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; color: #f3eedd; text-align: center; background: radial-gradient(1100px 620px at 50% 42%, rgba(35, 74, 78, 0.72) 0%, rgba(8, 18, 20, 0) 64%), linear-gradient(180deg, #0b1a1c 0%, #050b0d 100%); font-family: "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif; }
       #boot .boot-mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(243, 238, 221, 0.16); }
       #boot .boot-mark i { width: 16px; height: 16px; border-radius: 50%; background: #d9e353; }
-      #boot .boot-brand { margin: 4px 0 0; font-size: 52px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+      #boot .boot-brand { margin: 6px 0 0; font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 64px; font-weight: 500; letter-spacing: -0.03em; line-height: 1; }
       #boot .boot-tag { margin: 0; color: #a9bab5; font-size: 15px; }
       #boot .boot-track { width: min(320px, 62vw); height: 3px; margin-top: 12px; border-radius: 999px; background: rgba(243, 238, 221, 0.14); overflow: hidden; }
       #boot .boot-track i { display: block; width: 100%; height: 100%; background: #d9e353; transform: scaleX(0.06); transform-origin: left center; }
@@ -27,10 +27,10 @@
   </head>
   <body>
     <canvas id="game" aria-label="Campo da tennis"></canvas>
-    <!-- G9 UI-1/UI-2: real venue shots behind the menu (montage every 10 s, or the chosen venue and time in Gioca) -->
+    <!-- G9 UI-1/UI-2: real in-game TV footage of the venues behind the menu (loop every 10 s, or chosen venue+day in Gioca) -->
     <div id="menu-backdrop" hidden aria-hidden="true">
-      <div class="bg-layer"></div>
-      <div class="bg-layer"></div>
+      <video class="bg-layer" muted playsinline loop preload="auto" disablepictureinpicture tabindex="-1" aria-hidden="true"></video>
+      <video class="bg-layer" muted playsinline loop preload="auto" disablepictureinpicture tabindex="-1" aria-hidden="true"></video>
       <div class="bg-shade"></div>
     </div>
     <div id="shot-tint" aria-hidden="true"></div>
@@ -107,7 +107,7 @@
     </section>
     <section id="menu" hidden aria-label="Menu partita"></section>
     <!-- Modern boot screen: covers the raw HUD and pairing panel while the stadium loads, then fades out -->
-    <div id="boot" role="status" aria-live="polite" aria-valuemin="0" aria-valuemax="100">
+    <div id="boot" role="status" aria-live="polite">
       <div class="boot-mark" aria-hidden="true"><i></i></div>
       <p class="boot-brand">SwingTennis</p>
       <p class="boot-tag">Il tennis in TV, con il telefono come racchetta.</p>

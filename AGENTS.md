@@ -25,9 +25,9 @@ Always answer the user in **Italian**, in plain words. The user is not necessari
 8. If something needs a real phone or TV to verify, say so and give the user a short test checklist.
 
 ## Stile UI (permanente, G9)
-- TV e menu: **stile moderno e minimale** (G9 `UI-4`…`UI-8`, vedi `docs/UI-MODERNO.md`): un solo carattere libero (Anybody, OFL), due pesi (500 e 800), pannelli scuri traslucidi, un solo accento, variabili CSS in un solo file (`src/ui/theme.css`).
+- TV e menu: **stile moderno e minimale** (G9 `UI-4`…`UI-8`, vedi `docs/UI-MODERNO.md`): due caratteri liberi (Fraunces per i titoli, Schibsted Grotesk per il resto; OFL), due pesi (500 e 800), vetro scuro traslucido con sfocatura dello sfondo, un solo accento, variabili CSS in un solo file (`src/ui/theme.css`).
 - Niente NES.css, Press Start 2P o stile cabinato arcade.
-- Menu: colonna a sinistra sopra lo stadio vivo; cursore a molla (~180 ms); transizioni 120/180/280 ms; solo `transform` e `opacity`; bersagli di almeno 44 px; rispetto di «riduci movimento».
+- Menu: pannello **centrale** in vetro con sfocatura (`backdrop-filter`) sopra riprese TV vere dei 4 venue in loop (video WebM, niente zoom); dissolvenze e sfocature, niente scorrimento laterale; cursore a molla (~180 ms); transizioni 120/180/280 ms; `transform`/`opacity` più dissolvenza sfocata; bersagli di almeno 44 px; rispetto di «riduci movimento» (video in pausa).
 - In partita si vede solo: tabellone, pausa, scheda del colpo (km/h), esito del punto e cerchio del tempismo. Pausa con Esc/P o pulsante in alto a destra.
 - `src/ui/`: `screens/`, `components/`, `theme.css` e un unico gestore di navigazione (`src/ui/navigation.ts`).
 

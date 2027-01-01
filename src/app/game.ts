@@ -307,6 +307,7 @@ const menuView = createMenuView(onMenuCommand, (s, c) => applyMenuSettings(s, c)
     screen: change.screen,
     surface: change.choices?.surface ?? surface,
     timeOfDay: change.choices?.timeOfDay ?? startChoices.timeOfDay,
+    reducedMotion: change.reducedMotion,
   });
 }); // TV menu: Home, Gioca, Impostazioni, Pausa, fine partita, attesa telefono
 const creatorView = createCharacterScreen(); // F10/UI-1: Personaggio screen on top of the menu
