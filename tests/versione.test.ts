@@ -29,5 +29,5 @@ test('versione in gioco: menu TV e pagina del telefono mostrano APP_VERSION', ()
   assert.ok(html.includes('<footer id="ctrl-foot"></footer>'), 'phone page has the version footer');
   const phone = readFileSync('src/controller/main.ts', 'utf8');
   assert.ok(phone.includes("import { APP_VERSION } from '../version.ts';"), 'phone page imports APP_VERSION');
-  assert.ok(phone.includes("'#ctrl-foot'") && phone.includes('Tennis Phone v${APP_VERSION}'), 'phone page fills the version footer');
+  assert.ok(phone.includes("'#ctrl-foot'") && phone.includes('SwingTennis v${APP_VERSION}'), 'phone page fills the version footer');
 });

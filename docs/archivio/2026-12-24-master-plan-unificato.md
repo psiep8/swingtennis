@@ -1,10 +1,10 @@
 > **Documento storico del 24/12/2026, archiviato il 25/12/2026.** Riferimento di dettaglio per realismo, superfici (G1, G2, G4), ambiente (G5, G6), persone (A7), footwork (R1), camere (R4), suoni (R5), segni (R6) e POV (R7). Per stato attuale, priorità e ordine di lavoro valgono `docs/FLUSSO-TASK.md` e `docs/PIANO-CONTINUAZIONE.md`: se un punto qui sotto li contraddice, vince il piano nuovo.
 
-# TENNIS PHONE — MASTER PLAN UNIFICATO
+# SWINGTENNIS — MASTER PLAN UNIFICATO
 ## Funzioni, realismo visivo e simulativo, superfici fotorealistiche, stadi e ambiente completo
 
 **Documento operativo per l'IA di sviluppo**  
-**Repository:** https://github.com/psiep8/tennis-phone  
+**Repository:** https://github.com/psiep8/swingtennis  
 **Data della verifica web:** 24 dicembre 2026  
 **Obiettivo:** unire integralmente `FUNZIONI-NUOVE.md` e `REALISMO.md`, mantenendone contenuti, requisiti, tabelle, formule, ordine e criteri di accettazione, e aggiungere un programma tecnico vincolante per portare il gioco al massimo livello di realismo visivo e comportamentale ottenibile nel browser.
 
@@ -14,7 +14,7 @@
 
 Agisci come un team senior multidisciplinare composto da technical director, sviluppatori Three.js/WebGL, gameplay programmer, esperti di biomeccanica del tennis, character artist, technical artist, environment artist, specialisti PBR e shader, animatori, esperti di motion capture, lighting artist, sound designer, specialisti di crowd simulation, QA e performance engineering.
 
-La missione è trasformare Tennis Phone in un videogioco di tennis 3D con **massimo realismo umano, sportivo, materico, ambientale e audiovisivo**, mantenendo l'esperienza attuale: il computer/TV mostra la partita e il telefono può funzionare da racchetta tramite QR e riconoscimento del movimento.
+La missione è trasformare SwingTennis in un videogioco di tennis 3D con **massimo realismo umano, sportivo, materico, ambientale e audiovisivo**, mantenendo l'esperienza attuale: il computer/TV mostra la partita e il telefono può funzionare da racchetta tramite QR e riconoscimento del movimento.
 
 ## 0.1 Che cosa significa “100% realismo” in questo progetto
 
@@ -669,14 +669,14 @@ Non passare alla milestone successiva senza approvazione dell'utente.
 Le seguenti fonti sono state consultate il 24/12/2026. La verifica della pagina non sostituisce la verifica della licenza del singolo file al momento del download.
 
 ### Repository e stato del progetto
-- Repository master: https://github.com/psiep8/tennis-phone
-- Regole `AGENTS.md`: https://github.com/psiep8/tennis-phone/blob/master/AGENTS.md
-- `docs/ASSETS.md`: https://raw.githubusercontent.com/psiep8/tennis-phone/master/docs/ASSETS.md
-- `docs/MOVIMENTO-E-VISTE.md`: https://raw.githubusercontent.com/psiep8/tennis-phone/master/docs/MOVIMENTO-E-VISTE.md
-- `docs/STADI-E-REPLAY.md`: https://raw.githubusercontent.com/psiep8/tennis-phone/master/docs/STADI-E-REPLAY.md
-- `docs/QUALITA-E-SUONI.md`: https://raw.githubusercontent.com/psiep8/tennis-phone/master/docs/QUALITA-E-SUONI.md
-- `docs/COLPI.md`: https://raw.githubusercontent.com/psiep8/tennis-phone/master/docs/COLPI.md
-- `assets/CREDITS.md`: https://raw.githubusercontent.com/psiep8/tennis-phone/master/assets/CREDITS.md
+- Repository master: https://github.com/psiep8/swingtennis
+- Regole `AGENTS.md`: https://github.com/psiep8/swingtennis/blob/master/AGENTS.md
+- `docs/ASSETS.md`: https://raw.githubusercontent.com/psiep8/swingtennis/master/docs/ASSETS.md
+- `docs/MOVIMENTO-E-VISTE.md`: https://raw.githubusercontent.com/psiep8/swingtennis/master/docs/MOVIMENTO-E-VISTE.md
+- `docs/STADI-E-REPLAY.md`: https://raw.githubusercontent.com/psiep8/swingtennis/master/docs/STADI-E-REPLAY.md
+- `docs/QUALITA-E-SUONI.md`: https://raw.githubusercontent.com/psiep8/swingtennis/master/docs/QUALITA-E-SUONI.md
+- `docs/COLPI.md`: https://raw.githubusercontent.com/psiep8/swingtennis/master/docs/COLPI.md
+- `assets/CREDITS.md`: https://raw.githubusercontent.com/psiep8/swingtennis/master/assets/CREDITS.md
 
 ### Licenze e asset
 - Poly Haven licensing: https://polyhaven.com/license
@@ -712,7 +712,7 @@ Il testo seguente è riportato integralmente dal file `FUNZIONI-NUOVE.md` fornit
 
 # Funzioni nuove: menu, comandi, giocabilità, personaggio
 
-Documento per l'AI di sviluppo. Progetto `psiep8/tennis-phone`, controllato al commit `a356692` (114 test passano; mocap M1–M4 già in partita).
+Documento per l'AI di sviluppo. Progetto `psiep8/swingtennis`, controllato al commit `a356692` (114 test passano; mocap M1–M4 già in partita).
 
 ## Regole
 - Segui `AGENTS.md`. **Una tappa alla volta**, poi fermati e fai provare.
@@ -831,7 +831,7 @@ Il giocatore si muove **da solo**; chi ha il telefono fa solo i colpi.
 
 Diritto o rovescio lo decide il lato della palla. La TV scrive il colpo riconosciuto («Diritto slice») e la rotazione si vede sulla palla.
 
-**Direzione.** I sensori da soli non dicono con precisione dove vuoi tirare. Usa soprattutto il **tempismo**, come Wii Sports:
+**Direzione.** I sensori da soli non dicono con precisione dove vuoi tirare. Usa soprattutto il **tempismo**:
 - in anticipo: incrociato;
 - al momento giusto: centrale;
 - in ritardo: lungolinea.
@@ -910,7 +910,7 @@ Il testo seguente è riportato integralmente dal file `REALISMO.md` fornito dall
 
 # Realismo: footwork, punto, replay, telecamere, suoni, campo
 
-Per l'AI di sviluppo. Progetto `psiep8/tennis-phone`, controllato al commit `11bfbae` (127 test passano).
+Per l'AI di sviluppo. Progetto `psiep8/swingtennis`, controllato al commit `11bfbae` (127 test passano).
 Gli altri documenti restano validi: `MOVIMENTI-E-STADI.md`, `FUNZIONI-NUOVE.md`.
 
 ## Regole

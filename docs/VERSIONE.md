@@ -1,6 +1,6 @@
 # Versione dell'app
 
-Versione corrente: **0.1.0** (28/12/2026), la prima versione numerata di Tennis Phone, dopo la Tappa 13.
+Versione corrente: **0.1.0** (28/12/2026), la prima versione numerata di SwingTennis, dopo la Tappa 13.
 
 ## Dove vive il numero
 
@@ -24,7 +24,7 @@ Passi:
 3. Aggiungi la voce in cima a `CHANGELOG.md`.
 4. Aggiorna `README.md` e questo file.
 5. `npx tsc --noEmit`, `npm test`, `npm run build`.
-6. Commit, tag `vX.Y.Z` (`git tag -a vX.Y.Z -m "Tennis Phone vX.Y.Z"`), poi `git push origin master` e `git push origin vX.Y.Z`.
+6. Commit, tag `vX.Y.Z` (`git tag -a vX.Y.Z -m "SwingTennis vX.Y.Z"`), poi `git push origin master` e `git push origin vX.Y.Z`.
 
 ## Storia
 

@@ -80,7 +80,7 @@ export const PLAYER = {
     contactEnd: 0.24,
     contactSweet: 0.13,
   },
-  // Automatic movement (Wii style), used while a phone is connected (the phone only swings):
+  // Automatic movement (autopilot), used while a phone is connected (the phone only swings):
   // with the keyboard alone there is no autopilot, see MatchInput.auto.
   auto: {
     reaction: 0.15, // s before it reacts to a new incoming ball

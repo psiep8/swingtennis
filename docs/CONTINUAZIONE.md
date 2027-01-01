@@ -1,4 +1,4 @@
-# CONTINUAZIONE LAVORI: Tennis Phone
+# CONTINUAZIONE LAVORI: SwingTennis
 
 Stato al 30/12/2026, `master` al commit `e65c5b4`. `npm test`: 371 su 371. `npm run build`: riuscito.
 Salvalo in `docs/CONTINUAZIONE.md`. Questo è il documento da leggere per primo.

@@ -2,7 +2,7 @@
 
 # Tennis: documento unico delle prossime cose da fare (versione completa)
 
-Per l'AI di sviluppo. Progetto `psiep8/tennis-phone`, controllato al commit `3778533` (24/12, 21:50; 197 test su 197 passano).
+Per l'AI di sviluppo. Progetto `psiep8/swingtennis`, controllato al commit `3778533` (24/12, 21:50; 197 test su 197 passano).
 Sostituisce le versioni precedenti di `REALISMO.md` e `FUNZIONI-NUOVE.md`: quello che è già fatto è stato tolto, quello che resta è riportato per intero.
 `MOVIMENTI-E-STADI.md` resta il riferimento per clip, stadi e strumenti.
 

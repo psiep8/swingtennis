@@ -59,7 +59,7 @@ def main():
         {"buffer": 0, "byteOffset": offsets[6], "byteLength": len(idx), "target": 34963},
     ]
     doc = {
-        "asset": {"version": "2.0", "generator": "tennis-phone tools/build_ground.py"},
+        "asset": {"version": "2.0", "generator": "swingtennis tools/build_ground.py"},
         "extensionsUsed": ["EXT_texture_webp"],
         "extensionsRequired": ["EXT_texture_webp"],
         "scene": 0,

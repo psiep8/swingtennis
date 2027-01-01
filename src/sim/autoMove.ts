@@ -1,4 +1,4 @@
-// Automatic human movement, lateral part (Wii style): predict where the incoming ball will cross the hitting plane
+// Automatic human movement, lateral part (autopilot): predict where the incoming ball will cross the hitting plane
 // and move the player there, leaving the ball about 0.7 m to the side instead of on the body. Depth (stepAutoMoveAll)
 // is in autoDepth.ts. Arrow keys, when pressed, always win (manual movement). Pure TS: no DOM, no three.js.
 // M1 (MOVIMENTO-REALE): speed follows the brake curve (accel, first push after the split step, brake per surface).

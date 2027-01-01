@@ -34,7 +34,7 @@ Documento di ricerca e piano. **Nessuna modifica al codice** in questa tappa: se
 - Catena di resa attuale (`src/render/post.ts`, `postAaa.ts`, `aaa.ts`): disegno della scena una volta sola, poi occlusione ambientale a contatto (passaggio nostro), TAA con motion blur leggero della telecamera (passaggio nostro), bloom leggero, `OutputPass` per il tone mapping. Tutto attivo **solo in «alta»**. In bassa e media si usa il renderer semplice.
 - Già fatto e da non duplicare: ombre a contatto, antialiasing temporale, scia della palla, 4 venue con pubblico, cieli HDRI, texture PBR, scivolate e segni (fisica), 6 personaggi Grab3D con mani articolate (`hands.glb`) e racchette GLB.
 - `public/` pesa circa 27 MB.
-- **Attenzione — modifiche non salvate (Passo 1, non committate)**: la sessione precedente ha scritto il «Club Open» ricalcando il video. File nuovi: `src/render/clubOpen.ts`, `clubBoard.ts`, `contactShadow.ts`, `venues/club.ts`. File modificati: `sky.ts`, `venue.ts`, `pbr.ts`, `ball.ts`, `court.ts`, `net.ts`, `stands.ts`, `backdrop.ts`, `courtsideLayouts.ts`, `venues/index.ts`, `venues/types.ts`, `cameras.ts`, `config.ts`, `ui/menu.ts`, `main.ts`, più i test e le schermate in `docs/screenshots/club-open/`.
+- **Attenzione — modifiche non salvate (Passo 1, non committate)**: la sessione precedente ha scritto il «SwingTennis Club» ricalcando il video. File nuovi: `src/render/clubOpen.ts`, `clubBoard.ts`, `contactShadow.ts`, `venues/club.ts`. File modificati: `sky.ts`, `venue.ts`, `pbr.ts`, `ball.ts`, `court.ts`, `net.ts`, `stands.ts`, `backdrop.ts`, `courtsideLayouts.ts`, `venues/index.ts`, `venues/types.ts`, `cameras.ts`, `config.ts`, `ui/menu.ts`, `main.ts`, più i test e le schermate in `docs/screenshots/club-open/`.
   - **Da buttare o rifare**: telecamera `CLUB_MEDIA` alta 13 m e fov 40 scelta sui fotogrammi, colori e disposizione ricalcati, alberi a lobi bassi, teloni e tabellone fatti per assomigliare al video.
   - **Da tenere come base, se si vuole**: dettaglio del cemento (grana, ruvidità, strisciate), rete con maglia trasparente e nastro, opzione palla reale 6,7 cm / grande 12 cm (`MenuChoices.ball`, `?pallareale=1`), ombre a contatto sotto i giocatori (`contactShadow.ts`), tabellone fisico (`clubBoard.ts`), luce diurna e cielo `day.hdr`.
   - Decisione del proprietario: tenere la parte utile o buttare tutto.
@@ -202,7 +202,7 @@ Altre decisioni già previste da `docs/FLUSSO-TASK.md`: regia automatica default
 - Telecamera: [ATP — regolamento, capitolo 10](https://www.atptour.com/-/media/files/rulebook/2026/2026-rulebook-chapter-10_exhibits_19dec25.pdf) · [Pelota — telecamera TV](https://mbkma.github.io/pelota-docs/docs/how-it-works/stadium) · [Eiserloh, GDC 2016](https://media.gdcvault.com/gdc2016/Presentations/Eiserloh_Squirrel_JuicingYourCameras.pdf) · [Epic — Camera Framework Essentials](https://dev.epicgames.com/community/learning/courses/RRr/unreal-engine-camera-framework-essentials-for-games)
 - Materiali speciali: [GPU Gems 3 — pelle](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-14-advanced-techniques-realistic-real-time-skin) · [Marmoset — capelli e occhi](https://marmoset.co/posts/how-to-create-realistic-hair-peach-fuzz-and-eyes)
 - Corsi e guide: [Three.js Journey](https://threejs-journey.com/) · [Discover Three.js — PBR](https://discoverthreejs.com/book/first-steps/physically-based-rendering) · [Book of Shaders](https://thebookofshaders.com/) · [EZ-Tree](https://github.com/dgreenheck/ez-tree)
-- Documenti del progetto: `REALISMO-TOTALE.md` (in `Downloads`), `docs/FLUSSO-TASK.md`, `docs/PIANO-CONTINUAZIONE.md`, `docs/PERSONAGGIO.md`, `docs/STADI-E-REPLAY.md`, `docs/QUALITA-E-SUONI.md`, `docs/BASELINE.md`, `docs/VIDEO-RIFERIMENTO.md`.
+- Documenti del progetto: `REALISMO-TOTALE.md` (in `Downloads`), `docs/FLUSSO-TASK.md`, `docs/PIANO-CONTINUAZIONE.md`, `docs/PERSONAGGIO.md`, `docs/STADI-E-REPLAY.md`, `docs/QUALITA-E-SUONI.md`, `docs/BASELINE.md`.
 
 ## 8. Non verificato
 
@@ -212,10 +212,10 @@ Altre decisioni già previste da `docs/FLUSSO-TASK.md`: regia automatica default
 - Qualità e licenze dei modelli MPFB2, Rocketbox e Cosindra: da controllare aprendoli.
 - Altezza esatta in metri e focale della telecamera TV principale: il regolamento ATP dà solo le posizioni relative e gli zoom; i valori vanno calibrati con misura.
 
-## 9. Il video «Club Open» come livello di realismo (integrazione del 25/12 sera)
+## 9. Il video «SwingTennis Club» come livello di realismo (integrazione del 25/12 sera)
 
-Fotogrammi, tempi e numeri sono già in `docs/VIDEO-RIFERIMENTO.md` (§1–§7: è lo stesso filmato da 46 s). Qui c'è solo **che cosa lo fa sembrare vero**, tradotto in prove valide per tutti i nostri stadi.
-Dove `FLUSSO-TASK.md` (Passo 1) e `VIDEO-RIFERIMENTO.md` chiedono di rifare il Club Open «come nel video», vale il § 0 di questo piano: **non si copia**.
+Fotogrammi, tempi e numeri sono già nei video di riferimento (24–25/12). Qui c'è solo **che cosa lo fa sembrare vero**, tradotto in prove valide per tutti i nostri stadi.
+Dove `FLUSSO-TASK.md` (Passo 1) chiede di rifare il SwingTennis Club «come nel video», vale il § 0 di questo piano: **non si copia**.
 
 ### 9.1 Confronto col gioco di oggi (`tappa1/dopo-hard-alta.png`, Grande catino)
 Sono stadi e inquadrature diversi: si confrontano le qualità, non la disposizione.

@@ -36,7 +36,7 @@ const tvPadEl = $<HTMLElement>('#tv-pad');
 const debugInfoEl = $<HTMLElement>('#debug-info');
 const downloadBtn = $<HTMLButtonElement>('#debug-download');
 const clearBtn = $<HTMLButtonElement>('#debug-clear');
-$<HTMLElement>('#ctrl-foot').textContent = `Tennis Phone v${APP_VERSION}`;
+$<HTMLElement>('#ctrl-foot').textContent = `SwingTennis v${APP_VERSION}`;
 
 const SHOT_NAMES: Record<SwingEvent['shot'], string> = {
   topspin: 'Topspin',

@@ -199,7 +199,7 @@ aimMark.visible = false;
 stage.scene.add(aimMark);
 const audio = createGameAudio(base, surface);
 // Arcade UI settings (sound volume, camera view) survive between sessions; the pause menu edits them live.
-const UI_KEY = 'tennis-phone.ui.v1';
+const UI_KEY = 'swingtennis.ui.v1';
 function loadUiSettings(): MenuSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(UI_KEY) ?? 'null') as Partial<MenuSettings> | null;
@@ -1165,7 +1165,7 @@ stage.renderer.setAnimationLoop(() => {
       replay.cursor += (frameDt * replay.speed) / DT;
       if (replay.cursor >= replay.to - 1) stopReplay();
     } else {
-    // With a phone on slot 0 the character moves by itself (Wii style); on the keyboard alone every move is manual.
+    // With a phone on slot 0 the character moves by itself (autopilot); on the keyboard alone every move is manual.
     const phoneAuto = link.status().slots.includes(0);
     const accStart = acc + frameDt * pace;
     let steps = 0;

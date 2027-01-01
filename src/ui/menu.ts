@@ -212,7 +212,7 @@ export function newSetupMenu(choices: MenuChoices, settings: MenuSettings = DEFA
     choices: { ...choices },
     settings: { ...settings },
     row: 0,
-    title: 'Tennis Phone',
+    title: 'SwingTennis',
     subtitle: 'Scegli come giocare e premi «Inizia a giocare».',
   };
 }

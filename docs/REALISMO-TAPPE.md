@@ -15,7 +15,7 @@ Diario di lavoro del piano `docs/REALISMO-PIANO.md`. Una tappa alla volta: si fa
 
 ### Fatto
 
-- **Deposito in ordine** (commit `bf3c6af`): del Passo 1 si tengono cemento (grana e strisce), rete con maglia, palla reale 6,7 cm / grande 12 cm, ombre a contatto sotto i giocatori (`contactShadow.ts`), tabellone fisico (`clubBoard.ts`), la palla GLB e il pannello «Palla» del menu; si buttano le venue e le riprese del «Club Open» ricalcate dal video (`clubOpen.ts`, `venues/club.ts`, `clubOpen/`). Dopo la pulizia: 208 test passati, build pulita.
+- **Deposito in ordine** (commit `bf3c6af`): del Passo 1 si tengono cemento (grana e strisce), rete con maglia, palla reale 6,7 cm / grande 12 cm, ombre a contatto sotto i giocatori (`contactShadow.ts`), tabellone fisico (`clubBoard.ts`), la palla GLB e il pannello «Palla» del menu; si buttano le venue e le riprese del «SwingTennis Club» ricalcate dal video (`clubOpen.ts`, `venues/club.ts`, `clubOpen/`). Dopo la pulizia: 208 test passati, build pulita.
 - **Livello «ultra»** in `src/config.ts` (`QUALITY`), `src/render/quality.ts` (`QUALITY_TIERS`), `src/ui/menu.ts` (voce «Ultra», si può forzare con `?qualita=ultra` o ciclando con il tasto Q), `src/render/crowd.ts` (il pubblico a cartoncini usa il massimo fra tutti i livelli). La scelta automatica non sceglie mai «ultra»: si sceglie a mano.
 - **Catena di resa chiara per livello** (`src/config.ts` + `src/render/post.ts`):
 

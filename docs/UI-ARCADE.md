@@ -16,7 +16,7 @@ Data: 29/12 (notte). Scelta permanente: da qui in avanti la TV e i menu si diseg
 - **Pausa**: `Esc` oppure `P`; sul joystick il tasto Cerchio (B) nei menu torna indietro/riprende. `Spazio` resta il colpo topspin (tenuto premuto): non e stato spostato.
 - Menu pausa (`src/ui/menu.ts` schermate `paused`, `settings`, `controls`):
   - Riprendi
-  - Impostazioni: Volume (0-100%, a scatti di 10), Vista (Lontana/Media/Vicina/POV/Regia TV), Qualita (Auto/Bassa/Media/Alta/Ultra) - applicate subito e salvate in `localStorage` (`tennis-phone.ui.v1`).
+  - Impostazioni: Volume (0-100%, a scatti di 10), Vista (Lontana/Media/Vicina/POV/Regia TV), Qualita (Auto/Bassa/Media/Alta/Ultra) - applicate subito e salvate in `localStorage` (`swingtennis.ui.v1`).
   - Comandi: tabella tastiera / joystick / telefono (`CONTROL_GROUPS`).
   - Esci dalla partita: torna al menu iniziale.
 - Navigazione completa con frecce + Invio, joystick, telecomando "Menu TV" del telefono e mouse.

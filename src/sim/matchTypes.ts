@@ -51,7 +51,7 @@ export type MatchInput = {
   /** G7: joystick right stick, analog: always steers the aim cursor (even outside the hook). */
   aimPadX?: number;
   aimPadY?: number;
-  /** Autopilot for player 0 (Wii style) when no key is pressed. Default true (phone play); false = keyboard only, no automatic movement. */
+  /** Autopilot for player 0 when no key is pressed. Default true (phone play); false = keyboard only, no automatic movement. */
   auto?: boolean;
   swing: boolean;
   swingLead?: number;
@@ -118,7 +118,7 @@ export type MatchState = {
   deadT: number; // countdown while the ball is dead
   playerX: number; // depth of the human player (m): PLAYER.x behind the baseline, up to PLAYER.xMax one metre from the net
   playerZ: number;
-  auto: AutoMoveState; // automatic movement of the human player (Wii style)
+  auto: AutoMoveState; // automatic movement of the human player (autopilot)
   swingT: number; // -1 idle, else seconds since the human swing started
   swingShot: SwingType; // shot type latched when the current swing started
   swingStroke: StrokeName; // stroke animation latched when the human swing started

@@ -1,5 +1,5 @@
 ---
-name: Tennis Phone
+name: SwingTennis
 description: TV tennis game with the phone as racket — club scoreboard and paper ticket interface
 colors:
   ink-900: "#0b1618"
@@ -78,7 +78,7 @@ components:
     height: "48px"
 ---
 
-# Design System: Tennis Phone
+# Design System: SwingTennis
 
 ## Overview
 **Creative North Star: "Il segnapunti del circolo"**
@@ -149,7 +149,7 @@ Two layers: the court (3D) and ink panels on top. Inner controls use tone steps 
 
 ## HUD di trasmissione (dal video, 25/12)
 
-Il video di riferimento (`docs/VIDEO-RIFERIMENTO.md`) fissa la placca della TV in partita. Tutto il resto del Design System resta valido: niente gradienti, niente blur, niente glow.
+La placca della TV in partita segue questo Design System. Tutto il resto resta valido: niente gradienti, niente blur, niente glow.
 
 - **Placca punteggio** (`ink-800`, testo `paper`): due righe; pallino `ball` prima del nome di chi serve; tre colonne numeriche Set · Game · Punti; cella punti `blue-point` (#2f6fc4) con testo bianco (unica eccezione alla regola del solo giallo-palla, come nel video). Niente orologio, stamina o riga Servizio sulla TV.
 - **Chip «Diretta TV»** (`ink-900` al 85%, pillola, etichetta `paper`, 14–16 px): in alto a destra, solo con la camera larga.
@@ -161,11 +161,11 @@ Il video di riferimento (`docs/VIDEO-RIFERIMENTO.md`) fissa la placca della TV i
 
 ## Titoli e sovrimpressioni (dai video 2–3, fuori partita)
 
-Nei trailer del riferimento (`docs/VIDEO-RIFERIMENTO.md` §8–§9) titoli e spiegazioni usano uno stile diverso dalla HUD in partita (che resta quella sopra). Per menu, nostri video e schermate di presentazione:
+Per menu, nostri video e schermate di presentazione titoli e spiegazioni possono usare uno stile diverso dalla HUD in partita (che resta quella sopra):
 
 - **Parole grandi**: maiuscolo corsivo condensato (Anybody), bianco `paper` con ombra netta; seconda riga e parole chiave in `ball`. Una parola per schermata («FOOTWORK.», «SPEED.»).
 - **Timbro**: parallelogramma `ball` con testo `ink-text` (es. «ALPHA», «CLUB»).
 - **Colori dei tre servizi** (solo per spiegazioni e trailer): piatto `paper`, slice `slice` (#5cc8e8), kick `ball`.
 - **Didascalie tecniche**: pannello `ink-900` piatto (82–90%), testo `paper`, numeri grandi, etichette in `muted`.
 - **Transizione**: striscia diagonale `blue-point` + `ball` larga circa un terzo dello schermo, ~0,25–0,3 s.
-- Nessun nome o logo di terzi: i nostri sono Tennis Phone, Fair Play, Club.
+- Nessun nome o logo di terzi: i nostri sono SwingTennis, Fair Play, Club.

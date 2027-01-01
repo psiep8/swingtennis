@@ -15,7 +15,7 @@ web
 
 ## Product Purpose
 
-<!-- Inferred from README.md: Wii-Sports-style browser tennis. The PC renders the match on the TV; a phone opened from a QR code is the racket. -->
+<!-- Inferred from README.md: browser tennis with motion controls. The PC renders the match on the TV; a phone opened from a QR code is the racket. -->
 
 Play a tennis match on the TV with a phone as the racket. The interface lets players start a match (players, difficulty, surface, quality), pair phones with a QR code, read score and calls from the sofa, and restart at the end of the match without touching the PC.
 

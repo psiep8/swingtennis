@@ -1,4 +1,4 @@
-# Changelog — Tennis Phone
+# Changelog — SwingTennis
 
 Le versioni numerate del gioco, dalla più recente. La versione corrente è in `src/version.ts` (la stessa in `package.json`); le regole sono in `docs/VERSIONE.md`.
 

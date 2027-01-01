@@ -1206,7 +1206,7 @@ Cosa è stato fatto:
 - **`src/render/shotCues.ts`**: cerchio fisso, cerchio che si restringe, arco di potenza, lampo d'impatto ai piedi e mirino sul terreno; uno shader per anelli / archi / tratteggi / spezzati. `debug()` per le sonde del browser (`window.shotCues` in sviluppo).
 - **`src/render/effects.ts`**: `trailTone(hex, s)` — la scia della palla prende il colore del colpo (`#rrggbb`, es. `#ff4f79`) per 0,3 s.
 - **`src/main.ts`, `index.html`, `src/style.css`, `src/ui/hud.ts`**: rimossi `#power` / `#power-fill` / `#flash` (DOM, CSS, logica); `SHOT_FEEDBACK` ridotto a 0,04–0,07 (era 0,10–0,18), scossa e vibrazione invariate; nuova nota `#shot-note` vicino al giocatore (testo + km/h, 0,9 s; in POV in basso al centro), con il testo dello stesso colore di lampo e scia (Presto!/Tardi! = rosso `#ff4f79`, non più arancione; tolti `data-tone` e le quattro regole CSS); `body[data-indicators='none'] #shot-tint` spento; l'anello giallo del servizio resta solo al servizio in Facile / Normale (in rally lo sostituisce il mirino con errore, tutte le difficoltà).
-- **`src/ui/menu.ts` + test**: impostazione «Indicatori» (Completi / Minimi / Nessuno; default Completi) tra Vista e Qualità, applicata a caldo (`body.dataset.indicators`) e salvata in `tennis-phone.ui.v1`.
+- **`src/ui/menu.ts` + test**: impostazione «Indicatori» (Completi / Minimi / Nessuno; default Completi) tra Vista e Qualità, applicata a caldo (`body.dataset.indicators`) e salvata in `swingtennis.ui.v1`.
 - **`src/config.ts`**: blocco `INDICATORS` (ringLead 0,8; flashTime 0,3; noteTime 0,9; soglie arco 0,45 / 0,75 / 0,90; mirino rMin 0,22, rMax 1,1, precise 0,16, risky 0,26, refMax 0,45) e tipo `IndicatorsMode`.
 
 Controlli:

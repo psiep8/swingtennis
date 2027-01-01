@@ -5,7 +5,7 @@ import { RENDER } from '../src/config.ts';
 
 const names: [string, string] = ['Rossi', 'Bianchi'];
 
-test('Club Open physical board: same rows as the TV score (0 0 0, then 0 0 15)', () => {
+test('SwingTennis Club physical board: same rows as the TV score (0 0 0, then 0 0 15)', () => {
   const start = boardRows({ points: [0, 0], games: [0, 0], sets: [0, 0], tiebreak: false }, names);
   assert.deepEqual(start, [
     { name: 'ROSSI', set: '0', game: '0', point: '0' },
@@ -25,7 +25,7 @@ test('Club Open physical board: same rows as the TV score (0 0 0, then 0 0 15)',
   assert.equal(vs[1].name, 'AVVERSARIO');
 });
 
-test('Club Open physical board: 40, advantage and tie-break cells', () => {
+test('SwingTennis Club physical board: 40, advantage and tie-break cells', () => {
   const both = pointCell([3, 3], false, 0);
   assert.equal(both, '40');
   assert.equal(pointCell([4, 3], false, 0), 'A', 'advantage for player 0');

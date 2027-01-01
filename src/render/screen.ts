@@ -28,7 +28,7 @@ function paintScreen(g: CanvasRenderingContext2D, rows: [BoardRow, BoardRow]): v
   g.textAlign = 'right';
   g.fillStyle = '#7fb4e8';
   g.font = 'bold 28px Arial, Helvetica, sans-serif';
-  g.fillText('TENNIS PHONE  ·  FAIR PLAY', CW - 44, 64);
+  g.fillText('SWINGTENNIS  ·  FAIR PLAY', CW - 44, 64);
   g.strokeStyle = 'rgba(242,193,48,0.7)';
   g.lineWidth = 4;
   g.beginPath();

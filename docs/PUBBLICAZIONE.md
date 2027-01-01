@@ -1,6 +1,6 @@
 # Pubblicazione (Tappa 5, terzo passo)
 
-Il gioco è un sito statico: si costruisce con `npm run build` (`dist/`) e si pubblica su **Freebuff Sites** (Cloudflare). Il progetto del sito si chiama `tennis-phone`, il suo id è in `sites.info.json`, il manifesto di pubblicazione è `sites.manifest.json` (worker `worker/index.js` che serve i file di `dist/`).
+Il gioco è un sito statico: si costruisce con `npm run build` (`dist/`) e si pubblica su **Freebuff Sites** (Cloudflare). Il progetto del sito si chiama `swingtennis`, il suo id è in `sites.info.json`, il manifesto di pubblicazione è `sites.manifest.json` (worker `worker/index.js` che serve i file di `dist/`).
 
 | Ambiente | Indirizzo | Stato (23/12) |
 |---|---|---|

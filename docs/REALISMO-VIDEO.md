@@ -12,7 +12,7 @@ tradotti in lavoro e le decisioni che servono per partire.
 ## 1. Cosa ho guardato
 
 - Il video allegato dal proprietario (1280×720, 60 fps): fotogrammi a 0,5 / 3 / 8 / 12 / 16 / 21,5 / 26,8 /
-  28,6 / 31,5 / 36 / 40 / 44 s. Tempi e colpi sono in `VIDEO-RIFERIMENTO.md` (§1–§7): è lo stesso filmato.
+  28,6 / 31,5 / 36 / 40 / 44 s. Tempi e colpi sono quelli del video di riferimento (24–25/12): è lo stesso filmato.
 - Le nostre schermate: `docs/screenshots/realismo/tappa3/dopo-{hard,grass}-tv.png` e
   `docs/screenshots/realismo/tappa2/vicina-{hard,grass,clay}-alta.png`.
 - Il codice di umani, ambienti e pubblico: `src/render/player.ts`, `human.ts`, `mocap*.ts` (Grab3D «Teenager»,

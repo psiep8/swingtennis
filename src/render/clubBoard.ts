@@ -1,4 +1,4 @@
-// Physical scoreboard of the "Club Open" (V5): a dark green board on two posts at the far-left corner of
+// Physical scoreboard of the "SwingTennis Club" (V5): a dark green board on two posts at the far-left corner of
 // the court, with the same score as the TV HUD (names, set, game, points: 0 0 0 -> 0 0 15).
 // The pure row builder (boardRows) is covered by tests; the board redraws its canvas only when the
 // score text changes.
@@ -47,7 +47,7 @@ function paintFace(g: CanvasRenderingContext2D, W: number, H: number, rows: [Boa
   g.fillStyle = '#efe8d4';
   g.font = '700 34px Arial, Helvetica, sans-serif';
   g.textAlign = 'left';
-  g.fillText('CLUB OPEN', 56, 64);
+  g.fillText('SWINGTENNIS CLUB', 56, 64);
   g.textAlign = 'center';
   g.font = '700 24px Arial, Helvetica, sans-serif';
   g.fillStyle = '#cfc7b2';

@@ -1,6 +1,6 @@
 # Movimento, colpi e palla realistici
 
-Documento per l'AI che sviluppa `tennis-phone`. Scritto il 27/12/2026 sul codice di `master` al commit `34e29b6` (252 test passati). **Aggiornato lo stesso giorno dopo aver visto i due video di riferimento: la sezione «Priorità» comanda sul resto.**
+Documento per l'AI che sviluppa `swingtennis`. Scritto il 27/12/2026 sul codice di `master` al commit `34e29b6` (252 test passati). **Aggiornato lo stesso giorno dopo aver visto i due video di riferimento: la sezione «Priorità» comanda sul resto.**
 
 Nel repo esiste già una «Tappa 6» che parla di ambiente (`docs/REALISMO-PIANO.md`). Per non confonderle, le fasi di questo documento si chiamano **M0–M6**. Salvare il file come `docs/MOVIMENTO-REALE.md`.
 
@@ -15,9 +15,9 @@ Nel repo esiste già una «Tappa 6» che parla di ambiente (`docs/REALISMO-PIANO
 
 ---
 
-## PRIORITÀ (dai due video di «Tennis Ultra»)
+## PRIORITÀ (dai due video di riferimento)
 
-Video 1: «Update 0.1, we rebuilt the legs». Video 2: «Behind the scenes, the science inside one tennis shot». Guardati per immagini, non ascoltati. I numeri sono **dichiarati dall'autore sul suo gioco** e marcati **[V]**: sono ottimi obiettivi, ma non sono studi. Si prendono idee e misure, non nome, grafica, campo o modelli.
+I due video di riferimento sono stati guardati per immagini, non ascoltati. I numeri sono **dichiarati dall'autore sul suo gioco** e marcati **[V]**: sono ottimi obiettivi, ma non sono studi. Si prendono idee e misure, non nome, grafica, campo o modelli.
 
 ### Cosa si vede
 
@@ -42,7 +42,7 @@ Segue uno scambio intero che mostra: corsa sulla smorzata, ritorno sotto il pall
 
 Misurato il 27/12 su 60 partite simulate con un giocatore automatico (telefono) o a tasti, senza grafica. Non sono partite di persone.
 
-| Misura | Tennis Ultra [V] | Noi [C] | Giudizio |
+| Misura | Riferimento [V] | Noi [C] | Giudizio |
 |---|---|---|---|
 | 3000 giri di top a 108 km/h (angolo che dà 23,2 m senza spin) | 17,3 m | **17,2 m** | la palla è già a posto |
 | Altezza sopra la rete, mediana | 1,11 m | 1,13–1,24 m | vicina |

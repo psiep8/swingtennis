@@ -147,7 +147,7 @@ export function createMenuView(
       ? (m.canSkip ? 'Invio oppure OK sul telefono: continua con la tastiera' : '')
       : HELP[m.screen] ?? '';
     if (help) card.append(el('p', 'menu-help', help));
-    card.append(el('p', 'menu-foot', `Tennis Phone · v${APP_VERSION}`));
+    card.append(el('p', 'menu-foot', `SwingTennis · v${APP_VERSION}`));
     root.append(card);
   };
 

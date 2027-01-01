@@ -30,7 +30,7 @@ Serve per la parte di M5 che non si fa in codice: le clip nuove dei passi e dei 
 
 ## Consenso scritto (modello da firmare)
 
-> Con il presente foglio, [nome e cognome], nato/a il [data], acconsento alla registrazione video della mia attività sportiva durante la sessione del [data] e all'uso dei soli dati di movimento (posizioni del corpo nel tempo) ricavati da queste registrazioni per realizzare le animazioni del gioco Tennis Phone. I video originali restano fuori dal gioco e non vengono pubblicati; non vengono usati il mio volto né la mia somiglianza. Posso chiedere in qualsiasi momento la cancellazione dei dati. Luogo e data: ____________ Firma: ____________
+> Con il presente foglio, [nome e cognome], nato/a il [data], acconsento alla registrazione video della mia attività sportiva durante la sessione del [data] e all'uso dei soli dati di movimento (posizioni del corpo nel tempo) ricavati da queste registrazioni per realizzare le animazioni del gioco SwingTennis. I video originali restano fuori dal gioco e non vengono pubblicati; non vengono usati il mio volto né la mia somiglianza. Posso chiedere in qualsiasi momento la cancellazione dei dati. Luogo e data: ____________ Firma: ____________
 >
 > Se la persona è minorenne, firma chi esercita la responsabilità genitoriale.
 

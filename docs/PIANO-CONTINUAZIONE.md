@@ -1,15 +1,15 @@
-# Tennis Phone — continuazione del documento unico (25/12/2026)
+# SwingTennis — continuazione del documento unico (25/12/2026)
 
-Versione aggiornata al commit `2078bef` (25/12, 16:31; `npm test` 205/205). Riunisce il documento unico del 24/12 (archiviato in `docs/archivio/2026-12-24-documento-unico.md`) e il Master Plan del 24/12 (`docs/archivio/2026-12-24-master-plan-unificato.md`), riporta **tutto quello che resta da fare** (A3…F11) e aggiunge i **tre video di riferimento** del 24–25/12 (analisi completa in `docs/VIDEO-RIFERIMENTO.md`: il punto intero §1–§7, il trailer §8, i servizi a tempo di tamburo §9), perché il gioco deve diventare **praticamente così**. Quello che è già fatto è stato tolto e riassunto nella Parte 0. **Ordine dei report e coda operativa: `docs/FLUSSO-TASK.md`.**
+Versione aggiornata al commit `2078bef` (25/12, 16:31; `npm test` 205/205). Riunisce il documento unico del 24/12 (archiviato in `docs/archivio/2026-12-24-documento-unico.md`) e il Master Plan del 24/12 (`docs/archivio/2026-12-24-master-plan-unificato.md`), riporta **tutto quello che resta da fare** (A3…F11) e aggiunge i **tre video di riferimento** del 24–25/12 (il punto intero, il trailer, i servizi a tempo di tamburo), perché il gioco deve diventare **praticamente così**. Quello che è già fatto è stato tolto e riassunto nella Parte 0. **Ordine dei report e coda operativa: `docs/FLUSSO-TASK.md`.**
 
 ## Regole (valgono per tutto il documento)
 
 - Segui `AGENTS.md`. **Una tappa alla volta**, poi screenshot o video, e fermati.
 - Regole di gioco in `src/sim/` (deterministica, niente `Math.random`); disegno e regia fuori. Costanti in `src/config.ts`.
 - Non indebolire i test. `ball.ts` e `scoring.ts` si estendono, non si riscrivono.
-- Solo materiale con licenza chiara, scritto in `assets/CREDITS.md`. Niente nomi, marchi, loghi o sosia di atleti veri. Il nome «Tennis Ultra» e i loghi del video **non** si usano.
+- Solo materiale con licenza chiara, scritto in `assets/CREDITS.md`. Niente nomi, marchi, loghi o sosia di atleti veri. Nomi, loghi e marchi di altri giochi **non** si usano.
 - **Niente persone, racchette o pubblico disegnati dal codice o «da cartone»**: devono venire da modelli esterni realistici. Il codice resta solo come riserva se un file non si carica. (Teloni, recinzione e tabellone del circolo possono essere texture nostre.)
-- Ogni tappa si confronta con **una foto o un video vero**: per le tappe V1–V7 i fotogrammi di riferimento sono quelli dei video descritti in `docs/VIDEO-RIFERIMENTO.md` (§1–§9, con i tempi). «Sembra bello» non basta.
+- Ogni tappa si confronta con **una foto o un video vero**: per le tappe V1–V7 i fotogrammi di riferimento sono quelli dei video del 24–25/12 (con i tempi). «Sembra bello» non basta.
 - Ogni effetto ha il suo livello di qualità; misura fps, triangoli, draw call e MB prima e dopo.
 - Dove serve un telefono o una TV veri, dillo: non dichiarare provato ciò che non lo è.
 - **Una sola sessione**: tutto il lavoro si fa qui; non ci sono file riservati a un altro processo. Prima di iniziare guarda `git status` e `git log`; lavora sulla prima tappa non fatta di `docs/FLUSSO-TASK.md`, metti in commit solo i file della tappa e aggiorna lo stato alla fine.
@@ -18,7 +18,7 @@ Versione aggiornata al commit `2078bef` (25/12, 16:31; `npm test` 205/205). Riun
 
 Obiettivo: a prima vista deve sembrare **una ripresa TV di una partita vera**, come il video di riferimento. In un browser il fotorealismo completo non è raggiungibile ovunque (volti in primo piano, folla vicina): sui dispositivi vecchi servono versioni ridotte. Il livello **«ultra»** per i PC buoni resta un obiettivo, oltre a bassa, media e alta.
 
-**Decisione per chi possiede il progetto (ancora aperta):** `tests/diet.test.ts` impone GLB sotto 1,25 MB l'uno, 40–65 file e 10 MB in tutto. La venue «Club Open» (V5), i raccattapalle ragazzi e i completi tennis possono richiedere modelli nuovi: chiedi se si può passare a un budget **per stadio caricato a richiesta** prima di aggiungerli. Non cambiare il test di tua iniziativa.
+**Decisione per chi possiede il progetto (ancora aperta):** `tests/diet.test.ts` impone GLB sotto 1,25 MB l'uno, 40–65 file e 10 MB in tutto. La venue «SwingTennis Club» (V5), i raccattapalle ragazzi e i completi tennis possono richiedere modelli nuovi: chiedi se si può passare a un budget **per stadio caricato a richiesta** prima di aggiungerli. Non cambiare il test di tua iniziativa.
 
 ---
 
@@ -29,7 +29,7 @@ Obiettivo: a prima vista deve sembrare **una ripresa TV di una partita vera**, c
 - **A1 Impugnatura e mani articolate**, **A2 Dita e presa più fine**, **A3 in gran parte fatto** (impugnature per colpo, mira IK con bevel, rovescio a due mani su palle alte, mira graduale all'apertura della finestra, salita senza salti di mano e gomiti, revisione della mira del 25/12: gomito destro 11,8 cm su 1,8/−0,1, discesa 6,9°). Restano tabella e regole A3 (Passo 7 del flusso) e confronto col video (V6). Dettagli e misure in `docs/PERSONAGGIO.md`. I 6 modelli Grab3D restano (il «giocatore realistico» MPFB2/Rocketbox dell'MD **non** è fatto: manca Blender e manca il budget).
 - Tutto il resto del «già fatto» del 24/12: ombre a contatto, antialiasing temporale, scia leggera; suoni d'ambiente diversi per stadio (sintetizzati); gioco a rete anche per l'IA con passanti e pallonetti (F6); mira, potenza e tempismo da tastiera (F4) e da telefono (F7); stamina (F8); scivolate e appoggi per superficie con polvere e segni (F9); creatore del personaggio con 6 modelli reali e colore del telaio (F10); racchette GLB vere in campo e in anteprima; 4 venue (Grande catino, Arena antica, Club del giardino, Palazzetto notturno) con pubblico, cieli HDRI, texture PBR; telefono con QR, due giocatori, menu TV, viste Lontana/Media/Vicina/POV, replay automatico (1,8 s ×0,35).
 - **Verifiche di oggi (25/12, commit `2078bef`)**: `npm test` 205/205 passati; `npm run build` pulito.
-- **Prossima tappa**: Passo 1 di `docs/FLUSSO-TASK.md` — **V5 + G4 + G6** (Club Open, materiali, luce).
+- **Prossima tappa**: Passo 1 di `docs/FLUSSO-TASK.md` — **V5 + G4 + G6** (SwingTennis Club, materiali, luce).
 
 ## Cosa si vede ancora di finto (dal 24/12, controllato nel codice)
 
@@ -51,7 +51,7 @@ Obiettivo: a prima vista deve sembrare **una ripresa TV di una partita vera**, c
 
 Dal 24/12: A4 rotazione palla; A5 velocità; A6 spazio; chiusura A3 + R1 footwork; A7 pubblico/arbitro/raccattapalle; G1 terra; G2 erba; G4 cemento/rete/palla; G5 esterno/orizzonte; G6 luce; R2 ritmo; R3 challenge; R4 telecamere; R5 suoni registrati; R6 segni sul campo; R7 POV; F1 menu e QR; F2 tipi di partita; F3 comandi e joystick; F5 servizio; F11 stile dei colpi; rifinitura «ultra».
 
-**Aggiunto dal video (25/12)**: V1 nomi dei colpi e statistiche (km/h, giri/min, tacche); V2 HUD di trasmissione; V3 regia automatica larga/spalla; V4 ritmo del punto, stacco al nero, replay del punto intero, esultanza in primo piano; V5 venue «Club Open»; V6 numeri e colpi del video; V7 confronto finale. I video 2–3 (25/12) aggiungono: stile dei titoli e dei montaggi (dentro V2 e V4), camere in più (V3), dati del servizio — fasi, tempi, traiettorie, rimbalzi, velocità (V6 e F5).
+**Aggiunto dal video (25/12)**: V1 nomi dei colpi e statistiche (km/h, giri/min, tacche); V2 HUD di trasmissione; V3 regia automatica larga/spalla; V4 ritmo del punto, stacco al nero, replay del punto intero, esultanza in primo piano; V5 venue «SwingTennis Club»; V6 numeri e colpi del video; V7 confronto finale. I video 2–3 (25/12) aggiungono: stile dei titoli e dei montaggi (dentro V2 e V4), camere in più (V3), dati del servizio — fasi, tempi, traiettorie, rimbalzi, velocità (V6 e F5).
 
 ---
 
@@ -60,9 +60,9 @@ Dal 24/12: A4 rotazione palla; A5 velocità; A6 spazio; chiusura A3 + R1 footwor
 **Priorità del proprietario (25/12):** oltre ai colpi (A3, quasi chiuso: vedi Parte A), contano prima di tutto **l'ambientazione**, la **telecamera non fissa** (regia automatica e camere diverse) e **tutta la realtà che esprimono i video** (luce, ombre, teloni, alberi, persone a bordo campo, footwork, suoni, palla che gira). HUD, ritmo e numeri vengono dopo. L'ordine sotto segue questa priorità. La coda operativa con sotto-task, file, prove e stato è in `docs/FLUSSO-TASK.md` (Passi 1–12).
 
 0. **A3 — mira e movimenti dei colpi** (mira, presa e rovescio a due mani fatti in `2078bef`; restano tabella e regole, Passo 7 del flusso).
-1. **V5 + G4 + G6** Ambiente «Club Open» (cemento blu diurno di circolo, teloni, alberi, sole e ombre delle fronde, ombrelloni, panchine, tabellone fisico), rete, righe, palla; luce e «aspetto TV».
+1. **V5 + G4 + G6** Ambiente «SwingTennis Club» (cemento blu diurno di circolo, teloni, alberi, sole e ombre delle fronde, ombrelloni, panchine, tabellone fisico), rete, righe, palla; luce e «aspetto TV».
 2. **V3 + R4** Regia TV automatica larga/spalla (telecamera non fissa) e camere: replay (lato, dietro l'avversario, primo piano) e le altre camere dei video 2–3.
-3. **A7** Pubblico, raccattapalle, giudici e arbitro veri attorno al campo (prima per il Club Open, poi per le altre venue).
+3. **A7** Pubblico, raccattapalle, giudici e arbitro veri attorno al campo (prima per il SwingTennis Club, poi per le altre venue).
 4. **V1 + V2** Nomi dei colpi, statistiche complete e HUD di trasmissione (placca, schede, banner).
 5. **V4 + R2** Ritmo del punto, stacco al nero, replay del punto intero, esultanza, striscia diagonale.
 6. **A4 + A5 + F5** Rotazione della palla, velocità per colpo, servizio con lancio e tre tipi (bersagli del §9).
@@ -76,11 +76,11 @@ Dal 24/12: A4 rotazione palla; A5 velocità; A6 spazio; chiusura A3 + R1 footwor
 
 # Parte V — Il video di riferimento
 
-Analisi completa: **`docs/VIDEO-RIFERIMENTO.md`** (video 1: tempi, tabella dei 19 colpi con km/h e giri/min, HUD, regia, replay, ambiente, audio — §1–§7; video 2: trailer con titoli, vetrina di 8 colpi, tre servizi, punto condensato — §8; video 3: i tre servizi al rallentatore con fasi, misure, traiettorie e rimbalzi — §9; cosa prendere e cosa no — §10; distanza dal gioco attuale — §11).
+Riferimento: i tre video del 24–25/12 (punto intero da 19 colpi con tempi e numeri, trailer con titoli e vetrina di 8 colpi, tre servizi al rallentatore con fasi e misure).
 
 **Priorità (25/12):** oltre ai colpi, il proprietario chiede prima di tutto **l'ambientazione** (§5, e §8–§9 per lo stesso circolo negli altri due video), la **telecamera non fissa** — regia automatica e camere diverse (§4, §8) — e **tutta la realtà che esprimono i video** (§5–§7, §9): luce e ombre delle fronde, teloni, alberi, persone a bordo campo, footwork, suoni, palla che gira e rimbalza. HUD, tempi e numeri vengono dopo.
 
-Il video (X, @AltrudaGoran, 24/12/2026; 45,78 s, 1280×720, 60 fps) mostra un punto intero in un circolo diurno in cemento blu, con HUD italiano da trasmissione: placca a 3 colonne, chip «Diretta TV», scheda del colpo (numero, nome, «blu, vicino»), scheda statistiche (km/h, giri/min, «NOME · tipo», 5 tacche), banner «Vincente | Punto ROSSI», camera larga e camera spalla con tagli automatici, stacco al nero, tre replay al rallentatore con scheda «replay al rallentatore» e primo piano del vincitore che esulta.
+Il video di riferimento (24/12/2026; 45,78 s, 1280×720, 60 fps) mostra un punto intero in un circolo diurno in cemento blu, con HUD italiano da trasmissione: placca a 3 colonne, chip «Diretta TV», scheda del colpo (numero, nome, «blu, vicino»), scheda statistiche (km/h, giri/min, «NOME · tipo», 5 tacche), banner «Vincente | Punto ROSSI», camera larga e camera spalla con tagli automatici, stacco al nero, tre replay al rallentatore con scheda «replay al rallentatore» e primo piano del vincitore che esulta.
 
 I sette pilastri da imitare:
 
@@ -89,7 +89,7 @@ I sette pilastri da imitare:
 3. **Regia**: camera larga = servizio, palla alta, giocatore a rete, punto deciso; camera spalla = scambio dal fondo. Tagli secchi, nessuna transizione morbida.
 4. **Tempo del punto**: «Vincente» e punteggio ≈1,5 s dopo il colpo decisivo, 2,0 s di pausa, stacco al nero 0,2 s; replay del punto intero (3 clip da ~4 s a 0,35×, inquadrature diverse); esultanza in primo piano ~2 s; dissolvenza finale.
 5. **Colpi e numeri del video**: servizio slice 143 km/h; diritto/rovescio 90–110; piatto 98–106 (339–420 giri/min); topspin 90–110 (2.099–2.533); tagliato 68 (1.980); pallonetto 68–69 (1.081–1.300); palla corta 41–45 (1.870–1.990); passanti 100–101. Recuperi in corsa e scivolate sul cemento compresi.
-6. **Ambiente «Club Open»**: cemento blu, teloni verdi con scritte nostre, recinzione, pini e alberi alti, sole pieno con ombre delle fronde sul campo, ombrelloni bianchi, panchine con borse, tabellone fisico sincronizzato, raccattapalle in ginocchio ai pali e in piedi al fondo, giudici seduti, pochi spettatori dietro il telone, casetta dal tetto verde.
+6. **Ambiente «SwingTennis Club»**: cemento blu, teloni verdi con scritte nostre, recinzione, pini e alberi alti, sole pieno con ombre delle fronde sul campo, ombrelloni bianchi, panchine con borse, tabellone fisico sincronizzato, raccattapalle in ginocchio ai pali e in piedi al fondo, giudici seduti, pochi spettatori dietro il telone, casetta dal tetto verde.
 7. **Audio**: impatti secchi, ambiente basso, applausi all'inizio del replay e alla fine, nessuna voce. Il trailer e il video dei servizi hanno invece un sottofondo continuo (il video 3 è montato a tempo di tamburo, colpi di racchetta come percussione).
 
 **Gli altri due video (25/12, §8–§9)** completano il quadro:
@@ -125,7 +125,7 @@ I sette pilastri da imitare:
 
 **Perché:** è la parte più visibile del video.
 
-**Cosa fare** (seguire `DESIGN.md`, sezione «HUD di trasmissione», e `docs/VIDEO-RIFERIMENTO.md` §3)
+**Cosa fare** (seguire `DESIGN.md`, sezione «HUD di trasmissione»)
 - **Placca** (`#scoreboard`): due righe, pallino del servitore, **tre colonne Set · Game · Punti**, cella punti blu (`#2f6fc4`). Togliere dalla TV orologio, barra stamina e riga «Servizio» (stamina e feedback restano sul telefono; `scoreTexts`, `feedbackForMatchEvent`, `scoreboardNames` restano invariati per i test e il telefono).
 - **Chip «Diretta TV»** in alto a destra, visibile solo con la camera larga (V3).
 - **Scheda del colpo** in basso a sinistra (`#shot-card`): riquadro numero (giallo-palla per il Posto 0/vicino, carta chiara per il Posto 1/lontano), titolo e sottotitolo («blu, vicino» / «bianco, lontano» = colore maglia e metà campo; «replay al rallentatore» nei replay). Compare quando parte lo swing (la sim blocca già `swingStroke`/`swingShot`/`aiStroke`/`aiShot`), resta fino allo swing successivo, si nasconde quando il punto è deciso.
@@ -184,12 +184,12 @@ I sette pilastri da imitare:
 
 **Fatto quando:** un video di ~45 s del nostro gioco ha la stessa struttura del video di riferimento (punto → Vincente → nero → 3 replay → esultanza → nero).
 
-## V5 — Venue «Club Open» (cemento blu diurno di circolo) (con G4)
+## V5 — Venue «SwingTennis Club» (cemento blu diurno di circolo) (con G4)
 
 **Perché:** il video è ambientato in un circolo diurno in cemento, non nel «Grande catino» serale. Anche il trailer (§8) e il video dei servizi (§9) sono girati nello stesso circolo. **Priorità:** prima tappa dell'Ordine di lavoro (l'ambientazione).
 
-**Cosa fare** (dettagli in `docs/VIDEO-RIFERIMENTO.md` §5)
-- Rendere il cemento outdoor **«Club Open»**: campo blu con contorno verde scuro, teloni verdi alti con scritte bianche **nostre** («TENNIS PHONE», «FAIR PLAY», «CLUB»), recinzione alta a maglia con pali, pini e alberi alti dietro, casetta dal tetto verde, cielo azzurro con nuvole, **sole pieno** con ombre nette e **macchie d'ombra delle fronde** sul campo, ombrelloni bianchi, panchine in legno con borse/frighetti/asciugamani, **tabellone fisico** su palo sincronizzato col punteggio, **2 raccattapalle in ginocchio** ai pali + raccattapalle in piedi al fondo, **giudici di linea seduti**, 4–10 spettatori dietro il telone. Nessuna tribuna.
+**Cosa fare**
+- Rendere il cemento outdoor **«SwingTennis Club»**: campo blu con contorno verde scuro, teloni verdi alti con scritte bianche **nostre** («SWINGTENNIS», «FAIR PLAY», «CLUB»), recinzione alta a maglia con pali, pini e alberi alti dietro, casetta dal tetto verde, cielo azzurro con nuvole, **sole pieno** con ombre nette e **macchie d'ombra delle fronde** sul campo, ombrelloni bianchi, panchine in legno con borse/frighetti/asciugamani, **tabellone fisico** su palo sincronizzato col punteggio, **2 raccattapalle in ginocchio** ai pali + raccattapalle in piedi al fondo, **giudici di linea seduti**, 4–10 spettatori dietro il telone. Nessuna tribuna.
 - Dove: `src/render/venues/hard.ts` (nuova descrizione `CLUB`) con `venue.ts`/`bowl.ts`/`courtsideKit.ts`/`backdrop.ts`/`nature.ts`; texture nostre per teloni, maglia e tabellone; modelli nuovi solo CC0/CC BY e registrati in `assets/CREDITS.md`, dentro la dieta GLB (decisione del proprietario se serve ampliarla).
 - Il «Grande catino» può restare come variante (`?stadio=catino`) o essere sostituito: proponilo al proprietario prima.
 - Aggiornare `tests/venue.test.ts` per la nuova venue `hard` **senza togliere copertura** alle altre venue e ai controlli generali; `tests/diet.test.ts` resta com'è finché il proprietario non decide; controllare `tests/sky.test.ts` e `tests/courtside.test.ts`.
@@ -203,7 +203,7 @@ I sette pilastri da imitare:
 **Perché:** il video dà i numeri giusti e i colpi da mostrare.
 
 **Cosa fare**
-- **Numeri** (tabella completa in `docs/VIDEO-RIFERIMENTO.md` §2): servizio slice **143 km/h, 2.192 giri/min**; piatto **98–106, 339–420**; topspin **90–110, 2.099–2.533**; tagliato **68, 1.980**; pallonetto **68–69, 1.081–1.300**; palla corta **41–45, 1.870–1.990**; passanti **100–101**. Rivedere `SHOT_TABLE` e il servizio (F5: piatto 140, slice 120, kick 105, contatto più alto) e lo script `tools/shot-report.mjs` di A5; intervalli fissati nei test.
+- **Numeri** (valori di riferimento): servizio slice **143 km/h, 2.192 giri/min**; piatto **98–106, 339–420**; topspin **90–110, 2.099–2.533**; tagliato **68, 1.980**; pallonetto **68–69, 1.081–1.300**; palla corta **41–45, 1.870–1.990**; passanti **100–101**. Rivedere `SHOT_TABLE` e il servizio (F5: piatto 140, slice 120, kick 105, contatto più alto) e lo script `tools/shot-report.mjs` di A5; intervalli fissati nei test.
 - **Servizi** (§9): piatto **211 km/h, 1.300 giri/min** (poco spin); slice **180 km/h, 2.500** (quasi tutto sidespin); kick **157 km/h, 3.500** (topspin + sidespin). Rimbalzo alla linea di fondo: **0,9 / 1,0 / 1,2 m**. Nel trailer (§8) gli stessi servizi danno 204/1.260, 176/2.400, 153/3.380: differenze piccole, prendere il §9 come riferimento e lasciare tolleranza nei test. Oggi il nostro servizio è 61–85 km/h: è il colpo da rifare (F5).
 - **Vetrina dei colpi** (§8): topspin **101**; slice **79**; palla corta **41**; pallonetto **60**; volée **87–90**; passante **97–101**; colpo in scivolata («stretch») **73**; schiacciata **124**.
 - **Animazione del servizio** (§9): 240 pose riprodotte a 120 al secondo (metà velocità); lancio fino a **1,66 m**; fasi con i tempi del §9 (TOSS −0,8 s, LOAD −0,5 s, DRIVE −0,2 s, WHIP −0,1 s, IMPACT 0, LANDING +0,2…+0,4 s); ginocchia ~75°, spalle vs anche ~48°; testa della racchetta 41→129 km/h (piatto), 26→46 (slice), 27→75 (kick). Per il nostro replay a 0,35× servono passi fitti registrati (la sim gira a 240 Hz).
@@ -359,7 +359,7 @@ I colpi da fondo del gioco sono **già più lenti** di quelli veri. La sensazion
 
 ## A6 — Spazio attorno al campo
 
-> **Dal video (25/12):** i recuperi in corsa e la scivolata sul cemento (#11, #18, #19) mostrano che lo spazio dietro e di lato serve davvero: vedi V5 (Club Open) e V6.
+> **Dal video (25/12):** i recuperi in corsa e la scivolata sul cemento (#11, #18, #19) mostrano che lo spazio dietro e di lato serve davvero: vedi V5 (SwingTennis Club) e V6.
 
 ### Il problema
 - Il giocatore si ferma a `xMin = −14,5`: solo **2,6 m** dietro la linea di fondo.
@@ -399,7 +399,7 @@ Oggi `INNER` è uno solo (18,5 × 10,05): rendilo **per stadio**.
 
 ## A7 — Pubblico, arbitro, raccattapalle veri
 
-> **Dal video (25/12):** il «Club Open» è un circolo: pochi spettatori dietro il telone, due raccattapalle in ginocchio ai pali, raccattapalle in piedi al fondo, giudici di linea seduti, tabellone fisico sincronizzato. Modelli e proporzioni nel dettaglio in V5.
+> **Dal video (25/12):** il «SwingTennis Club» è un circolo: pochi spettatori dietro il telone, due raccattapalle in ginocchio ai pali, raccattapalle in piedi al fondo, giudici di linea seduti, tabellone fisico sincronizzato. Modelli e proporzioni nel dettaglio in V5.
 
 ### Cosa c'è già
 Persone scansionate restore50 e Renderpeople (CC BY 4.0), ottime, ma quasi tutte ferme; in lontananza cartoncini ricavati da **4 sole persone**.
@@ -486,7 +486,7 @@ L'erba di Wimbledon è loglio perenne tagliata a **8 mm**. A 20–30 metri i sin
 
 ## G4 — Cemento, indoor, righe, rete, palla
 
-> **Dal video (25/12):** il cemento outdoor del video è blu, diurno, con teloni verdi, alberi e ombre delle fronde sul campo: la venue si chiama «Club Open» ed è descritta nella tappa V5 (sostituisce o affianca il «Grande catino»; decisione al proprietario).
+> **Dal video (25/12):** il cemento outdoor del video è blu, diurno, con teloni verdi, alberi e ombre delle fronde sul campo: la venue si chiama «SwingTennis Club» ed è descritta nella tappa V5 (sostituisce o affianca il «Grande catino»; decisione al proprietario).
 
 - **Cemento:** acrilico con grana di sabbia fine (normal), ruvidità non uniforme, strisciate di gomma dove si frena, lanugine.
 - **Indoor:** riflessi morbidi delle luci, lucido ma non specchio.
@@ -727,7 +727,7 @@ Audio e animazione degli spalti usano lo stesso stato. Il silenzio è parte del 
 
 # R6 — Segni sul campo
 
-> **Dal video (25/12):** sul cemento blu si vedono scivolate e segni leggeri (#11): la mappa di stato qui sotto vale anche per la venue «Club Open».
+> **Dal video (25/12):** sul cemento blu si vedono scivolate e segni leggeri (#11): la mappa di stato qui sotto vale anche per la venue «SwingTennis Club».
 
 *Parziale: polvere e segni di scivolata esistono in `effects.ts`. Resta la mappa di stato persistente (come in G1).*
 
@@ -854,12 +854,12 @@ Lo stile cambia solo l'aspetto, non la forza del colpo. Licenza CC BY-SA 3.0 (gi
 
 # Prompt da dare all'AI insieme a questo file
 
-> Leggi `AGENTS.md`, `docs/FLUSSO-TASK.md`, questo documento e `docs/VIDEO-RIFERIMENTO.md`. Il codice è al commit `2078bef` o successivo: controlla `git status` e `git log`. C'è una sola sessione di lavoro: non esistono file di un altro processo. Lavora **solo sulla prima tappa non fatta del flusso** (oggi Passo 1: V5 + G4 + G6; poi Passo 2: V3 + R4) e aggiorna lo stato in `docs/FLUSSO-TASK.md` a fine tappa. Scrivi un piano breve, implementa, esegui `npm test` e `npm run build`, mostra screenshot o video affiancati al riferimento vero (per V1–V7 i fotogrammi del video descritti in `docs/VIDEO-RIFERIMENTO.md`), aggiorna `assets/CREDITS.md` se aggiungi asset, metti in commit solo i tuoi file, poi fermati. Non disegnare persone, racchette o pubblico con geometria fatta a mano. Se un asset richiede un account, un pagamento o ha licenza dubbia, chiedimelo. Non usare il nome «Tennis Ultra» né i loghi del video.
+> Leggi `AGENTS.md`, `docs/FLUSSO-TASK.md` e questo documento. Il codice è al commit `2078bef` o successivo: controlla `git status` e `git log`. C'è una sola sessione di lavoro: non esistono file di un altro processo. Lavora **solo sulla prima tappa non fatta del flusso** (oggi Passo 1: V5 + G4 + G6; poi Passo 2: V3 + R4) e aggiorna lo stato in `docs/FLUSSO-TASK.md` a fine tappa. Scrivi un piano breve, implementa, esegui `npm test` e `npm run build`, mostra screenshot o video affiancati al riferimento vero (per V1–V7 i fotogrammi dei video di riferimento del 24–25/12), aggiorna `assets/CREDITS.md` se aggiungi asset, metti in commit solo i tuoi file, poi fermati. Non disegnare persone, racchette o pubblico con geometria fatta a mano. Se un asset richiede un account, un pagamento o ha licenza dubbia, chiedimelo. Non usare il nome «Tennis Ultra» né i loghi del video.
 
 ## Decisioni per chi possiede il progetto
 
-- **Budget GLB** (`tests/diet.test.ts`: 40–65 file, < 1,25 MB l'uno, < 10 MB in tutto): serve ampliarlo per la venue «Club Open», i raccattapalle ragazzi e i completi tennis? Proposta: budget per stadio caricato a richiesta.
-- **Venue del cemento**: sostituire il «Grande catino» con «Club Open» (come il video) o tenere entrambi (`?stadio=catino`)?
+- **Budget GLB** (`tests/diet.test.ts`: 40–65 file, < 1,25 MB l'uno, < 10 MB in tutto): serve ampliarlo per la venue «SwingTennis Club», i raccattapalle ragazzi e i completi tennis? Proposta: budget per stadio caricato a richiesta.
+- **Venue del cemento**: sostituire il «Grande catino» con «SwingTennis Club» (come il video) o tenere entrambi (`?stadio=catino`)?
 - **HUD TV**: confermare placca a 3 colonne senza orologio/stamina/servizio sulla TV (stamina e feedback restano sul telefono) e barra comandi nascosta in partita (tasto `H` per mostrarla).
 - **Regia**: confermare regia automatica larga/spalla come default, con le viste manuali sui tasti `1`–`4`.
 - **Replay**: confermare replay del punto intero (~12–15 s) dopo ogni punto, saltabile con uno swing o un tasto; punti brevi con una sola clip.

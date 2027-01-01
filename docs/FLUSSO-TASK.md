@@ -1,8 +1,8 @@
-# Tennis Phone — report in ordine e flusso dei task (25/12/2026)
+# SwingTennis — report in ordine e flusso dei task (25/12/2026)
 
 Stato di partenza: commit `2078bef` (25/12, 16:31). `npm test` 205/205; `npm run build` pulito.
 
-Questo documento è la porta d'ingresso unica: dice **in che ordine si programma** e **quali report valgono**. Le specifiche di dettaglio restano in `docs/PIANO-CONTINUAZIONE.md` (Parte V, tappe V1–V7; Parti A–D) e in `docs/VIDEO-RIFERIMENTO.md` (§1–§11).
+Questo documento è la porta d'ingresso unica: dice **in che ordine si programma** e **quali report valgono**. Le specifiche di dettaglio restano in `docs/PIANO-CONTINUAZIONE.md` (Parte V, tappe V1–V7; Parti A–D).
 C'è **una sola sessione**: le indicazioni vecchie su un «altro processo» non valgono più. Si lavora qui, una tappa alla volta.
 
 ## 1. Report in ordine (dal più vecchio al più recente)
@@ -22,11 +22,10 @@ C'è **una sola sessione**: le indicazioni vecchie su un «altro processo» non 
 | 24/12 → 25/12 | `docs/PERSONAGGIO.md` | A1, A2, A3: mani, presa, mira, rovescio a due mani, revisione della mira | Fatto fino a `2078bef`; resti A3 nel Passo 7 |
 | 24/12 (archivio) | `docs/archivio/2026-12-24-master-plan-unificato.md` | Master plan funzioni + realismo: superfici, ambiente, persone, audio, criteri | Storico; riferimento per i dettagli realistici |
 | 24/12 (archivio) | `docs/archivio/2026-12-24-documento-unico.md` | Documento unico delle cose da fare al commit `3778533` | Superato da `PIANO-CONTINUAZIONE.md` |
-| 25/12 | `docs/VIDEO-RIFERIMENTO.md` | Analisi dei 3 video: tempi, colpi, HUD, regia, ambiente, audio, numeri | Attivo: riferimento per V1–V7 |
 | 25/12 | `docs/PIANO-CONTINUAZIONE.md` | Piano completo: stato, ordine, specifiche V1–V7 e A–D | Attivo: specifiche |
 | 25/12 | `docs/FLUSSO-TASK.md` | Questo documento: report in ordine e coda dei task | Attivo: ordine |
 
-**In caso di dubbio**: per l'ordine vince questo documento; per il cosa fare vince `PIANO-CONTINUAZIONE.md`; per i fotogrammi e i numeri del riferimento vince `VIDEO-RIFERIMENTO.md`; per A1–A3 vince `PERSONAGGIO.md`.
+**In caso di dubbio**: per l'ordine vince questo documento; per il cosa fare vince `PIANO-CONTINUAZIONE.md`; per A1–A3 vince `PERSONAGGIO.md`.
 
 ## 2. Regole del flusso
 
@@ -34,7 +33,7 @@ C'è **una sola sessione**: le indicazioni vecchie su un «altro processo» non 
 2. **Prima di scrivere**: elenca i file che tocchi e come verifichi. Carica la skill `tennis-*` giusta. Controlla `git status` e `git log`.
 3. **Dopo**: `npm test`, poi `npm run build`; se serve, screenshot o video affiancati al riferimento; fps, triangoli, chiamate e MB prima/dopo.
 4. **Non indebolire i test**: `ball.ts` e `scoring.ts` si estendono. Costanti in `src/config.ts`.
-5. **Niente cartone**: persone, racchette e pubblico vengono da modelli esterni realistici; licenza in `assets/CREDITS.md`. Niente nome «Tennis Ultra» né loghi del video.
+5. **Niente cartone**: persone, racchette e pubblico vengono da modelli esterni realistici; licenza in `assets/CREDITS.md`. Niente nomi, loghi o marchi di altri giochi.
 6. **Una sessione**: nessun file riservato a un altro processo. A fine tappa aggiorna lo stato qui (✅ e data) e, se cambia, in `PIANO-CONTINUAZIONE.md`.
 7. **Se serve un telefono o una TV veri**, scrivi la lista di prova e di' in chiaro cosa non hai potuto verificare.
 8. **Chiedi al proprietario solo per le decisioni elencate** (budget GLB, venue, HUD, regia, replay, trailer, asset con account o licenza incerta).
@@ -43,7 +42,7 @@ C'è **una sola sessione**: le indicazioni vecchie su un «altro processo» non 
 
 | Passo | Task | Stato | Decisione necessaria |
 | --- | --- | --- | --- |
-| 1 | V5 + G4 + G6 — Club Open, cemento/rete/righe/palla, luce e aspetto TV | ⬜ prossimo | Budget GLB; Grande catino o entrambi |
+| 1 | V5 + G4 + G6 — SwingTennis Club, cemento/rete/righe/palla, luce e aspetto TV | ⬜ prossimo | Budget GLB; Grande catino o entrambi |
 | 2 | V3 + R4 — regia automatica larga/spalla e camere | ⬜ | Regia automatica default |
 | 3 | A7 — pubblico, raccattapalle, giudici, arbitro veri | ⬜ | Budget GLB |
 | 4 | V1 + V2 — nomi dei colpi, statistiche e HUD di trasmissione | ⬜ | HUD TV |
@@ -58,18 +57,18 @@ C'è **una sola sessione**: le indicazioni vecchie su un «altro processo» non 
 
 ## 4. Dettaglio dei passi
 
-### Passo 1 — V5 + G4 + G6: Club Open, materiali, luce — ⬜ PROSSIMO
+### Passo 1 — V5 + G4 + G6: SwingTennis Club, materiali, luce — ⬜ PROSSIMO
 
 **Cosa fare, in ordine**
-1. Chiedi al proprietario le due decisioni del Passo 1 (budget GLB e Grande catino/Club Open).
-2. **V5**: nuova descrizione `CLUB` in `src/render/venues/hard.ts` con `venue.ts`, `bowl.ts`, `courtsideKit.ts`, `backdrop.ts`, `nature.ts`. Cemento blu con contorno verde scuro; teloni verdi alti con scritte bianche nostre («TENNIS PHONE», «FAIR PLAY», «CLUB»); recinzione alta a maglia con pali; pini e alberi alti dietro; casetta dal tetto verde; cielo azzurro con nuvole; sole pieno con ombre nette e macchie delle fronde sul campo; ombrelloni bianchi; panchine in legno con borse, frighetti, asciugamani; tabellone fisico su palo sincronizzato. Nessuna tribuna. Le persone (2 raccattapalle in ginocchio ai pali, raccattapalle al fondo, giudici seduti, 4–10 spettatori dietro il telone) arrivano con A7 (Passo 3).
+1. Chiedi al proprietario le due decisioni del Passo 1 (budget GLB e Grande catino/SwingTennis Club).
+2. **V5**: nuova descrizione `CLUB` in `src/render/venues/hard.ts` con `venue.ts`, `bowl.ts`, `courtsideKit.ts`, `backdrop.ts`, `nature.ts`. Cemento blu con contorno verde scuro; teloni verdi alti con scritte bianche nostre («SWINGTENNIS», «FAIR PLAY», «CLUB»); recinzione alta a maglia con pali; pini e alberi alti dietro; casetta dal tetto verde; cielo azzurro con nuvole; sole pieno con ombre nette e macchie delle fronde sul campo; ombrelloni bianchi; panchine in legno con borse, frighetti, asciugamani; tabellone fisico su palo sincronizzato. Nessuna tribuna. Le persone (2 raccattapalle in ginocchio ai pali, raccattapalle al fondo, giudici seduti, 4–10 spettatori dietro il telone) arrivano con A7 (Passo 3).
 3. **G4**: cemento acrilico con grana di sabbia fine (normal), ruvidità non uniforme, strisciate di gomma; indoor con riflessi morbidi; rete con corde sottili, texture con trasparenza e mipmap, nastro bianco con pieghe, cinghia centrale, pali veri; palla con feltro e cucitura da vicino, scia breve, opzione «Palla: reale 6,7 cm | grande 12 cm».
 4. **G6**: sole allineato all'HDRI; ombre a cascata (CSM di three.js) più ombra a contatto; occlusione ambientale (N8AO), postprocessing e SMAA; tone mapping e correzione colore per stadio; bloom leggero; profondità di campo solo nei replay. Non duplicare quello che c'è già in `src/render/aaa.ts` (ombra a contatto, antialiasing temporale, scia).
 
 **File**: `src/render/venues/hard.ts` (nuova `CLUB`), `venue.ts`, `bowl.ts`, `courtsideKit.ts`, `backdrop.ts`, `nature.ts`; texture nostre per teloni, maglia e tabellone; modelli nuovi solo CC0/CC BY e in `assets/CREDITS.md`; `src/config.ts`.
 **Prove**: schermate `diretta` e `spalla` affiancate ai fotogrammi del video a 0,5 s, 8,5 s, 24,5 s; 60 fps in alta sul PC di prova; triangoli, chiamate e MB prima/dopo; `tests/venue.test.ts` aggiornato senza togliere copertura alle altre venue; `tests/diet.test.ts` non si cambia senza decisione; controllare `sky.test.ts` e `courtside.test.ts`.
 **Fatto quando**: a colpo d'occhio il campo è quello del video (colori, teloni, alberi, ombre, arredi, tabellone); le persone arrivano con A7.
-**Decisioni**: budget GLB (`tests/diet.test.ts`: 40–65 file, < 1,25 MB l'uno, < 10 MB in tutto) per Club Open/raccattapalle/completi; «Club Open» sostituisce il «Grande catino» o restano entrambi (`?stadio=catino`).
+**Decisioni**: budget GLB (`tests/diet.test.ts`: 40–65 file, < 1,25 MB l'uno, < 10 MB in tutto) per SwingTennis Club/raccattapalle/completi; «SwingTennis Club» sostituisce il «Grande catino» o restano entrambi (`?stadio=catino`).
 
 ### Passo 2 — V3 + R4: regia automatica e camere — ⬜
 
@@ -91,7 +90,7 @@ C'è **una sola sessione**: le indicazioni vecchie su un «altro processo» non 
 1. Rigenera l'atlante con **tutte** le oltre 20 persone già presenti: 5 angoli, variazioni di colore degli abiti, posti vuoti, altezze diverse; atlante 2048 o 4096.
 2. Modelli e animazioni esterni: Microsoft Rocketbox (MIT) per pubblico animato, arbitro e giudici (controllare quali clip ci sono per seduti e applausi); Free mocap pack 04 (licenza non indicata: controllare); Mocap Online solo se si compra. Per distanza: prime 3–5 file con scheletro (20–40 varianti: guardano la palla, applaudono, si alzano, bevono, telefono, ventaglio); file medie con animazione leggera o cotta in texture; lontano impostor con almeno 2 pose. Istanze animate con `@three.ez/instanced-mesh` (MIT). Nessuna fila perfetta.
 3. Pubblico: segue la palla con la testa, tace al servizio, esplode sui punti importanti; stesso stato di R5.
-4. Arbitro sul seggiolone (segue la palla, microfono, annuncia il punteggio, scende a controllare il segno); giudici di linea (mani sulle ginocchia, braccio teso per «fuori», palmi giù per «buona»); raccattapalle (2 in ginocchio ai pali a rete, 4 agli angoli; scattano, prendono, fanno rotolare, porgono, asciugamano); modelli proporzionati da ragazzo in divisa con scheletro (MPFB2 regola l'età). Prima per il Club Open, poi per le altre venue.
+4. Arbitro sul seggiolone (segue la palla, microfono, annuncia il punteggio, scende a controllare il segno); giudici di linea (mani sulle ginocchia, braccio teso per «fuori», palmi giù per «buona»); raccattapalle (2 in ginocchio ai pali a rete, 4 agli angoli; scattano, prendono, fanno rotolare, porgono, asciugamano); modelli proporzionati da ragazzo in divisa con scheletro (MPFB2 regola l'età). Prima per il SwingTennis Club, poi per le altre venue.
 
 **File**: modelli/animazioni in `public/models/...`, `assets/CREDITS.md`, `src/render/venues/courtsideKit.ts`, atlante pubblico, eventuale modulo istanze, `tests/courtside.test.ts`, `tests/diet.test.ts` (solo dopo decisione).
 **Prove**: fermo immagine senza due vicini identici, nessuno immobile come una statua, da lontano niente coriandoli; fps invariati; confronto con §5 del video.
@@ -208,8 +207,8 @@ C'è **una sola sessione**: le indicazioni vecchie su un «altro processo» non 
 
 | Quando | Decisione |
 | --- | --- |
-| Passo 1 e 3 | Budget GLB (`tests/diet.test.ts`: 40–65 file, < 1,25 MB l'uno, < 10 MB in tutto) per Club Open, raccattapalle ragazzi e completi tennis; proposta: budget per stadio caricato a richiesta |
-| Passo 1 | «Club Open» sostituisce il «Grande catino» o restano entrambi (`?stadio=catino`)? |
+| Passo 1 e 3 | Budget GLB (`tests/diet.test.ts`: 40–65 file, < 1,25 MB l'uno, < 10 MB in tutto) per SwingTennis Club, raccattapalle ragazzi e completi tennis; proposta: budget per stadio caricato a richiesta |
+| Passo 1 | «SwingTennis Club» sostituisce il «Grande catino» o restano entrambi (`?stadio=catino`)? |
 | Passo 2 | Regia automatica larga/spalla come default, con le viste manuali sui tasti `1`–`4` |
 | Passo 4 | HUD TV: placca a 3 colonne senza orologio/stamina/servizio sulla TV, barra comandi nascosta in partita (tasto `H`) |
 | Passo 5 | Replay del punto intero (~12–15 s) dopo ogni punto, saltabile; punti brevi con una sola clip |

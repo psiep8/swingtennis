@@ -31,7 +31,7 @@ function paintAtlas(g: CanvasRenderingContext2D, rows: [BoardRow, BoardRow]): vo
   cell(0, 0, '#12284e', '#081326', '#f2c130', () => {
     g.fillStyle = '#f2c130'; g.font = 'bold 40px Arial, Helvetica, sans-serif'; g.fillText('PALAZZETTO', 256, 104);
     g.fillStyle = '#ffffff'; g.font = 'bold 92px Arial, Helvetica, sans-serif'; g.fillText('NOTTURNO', 256, 198, 452);
-    g.fillStyle = '#8fc4ff'; g.font = 'bold 38px Arial, Helvetica, sans-serif'; g.fillText('TENNIS PHONE', 256, 286);
+    g.fillStyle = '#8fc4ff'; g.font = 'bold 38px Arial, Helvetica, sans-serif'; g.fillText('SWINGTENNIS', 256, 286);
     g.fillStyle = '#f2c130'; g.fillRect(96, 330, 320, 6);
     g.fillStyle = '#dfe9ff'; g.font = 'bold 70px Arial, Helvetica, sans-serif'; g.fillText('0 - 0', 256, 414);
   });
@@ -56,7 +56,7 @@ function paintAtlas(g: CanvasRenderingContext2D, rows: [BoardRow, BoardRow]): vo
       g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(44, y + 50); g.lineTo(468, y + 50); g.stroke();
     });
     g.textAlign = 'center'; g.fillStyle = '#f2c130'; g.font = 'bold 24px Arial, Helvetica, sans-serif';
-    g.fillText('TENNIS PHONE  ·  NIGHT SESSION', 256, 462, 440);
+    g.fillText('SWINGTENNIS  ·  NIGHT SESSION', 256, 462, 440);
   });
   cell(1, 1, '#2a1a0c', '#140c05', '#f2c130', () => {
     g.strokeStyle = '#f2c130'; g.lineWidth = 18; g.beginPath(); g.arc(256, 236, 104, 0, Math.PI * 2); g.stroke();
@@ -75,7 +75,7 @@ function ringTexture(): THREE.CanvasTexture {
   cv.height = H;
   const g = cv.getContext('2d')!;
   const acc = ['#f2c130', '#38b6ff', '#ffb04a', '#3fe0c5'];
-  const words = ['PALAZZETTO NOTTURNO', 'TENNIS PHONE', 'NIGHT SESSION', 'FAIR PLAY'];
+  const words = ['PALAZZETTO NOTTURNO', 'SWINGTENNIS', 'NIGHT SESSION', 'FAIR PLAY'];
   const seg = W / 4;
   words.forEach((w, i) => {
     const x0 = i * seg;

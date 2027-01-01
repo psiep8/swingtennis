@@ -34,7 +34,7 @@ Prova del nove: in un fermo immagine da vicino, una persona che non conosce il g
 Prima di animare, mostrami **solo il personaggio fermo**: fronte, lato, dietro, 3/4 e primo piano del viso, renderizzato sia in Blender sia nel gioco. Vai avanti solo dopo il mio sì.
 
 ## 0. Obiettivo e regole
-Un tennista adulto, intero in ogni posa, con proporzioni vere, piedi che non scivolano, colpi che partono dalle gambe. Riferimenti: tennisultra.it e `docs/VIDEO-RIFERIMENTO.md`.
+Un tennista adulto, intero in ogni posa, con proporzioni vere, piedi che non scivolano, colpi che partono dalle gambe. Riferimenti: `docs/SCHELETRO.md` e i provini in `docs/g8/`.
 Onestà: con asset liberi e un browser non si arriva al fotorealismo da console; un essere umano credibile, intero e fluido è invece il minimo richiesto. Prima l'integrità, poi la bellezza.
 
 Regole: AGENTS.md; TypeScript strict; `src/sim` puro; non riscrivere `ball.ts` e `scoring.ts`; non indebolire i test; numeri in `src/config.ts`; asset CC0, CC BY, CC BY-SA o MIT in `assets/CREDITS.md`. Una fase, un commit, screenshot, stop. **Una fase è finita quando lo dicono le immagini, non solo i test** (485 test passano e il personaggio è rotto).

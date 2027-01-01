@@ -23,7 +23,7 @@ export const INDOOR: VenueSpec = {
     skyboxes: true, // glazed lit suites between the two rings
     // Dark-dressed crowd: deep navy, charcoal, black and a few muted burgundy/olive seats.
     seats: [[0x16233c, 0.48], [0x232c3a, 0.26], [0x3a2630, 0.14], [0x59432a, 0.12]],
-    banners: [['PALAZZETTO NOTTURNO', '#101a2c'], ['TENNIS PHONE', '#17335c'], ['NIGHT SESSION', '#8a6a1e'], ['FAIR PLAY', '#1b2c44']],
+    banners: [['PALAZZETTO NOTTURNO', '#101a2c'], ['SWINGTENNIS', '#17335c'], ['NIGHT SESSION', '#8a6a1e'], ['FAIR PLAY', '#1b2c44']],
     flags: [],
     fascia: 1.5,
     setback: 2.0,

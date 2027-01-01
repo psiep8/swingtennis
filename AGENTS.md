@@ -1,6 +1,6 @@
-# Tennis Phone — project rules
+# SwingTennis — project rules
 
-Browser tennis game in the style of Wii Sports: the PC (HDMI to TV) renders the match, a phone opened via QR code is the racket.
+Browser tennis game with motion controls: the PC (HDMI to TV) renders the match, a phone opened via QR code is the racket.
 Always answer the user in **Italian**, in plain words. The user is not necessarily a programmer.
 
 ## Stack (do not change without asking)

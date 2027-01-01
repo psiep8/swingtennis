@@ -21,7 +21,7 @@ export const HARD: VenueSpec = {
     led: true,
     glassRail: true,
     seats: [[0x2f6fc4, 0.5], [0x38a3cf, 0.16], [0xf2c130, 0.14], [0xdfe5ec, 0.2]],
-    banners: [['TENNIS PHONE', '#1f417e'], ['FAIR PLAY', '#2a7f9e'], ['GRANDE CATINO', '#d99a1e'], ['MATCH', '#24506b']],
+    banners: [['SWINGTENNIS', '#1f417e'], ['FAIR PLAY', '#2a7f9e'], ['GRANDE CATINO', '#d99a1e'], ['MATCH', '#24506b']],
     flags: [0x2f6fc4, 0xf2c130, 0xdfe5ec, 0x1f417e],
     // Evening crowd: navy, cream, red and steel blue shirts in the front rows.
     // Courtside: blue chair with sun roof, navy bags with gold straps, three real line judges, second camera.
