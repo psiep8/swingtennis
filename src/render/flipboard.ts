@@ -1,14 +1,22 @@
 // Manual flip-board scoreboard of the "Club del giardino": a dark green painted wooden cabinet on two posts
-// behind the far stand, its face drawn on a canvas like big cream flip cards (sets and points), with a
-// little white roof on top. Two meshes: painted frame (vertex colours) and the printed face.
+// behind the far stand, its face drawn on a canvas like big cream flip cards (set, game, points), with a
+// little white roof on top. Two meshes: painted frame (vertex colours) and the printed face. The face is live:
+// it takes the same rows as the TV HUD (boardRows) and redraws only when the text changes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { boardRows, type BoardRow, type ClubBoard } from './clubBoard.ts';
 
 const W = 4.6; // board width (m)
 const H = 2.5; // board height (m)
 const D = 0.22; // cabinet depth (m)
 const GREEN = 0x1f4436;
 const CREAM = 0xf2eee2;
+const WC = 1024; // face canvas width (px)
+const HC = 556; // face canvas height (px)
+const COL_X = [640, 780, 920];
+const ROW_Y = [258, 418];
+const CARD_W = 104;
+const CARD_H = 132;
 
 function paint(geo: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo;
@@ -24,22 +32,16 @@ function paint(geo: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   return g;
 }
 
-/** Painted board face: cream frame, club title, four flip-card columns for the two players. */
-function faceTexture(): THREE.CanvasTexture {
-  const Wc = 1024;
-  const Hc = 556;
-  const cv = document.createElement('canvas');
-  cv.width = Wc;
-  cv.height = Hc;
-  const g = cv.getContext('2d')!;
+/** Painted board face: cream frame, club title, and four flip-card columns for the two players. */
+function paintFace(g: CanvasRenderingContext2D, rows: [BoardRow, BoardRow]): void {
   g.fillStyle = '#1d4033';
-  g.fillRect(0, 0, Wc, Hc);
+  g.fillRect(0, 0, WC, HC);
   g.strokeStyle = '#efe8d4';
   g.lineWidth = 10;
-  g.strokeRect(16, 16, Wc - 32, Hc - 32);
+  g.strokeRect(16, 16, WC - 32, HC - 32);
   g.strokeStyle = '#b8913a';
   g.lineWidth = 4;
-  g.strokeRect(30, 30, Wc - 60, Hc - 60);
+  g.strokeRect(30, 30, WC - 60, HC - 60);
   g.fillStyle = '#efe8d4';
   g.textAlign = 'left';
   g.textBaseline = 'middle';
@@ -48,42 +50,37 @@ function faceTexture(): THREE.CanvasTexture {
   g.textAlign = 'right';
   g.fillStyle = '#b8913a';
   g.font = '700 26px Arial, Helvetica, sans-serif';
-  g.fillText('SWINGTENNIS  ·  FAIR PLAY', Wc - 48, 78);
-  g.fillRect(46, 112, Wc - 92, 5);
-  const colX = [560, 690, 820, 935];
-  const heads = ['1° SET', '2° SET', '3° SET', 'PUNTI'];
+  g.fillText('SWINGTENNIS  ·  FAIR PLAY', WC - 48, 78);
+  g.fillRect(46, 112, WC - 92, 5);
+  const heads = ['SET', 'GAME', 'PUNTI'];
   g.font = '700 24px Arial, Helvetica, sans-serif';
   g.fillStyle = '#e3d9bf';
-  heads.forEach((t, i) => g.fillText(t, colX[i]!, 160));
-  const rows = [
-    { name: 'TU', y: 258, cards: ['6', '3', '0', '30'] },
-    { name: 'AVVERSARIO', y: 418, cards: ['4', '6', '0', '15'] },
-  ];
-  const cw = 104;
-  const ch = 132;
-  for (const row of rows) {
+  heads.forEach((t, i) => g.fillText(t, COL_X[i]!, 160));
+  rows.forEach((row, r) => {
+    const y = ROW_Y[r]!;
     g.fillStyle = '#efe8d4';
     g.textAlign = 'left';
-    g.font = '700 40px Arial, Helvetica, sans-serif';
-    g.fillText(row.name, 66, row.y);
-    colX.forEach((cx, i) => {
-      const card = row.cards[i]!;
-      const tilt = (((i * 7 + row.y) % 5) - 2) * 0.012;
+    g.font = '700 44px Arial, Helvetica, sans-serif';
+    g.fillText(row.name, 66, y);
+    const cards = [row.set, row.game, row.point];
+    cards.forEach((card, i) => {
+      const cx = COL_X[i]!;
+      const tilt = (((i * 7 + y) % 5) - 2) * 0.012;
       g.save();
-      g.translate(cx, row.y);
+      g.translate(cx, y);
       g.rotate(tilt);
       g.fillStyle = 'rgba(0,0,0,0.28)'; // shadow behind the card
-      g.fillRect(-cw / 2 + 5, -ch / 2 + 7, cw, ch);
+      g.fillRect(-CARD_W / 2 + 5, -CARD_H / 2 + 7, CARD_W, CARD_H);
       g.fillStyle = '#f4eedb';
-      g.fillRect(-cw / 2, -ch / 2, cw, ch);
+      g.fillRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H);
       g.strokeStyle = '#c9bfa3';
       g.lineWidth = 3;
-      g.strokeRect(-cw / 2 + 2, -ch / 2 + 2, cw - 4, ch - 4);
+      g.strokeRect(-CARD_W / 2 + 2, -CARD_H / 2 + 2, CARD_W - 4, CARD_H - 4);
       g.strokeStyle = 'rgba(60,50,30,0.25)';
       g.lineWidth = 2;
       g.beginPath();
-      g.moveTo(-cw / 2 + 4, 0);
-      g.lineTo(cw / 2 - 4, 0);
+      g.moveTo(-CARD_W / 2 + 4, 0);
+      g.lineTo(CARD_W / 2 - 4, 0);
       g.stroke(); // flip-card hinge line
       g.fillStyle = '#1f3a2e';
       g.textAlign = 'center';
@@ -91,21 +88,17 @@ function faceTexture(): THREE.CanvasTexture {
       g.fillText(card, 0, 4);
       g.restore();
     });
-  }
+  });
   g.fillStyle = '#b8913a';
-  g.fillRect(Wc / 2 - 130, Hc - 78, 260, 34); // brass plate
+  g.fillRect(WC / 2 - 130, HC - 78, 260, 34); // brass plate
   g.fillStyle = '#1d4033';
   g.font = '700 22px Arial, Helvetica, sans-serif';
   g.textAlign = 'center';
-  g.fillText('TABELLONE', Wc / 2, Hc - 60);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
+  g.fillText('TABELLONE', WC / 2, HC - 60);
 }
 
 /** Add the manual scoreboard: `x, yBottom, z` is the bottom centre of the board, `yaw` turns its face to the court. */
-export function addFlipBoard(court: THREE.Group, x: number, yBottom: number, z: number, yaw: number): void {
+export function addFlipBoard(court: THREE.Group, x: number, yBottom: number, z: number, yaw: number, names: readonly [string, string]): ClubBoard {
   const parts: THREE.BufferGeometry[] = [];
   parts.push(paint(new THREE.BoxGeometry(W + 0.26, H + 0.26, D).translate(0, H / 2, 0), GREEN));
   const top = H + 0.13;
@@ -127,9 +120,28 @@ export function addFlipBoard(court: THREE.Group, x: number, yBottom: number, z: 
   );
   frame.name = 'club-flipboard';
   frame.receiveShadow = true;
+
+  // Painted face on a canvas, redrawn only when the rows change.
+  const cv = document.createElement('canvas');
+  cv.width = WC;
+  cv.height = HC;
+  const g = cv.getContext('2d')!;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  let last = '';
+  const update = (rows: [BoardRow, BoardRow]): void => {
+    const key = JSON.stringify(rows);
+    if (key === last) return;
+    last = key;
+    paintFace(g, rows);
+    tex.needsUpdate = true;
+  };
+  update(boardRows({ points: [0, 0], games: [0, 0], sets: [0, 0], tiebreak: false }, names));
+
   const face = new THREE.Mesh(
     new THREE.PlaneGeometry(W, H),
-    new THREE.MeshStandardMaterial({ map: faceTexture(), roughness: 0.62, metalness: 0.02 }),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.02 }),
   );
   face.position.set(0, H / 2, D / 2 + 0.006);
   face.name = 'club-flipboard-face';
@@ -138,4 +150,5 @@ export function addFlipBoard(court: THREE.Group, x: number, yBottom: number, z: 
   group.position.set(x, yBottom, z);
   group.rotation.y = yaw;
   court.add(group);
+  return { update };
 }
