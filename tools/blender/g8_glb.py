@@ -9,6 +9,18 @@ import shutil
 import subprocess
 import g8_mpfb as mp
 
+# Configurazione passata da atleta.py: modi alfa di ciglia/sopracciglia per genere e nomi dei capi.
+CARD_MODES = {}
+ASETTO_LABEL = {}
+
+
+def set_card_modes(modes):
+    CARD_MODES.update(modes)
+
+
+def set_labels(labels):
+    ASETTO_LABEL.update(labels)
+
 
 def _select_only(objs):
     bpy.ops.object.select_all(action="DESELECT")
@@ -41,14 +53,7 @@ def _pack(path):
     os.replace(raw, path)
 
 
-CARD_MODES = {}
-
-
-def set_card_modes(modes):
-    CARD_MODES.update(modes)
-
-
-def _riscrivi_json_glb(path, modifica):
+def riscrivi_json_glb(path, modifica):
     """Cambia il JSON di un GLB: modifica(js) lo sistema sul posto, poi il file viene riscritto (chunk a 4 byte)."""
     data = open(path, "rb").read()
     jl = struct.unpack_from("<I", data, 12)[0]
@@ -84,10 +89,10 @@ def _fix_alpha(path, card_mode="BLEND"):
             else:
                 mat.pop("alphaMode", None)
                 mat.pop("alphaCutoff", None)
-    _riscrivi_json_glb(path, modifica)
+    riscrivi_json_glb(path, modifica)
 
 
-def _export(path, objs, card_mode="BLEND", morph=True):
+def export(path, objs, card_mode="BLEND", morph=True):
     # export_apply=False: restano solo l'armatura (pelle) e le shape key; maschere e orli sono gia' stati
     # applicati in Blender (g8_forme.py), cosi' le forme glTF (morph target) vengono esportate davvero.
     _select_only(objs)
@@ -104,7 +109,7 @@ def _export(path, objs, card_mode="BLEND", morph=True):
     print("GLB", os.path.relpath(path), round(os.path.getsize(path) / 1024), "KB")
 
 
-def export_glbs(built, out_dir, art_dir):
+def export_glbs(built, out_dir):
     os.makedirs(os.path.join(out_dir, "parti"), exist_ok=True)
     for key, base in built.items():
         rig = mp._rig_of(base)
@@ -112,7 +117,7 @@ def export_glbs(built, out_dir, art_dir):
         tag = "uomo" if key == "uomo" else "donna"
         card_mode = CARD_MODES.get(key, "BLEND")
         # Un GLB completo per il gioco (tutte le parti insieme, stesso scheletro, con le 4 shape key C3).
-        _export(os.path.join(out_dir, f"atleta-{key}.glb"), [rig] + meshes, card_mode, morph=True)
+        export(os.path.join(out_dir, f"atleta-{key}.glb"), [rig] + meshes, card_mode, morph=True)
         # Parti intercambiabili (C3): una per capo, stesso scheletro.
         groups = {
             "corpo": ["Corpo", "Occhi", "Sopracciglia", "Ciglia"],
@@ -127,11 +132,4 @@ def export_glbs(built, out_dir, art_dir):
                 continue
             pdir = os.path.join(out_dir, "parti", tag)
             os.makedirs(pdir, exist_ok=True)
-            _export(os.path.join(pdir, f"{part}.glb"), [rig] + objs, card_mode, morph=True)
-
-
-ASETTO_LABEL = {}
-
-
-def set_labels(labels):
-    ASETTO_LABEL.update(labels)
+            export(os.path.join(pdir, f"{part}.glb"), [rig] + objs, card_mode, morph=True)

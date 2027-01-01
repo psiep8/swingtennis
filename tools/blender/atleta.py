@@ -274,7 +274,7 @@ def main():
         # Ciglia e sopracciglia: ritaglio netto (MASK) per l'uomo, morbide (BLEND) per la donna; i capelli sono
         # sempre BLEND con la texture ad alfa indurito.
         glb.set_card_modes({k: ("MASK" if ASETTO[k]["hair"].startswith("short") else "BLEND") for k in ("uomo", "donna")})
-        glb.export_glbs(built, OUT, ART)
+        glb.export_glbs(built, OUT)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ART, "atleta.blend"))
     print("SALVATO", os.path.join(ART, "atleta.blend"))
     if DO_RENDER:

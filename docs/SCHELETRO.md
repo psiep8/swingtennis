@@ -84,8 +84,8 @@ I capelli non tolgono pelle: sono allargati di 3 mm lungo le normali, così stan
   gamba, fascia verticale tagliata a metà (`subdivide_edges`, scelta topologica: uguale in tutte le varianti), Solidify 6 mm.
 - maglia portata fuori dai pantaloncini: sotto la vita si allarga fino al 6,5% (`_blouse`, sempre in `g8_vestiti.py`) e segue i pesi della pelle.
 
-**Materiali e alfa**: in `_fix_alpha` (export in `tools/blender/g8_glb.py`) si scrive il modo alfa nel GLB, perché MPFB collegava l'alfa a tutti i materiali
-e in gioco si vedeva attraverso la pelle. Pelle, occhi, vestiti e scarpe sono opachi. Capelli, ciglia e sopracciglia
+**Materiali e alfa**: in `_fix_alpha` (in `tools/blender/g8_glb.py`) si scrive il modo alfa nel GLB, perché MPFB
+collegava l'alfa a tutti i materiali e in gioco si vedeva attraverso la pelle. Pelle, occhi, vestiti e scarpe sono opachi. Capelli, ciglia e sopracciglia
 restano `BLEND`: la texture dei capelli (`art/textures/<genere>-capelli.png`, scritta in Blender) ha l'alfa indurito
 con una rampa morbida (0,08–0,34 uomo, 0,08–0,30 donna) e il colore dei capelli dilatato dove l'alfa è zero, così il
 bordo resta morbido senza alone. Ciglia e sopracciglia: `MASK` 0,35 per l'uomo, `BLEND` per la donna. glTF non ha
