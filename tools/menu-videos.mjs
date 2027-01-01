@@ -1,8 +1,10 @@
 // G9 menu backdrops: real in-game TV footage of the four venues, recorded frame by frame in FULL HD.
 // Home / Sede: 4 clips (10 s each, loop matches MENU_SHOT_MS) with 3 camera shots and hard TV cuts (one per venue).
 // 1/1/2027: the old MediaRecorder capture (1280x720, ~1 Mbps VP9, variable timestamps) looked blurry. Now every
-// frame is rendered offline at 1920x1080, 30 fps exact, saved as a high-quality JPEG and encoded by ffmpeg (WebM,
-// AV1 via libsvtav1, CRF 40, yuv420p, constant 30 fps): sharp clips with the same camera moves and the same empty venue.
+// frame is rendered offline at 1920x1080, 30 fps exact, saved as a high-quality JPEG and encoded by ffmpeg to
+// H.264 MP4 (libx264, High@4.0, 2-pass 3.5 Mbps, yuv420p, BT.709 primaries/transfer/matrix, faststart, 30 fps): sharp clips with the same
+// camera moves and the same empty venue, about 4.4 MB each instead of 6-18 MB AV1 WebM, and every browser and TV
+// plays H.264 without needing AV1. Output: public/menu/venues/{venue}-tv.mp4.
 // The recorded venue is EMPTY and unused: players, ball, aim ring and every in-field indicator are hidden before
 // recording, and no HUD/menu element is in frame. Gioca → Giornata shows the live 3D scene.
 // Uses the running dev server and Edge headless.
@@ -183,13 +185,15 @@ for (const clip of todo) {
     writeFileSync(join(dir, `f${String(f).padStart(4, '0')}.jpg`), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
     if (f % 60 === 59) console.log('  frame', f + 1, '/', frameCount);
   }
-  const rawOut = join(OUT, `${clip.name}.webm`);
-  const enc = spawnSync('ffmpeg', [
-    '-y', '-v', 'error', '-framerate', String(FPS), '-i', join(dir, 'f%04d.jpg'),
-    '-c:v', 'libsvtav1', '-preset', '6', '-crf', '40', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-g', '60',
-    '-an', '-map_metadata', '-1', rawOut,
-  ], { encoding: 'utf8' });
-  if (enc.status !== 0) { console.log('FFMPEG ERR', clip.name, enc.stderr.slice(0, 300)); continue; }
+  const rawOut = join(OUT, `${clip.name}.mp4`);
+  const passlog = join(dir, 'x264pass');
+  const src = ['-framerate', String(FPS), '-i', join(dir, 'f%04d.jpg')];
+  const common = ['-c:v', 'libx264', '-preset', 'slow', '-b:v', '3500k', '-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-g', '60', '-an'];
+  const pass1 = spawnSync('ffmpeg', ['-y', '-v', 'error', ...src, ...common, '-pass', '1', '-passlogfile', passlog, '-f', 'null', '-'], { encoding: 'utf8' });
+  const pass2 = pass1.status === 0
+    ? spawnSync('ffmpeg', ['-y', '-v', 'error', ...src, ...common, '-pass', '2', '-passlogfile', passlog, '-profile:v', 'high', '-level', '4.0', '-movflags', '+faststart', '-map_metadata', '-1', rawOut], { encoding: 'utf8' })
+    : pass1;
+  if (pass2.status !== 0) { console.log('FFMPEG ERR', clip.name, String(pass2.stderr).slice(0, 300)); continue; }
   rmSync(dir, { recursive: true, force: true });
   console.log('CLIP', clip.name, `${setup.w}x${setup.h}`, `${frameCount} frames`, 'size', Math.round(statSync(rawOut).size / 1024) + 'KB', `${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }

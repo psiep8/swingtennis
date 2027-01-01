@@ -9,9 +9,12 @@ import {
 } from '../src/ui/venues.ts';
 
 const read = (p: string): string => readFileSync(p, 'utf8');
-const isWebm = (p: string): boolean => {
+const isMp4 = (p: string): boolean => {
   const b = readFileSync(p);
-  return b.length > 250_000 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3;
+  // MP4 with ftyp before moov (faststart) and H.264 avc1 sample entry, no AV1 (av01): every browser and TV can play it.
+  return b.length > 250_000 && b.subarray(4, 8).toString('latin1') === 'ftyp'
+    && b.subarray(0, 65_536).includes(Buffer.from('moov')) && b.subarray(0, 65_536).includes(Buffer.from('avc1'))
+    && !b.subarray(0, 65_536).includes(Buffer.from('av01'));
 };
 
 test('menu backdrop: all 4 venues in loop, one TV clip every 10 s, three day choices with notes', () => {
@@ -35,21 +38,28 @@ test('menu backdrop: all 4 venues in loop, one TV clip every 10 s, three day cho
   assert.equal('auto' in TIME_NOTE, false, 'no «Come la sede» choice any more');
 });
 
-test('menu backdrop: 4 moving TV clips (WebM), no duplicated day clips; thumbnails for every venue and day exist', () => {
+test('menu backdrop: 4 moving H.264 MP4 TV clips, light and without AV1, no duplicated day clips; thumbnails exist', () => {
+  let totalBytes = 0;
   for (const venue of VENUE_ORDER) {
     assert.equal(posterFile(venue), angleFile(venue, VENUE_INFO[venue].cardAngle));
     const clip = `public/${tvFile(venue)}`;
-    assert.ok(existsSync(clip) && isWebm(clip), `missing or too small TV clip ${clip}`);
+    assert.ok(clip.endsWith('-tv.mp4'), `${venue}: MP4 clip, no AV1 WebM`);
+    assert.ok(existsSync(clip) && isMp4(clip), `missing or invalid H.264 MP4 TV clip ${clip}`);
+    assert.equal(existsSync(`public/menu/venues/${venue}-tv.webm`), false, `${venue}: old AV1 WebM removed`);
+    const size = statSync(clip).size;
+    assert.ok(size <= 6_000_000, `${venue}: clip stays under 6 MB (${Math.round(size / 1024)} KB)`);
+    totalBytes += size;
     for (const angle of ['panorama', 'orizzonte', 'lato'] as const) {
       assert.ok(existsSync(`public/${angleFile(venue, angle)}`), `missing ${angle} thumbnail for ${venue}`);
     }
     for (const t of ['giorno', 'tramonto', 'notte'] as const) {
       assert.ok(existsSync(`public/${thumbFile(venue, t)}`), `missing day thumbnail ${venue} ${t}`);
-      const dayClip = `public/menu/venues/${venue}-${t}-tv.webm`;
+      const dayClip = `public/menu/venues/${venue}-${t}-tv.mp4`;
       assert.equal(existsSync(dayClip), false, `day clip ${dayClip} is no longer used: Giornata shows the live scene`);
     }
   }
-  assert.equal(assetUrl(tvFile('hard')), '/menu/venues/hard-tv.webm');
+  assert.ok(totalBytes <= 24_000_000, `all 4 clips together stay light (${(totalBytes / 1_000_000).toFixed(1)} MB)`);
+  assert.equal(assetUrl(tvFile('hard')), '/menu/venues/hard-tv.mp4');
   assert.equal(statSync(`public/${tvFile('hard')}`).isFile(), true);
 });
 

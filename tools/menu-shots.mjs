@@ -76,6 +76,25 @@ const SHOTS = [
 ];
 const VENUES = ['hard', 'clay', 'grass', 'indoor'].filter((id) => !ONLY || id === ONLY);
 
+// Camera for one menu still (JS code run in the page, with cams/venues/cam/at in scope).
+// Hard panorama/day: inside-bowl view (full court and two rings, no fake skyline).
+// Grass panorama/day: replay TV camera (court, stands, clock tower, no tower in front).
+const cameraFor = (venue, kind, u = 0.5) => {
+  if (kind === 'venue') {
+    if (venue === 'hard') return 'cam.fov = 50; cam.updateProjectionMatrix(); cam.position.set(0, 20, 26); cam.lookAt(-4, 2, -4);';
+    if (venue === 'grass') return "cams.applyReplayCamera(cam, 'tv', at, 0.5);";
+    return `cams.applyReplayCamera(cam, 'venue', at, ${u}, venues.VENUES[${JSON.stringify(venue)}].overview);`;
+  }
+  if (kind === 'gradoni') return `cams.applyReplayCamera(cam, 'gradoni', at, ${u});`;
+  if (kind === 'horizon') return 'cam.fov = 42; cam.updateProjectionMatrix(); cam.position.set(-23, 6.8, 14.5); cam.lookAt(13, 2.8, -6);';
+  if (kind === 'day') {
+    // Sunset/night cards: hard uses its TV replay camera (never a roof slab); others use the tuned free camera.
+    if (venue === 'hard') return "cams.applyReplayCamera(cam, 'tv', at, 0.5);";
+    return 'cam.fov = 42; cam.updateProjectionMatrix(); cam.position.set(-24.2, 7.3, 15.2); cam.lookAt(12.0, 3.2, -5.5);';
+  }
+  throw new Error(`cameraFor: unknown kind ${kind}`);
+};
+
 for (const venue of VENUES) {
   if (!ONLY_DAY) for (const shot of SHOTS) {
     const q = new URLSearchParams({ avvio: '1', qualita: 'media', superficie: venue });
@@ -105,14 +124,8 @@ for (const venue of VENUES) {
       const cam = window.camera;
       const m = window.match;
       const at = { playerX: m.playerX, playerZ: m.playerZ, ball: { x: 0, y: 1, z: 0 } };
-      if (${JSON.stringify(shot.kind)} === 'venue') cams.applyReplayCamera(cam, 'venue', at, ${shot.u ?? 0.5}, venues.VENUES[${JSON.stringify(venue)}].overview);
-      else if (${JSON.stringify(shot.kind)} === 'gradoni') cams.applyReplayCamera(cam, 'gradoni', at, ${shot.u ?? 0.5});
-      else {
-        cam.fov = 42; cam.updateProjectionMatrix();
-        cam.position.set(-23, 6.8, 14.5);
-        cam.lookAt(13, 2.8, -6);
-        cam.updateMatrixWorld(true);
-      }
+      ${cameraFor(venue, shot.kind, shot.u)}
+      cam.updateMatrixWorld(true);
       window.post.render();
       return 'ok';
     })()`);
@@ -152,16 +165,7 @@ for (const venue of VENUES) {
       const cam = window.camera;
       const m = window.match;
       const at = { playerX: m.playerX, playerZ: m.playerZ, ball: { x: 0, y: 1, z: 0 } };
-      const kind = ${JSON.stringify(time === 'giorno' ? 'venue' : 'horizon')};
-      if (kind === 'venue') cams.applyReplayCamera(cam, 'venue', at, 0.5, venues.VENUES[${JSON.stringify(venue)}].overview);
-      // The Grande catino's two-ring bowl now fills the spot used by the old free camera: use its TV replay
-      // camera (high behind the baseline) so sunset/night cards show court, crowd and lamps, never a roof slab.
-      else if (${JSON.stringify(venue)} === 'hard') cams.applyReplayCamera(cam, 'tv', at, 0.5);
-      else {
-        cam.fov = 42; cam.updateProjectionMatrix();
-        cam.position.set(-24.2, 7.3, 15.2);
-        cam.lookAt(12.0, 3.2, -5.5);
-      }
+      ${cameraFor(venue, time === 'giorno' ? 'venue' : 'day')}
       cam.updateMatrixWorld(true);
       window.post.render();
       return 'ok';

@@ -67,9 +67,9 @@ export function thumbFile(surface: SurfaceName, time: TimeOfDayChoice): string {
   return `menu/venues/${surface}-${time}.webp`;
 }
 
-/** Real in-game TV clip (WebM) of the venue: 10 s with three camera shots, used in the Home loop and Sede step. */
+/** Real in-game TV clip (H.264 MP4, plays in every browser without AV1) of the venue: 10 s with three camera shots, used in the Home loop and Sede step. */
 export function tvFile(surface: SurfaceName): string {
-  return `menu/venues/${surface}-tv.webm`;
+  return `menu/venues/${surface}-tv.mp4`;
 }
 
 /** Still frame shown while a video loads (or while reduced motion holds the montage). */
