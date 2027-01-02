@@ -208,4 +208,19 @@ test('GIO-4 reticle: the ground ellipse is wider sideways, grows with running an
   });
   const d = cues.debug();
   assert.ok(d.reticle !== 'off' && d.reticleRz === cueOut.rz && d.reticleRx === cueOut.rx && d.reticleRx < d.reticleRz, `drawing gets the ellipse axes: rx ${d.reticleRx.toFixed(3)} m, rz ${d.reticleRz.toFixed(3)} m`);
+  // Restyle: the ground ellipse is a thin line (2.4-4 cm) with a small centre dot, never the old heavy band.
+  assert.ok(d.reticleBand >= 0.02 && d.reticleBand <= 0.04, `thin ellipse line: ${(d.reticleBand * 100).toFixed(1)} cm`);
+  assert.ok(d.reticleDot >= 0.02 && d.reticleDot <= 0.04, `small centre dot: radius ${(d.reticleDot * 100).toFixed(1)} cm`);
+  // A smaller reticle has an even thinner line; the largest one stays at the maximum thickness.
+  cues.update({
+    mode: 'full', show: true, feetX: PLAYER.x, feetZ: 0,
+    ring: { show: false, stage: 'wait', shape: 'plain', ring: 0 },
+    arc: { show: false, power: 0, zone: 'white' },
+    reticle: cueSet,
+    flash: null,
+  });
+  const small = cues.debug();
+  assert.ok(small.reticleBand > 0 && small.reticleBand < d.reticleBand, `small reticle, thinner line: ${(small.reticleBand * 100).toFixed(1)} cm vs ${(d.reticleBand * 100).toFixed(1)} cm`);
+  assert.ok(A.rMin < A.rMax && A.rMax <= 0.8, `compact reticle: radius ${A.rMin}-${A.rMax} m (was 0.22-1.1 m)`);
+  assert.ok(cueRun.rz <= A.rMax, 'the running reticle stays inside the compact range');
 });

@@ -3,7 +3,7 @@
 // src/sim/indicators.ts and src/main.ts. Shapes carry the colour meaning too (colour-blind rule): solid = ok /
 // precise, dashed = a bit off, broken = risky.
 import * as THREE from 'three';
-import type { IndicatorsMode } from '../config.ts';
+import { INDICATORS, type IndicatorsMode } from '../config.ts';
 import { CUE_COLORS, type AimCue, type CueShape, type PowerCue, type TimingCue } from '../sim/indicators.ts';
 
 export type ShotCuesInput = {
@@ -30,6 +30,8 @@ export type ShotCuesDebug = {
   reticleRadius: number;
   reticleRx: number; // GIO-4: depth semi-axis of the ground ellipse (m)
   reticleRz: number; // GIO-4: lateral semi-axis of the ground ellipse (m)
+  reticleBand: number; // GIO-4 restyle: line thickness of the ground ellipse (m)
+  reticleDot: number; // GIO-4 restyle: centre dot radius (m)
   reticleColor: string;
   flash: boolean;
 };
@@ -47,6 +49,14 @@ const GEO = {
   feetPlane: 5.0,
   flashPlane: 3.4,
   reticleY: 0.026,
+  // GIO-4 restyle: sober ground reticle — thin line (grows a little with the radius), soft opacity, a faint interior
+  // wash and a small centre dot so the aim point stays readable without painting the court.
+  retBandMin: 0.024, // m: line thickness at the minimum radius
+  retBandMax: 0.04, // m: line thickness at the maximum radius
+  retDot: 0.032, // m: radius of the centre dot
+  retDotOpacity: 0.95,
+  retOpacity: 0.82,
+  retWash: 0.07, // share of retOpacity inside the ellipse (about 6% alpha)
 };
 
 const VERT = `
@@ -67,6 +77,7 @@ uniform float uROut;
 uniform float uShape;
 uniform float uDashes;
 uniform float uFill;
+uniform float uWash;
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float d = length(p);
@@ -77,7 +88,8 @@ void main() {
   if (uShape > 0.5 && uShape < 1.5) mask = smoothstep(0.45, 0.55, fract(ang * uDashes));
   else if (uShape > 1.5) mask = smoothstep(0.66, 0.74, fract(ang * uDashes));
   if (uFill >= 0.0) mask *= 1.0 - smoothstep(uFill - 0.01, uFill + 0.01, ang);
-  float al = uOpacity * band * mask;
+  float wash = uWash * (1.0 - smoothstep(uRIn - aa, uRIn + aa, d)); // faint interior tint (reticle only)
+  float al = uOpacity * (band * mask + wash);
   if (al < 0.01) discard;
   gl_FragColor = vec4(uColor, al);
 }`;
@@ -98,6 +110,7 @@ function makeMat(color: string, opacity: number): THREE.ShaderMaterial {
       uShape: { value: 0 },
       uDashes: { value: 20 },
       uFill: { value: -1 },
+      uWash: { value: 0 },
     },
   });
 }
@@ -138,13 +151,18 @@ export function createShotCues(scene: THREE.Scene): ShotCuesView {
   const flashMat = makeMat('#ffffff', 0.9);
   const flash = groundPlane(flashMat, GEO.flashPlane, 0.003);
   feet.add(fixed, shrink, arc, flash);
-  const retMat = makeMat(CUE_COLORS.aim.precise, 0.95);
+  const retMat = makeMat(CUE_COLORS.aim.precise, GEO.retOpacity);
+  retMat.uniforms.uWash.value = GEO.retWash;
   const reticle = groundPlane(retMat, 1, GEO.reticleY);
-  scene.add(reticle);
+  const dotMat = makeMat(CUE_COLORS.aim.precise, GEO.retDotOpacity);
+  dotMat.uniforms.uRIn.value = -1; // solid disk: the band starts before the centre
+  dotMat.uniforms.uROut.value = 1;
+  const retDot = groundPlane(dotMat, 1, GEO.reticleY + 0.0006);
+  scene.add(reticle, retDot);
 
   let dbg: ShotCuesDebug = {
     mode: 'full', ring: 'off', shape: 'plain', ringRadius: 0, ringColor: '', arc: 'off', arcPower: 0, arcColor: '',
-    reticle: 'off', reticleRadius: 0, reticleRx: 0, reticleRz: 0, reticleColor: '', flash: false,
+    reticle: 'off', reticleRadius: 0, reticleRx: 0, reticleRz: 0, reticleBand: 0, reticleDot: 0, reticleColor: '', flash: false,
   };
 
   const update = (i: ShotCuesInput): void => {
@@ -181,19 +199,28 @@ export function createShotCues(scene: THREE.Scene): ShotCuesView {
       flashMat.uniforms.uOpacity.value = (1 - k) * 0.9;
     }
     reticle.visible = on && full && i.reticle.show;
+    retDot.visible = reticle.visible;
+    let retBand = 0;
     if (reticle.visible) {
       reticle.position.x = i.reticle.x;
       reticle.position.z = i.reticle.z;
       // GIO-4: ground ellipse, semi-axes rx (depth, world x) and rz (lateral, world z). The plane is 1 x 1 and
-      // rotated flat: scale.x is world x, scale.y is world z. The band stays about w metres thick.
-      const w = 0.045 + 0.05 * i.reticle.radius;
-      const band = w / ((i.reticle.rx + i.reticle.rz) / 2);
+      // rotated flat: scale.x is world x, scale.y is world z. Restyle: thin line (2.4-4 cm) and a small centre dot.
+      const A = INDICATORS.aim;
+      const k = Math.min(1, Math.max(0, (i.reticle.radius - A.rMin) / (A.rMax - A.rMin)));
+      retBand = GEO.retBandMin + (GEO.retBandMax - GEO.retBandMin) * k;
+      const band = retBand / ((i.reticle.rx + i.reticle.rz) / 2);
       retMat.uniforms.uRIn.value = 1 - band;
       retMat.uniforms.uROut.value = 1 + band;
       reticle.scale.set(i.reticle.rx * 2, i.reticle.rz * 2, 1);
-      retMat.uniforms.uColor.value.set(CUE_COLORS.aim[i.reticle.zone]);
+      const color = CUE_COLORS.aim[i.reticle.zone];
+      retMat.uniforms.uColor.value.set(color);
       retMat.uniforms.uShape.value = shapeCode(i.reticle.shape);
-      retMat.uniforms.uDashes.value = i.reticle.shape === 'broken' ? 14 : 26;
+      retMat.uniforms.uDashes.value = i.reticle.shape === 'broken' ? 10 : 18; // long, sparse dashes: light on court
+      retDot.position.x = i.reticle.x;
+      retDot.position.z = i.reticle.z;
+      retDot.scale.set(GEO.retDot * 2, GEO.retDot * 2, 1);
+      dotMat.uniforms.uColor.value.set(color);
     }
     dbg = {
       mode: i.mode,
@@ -208,6 +235,8 @@ export function createShotCues(scene: THREE.Scene): ShotCuesView {
       reticleRadius: reticle.visible ? i.reticle.radius : 0,
       reticleRx: reticle.visible ? i.reticle.rx : 0,
       reticleRz: reticle.visible ? i.reticle.rz : 0,
+      reticleBand: retBand,
+      reticleDot: reticle.visible ? GEO.retDot : 0,
       reticleColor: reticle.visible ? CUE_COLORS.aim[i.reticle.zone] : '',
       flash: flashOn,
     };

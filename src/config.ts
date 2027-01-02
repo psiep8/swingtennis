@@ -163,7 +163,8 @@ export const INDICATORS = {
   flashTime: 0.3,
   noteTime: 0.9,
   power: { yellow: 0.45, orange: 0.75, red: 0.9 },
-  aim: { rMin: 0.22, rMax: 1.1, precise: 0.16, risky: 0.26, refMax: 0.45 },
+  // GIO-4: reticle radius (lateral semi-axis) from rMin to rMax; the ground ellipse is drawn thin and soft.
+  aim: { rMin: 0.16, rMax: 0.72, precise: 0.16, risky: 0.26, refMax: 0.45 },
 } as const;
 
 export const SHOT = {
