@@ -30,7 +30,7 @@ export type ShotCuesDebug = {
   reticleRadius: number;
   reticleRx: number; // GIO-4: depth semi-axis of the ground ellipse (m)
   reticleRz: number; // GIO-4: lateral semi-axis of the ground ellipse (m)
-  reticleBand: number; // GIO-4 restyle: line thickness of the ground ellipse (m)
+  reticleBand: number; // GIO-4 restyle: average line width of the ground ellipse (m)
   reticleDot: number; // GIO-4 restyle: centre dot radius (m)
   reticleColor: string;
   flash: boolean;
@@ -50,9 +50,11 @@ const GEO = {
   flashPlane: 3.4,
   reticleY: 0.026,
   // GIO-4 restyle: sober ground reticle — thin line (grows a little with the radius), soft opacity, a faint interior
-  // wash and a small centre dot so the aim point stays readable without painting the court.
-  retBandMin: 0.024, // m: line thickness at the minimum radius
-  retBandMax: 0.04, // m: line thickness at the maximum radius
+  // wash and a small centre dot so the aim point stays readable without painting the court. The line widths are
+  // averages in metres: on court the ellipse is narrower in depth, so the drawn line is 0.68-1.32 x these values
+  // (3.9-5.7 cm at the smallest reticle, 6.5-9.5 cm at the largest).
+  retLineMin: 0.048, // m: average line width at the minimum radius
+  retLineMax: 0.08, // m: average line width at the maximum radius
   retDot: 0.032, // m: radius of the centre dot
   retDotOpacity: 0.95,
   retOpacity: 0.82,
@@ -205,11 +207,11 @@ export function createShotCues(scene: THREE.Scene): ShotCuesView {
       reticle.position.x = i.reticle.x;
       reticle.position.z = i.reticle.z;
       // GIO-4: ground ellipse, semi-axes rx (depth, world x) and rz (lateral, world z). The plane is 1 x 1 and
-      // rotated flat: scale.x is world x, scale.y is world z. Restyle: thin line (2.4-4 cm) and a small centre dot.
+      // rotated flat: scale.x is world x, scale.y is world z. Restyle: thin line (average 4.8-8 cm) and a centre dot.
       const A = INDICATORS.aim;
       const k = Math.min(1, Math.max(0, (i.reticle.radius - A.rMin) / (A.rMax - A.rMin)));
-      retBand = GEO.retBandMin + (GEO.retBandMax - GEO.retBandMin) * k;
-      const band = retBand / ((i.reticle.rx + i.reticle.rz) / 2);
+      retBand = GEO.retLineMin + (GEO.retLineMax - GEO.retLineMin) * k;
+      const band = retBand / 2 / ((i.reticle.rx + i.reticle.rz) / 2);
       retMat.uniforms.uRIn.value = 1 - band;
       retMat.uniforms.uROut.value = 1 + band;
       reticle.scale.set(i.reticle.rx * 2, i.reticle.rz * 2, 1);
