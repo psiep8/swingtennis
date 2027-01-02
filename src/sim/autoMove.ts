@@ -8,7 +8,7 @@ import { DT, type SurfaceName } from './ball.ts';
 import { FOOTWORK, NET_SPEC, PLAYER, spaceOf } from '../config.ts';
 import { predictArrival, type AiView } from './ai.ts';
 import { homeXOf, planeOffsetOf, planStance, stepDepth } from './autoDepth.ts';
-import { brakeSpeed, farDistance, hitRunSpeed, limitPlanarAccel, moveRates, planSlide, settleTime, slipsOnCut, stepManual, stepSpeed, type MoveRates } from './footwork.ts';
+import { brakeSpeed, farDistance, hitRunSpeed, limitPlanarAccel, moveRates, planarRates, planSlide, settleTime, settleTime2D, slipsOnCut, stepManual, stepSpeed, type MoveRates } from './footwork.ts';
 import type { Player } from './scoring.ts';
 
 export type AutoMoveView = Pick<AiView, 'ball' | 'ballId' | 'incoming' | 'isServe' | 'server' | 'serveSide' | 'bounces' | 'wind' | 'windT'> & {
@@ -113,7 +113,7 @@ function startBall(auto: AutoMoveState, playerZ: number): void {
  * the spot before contact: hit in motion, then brake past it) and set the hit spot and the lateral target.
  * Returns false when the ball is out or unplayable at the plane (he lets it go and goes back home).
  */
-function applyPrediction(auto: AutoMoveState, playerZ: number, hp: { t: number; y: number; z: number } | null, v: AutoMoveView, zLim: number, maxV: number, rates: MoveRates, dt: number): boolean {
+function applyPrediction(auto: AutoMoveState, playerZ: number, hp: { t: number; y: number; z: number } | null, v: AutoMoveView, zLim: number, maxV: number, rates: MoveRates, dt: number, playerX?: number): boolean {
   const cfg = PLAYER.auto;
   if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight || Math.abs(hp.z) > zLim + cfg.offset) {
     auto.hasTarget = false;
@@ -128,12 +128,19 @@ function applyPrediction(auto: AutoMoveState, playerZ: number, hp: { t: number; 
     auto.hasTarget = true;
   }
   const spot = clamp(hp.z - auto.side * cfg.offset, -zLim, zLim);
+  // GIO-2 wall: plan with the capped two-axis controller when the depth autopilot also moves (planned stance away
+  // from the player), so the wide-ball decision matches the real diagonal run; the stop point past the spot uses
+  // the shared brake when both axes brake.
+  const diag = playerX !== undefined && Math.abs(auto.stanceX - playerX) > 0.05;
   if (!auto.wideDecided) {
     auto.wideDecided = true;
-    auto.wide = settleTime(playerZ, auto.vz, spot, maxV, rates, dt) > hp.t - cfg.settle;
+    const settle = playerX !== undefined
+      ? settleTime2D(playerX, auto.vx, playerZ, auto.vz, auto.stanceX, spot, maxV, rates, dt)
+      : settleTime(playerZ, auto.vz, spot, maxV, rates, dt);
+    auto.wide = settle > hp.t - cfg.settle;
   }
   auto.spotZ = spot;
-  auto.targetZ = auto.wide ? clamp(spot + auto.side * brakeDistOf(rates.brake), -zLim, zLim) : spot;
+  auto.targetZ = auto.wide ? clamp(spot + auto.side * brakeDistOf(diag ? planarRates(rates).brake : rates.brake), -zLim, zLim) : spot;
   // F9: far ball = the ball line is far to the side of where the player stands (hard needs a real stretch).
   if (Math.abs(hp.z - playerZ) > farDistance(v.surface)) auto.farChase = true;
   return true;
@@ -295,12 +302,14 @@ export function stepAutoMoveAll(
         auto.repredictT = 0.2;
         if (!auto.shortDecided) {
           auto.shortDecided = true;
-          planStance(auto, playerX, v, side, homeX, planeOff, space);
+          planStance(auto, playerX, v, side, homeX, planeOff, space, rates, maxV, playerZ);
         }
         const plane = auto.stanceX + planeOff;
         const past = side === 0 ? v.ball.p.x < plane : v.ball.p.x > plane; // already bounced behind the racket plane
         const hp = v.bounces >= 1 && past ? null : predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side, plane, false);
-        if (applyPrediction(auto, playerZ, hp, v, zLim, maxV, rates, dt)) auto.targetX = auto.stanceX;
+        // GIO-2 wall: plan the wide decision on both axes only when the depth autopilot is driving; with a depth
+        // key held (manual push, e.g. the run to the net) the depth goal is the player's, so plan sideways only.
+        if (applyPrediction(auto, playerZ, hp, v, zLim, maxV, rates, dt, moveX === 0 ? playerX : undefined)) auto.targetX = auto.stanceX;
         else {
           auto.targetX = homeX;
           auto.stanceX = homeX;
@@ -310,11 +319,23 @@ export function stepAutoMoveAll(
     }
   } else auto.targetX = homeX;
 
-  const nextZ = stepLateral(auto, playerZ, move, v, dt, zLim, scale, rates, active);
+  // GIO-2 alignment: while both axes move, the autopilot controllers use the shared (diagonal) axis rates
+  // (1/sqrt(2) each), so their brake curves stop on the aim with the same total budget (6/7 start, 8 brake) as the
+  // planar wall. With one axis alone they keep the full rates.
+  const lateralWant = move !== 0 ? (move > 0 ? 1 : -1)
+    : active ? (auto.reactT > 0 ? playerZ : auto.targetZ)
+    : auto.brakeStop ? auto.brakeZ : 0;
+  const lateralMoving = move !== 0 || Math.abs(lateralWant - playerZ) > 0.02 || auto.vz !== 0;
+  const depthMoving = moveX !== 0 || Math.abs(wantX - playerX) > 0.02 || auto.vx !== 0;
+  const axisRates = lateralMoving && depthMoving ? planarRates(rates) : rates;
+  const slideWas = auto.slideT > 0;
+  const nextZ = stepLateral(auto, playerZ, move, v, dt, zLim, scale, axisRates, active);
   if (auto.burstT > 0) auto.burstT = Math.max(0, auto.burstT - dt);
-  const nextX = stepDepth(auto, playerX, moveX, wantX, homeX, { side, space, active, scale, rates, maxV, dt });
-  // GIO-2 wall: the two axes share one acceleration and speed budget (no 8.5 m/s^2 diagonal start).
-  const step = limitPlanarAccel(px0, pz0, vx0, vz0, { x: nextX, vx: auto.vx, z: nextZ, vz: auto.vz }, rates, maxV, dt);
+  const nextX = stepDepth(auto, playerX, moveX, wantX, homeX, { side, space, active, scale, rates: axisRates, maxV, dt });
+  // GIO-2 wall: the two axes share one acceleration and speed budget in every step (starts, mixed moves,
+  // braking). The F9 slide is a coast with its own stop curve.
+  const coast = slideWas || auto.slideT > 0;
+  const step = limitPlanarAccel(px0, pz0, vx0, vz0, { x: nextX, vx: auto.vx, z: nextZ, vz: auto.vz }, rates, maxV, dt, coast);
   auto.vx = step.vx;
   auto.vz = step.vz;
   return { x: step.x, z: step.z };

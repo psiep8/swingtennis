@@ -5,7 +5,7 @@
 import { DT } from './ball.ts';
 import { AI, NET_SPEC, PLAYER, type PlayerSpace } from '../config.ts';
 import { AI_X, predictArrival, predictLanding } from './ai.ts';
-import { moveRates, settleTime, stepAxis, stepManual, stepSpeed, type MoveRates } from './footwork.ts';
+import { moveRates, settleTime, settleTime2D, stepAxis, stepManual, stepSpeed, type MoveRates } from './footwork.ts';
 import type { Player } from './scoring.ts';
 import type { AutoMoveState, AutoMoveView } from './autoMove.ts';
 
@@ -21,27 +21,42 @@ export const planeOffsetOf = (side: Player): number => (side === 0 ? PLAYER.cont
  * - anything else (deep drive, skidding slice, kick serve): stay on the baseline when the ball arrives in the
  *   racket zone there, otherwise back up step by step inside the run-off until it does.
  */
-export function planStance(auto: AutoMoveState, playerX: number, v: AutoMoveView, side: Player, homeX: number, planeOff: number, space: PlayerSpace): void {
+export function planStance(
+  auto: AutoMoveState, playerX: number, v: AutoMoveView, side: Player, homeX: number, planeOff: number, space: PlayerSpace,
+  liveRates?: MoveRates, maxV?: number, playerZ?: number,
+): void {
   const cfg = PLAYER.auto;
   auto.stanceX = homeX;
   const landing = predictLanding(v.ball, v, NET_SPEC, 5, v.surface, side);
   if (!landing) return; // out or into the net: let it go
   if (side === 0 ? landing.x >= 0 : landing.x <= 0) return; // bounces on the other side
   const sgn = side === 0 ? -1 : 1; // the incoming ball travels along this x sign after the bounce
-  const rates = moveRates(v.surface, cfg.accel, cfg.brake);
+  // GIO-2: use the live rates (tired legs, split-step burst) and the live top speed, not only the base values.
+  const base = liveRates ?? moveRates(v.surface, cfg.accel, cfg.brake);
+  const top = maxV ?? cfg.speed;
   const fwd = side === 0 ? PLAYER.xMax : AI.net.minX;
   const back = side === 0 ? space.xMin : -space.xMin; // far human may retreat as far as the near one
-  const box = Math.sqrt((2 * PLAYER.reachX) / rates.brake); // time on the brake curve over the racket box
   // Where the ball crosses the racket plane at `stance`, if it is playable and he gets inside the racket box in time.
   const arrivalAt = (stance: number): { y: number } | null => {
     const hp = predictArrival(v.ball, v, NET_SPEC, 3, v.surface, side, stance + planeOff, false);
     if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight || Math.abs(hp.z) > space.zLimit + cfg.offset) return null;
-    return settleTime(playerX, auto.vx, stance, cfg.speed, rates, DT) - box <= hp.t + 0.05 ? hp : null;
+    // GIO-2 wall: plan with the capped two-axis controller (sideways run + depth run share one budget).
+    const spot = hp.z - (hp.z >= 0 ? 1 : -1) * cfg.offset;
+    const settle = playerZ !== undefined
+      ? settleTime2D(playerX, auto.vx, playerZ, auto.vz, stance, spot, top, base, DT)
+      : settleTime(playerX, auto.vx, stance, top, base, DT);
+    const box = Math.sqrt((2 * PLAYER.reachX) / base.brake); // time on the brake curve over the racket box
+    return settle - box <= hp.t + 0.05 ? hp : null;
   };
   const comfy = (y: number): boolean => y >= cfg.comfortMin && y <= cfg.comfortMax;
   const short = side === 0 ? -landing.x < cfg.shortX : landing.x < cfg.shortX;
   if (short && !v.isServe) {
-    for (let m = cfg.shortMarginMin; m <= cfg.shortMarginMax + 1e-9; m += cfg.shortMarginStep) {
+    // GIO-2 wall: with the shared planar budget a short ball may need a more conservative step in. Try the forward
+    // margins up to shortMarginMax, then keep going back in stanceStep steps until home, so he still steps in as far
+    // as the capped controller allows instead of giving up on the baseline.
+    const mHome = sgn * (homeX + planeOff - landing.x);
+    const mMax = Math.max(cfg.shortMarginMax, mHome);
+    for (let m = cfg.shortMarginMin; m <= mMax + 1e-9; m += cfg.shortMarginStep) {
       const raw = landing.x + sgn * m - planeOff; // stance so the racket meets the ball m metres after the bounce
       const stance = side === 0 ? clamp(raw, homeX, fwd) : clamp(raw, fwd, homeX);
       if (arrivalAt(stance)) {

@@ -99,27 +99,43 @@ function axisRate(v0: number, v1: number, rates: MoveRates): number {
 }
 
 /**
- * GIO-2 wall: one acceleration budget for the whole plane while the speed grows. On a diagonal the two axis
- * controllers used to add their pushes (6 on x and 6 on z = 8.5 m/s^2); here the change of the velocity vector
- * is capped at the rate of the moving axes (6 normal, 7 during the split-step burst), and the total speed at
- * maxV. Braking, arrival snaps and the F9 slide keep their own stop curves.
+ * GIO-2 diagonal controller rates: while both axes move, their brake curves share the planar budget (1/sqrt(2)
+ * each), so stopping on the aim matches the capped deceleration (8 m/s^2 total instead of 8 per axis). The start
+ * stays at the full rate: the planar wall caps the vector and splits it in proportion to what each axis asks.
+ */
+export function planarRates(rates: MoveRates): MoveRates {
+  return { start: rates.start, brake: rates.brake * Math.SQRT1_2, turn: rates.turn };
+}
+
+/**
+ * GIO-2 wall: one acceleration budget for the whole plane in every step: starts, mixed moves (one axis pushing,
+ * the other braking) and braking. On a diagonal the two axis controllers used to add their pushes (6 on x and
+ * 6 on z = 8.5 m/s^2) or their brakes (8 on x and 8 on z = 11.3 m/s^2); here the change of the velocity vector
+ * is capped at the strongest rate the moving axes used (6 normal, 7 during the split-step burst, 8 brake, the
+ * turn rate when reversing), and the total speed at maxV. The arrival snap (an axis stopping from a small speed
+ * on the aim) and the F9 slide (coast = true) keep their own stop curves and do not count as acceleration.
  */
 export function limitPlanarAccel(
   px0: number, pz0: number, vx0: number, vz0: number,
-  step: PlanarStep, rates: MoveRates, maxV: number, dt: number,
+  step: PlanarStep, rates: MoveRates, maxV: number, dt: number, coast = false,
 ): PlanarStep {
   let vx = step.vx;
   let vz = step.vz;
-  const dvx = vx - vx0;
-  const dvz = vz - vz0;
-  const grow = Math.hypot(vx, vz) > Math.hypot(vx0, vz0) + 1e-12;
-  const lim = Math.max(axisRate(vx0, vx, rates), axisRate(vz0, vz, rates)) * dt;
+  const topRate = Math.max(rates.start, rates.brake, rates.turn);
+  // Arrival snap: the axis went from a small speed to rest in one step (more than any rate allows).
+  const snapX = vx === 0 && vx0 !== 0 && Math.abs(vx0) > topRate * dt + 1e-12;
+  const snapZ = vz === 0 && vz0 !== 0 && Math.abs(vz0) > topRate * dt + 1e-12;
   let capped = false;
-  if (grow && lim > 0 && Math.hypot(dvx, dvz) > lim + 1e-12) {
-    const k = lim / Math.hypot(dvx, dvz);
-    vx = vx0 + dvx * k;
-    vz = vz0 + dvz * k;
-    capped = true;
+  if (!coast) {
+    const dvx = snapX ? 0 : vx - vx0;
+    const dvz = snapZ ? 0 : vz - vz0;
+    const lim = Math.max(axisRate(vx0, vx, rates), axisRate(vz0, vz, rates)) * dt;
+    if (lim > 0 && Math.hypot(dvx, dvz) > lim + 1e-12) {
+      const k = lim / Math.hypot(dvx, dvz);
+      if (!snapX) vx = vx0 + dvx * k;
+      if (!snapZ) vz = vz0 + dvz * k;
+      capped = true;
+    }
   }
   const sp = Math.hypot(vx, vz);
   if (sp > maxV + 1e-12) {
@@ -128,8 +144,8 @@ export function limitPlanarAccel(
     vz *= k;
     capped = true;
   }
-  let px = capped ? px0 + vx * dt : step.x;
-  let pz = capped ? pz0 + vz * dt : step.z;
+  let px = capped && !snapX ? px0 + vx * dt : step.x;
+  let pz = capped && !snapZ ? pz0 + vz * dt : step.z;
   // The arrival snap (up to 2 cm in one step) must not read as a sprint: cap the displacement too.
   const dist = Math.hypot(px - px0, pz - pz0);
   if (dist > maxV * dt + 1e-12) {
@@ -200,6 +216,31 @@ export function settleTime(p: number, v: number, aim: number, maxV: number, rate
     x = s.p;
     vel = s.v;
     if (vel === 0 && x === aim) return i * dt;
+  }
+  return limit;
+}
+
+/**
+ * GIO-2: seconds the autopilot needs to be at rest at (aimX, aimZ) from the current position and speed (m), with
+ * the two axes sharing the planar acceleration and speed budget exactly as in the match loop; `limit` when longer.
+ * This is the planning twin of the capped controller: no per-axis 6/8 m/s^2 assumption on a diagonal move.
+ */
+export function settleTime2D(
+  x: number, vx: number, z: number, vz: number, aimX: number, aimZ: number, maxV: number, rates: MoveRates, dt: number, limit = 4,
+): number {
+  const steps = Math.ceil(limit / dt);
+  for (let i = 1; i <= steps; i++) {
+    // GIO-2: the autopilot uses the shared (diagonal) axis rates while both axes move, then brakes on the axis alone.
+    const both = (Math.abs(aimX - x) > 0.02 || vx !== 0) && (Math.abs(aimZ - z) > 0.02 || vz !== 0);
+    const axis = both ? planarRates(rates) : rates;
+    const sx = stepAxis(x, vx, aimX, maxV, axis, dt);
+    const sz = stepAxis(z, vz, aimZ, maxV, axis, dt);
+    const st = limitPlanarAccel(x, z, vx, vz, { x: sx.p, vx: sx.v, z: sz.p, vz: sz.v }, rates, maxV, dt);
+    x = st.x;
+    vx = st.vx;
+    z = st.z;
+    vz = st.vz;
+    if (vx === 0 && vz === 0 && x === aimX && z === aimZ) return i * dt;
   }
   return limit;
 }

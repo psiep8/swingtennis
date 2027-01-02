@@ -589,6 +589,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     const vzBefore = s.auto.vz;
     const burstBefore = s.auto.burstT > 0;
     const slideBefore = s.auto.slideId;
+    const slidingBefore = s.auto.slideT > 0;
     s.playerZ = stepAutoMove(s.auto, s.playerZ, mv, view, dt, 0, slow, vig0);
     if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
     const sp = spaceOf(s.surface);
@@ -597,11 +598,13 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     const sx = stepManual(s.playerX, s.auto.vx, mvX, sp.xMin, PLAYER.xMax, maxV, rates, dt);
     s.playerX = sx.p;
     s.auto.vx = sx.v;
-    // GIO-2 wall: sideways assist and depth keys share one acceleration and speed budget, as in full help.
+    // GIO-2 wall: sideways assist and depth keys share one acceleration and speed budget in every step, as in
+    // full help. The F9 slide is a coast with its own stop curve.
     const capRates = burstBefore
       ? { ...rates, start: rates.start * (PLAYER.auto.accelPeak / PLAYER.auto.accel) }
       : rates;
-    const step = limitPlanarAccel(pxBefore, pzBefore, vxBefore, vzBefore, { x: s.playerX, vx: s.auto.vx, z: s.playerZ, vz: s.auto.vz }, capRates, maxV, dt);
+    const coast = slidingBefore || s.auto.slideT > 0;
+    const step = limitPlanarAccel(pxBefore, pzBefore, vxBefore, vzBefore, { x: s.playerX, vx: s.auto.vx, z: s.playerZ, vz: s.auto.vz }, capRates, maxV, dt, coast);
     s.playerX = step.x;
     s.playerZ = step.z;
     s.auto.vx = step.vx;
