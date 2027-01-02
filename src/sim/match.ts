@@ -889,8 +889,11 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       // Player 1 in two-player mode is human too: same F4 aim, power and timing, from the second phone (F7).
       // G5: same four-factor quality (depth from the far plane, balance, incoming ball difficulty).
       const bd1 = incomingDifficulty(b.v, b.w, b.p.y, b.p.z - s.ai.z).p;
+      // GIO-6: in two-player mode P1 moves with auto2; its real speed sets the balance (ai.vx/vz stay 0 there).
+      const v2x = s.twoPlayer ? s.auto2.vx : s.ai.vx;
+      const v2z = s.twoPlayer ? s.auto2.vz : s.ai.vz;
       hitBall(s, 1, hitQuality(s.ai.swingT, b.p.y, b.p.z, s.ai.z, {
-        ballX: b.p.x, planeX: s.ai.x - PLAYER.contactX, speed: Math.hypot(s.ai.vx, s.ai.vz), ballDiff: bd1,
+        ballX: b.p.x, planeX: s.ai.x - PLAYER.contactX, speed: Math.hypot(v2x, v2z), ballDiff: bd1,
       }), s.aiShot, {
         power: s.p2Power,
         aimX: s.p2AimX,

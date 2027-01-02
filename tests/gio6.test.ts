@@ -87,6 +87,30 @@ test('GIO-6 sim: a new point clears the last contact feel before the serve', () 
   assert.equal(s.aiContact, null, 'no AI contact feel carries over');
 });
 
+test('GIO-6 sim: in two-player P1 balance uses the real auto2 speed', () => {
+  const s = newMatchState(1, 'normal', 1, 'hard', true);
+  s.phase = 'rally'; s.isServe = false; s.lastHitBy = 0; s.bounces = 0;
+  s.ai.x = 12.35; s.ai.z = 0; s.playerX = -12.35; s.playerZ = 0;
+  s.ball = { p: { x: 0, y: 1.2, z: 0.9 }, v: { x: 8, y: 2, z: 0 }, w: { x: 0, y: 0, z: -120 } };
+  s.prev = { p: { ...s.ball.p }, v: { ...s.ball.v }, w: { ...s.ball.w } };
+  // Let P1's autopilot react and start running toward the ball.
+  for (let i = 0; i < 80; i++) stepMatch(s, { move: 0, swing: false });
+  assert.ok(s.ai.swingT < 0, 'no swing yet during the run-up');
+  // Put the ball on P1's racket plane and swing: the contact happens now, while P1 is still running.
+  const plane = s.ai.x - PLAYER.contactX;
+  s.ball = { p: { x: plane - 0.2, y: 0.95, z: s.ai.z + 0.5 }, v: { x: 4, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } };
+  s.prev = { p: { ...s.ball.p }, v: { ...s.ball.v }, w: { ...s.ball.w } };
+  s.bounces = 1; s.ai.swingT = 0.12; s.aiShot = 'topspin'; s.aiStroke = 'forehand';
+  stepMatch(s, { move: 0, swing: false });
+  const feel = s.aiContact!;
+  assert.ok(feel, 'P1 contact feel stored');
+  const speed = Math.hypot(s.auto2.vx, s.auto2.vz);
+  assert.ok(speed > 0.2, `P1 was moving at contact (auto2 speed ${speed.toFixed(2)} m/s)`);
+  const expected = 1 - 0.6 * Math.min(1, speed / PLAYER.speed);
+  assert.ok(Math.abs(feel.balance - expected) < 1e-9, `balance ${feel.balance} matches auto2 speed ${speed} (expected ${expected})`);
+  assert.ok(feel.balance < 1, 'running contact lowers the balance below 1');
+});
+
 test('GIO-6 strain: clean = none, timing and balance scale, fade after follow-through', () => {
   assert.equal(contactStrain(0.1, null), null);
   assert.equal(contactStrain(0.1, { timing: 0, balance: 1, lateral: 0 }), null);
