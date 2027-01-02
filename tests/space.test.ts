@@ -67,7 +67,7 @@ test('A6: a deep ball that skids low at the baseline makes the autopilot back up
 test('A6: an angled ball with sidespin pulls the autopilot beyond the doubles line', () => {
   const s = incoming(12, 'hard');
   // Ball landing inside the singles court near the sideline (z = 4.1), then swinging wide after the bounce.
-  setShot(s, { x: 8, y: 1.5, z: -3.5 }, { x: -7.5, z: 4.1 }, 22, { x: 0, y: 300, z: -150 });
+  setShot(s, { x: 8, y: 1.5, z: -3.5 }, { x: -7.5, z: 4.1 }, 19, { x: 0, y: 300, z: -150 }); // GIO-2: slower ball, long enough to chase at 5.5 m/s
   const flight = { isServe: false, server: 1 as const, serveSide: 0 as const, bounces: 0 };
   const home = predictArrival(s.ball, flight, NET_SPEC, 5, 'hard', 0, PLAYER.x + PLAYER.contactX, false);
   assert.ok(home && Math.abs(home.z) > halfZ + PLAYER.auto.offset, `ball crosses the racket plane beyond the doubles line: z ${home?.z.toFixed(2)} m`);
@@ -106,7 +106,7 @@ test('A6 + Tappa 5: every venue lets the player stand 6.6+ m behind the baseline
     assert.ok(-s.playerX - halfL >= 6.6, `${surface}: ${(-s.playerX - halfL).toFixed(2)} m behind the baseline (was 2.6 m, A6 6.1 m)`);
     assert.ok(-s.playerX - halfL >= 7.0 || surface === 'grass', `${surface}: at least 7 m behind the baseline`);
     for (let i = 0; i < 300; i++) stepMatch(s, { ...MANUAL, moveX: 1 }, DT);
-    for (let i = 0; i < 620; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT); // M2 keys: start ramp + brake curve need up to 2.2 s (clay)
+    for (let i = 0; i < 800; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT); // M2 keys: GIO-2 start ramp + run + brake curve up to 2.6 s (clay)
     assert.equal(s.playerZ, space.zLimit, `${surface}: side limit reached`);
     assert.ok(space.zLimit >= 8.2, `${surface}: sideways limit ${space.zLimit} m (was 7.5 in A6)`);
     assert.ok(space.zLimit - halfZ >= 2.5, `${surface}: at least 2.5 m beyond the doubles line (${halfZ.toFixed(2)} m)`);

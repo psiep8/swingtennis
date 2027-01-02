@@ -1,8 +1,8 @@
-// Regression for the human's stop after the recovery shuffle (M7 collaudo «scambio», t = 5.57 s): the stride used
-// to snap the foot in the air back to the spot it was planted on (a wide lunge in one frame) and then drag it home
-// 0.48 m; the autopilot's 2 cm arrival snap (stepAutoMove) also read as a 4.85 m/s sprint for one frame.
-// The collaudo test runs the real sim and copies the view inputs of player.ts (speed, hop/land timers, yaw): it
-// pins the numbers of the defect (speed -0.73 m/s at the stop, a foot in the air at 0.13 m).
+// Regression for the human's stop after the recovery shuffle (M7 collaudo «scambio»; GIO-2 realistic movement:
+// stop at t = 5.87 s): the stride used to snap the foot in the air back to the spot it was planted on (a wide lunge
+// in one frame) and then drag it home 0.48 m; the autopilot's 2 cm arrival snap (stepAutoMove) also read as a 4.85 m/s
+// sprint for one frame. The collaudo test runs the real sim and copies the view inputs of player.ts (speed, hop/land
+// timers, yaw): it finds the recovery stop and pins the numbers (view speed about -0.74 m/s just before the snap).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT } from '../src/sim/ball.ts';
@@ -42,7 +42,7 @@ test('view speed: the autopilot arrival snap is not a sprint; real accelerations
 });
 
 /** Per-step checks on the settle frames (from the stop on): no jump, no slide on the floor, feet at home, small box. */
-function checkSettle(feet: StrideFeet[], axis: 'x' | 'z'): void {
+function checkSettle(feet: StrideFeet[], axis: 'x' | 'z', homeTol = 0.02): void {
   let prev = feet[0]!;
   let floorMove = 0;
   let air = false;
@@ -62,8 +62,8 @@ function checkSettle(feet: StrideFeet[], axis: 'x' | 'z'): void {
   assert.ok(air, 'the foot in the air lands with a step (it is lifted while it moves home)');
   const last = feet[feet.length - 1]!;
   assert.equal(last.settled, true, 'settled (feet home, no step running)');
-  if (axis === 'z') assert.ok(Math.abs(last.r.z - STRIDE.width) < 0.02 && Math.abs(last.l.z + STRIDE.width) < 0.02, 'feet beside the body again');
-  else assert.ok(Math.abs(last.r.x) < 0.02 && Math.abs(last.l.x) < 0.02, 'feet beside the body again');
+  if (axis === 'z') assert.ok(Math.abs(last.r.z - STRIDE.width) <= homeTol && Math.abs(last.l.z + STRIDE.width) <= homeTol, 'feet beside the body again');
+  else assert.ok(Math.abs(last.r.x) <= homeTol && Math.abs(last.l.x) <= homeTol, 'feet beside the body again');
 }
 
 test('stride stop mid-swing: the foot in the air lands at home with a step, no snap back and no slide', () => {
@@ -151,7 +151,7 @@ test('stride stop mid-swing: the foot in the air lands at home with a step, no s
   checkSettle(out2, 'x');
 });
 
-test('M7 collaudo «scambio»: the stop at 5.57 s lands the swinging foot home, no pop and no 0.48 m slide', () => {
+test('M7 collaudo «scambio»: the recovery stop at 5.87 s lands the swinging foot home, no pop and no 0.48 m slide', () => {
   const s = newMatchState(7, 'normal', 1, 'hard', false, false);
   const input = createCheckRally('scambio');
   const stride = createStrideDriver();
@@ -165,8 +165,10 @@ test('M7 collaudo «scambio»: the stop at 5.57 s lands the swinging foot home, 
   let land = 0;
   let yaw = 0;
   const feet: StrideFeet[] = [];
-  let v1334 = 0;
-  for (let k = 0; k < 1500; k++) {
+  let stopAt = -1;
+  let vSnap = 0;
+  let prevAutoVz = 0;
+  for (let k = 0; k < 1600; k++) {
     stepMatch(s, input(s), DT);
     drainMatchEvents(s);
     const t = s.t;
@@ -200,10 +202,16 @@ test('M7 collaudo «scambio»: the stop at 5.57 s lands the swinging foot home, 
     const f = stride.update({
       t, x: nowX, z, vx, vz, yaw, surface: 'hard', grass: false, hop, land, urg: urgencyOf(Math.hypot(ball.x - nowX, ball.z - z)), calm: false,
     });
-    const step = Math.round(t / DT);
-    if (step === 1334) v1334 = vz;
-    if (step >= 1336 && step <= 1440) feet.push(f);
+    // GIO-2: find the recovery stop (the autopilot's arrival snap to z = 0 after walking back from the first lob).
+    if (stopAt < 0 && prevAutoVz < -0.5 && s.auto.vz === 0 && s.lastHitBy === 0 && s.phase === 'rally') {
+      stopAt = k;
+      vSnap = prevAutoVz;
+    }
+    if (stopAt >= 0 && k >= stopAt + 1 && k <= stopAt + 130) feet.push(f);
+    prevAutoVz = s.auto.vz;
   }
-  assert.ok(Math.abs(v1334 + 0.73) < 0.02, `before the stop the view speed is -0.73 m/s (got ${v1334.toFixed(2)})`);
-  checkSettle(feet, 'z');
+  assert.ok(stopAt > 0, 'the recovery stop was reached in the scripted rally');
+  assert.ok(Math.abs(vSnap + 0.74) < 0.05, `before the snap the view speed is about -0.74 m/s (got ${vSnap.toFixed(2)})`);
+  assert.ok(feet.length >= 100, `settle frames collected: ${feet.length}`);
+  checkSettle(feet, 'z', STRIDE.home); // the stride calls a foot home within STRIDE.home (0.06 m) of its spot
 });

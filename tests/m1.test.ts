@@ -52,7 +52,8 @@ test('M1: phone player, wide ball met in motion and stopped past the spot; comfo
   let x: number = PLAYER.x;
   let z = 0;
   let speedAtSpot = 0;
-  for (let i = 0; i < 240 * 2; i++) {
+  // 3 s: with the realistic start (6 m/s^2) the run to the spot is longer, then the brake to rest must finish.
+  for (let i = 0; i < 240 * 3; i++) {
     const prev = z;
     ({ x, z } = stepAutoMoveAll(auto, x, z, 0, 0, view, DT));
     if (speedAtSpot === 0 && prev < spot && z >= spot) speedAtSpot = (z - prev) / DT;
@@ -61,8 +62,8 @@ test('M1: phone player, wide ball met in motion and stopped past the spot; comfo
   assert.ok(Math.abs(speedAtSpot - cfg.hitSpeed) < 0.2, `crosses the spot at hitSpeed: ${speedAtSpot.toFixed(2)} m/s`);
   assert.ok(Math.abs(z - (spot + stop)) < 0.03, `stops hitSpeed^2/(2*brake) past the spot: z ${z.toFixed(2)} vs ${(spot + stop).toFixed(2)}`);
   assert.equal(auto.vz, 0, 'at rest after the brake');
-  // After the shot he recovers toward the middle.
-  for (let i = 0; i < 240 * 2; i++) ({ x, z } = stepAutoMoveAll(auto, x, z, 0, 0, { ...view, incoming: false }, DT));
+  // After the shot he recovers toward the middle (3 s: turn around from the stop point and accelerate home).
+  for (let i = 0; i < 240 * 3; i++) ({ x, z } = stepAutoMoveAll(auto, x, z, 0, 0, { ...view, incoming: false }, DT));
   assert.ok(Math.abs(z) < 0.05, `back toward the middle after the shot: z ${z.toFixed(2)}`);
 
   // Comfortable ball on hard: enough time to stop on the spot before contact.

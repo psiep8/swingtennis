@@ -118,10 +118,12 @@ test('auto depth: after his shot the phone player walks back home, and arrow key
   setBall(s, [s.playerX + PLAYER.contactX, 0.95, 0], [-0.2, 0, 0]);
   hitBall(s, 0, { q: 1, qTime: 1, qHeight: 1, qLateral: 1 }, 'topspin');
   assert.equal(s.lastHitBy, 0);
+  // Park the ball high: the rally stays live and the AI cannot cut the recovery short.
+  setBall(s, [0, 1000, 3], [0, 0, 0]);
   const startX = s.playerX;
   let reachedHome = false;
   let walkedBack = 0;
-  for (let i = 0; i < 240 * 1.5 && s.phase === 'rally'; i++) {
+  for (let i = 0; i < 240 * 2 && s.phase === 'rally'; i++) {
     stepMatch(s, PHONE, DT);
     if (s.lastHitBy !== 0) break; // the AI already returned: stop at the recovery
     walkedBack = startX - s.playerX;
@@ -131,13 +133,16 @@ test('auto depth: after his shot the phone player walks back home, and arrow key
   assert.ok(s.playerX < startX - 3, `he is no longer camping inside the court (x ${s.playerX.toFixed(2)} m)`);
 
   // Arrow keys win over the autopilot: holding back (moveX = -1) moves away even with a short ball coming.
-  // M2: the keys follow the footwork law too, so they start from rest at the start rate (20 m/s^2 on hard).
+  // M2: the keys follow the footwork law too, so they start from rest at the start rate (6 m/s^2 on hard).
   const k = incoming(7);
   setShortBall(k);
   for (let i = 0; i < 60; i++) stepMatch(k, { move: 0, moveX: -1, swing: false }, DT);
-  // 0.25 s: slower than the old full-speed teleport (PLAYER.speed * 0.25 = 1.75 m), faster than nothing
+  // 0.25 s from rest with the realistic start rate: sum of the 60 accelerated steps (no full-speed teleport).
+  const a = PLAYER.auto.accel; // hard surface (footwork accel factor 1)
+  const want = a * DT * DT * ((60 * 61) / 2);
   const moved = PLAYER.x - k.playerX;
-  assert.ok(moved > 0.5 && moved < PLAYER.speed * 0.25, `back key wins: moved ${moved.toFixed(2)} m back (x ${k.playerX.toFixed(2)})`);
+  assert.ok(Math.abs(moved - want) < 0.005, `back key wins on the realistic start ramp: moved ${moved.toFixed(3)} m (expected ${want.toFixed(3)} m, x ${k.playerX.toFixed(2)})`);
+  assert.ok(moved < PLAYER.speed * 0.25, 'much less than a full-speed quarter second');
 });
 
 test('auto depth: the unit autopilot picks a forward stance, meets the ball and goes home when it is hit', () => {

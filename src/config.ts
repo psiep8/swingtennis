@@ -49,7 +49,7 @@ export function boundsFor(surface: SurfaceName): CourtBounds {
 
 export const PLAYER = {
   x: -12.35, // player 0 stands just behind the baseline
-  speed: 7.0, // m/s across and along the court
+  speed: 5.5, // GIO-2: m/s real peak speed across and along the court (manual keys/pad; top players ~5 m/s, sprint ~5.5-5.7)
   xMax: -1.0, // how far the player can move forward: one metre from the net (volleys and net play) (m)
   // How far the player can move back behind the baseline (xMin < 0) and sideways (zLimit) per venue.
   // Tappa 5 (28/12): wider run-offs and wider movement limits in every venue — 6.6 to 7.6 m behind the baseline and
@@ -80,13 +80,12 @@ export const PLAYER = {
     contactEnd: 0.24,
     contactSweet: 0.13,
   },
-  // Automatic movement (autopilot), used while a phone is connected (the phone only swings):
-  // with the keyboard alone there is no autopilot, see MatchInput.auto.
+  // Movement help (GIO-1): full or partial autopilot; with manual help there is no autopilot.
   auto: {
-    reaction: 0.15, // s before it reacts to a new incoming ball
-    speed: 6.5, // M1 (MOVIMENTO-REALE §2.2): m/s max speed across and along the court (5.5 in §2.2; higher to keep the balls reached)
-    accel: 20, // M1 (§2.2): m/s^2 (6 in §2.2; higher to keep the balls reached and the old tests green, see docs/BASELINE.md)
-    accelPeak: 24, // M1 (§2.2): m/s^2, first push after the split step (peak on hard), for splitBurst seconds (7 in §2.2)
+    reaction: 0.2, // GIO-2: s before it reacts to a new incoming ball (typical visual reaction 0.15-0.30 s)
+    speed: 5.5, // GIO-2 (MOVIMENTO-REALE §2.2): m/s real peak speed across and along the court; not every ball is reachable now
+    accel: 6, // GIO-2 (§2.2): m/s^2 realistic acceleration on hard/indoor (~4.7-4.8 m/s^2 peak lateral in the iTPA study)
+    accelPeak: 7, // GIO-2 (§2.2): m/s^2 first push after the split step, for splitBurst seconds
     splitBurst: 0.25, // s: how long the first push after the split step lasts
     brake: 8, // M1 (§2.2): braking on hard/indoor (m/s^2); FOOTWORK.surface[*].brake scales it per surface
     hitSpeed: 2.8, // M1: lateral speed at contact on a wide ball (m/s); then he brakes and stops hitSpeed^2 / (2 * brake) past the spot
@@ -109,9 +108,10 @@ export type PlayerSpace = { xMin: number; zLimit: number };
 export const spaceOf = (surface: SurfaceName = 'hard'): PlayerSpace => PLAYER.space[surface];
 
 // G3 (CONTINUAZIONE.md, Parte A §4): joystick / gamepad analogico. dead: stick dead zone; curve: light response curve
-// (output = ((|stick| - dead) / (1 - dead)) ^ curve); sprintMul: speed multiplier while the right trigger is held;
+// (output = ((|stick| - dead) / (1 - dead)) ^ curve); sprintMul: speed multiplier while the right trigger is held
+// (GIO-2: +8%, top speed 5.94 m/s with sprint, just under 6 m/s);
 // rumble: short vibration on a human hit, where the browser supports it.
-export const PAD = { dead: 0.2, curve: 1.3, sprintMul: 1.15, rumbleMs: 45, rumbleStrong: 0.35, rumbleWeak: 0.6 } as const;
+export const PAD = { dead: 0.2, curve: 1.3, sprintMul: 1.08, rumbleMs: 45, rumbleStrong: 0.35, rumbleWeak: 0.6 } as const;
 
 // G1 (CONTINUAZIONE.md, Parte A §2): shot assist per difficulty (Facile = easy, Normale = normal, Reale = hard).
 //  hookRadius: the autopilot's feet take the last steps when the predicted hit spot is this close to the player (m);

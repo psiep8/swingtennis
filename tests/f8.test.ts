@@ -187,20 +187,23 @@ test('F8 match effects: a tired player reaches less power and misses wider; erro
 });
 
 test('F8 movement: tired legs are slower (speed -20%, slower start); the AI slows down too', () => {
-  // Match-level manual run: 0.6 s to the side (M2 keys start from rest: 0.6 s reaches top speed); stamina 0 runs at 80% of the fresh speed.
+  // Match-level manual run: 0.6 s to the side (GIO-2: keys start from rest at 6 m/s^2; 0.6 s covers ~1.1 m, below top speed); stamina 0 runs at 80% of the fresh speed.
   const run = (stamina: number): number => {
     const s = newMatchState(2, 'normal');
     s.phase = 'rally';
     s.isServe = false;
     s.lastHitBy = 0; // no ball coming: just run
     s.stamina[0] = stamina;
+    // Park the ball high so the rally stays live for the full 0.6 s.
+    s.ball = { p: { x: 0, y: 1000, z: 3 }, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } };
+    s.prev = { p: { ...s.ball.p }, v: { ...s.ball.v }, w: { ...s.ball.w } };
     const z0 = s.playerZ;
     for (let i = 0; i < 144; i++) stepMatch(s, { move: 1, moveX: 0, auto: false, swing: false }, DT);
     return s.playerZ - z0;
   };
   const fresh = run(100);
   const tired = run(0);
-  assert.ok(fresh > 1.3, `fresh run distance ${fresh.toFixed(3)} m`);
+  assert.ok(fresh > 1.0 && fresh < 1.2, `fresh run distance follows the 6 m/s^2 start ramp: ${fresh.toFixed(3)} m in 0.6 s`);
   assert.ok(Math.abs(tired / fresh - (1 - STAMINA.speedLoss)) < 0.02, `tired run is 80% of fresh: ${tired.toFixed(3)} vs ${fresh.toFixed(3)}`);
 
   // AI: same incoming ball, same seed; speedMul 0.8 moves it less far.

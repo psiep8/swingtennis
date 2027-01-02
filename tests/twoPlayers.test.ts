@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT } from '../src/sim/ball.ts';
-import { NET, PLAYER, SERVE } from '../src/config.ts';
+import { NET, NET_SPEC, PLAYER, SERVE } from '../src/config.ts';
 import { awardPoint, drainMatchEvents, newMatchState, stepMatch, type MatchEvent, type MatchState } from '../src/sim/match.ts';
 import type { MatchInput, P2Input } from '../src/sim/matchTypes.ts';
 import { MatchRewindBuffer } from '../src/sim/matchRewind.ts';
-import { AI_X } from '../src/sim/ai.ts';
+import { AI_X, predictArrival } from '../src/sim/ai.ts';
 import { inReach } from '../src/sim/rules.ts';
 import { SERVE_T } from '../src/sim/serve.ts';
 
@@ -22,13 +22,12 @@ function p0Brain(s: MatchState): MatchInput {
   const b = s.ball;
   if (s.phase === 'serve' && s.score.server === 0) return serveKeys(s);
   if ((s.phase === 'rally' || s.phase === 'serveFlight') && s.lastHitBy === 1 && b.v.x < 0) {
-    const dz = b.p.z - s.playerZ;
+    // GIO-2: read the ball line where it will cross the racket plane (bounce and spin included), not where it is now.
+    const hp = predictArrival(b, { isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces }, NET_SPEC, 5, s.surface, 0, s.playerX + PLAYER.contactX);
+    const wantZ = hp ? hp.z - Math.sign(hp.z - s.playerZ || 1) * PLAYER.auto.offset : s.playerZ;
+    const dz = wantZ - s.playerZ;
     const move = (Math.abs(dz) < 0.12 ? 0 : dz > 0 ? 1 : -1) as -1 | 0 | 1;
-    let swing = false;
-    if (s.bounces >= 1) {
-      const eta = (b.p.x - (PLAYER.x + PLAYER.contactX)) / -b.v.x;
-      if (eta <= PLAYER.swing.contactSweet && eta > PLAYER.swing.contactSweet - 0.025) swing = true;
-    }
+    const swing = !!hp && s.bounces >= 1 && s.swingT < 0 && hp.t <= PLAYER.swing.contactSweet;
     return { move, swing };
   }
   return { move: 0, swing: false };

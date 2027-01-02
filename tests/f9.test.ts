@@ -134,7 +134,7 @@ test('F9 footwork: surface grip (clay slow start and long brake, hard quick, gra
 });
 
 test('F9 clay: the phone player slides 0.5–1.5 m toward a far ball, pays stamina, and can still hit during the slide', () => {
-  const s = incoming(11, 'clay', 3.3);
+  const s = incoming(11, 'clay', 4.0);
   const hp = predictArrival(s.ball, { isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces }, NET_SPEC, 5, 'clay', 0);
   assert.ok(hp && hp.z > 2.5, `the ball is far to the side: z ${hp?.z.toFixed(2)}`);
   const run = runSlide(s);
@@ -146,7 +146,7 @@ test('F9 clay: the phone player slides 0.5–1.5 m toward a far ball, pays stami
   assert.ok(run.staminaBefore - run.staminaAfter >= slideCost - 1e-9, `entering a slide drains stamina: ${(run.staminaBefore - run.staminaAfter).toFixed(2)}`);
 
   // You can still play the ball during a slide: the swing meets the ball while slideT > 0.
-  const s2 = incoming(11, 'clay', 3.3);
+  const s2 = incoming(11, 'clay', 4.0);
   const hit = runSlide(s2, true);
   assert.ok(hit.hitWhileSliding, 'a swing during the slide still hits the ball');
 });
@@ -159,7 +159,7 @@ test('F9 hard/indoor short slide only in allungo; grass never slides and starts 
 
   // Hard and indoor, far ball (allungo): short slide 0.2–0.5 m.
   for (const surface of ['hard', 'indoor'] as const) {
-    const far = incoming(11, surface, 3.3);
+    const far = incoming(11, surface, 4.0);
     const run = runSlide(far);
     assert.ok(run.slideId > 0, `${surface}: short slide when stretching for a far ball`);
     assert.ok(run.startSpeed > FOOTWORK.slideMinSpeed, `${surface}: slide above 4 m/s: ${run.startSpeed.toFixed(2)}`);
@@ -167,17 +167,17 @@ test('F9 hard/indoor short slide only in allungo; grass never slides and starts 
   }
 
   // Grass, far ball: the player chases it but never slides, and is slower out of the blocks than on hard.
-  const grass = incoming(11, 'grass', 3.3);
+  const grass = incoming(11, 'grass', 4.0);
   const grassRun = runSlide(grass);
   assert.equal(grassRun.slideId, 0, 'grass never slides');
   const step = (s: MatchState, steps: number): number => {
     for (let i = 0; i < steps && s.phase === 'rally'; i++) stepMatch(s, PHONE, DT);
     return Math.abs(s.playerZ);
   };
-  const g1 = incoming(11, 'grass', 3.3);
-  const h1 = incoming(11, 'hard', 3.3);
-  const gz = step(g1, 84); // 0.35 s
-  const hz = step(h1, 84);
+  const g1 = incoming(11, 'grass', 4.0);
+  const h1 = incoming(11, 'hard', 4.0);
+  const gz = step(g1, 180); // 0.75 s: 0.20 s reaction, first push and a first running stride
+  const hz = step(h1, 180);
   assert.ok(gz > 0.2, `grass player still chases the ball: z ${gz.toFixed(2)}`);
   assert.ok(gz < hz * 0.85, `grass starts slower than hard: ${gz.toFixed(2)} m vs ${hz.toFixed(2)} m`);
 
@@ -239,7 +239,11 @@ test('F9 two players: the second phone player (Posto 2) slides on clay too and p
   s.ai.x = 12.35;
   s.ai.z = 0;
   s.stamina = [100, 100];
-  s.ball = { p: { x: 2.0, y: 1.7, z: -3.2 }, v: { x: 6.5, y: 0.5, z: -0.15 }, w: { x: 0, y: 0, z: 120 } };
+  // GIO-2: a deep clay ball near the sideline, long enough for Posto 2 to reach 4+ m/s before the hit zone.
+  const contact = { x: -8, y: 1.3, z: 0.3 };
+  const v = solveShot({ contact, target: { x: 9.5, z: -3.8 }, speed: 17, spin: { x: 0, y: 0, z: -200 }, surface: 'clay' });
+  assert.ok(v, 'solver found the clay ball toward Posto 2');
+  s.ball = { p: { ...contact }, v, w: { x: 0, y: 0, z: -200 } };
   s.prev = { p: { ...s.ball.p }, v: { ...s.ball.v }, w: { ...s.ball.w } };
   let startZ: number | null = null;
   let endZ: number | null = null;

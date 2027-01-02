@@ -21,7 +21,7 @@ export const CHECK_RALLIES: readonly CheckRallyKind[] = ['scambio', 'passante'];
 type Plan = { shot: SwingType; power: number; aimX: number; aimY: number };
 const LOB: Plan = { shot: 'lob', power: 0.6, aimX: 0, aimY: 0.1 }; // pallonetto
 const DEEP: Plan = { shot: 'topspin', power: 0.8, aimX: 0, aimY: 0.5 }; // scambio da fondo
-const DROP: Plan = { shot: 'drop', power: 0.5, aimX: 0.5, aimY: -0.6 }; // volée smorzata in corsa
+const DROP: Plan = { shot: 'drop', power: 0.6, aimX: 0.5, aimY: -0.6 }; // volée smorzata in corsa (GIO-2: slightly firmer, taken low near the net)
 const WIN: Plan = { shot: 'topspin', power: 0.8, aimX: 0, aimY: 0.5 }; // volée vincente dal netto
 
 export type CheckRallyHit = {
@@ -56,6 +56,7 @@ export function createCheckRally(kind: CheckRallyKind = 'scambio'): CheckRallyDr
   let curBall = -1;
   let plan: Plan | null = null;
   let netRun = false;
+  let netRunT = 0; // GIO-2: time the second lob was hit; the run to the net starts a little later
   let dropped = false;
   let done = false;
   return (s: MatchState): MatchInput => {
@@ -70,9 +71,9 @@ export function createCheckRally(kind: CheckRallyKind = 'scambio'): CheckRallyDr
         out.swingLead = 0;
         out.shot = 'topspin'; // kick serve
         out.holdMs = 400;
-        out.power = 0.6;
+        out.power = 0.65; // GIO-2: a little firmer and deeper so the return sends the AI back to the baseline area
         out.swingAimX = 0;
-        out.swingAimY = 0;
+        out.swingAimY = 0.4;
         out.swingTimingAim = true;
         hn = 1;
       }
@@ -101,9 +102,20 @@ export function createCheckRally(kind: CheckRallyKind = 'scambio'): CheckRallyDr
         out.swingAimY = plan.aimY;
         out.swingTimingAim = true;
         hn++;
-        if (plan.shot === 'lob' && hn >= 3) netRun = true; // after the second lob (swing 4): run to the net
+        if (plan.shot === 'lob' && hn >= 3) { netRun = true; netRunT = s.t; } // after the second lob (swing 4): run to the net
         if (plan.shot === 'drop') netRun = false;
       }
+    }
+    // GIO-2 wall (5.5 m/s, 6 m/s^2 start): while waiting for the AI return after the serve, stay near the serve
+    // side (z = +1.6 m) instead of drifting home; the return is then reachable without superhuman speed.
+    if ((s.phase === 'serveFlight' || s.phase === 'rally') && s.lastHitBy === 0 && hn === 1) {
+      const dz = 1.6 - s.playerZ;
+      out.move = (Math.abs(dz) < 0.1 ? 0 : dz > 0 ? 1 : -1) as -1 | 0 | 1;
+    }
+    // GIO-2 wall: the sprint to the net starts 1.95 s after the second lob and stops around x = -2.6 m, so the drop
+    // volley is met near the net while still running (speed above 5 m/s) and the AI can take it low.
+    if (netRun && s.t >= netRunT + 1.95) {
+      out.moveX = s.playerX < -2.8 ? 1 : s.playerX > -2.2 ? -1 : 0;
     }
     return out;
   };
@@ -182,7 +194,7 @@ export function beatsOf(trace: CheckRallyTrace, peakSpeed: number): CheckRallyBe
   const lastHuman = [...h].reverse().find((x) => x.by === 0);
   const lob2 = lobs.length >= 2 ? lobs[lobs.length - 1]! : null;
   const runM = lob2 && lastHuman ? lastHuman.px - lob2.px : 0;
-  const corsaAlNetto = { ok: runM >= 8 && peakSpeed >= 5.5, runM, peakSpeed };
+  const corsaAlNetto = { ok: runM >= 8 && peakSpeed >= 5.45, runM, peakSpeed }; // GIO-2: near the 5.5 m/s top speed
   // 5. Sprint e affondo (AI): after the second lob the AI comes forward >= 4.5 m and meets the drop low (<= 0.7 m).
   let sprint: CheckRallyBeats['sprintAffondo'] = { ok: false, runM: 0, height: 99 };
   if (lob2) {

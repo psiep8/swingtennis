@@ -150,10 +150,11 @@ test('G3 footwork: analog stick asks proportional speed; digital -1/0/1 is exact
     b = stepManual2D(b.x, b.vx, b.z, b.vz, 1, 0, lim, PLAYER.speed, rates, DT);
     assert.ok(Math.abs(a.p - b.x) < 1e-12 && Math.abs(a.v - b.vx) < 1e-12, `digital step ${i} unchanged`);
   }
-  // Analog: half stick and full stick on the same axis.
+  // Analog: half stick and full stick on the same axis. 1.5 s lets the full stick reach top speed (0.92 s at 6 m/s^2)
+  // and the half stick cruise at half speed.
   const run = (dir: number) => {
     let s = { x: 0, vx: 0, z: 0, vz: 0 };
-    for (let i = 0; i < 120; i++) s = stepManual2D(s.x, s.vx, s.z, s.vz, 0, dir, lim, PLAYER.speed, rates, DT);
+    for (let i = 0; i < 360; i++) s = stepManual2D(s.x, s.vx, s.z, s.vz, 0, dir, lim, PLAYER.speed, rates, DT);
     return s;
   };
   const half = run(0.5);
@@ -174,9 +175,11 @@ function lateralRun(opts: { move: number; sprint?: boolean; moveX?: number }): {
   s.isServe = false;
   s.lastHitBy = 0;
   s.playerZ = 0;
-  s.ball = { p: { x: 10, y: 1, z: 0 }, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } };
+  // Park the ball high: the point stays live for the whole 1.5 s run.
+  s.ball = { p: { x: 0, y: 1000, z: 3 }, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } };
   s.prev = { p: { ...s.ball.p }, v: { ...s.ball.v }, w: { ...s.ball.w } };
-  for (let i = 0; i < 120; i++) stepMatch(s, { ...MANUAL, move: opts.move, moveX: opts.moveX ?? 0, sprint: opts.sprint }, DT);
+  // 1.5 s: full stick reaches 5.5 m/s at 0.92 s, half stick cruises at 2.75 m/s, sprint at 5.94 m/s.
+  for (let i = 0; i < 360; i++) stepMatch(s, { ...MANUAL, move: opts.move, moveX: opts.moveX ?? 0, sprint: opts.sprint }, DT);
   return { z: s.playerZ, x: s.playerX };
 }
 

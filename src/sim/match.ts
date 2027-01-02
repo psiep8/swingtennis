@@ -583,6 +583,8 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
   } else if (help === 'partial') {
     // Partial help: sideways autopilot only. Depth keeps the manual footwork law and stays where the player leaves it.
+    const pxBefore = s.playerX;
+    const pzBefore = s.playerZ;
     const slideBefore = s.auto.slideId;
     s.playerZ = stepAutoMove(s.auto, s.playerZ, mv, view, dt, 0, slow, vig0);
     if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
@@ -592,6 +594,18 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     const sx = stepManual(s.playerX, s.auto.vx, mvX, sp.xMin, PLAYER.xMax, maxV, rates, dt);
     s.playerX = sx.p;
     s.auto.vx = sx.v;
+    // GIO-2 wall: sideways assist and depth keys share one speed budget, as in full help and manual keys.
+    const dx = s.playerX - pxBefore;
+    const dz = s.playerZ - pzBefore;
+    const dist = Math.hypot(dx, dz);
+    const lim = maxV * dt;
+    if (dist > lim + 1e-12) {
+      const k = lim / dist;
+      s.auto.vx *= k;
+      s.auto.vz *= k;
+      s.playerX = pxBefore + dx * k;
+      s.playerZ = pzBefore + dz * k;
+    }
   } else {
     // M2 keyboard-only movement: the same footwork law as the autopilot (start from rest, brake on release,
     // turn to reverse). The keys no longer teleport the speed to PLAYER.speed.

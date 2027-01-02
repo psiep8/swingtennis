@@ -403,11 +403,12 @@ test('auto-move: reaction delay, sideways offset, arrows win and return to the m
 
   const auto = newAutoMove();
   let z = 0;
-  // First step: the plan starts; the reaction delay (0.15 s) has not elapsed, so the player stays put.
+  // First step: the plan starts; the reaction delay (PLAYER.auto.reaction = 0.20 s) has not elapsed, so the player stays put.
+  const reactSteps = Math.round(PLAYER.auto.reaction / DT);
   z = stepAutoMove(auto, z, 0, view, DT);
   assert.equal(z, 0);
-  for (let i = 0; i < 33; i++) z = stepAutoMove(auto, z, 0, view, DT);
-  assert.ok(Math.abs(z) < 1e-9, 'no movement during the 0.15 s reaction delay');
+  for (let i = 0; i < reactSteps - 1; i++) z = stepAutoMove(auto, z, 0, view, DT);
+  assert.ok(Math.abs(z) < 1e-9, `no movement during the ${PLAYER.auto.reaction.toFixed(2)} s reaction delay`);
 
   // After the delay the player runs to the spot, leaving the ball about 0.7 m to the side.
   for (let i = 0; i < 240 * 2; i++) z = stepAutoMove(auto, z, 0, view, DT);
@@ -427,7 +428,8 @@ test('auto-move: reaction delay, sideways offset, arrows win and return to the m
   const auto2 = newAutoMove();
   let held = 0;
   for (let i = 0; i < 240; i++) held = stepAutoMove(auto2, held, 1, view, DT);
-  assert.ok(held > 4, `a second on the right arrow moves him well to the right: z ${held.toFixed(2)} m`);
+  // GIO-2: 1 s from rest at 6 m/s^2 up to 5.5 m/s covers ~2.98 m, not the old 4+ m teleport.
+  assert.ok(held > 2.9 && held < 3.1, `a second on the right arrow follows the realistic ramp: z ${held.toFixed(2)} m`);
 
   // After the shot (ball flying away) the player goes back to the middle without delay.
   const away = { ...view, incoming: false, ballId: 2 };

@@ -19,7 +19,7 @@ function incomingRally(): MatchState {
   s.lastHitBy = 1;
   s.bounces = 0;
   s.playerZ = 0;
-  setBall(s, [8, 1.6, 2.8], [-20, 1.5, 0]);
+  setBall(s, [8, 1.6, 2.8], [-16, 3.0, 0]); // slower, higher short ball: reachable with the realistic 6 m/s^2 start
   return s;
 }
 
@@ -43,7 +43,8 @@ test('GIO-1: partial help moves sideways only, keeps depth manual, and returns t
   s.ballId += 1; // new ball id: nothing is incoming any more
   setBall(s, [0, 1000, 3], [0, 0, 0]); // park the ball high: the rally stays live and nothing is incoming
   const x = s.playerX;
-  for (let i = 0; i < 300; i++) stepMatch(s, { ...NO_KEYS, auto: false, moveHelp: 'partial' }, DT);
+  // 2.5 s: brake the run to the ball, turn around and accelerate back to the middle.
+  for (let i = 0; i < 600; i++) stepMatch(s, { ...NO_KEYS, auto: false, moveHelp: 'partial' }, DT);
   assert.ok(Math.abs(s.playerZ) < 0.05, 'partial help returns sideways to the middle');
   assert.equal(s.playerX, x, 'partial help never moves depth by itself');
 });

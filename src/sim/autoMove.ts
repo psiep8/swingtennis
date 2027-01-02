@@ -309,5 +309,16 @@ export function stepAutoMoveAll(
   const nextZ = stepLateral(auto, playerZ, move, v, dt, zLim, scale, rates, active);
   if (auto.burstT > 0) auto.burstT = Math.max(0, auto.burstT - dt);
   const nextX = stepDepth(auto, playerX, moveX, wantX, homeX, { side, space, active, scale, rates, maxV, dt });
+  // GIO-2 wall: the two axes share one speed budget, so a diagonal run never beats PLAYER.speed.
+  const dx = nextX - playerX;
+  const dz = nextZ - playerZ;
+  const dist = Math.hypot(dx, dz);
+  const lim = maxV * dt;
+  if (dist > lim + 1e-12) {
+    const k = lim / dist;
+    auto.vx *= k;
+    auto.vz *= k;
+    return { x: playerX + dx * k, z: playerZ + dz * k };
+  }
   return { x: nextX, z: nextZ };
 }

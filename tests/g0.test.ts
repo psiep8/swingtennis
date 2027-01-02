@@ -69,8 +69,9 @@ test('G0: holding the shot key no longer freezes the player: he runs to a wide b
         released = true;
         zAtRelease = s.playerZ;
       } else if (!released) {
-        // Key held (charging) while the keys keep moving him; he stops pressing right near the ball line.
-        input = { ...NO_INPUT, move: run && s.playerZ < hp.z - 0.2 ? 1 : 0, hold: true, shot: 'topspin' };
+        // Key held (charging) while the keys keep moving him; he eases off early enough to brake into the racket box
+        // with the realistic 8 m/s^2 brake (stops about 0.8 m before the ball line and coasts into reach).
+        input = { ...NO_INPUT, move: run && s.playerZ < hp.z - 0.8 ? 1 : 0, hold: true, shot: 'topspin' };
       }
       stepMatch(s, input, DT);
       for (const e of drainMatchEvents(s)) {

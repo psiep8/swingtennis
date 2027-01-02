@@ -5,7 +5,7 @@
 // elbows never bend backwards.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RUN_ARMS } from '../src/config.ts';
+import { PLAYER, RUN_ARMS } from '../src/config.ts';
 import { CROSS_STEP_SPEED, HOP_LAND, HOP_TIME, handPoint, racketPoint, type AnimInput, type Pose } from '../src/render/anim.ts';
 import { poseFor } from '../src/render/poses.ts';
 import { createStrideDriver, STRIDE } from '../src/render/stride.ts';
@@ -161,8 +161,9 @@ test('G7 arms: hands are continuous at 60 fps in the game poses (stride engine o
   let worstAt = '';
   for (let i = 1; i <= 240; i++) {
     t = i * DT;
-    // 0..1.5 s: accelerate forward to 6.5 m/s; 1.5..2.5 s: bend the run toward the right; 2.5..4 s: slow down.
-    const vx = i <= 90 ? Math.min(6.5, (i / 90) * 6.5) : i <= 150 ? 6.5 * Math.max(0, 1 - (i - 90) / 120) : 0;
+    // 0..1.5 s: accelerate forward to PLAYER.speed (5.5 m/s, GIO-2 top speed); 1.5..2.5 s: bend the run toward the right; 2.5..4 s: slow down.
+    const top = PLAYER.speed;
+    const vx = i <= 90 ? Math.min(top, (i / 90) * top) : i <= 150 ? top * Math.max(0, 1 - (i - 90) / 120) : 0;
     const vz = i <= 90 ? 0 : i <= 150 ? 4 * Math.min(1, (i - 90) / 30) : Math.max(0, 4 - ((i - 150) / 60) * 4);
     x += vx * DT;
     z += vz * DT;
