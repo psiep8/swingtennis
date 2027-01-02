@@ -91,6 +91,9 @@ export function stepManual(p: number, v: number, dir: -1 | 0 | 1, lo: number, hi
 export type PlanarStep = { x: number; vx: number; z: number; vz: number };
 export type Box = { xLo: number; xHi: number; zLo: number; zHi: number };
 
+/** Value between a and b (the capped position must stay on the segment from the old spot to the raw step). */
+const clampStep = (v: number, a: number, b: number): number => Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
+
 /** Rate the axis used this step: start when speeding up, brake when slowing down, turn when reversing. */
 function axisRate(v0: number, v1: number, rates: MoveRates): number {
   if (v1 === v0) return 0;
@@ -114,6 +117,8 @@ export function planarRates(rates: MoveRates): MoveRates {
  * is capped at the strongest rate the moving axes used (6 normal, 7 during the split-step burst, 8 brake, the
  * turn rate when reversing), and the total speed at maxV. The arrival snap (an axis stopping from a small speed
  * on the aim) and the F9 slide (coast = true) keep their own stop curves and do not count as acceleration.
+ * A capped step moves on each axis between the old spot and the raw step (which already respects the limits),
+ * so the cap never pushes past a wall, and a snap on one axis never slows the other one.
  */
 export function limitPlanarAccel(
   px0: number, pz0: number, vx0: number, vz0: number,
@@ -130,8 +135,9 @@ export function limitPlanarAccel(
     const dvx = snapX ? 0 : vx - vx0;
     const dvz = snapZ ? 0 : vz - vz0;
     const lim = Math.max(axisRate(vx0, vx, rates), axisRate(vz0, vz, rates)) * dt;
-    if (lim > 0 && Math.hypot(dvx, dvz) > lim + 1e-12) {
-      const k = lim / Math.hypot(dvx, dvz);
+    const dv = Math.hypot(dvx, dvz);
+    if (lim > 0 && dv > lim + 1e-12) {
+      const k = lim / dv;
       if (!snapX) vx = vx0 + dvx * k;
       if (!snapZ) vz = vz0 + dvz * k;
       capped = true;
@@ -144,19 +150,12 @@ export function limitPlanarAccel(
     vz *= k;
     capped = true;
   }
-  let px = capped && !snapX ? px0 + vx * dt : step.x;
-  let pz = capped && !snapZ ? pz0 + vz * dt : step.z;
-  // The arrival snap (up to 2 cm in one step) must not read as a sprint: cap the displacement too.
-  const dist = Math.hypot(px - px0, pz - pz0);
-  if (dist > maxV * dt + 1e-12) {
-    const k = (maxV * dt) / dist;
-    px = px0 + (px - px0) * k;
-    pz = pz0 + (pz - pz0) * k;
-    vx *= k;
-    vz *= k;
-    capped = true;
-  }
   if (!capped) return step;
+  // Position follows the capped velocity, kept between the old spot and the raw step: the raw step already
+  // respects the limits (and holds the snap), so a capped step can never cross one. A snapped axis keeps its
+  // snap and is left out of the other axis's position and speed.
+  const px = snapX ? step.x : clampStep(px0 + vx * dt, px0, step.x);
+  const pz = snapZ ? step.z : clampStep(pz0 + vz * dt, pz0, step.z);
   return { x: px, vx, z: pz, vz };
 }
 
@@ -186,7 +185,7 @@ export function stepManual2D(
       const aim = dir > 0 ? hi : lo;
       if (Math.abs(aim - s.p) < 0.02 && Math.abs(s.v) < 0.8) return { p: aim, v: 0 };
     }
-    return s;
+    return { p: clamp(s.p, lo, hi), v: s.v };
   };
   const sx = one(x, vx, wx, dirX, lim.xLo, lim.xHi);
   const sz = one(z, vz, wz, dirZ, lim.zLo, lim.zHi);

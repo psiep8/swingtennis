@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT } from '../src/sim/ball.ts';
-import { PAD, PLAYER } from '../src/config.ts';
+import { PAD, PLAYER, spaceOf } from '../src/config.ts';
 import { newMatchState, stepMatch, type MatchState } from '../src/sim/match.ts';
 
 function setBall(s: MatchState, p: [number, number, number], v: [number, number, number]): void {
@@ -311,17 +311,16 @@ test('GIO-2: the full-help autopilot keeps mixed pushes and braking within 8 m/s
   let maxZMove = 0;
   for (let k = 1; k <= 400; k++) {
     stepMatch(s, { move: 0, swing: false }, DT);
-    const ax = (s.auto.vx - prevVx) / DT;
-    const az = (s.auto.vz - prevVz) / DT;
+    // An arrival snap (small speed zeroed on the aim) is not acceleration, on that axis only: the other axis
+    // keeps its own acceleration and is still checked (a snap must not brake it).
+    const snapX = s.auto.vx === 0 && Math.abs(prevVx) > 1e-6 && Math.abs(prevVx) < 0.85;
+    const snapZ = s.auto.vz === 0 && Math.abs(prevVz) > 1e-6 && Math.abs(prevVz) < 0.85;
+    const ax = snapX ? 0 : (s.auto.vx - prevVx) / DT;
+    const az = snapZ ? 0 : (s.auto.vz - prevVz) / DT;
     const accel = Math.hypot(ax, az);
-    // An arrival snap (small speed zeroed on the aim) is not acceleration: skip those steps.
-    const snapped = (s.auto.vx === 0 && Math.abs(prevVx) > 1e-6 && Math.abs(prevVx) < 0.85)
-      || (s.auto.vz === 0 && Math.abs(prevVz) > 1e-6 && Math.abs(prevVz) < 0.85);
-    if (!snapped) {
-      assert.ok(accel <= PLAYER.auto.brake + 0.02, `autopilot total acceleration ${accel.toFixed(2)} never above 8 m/s²`);
-      maxAccel = Math.max(maxAccel, accel);
-      if ((ax > 0.01 && az < -0.01) || (az > 0.01 && ax < -0.01)) mixedSteps++;
-    }
+    assert.ok(accel <= PLAYER.auto.brake + 0.02, `autopilot total acceleration ${accel.toFixed(2)} never above 8 m/s²`);
+    maxAccel = Math.max(maxAccel, accel);
+    if ((ax > 0.01 && az < -0.01) || (az > 0.01 && ax < -0.01)) mixedSteps++;
     assert.ok(Math.hypot(s.auto.vx, s.auto.vz) <= PLAYER.speed + EPS, 'autopilot speed never above 5.5 m/s');
     maxXMove = Math.max(maxXMove, Math.abs(s.playerX - x0));
     maxZMove = Math.max(maxZMove, Math.abs(s.playerZ));
@@ -331,6 +330,53 @@ test('GIO-2: the full-help autopilot keeps mixed pushes and braking within 8 m/s
   assert.ok(mixedSteps >= 5, `the incoming ball made the autopilot mix push and brake (${mixedSteps} steps)`);
   assert.ok(maxAccel <= PLAYER.auto.brake + 0.02, `autopilot peak ${maxAccel.toFixed(2)} m/s²`);
   assert.ok(maxXMove > 0.5 && maxZMove > 0.5, `autopilot moved on both axes (x ${maxXMove.toFixed(2)} m, z ${maxZMove.toFixed(2)} m)`);
+});
+
+test('GIO-2: a diagonal key run holds the sideline and depth limits in manual, partial and full help', () => {
+  const space = spaceOf('hard');
+  for (const help of ['manual', 'partial', 'full'] as const) {
+    const s = parkedRally();
+    let maxZ = 0;
+    for (let k = 1; k <= 1200; k++) {
+      stepMatch(s, { move: 1, moveX: 1, auto: help !== 'manual', moveHelp: help, swing: false }, DT);
+      assert.ok(s.playerZ <= space.zLimit + EPS, `${help}: z ${s.playerZ.toFixed(4)} never above the limit ${space.zLimit}`);
+      assert.ok(s.playerZ >= -space.zLimit - EPS, `${help}: z ${s.playerZ.toFixed(4)} never below -${space.zLimit}`);
+      assert.ok(s.playerX <= PLAYER.xMax + EPS && s.playerX >= space.xMin - EPS, `${help}: x ${s.playerX.toFixed(4)} stays inside the depth limits`);
+      maxZ = Math.max(maxZ, s.playerZ);
+    }
+    assert.ok(Math.abs(maxZ - space.zLimit) < 0.01, `${help}: the run reaches the sideline limit (${maxZ.toFixed(3)} m)`);
+    assert.ok(Math.abs(s.playerZ - space.zLimit) < 0.01, `${help}: the player stays on the sideline limit (z ${s.playerZ.toFixed(3)} m)`);
+    assert.ok(Math.abs(s.playerX - PLAYER.xMax) < 0.01, `${help}: the forward run stops on the net limit (x ${s.playerX.toFixed(3)} m)`);
+  }
+});
+
+test('GIO-2: the arrival snap of one axis never brakes the other axis in manual, partial and full help', () => {
+  const space = spaceOf('hard');
+  for (const help of ['manual', 'partial', 'full'] as const) {
+    const s = parkedRally();
+    let prevVx = 0;
+    let prevVz = 0;
+    let snaps = 0;
+    for (let k = 1; k <= 1200; k++) {
+      stepMatch(s, { move: 1, moveX: 1, auto: help !== 'manual', moveHelp: help, swing: false }, DT);
+      // The arrival snap lands an axis exactly on its limit from a small speed; the other axis is still running.
+      const snapZ = s.auto.vz === 0 && prevVz !== 0 && s.playerZ === space.zLimit;
+      const snapX = s.auto.vx === 0 && prevVx !== 0 && s.playerX === PLAYER.xMax;
+      if (snapZ) {
+        snaps++;
+        const decelX = Math.abs(s.auto.vx - prevVx) / DT;
+        assert.ok(decelX <= PLAYER.auto.brake + 0.02, `${help}: z snap at z=${space.zLimit} brakes x at ${decelX.toFixed(1)} m/s² (vx ${prevVx.toFixed(2)} -> ${s.auto.vx.toFixed(2)})`);
+      }
+      if (snapX) {
+        snaps++;
+        const decelZ = Math.abs(s.auto.vz - prevVz) / DT;
+        assert.ok(decelZ <= PLAYER.auto.brake + 0.02, `${help}: x snap at x=${PLAYER.xMax} brakes z at ${decelZ.toFixed(1)} m/s² (vz ${prevVz.toFixed(2)} -> ${s.auto.vz.toFixed(2)})`);
+      }
+      prevVx = s.auto.vx;
+      prevVz = s.auto.vz;
+    }
+    assert.ok(snaps >= 2, `${help}: both axes snapped on their limit during the run (${snaps} snaps)`);
+  }
 });
 
 test('GIO-2: a wide ball near the sideline is out of reach from the middle (not every ball is chaseable)', () => {
