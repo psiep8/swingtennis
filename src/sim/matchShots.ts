@@ -1,7 +1,8 @@
 // Shots of a match: event helper, solved launch, serve and racket contact. Pure TS, no DOM.
 import type { Vec3 } from './ball.ts';
 import { AI, COURT, PLAYER, REAL, SERVE, SHOT, SHOT_TABLE, SPEED } from '../config.ts';
-import { incomingDifficulty, prepFactor } from './ballDifficulty.ts';
+import { incomingDifficulty } from './ballDifficulty.ts';
+import { aimEllipse, aimSigma } from './aimError.ts';
 import { racketImpact } from './impact.ts';
 import { ballWindFn } from './wind.ts';
 import type { SwingType } from '../net/protocol.ts';
@@ -56,22 +57,8 @@ export type HumanShot = {
 
 const DEFAULT_HUMAN: HumanShot = { power: SHOT.aim.basePower, aimX: 0, aimY: 0, dev: 0 };
 
-/**
- * Error sigma (m) of a human shot: base(difficoltà) × (1 + tempismo² × 3) × (1 + potenza² × 0.8) × stanchezza ×
- * scomodità × impatto. Same formula as the real hit (aimSigma below), without drawing the random numbers: G2 uses it
- * for the ground reticle.
- */
-export function aimSigma(
-  s: MatchState, by: Player, q: Quality, power: number, dev: number, impErrMul: number,
-  extra: { ballDiff?: number; prep?: number } = {},
-): number {
-  const t = Math.abs(clamp(dev, -1, 1));
-  const p = clamp(power, 0, 1);
-  const discomfort = 1 + SHOT.aim.discomfortHeight * (1 - q.qHeight) + SHOT.aim.discomfortLateral * (1 - q.qLateral);
-  // G5: a difficult incoming ball widens the error; an early preparation narrows it, a last-moment hit widens it.
-  const hard = 1 + SHOT.aim.ballHard * clamp(extra.ballDiff ?? 0, 0, 1);
-  return SHOT.aim.baseError * SHOT.aim.difficulty[s.difficulty] * (1 + t * t * 3) * (1 + p * p * 0.8) * errorMul(s.stamina[by]) * discomfort * impErrMul * hard * prepFactor(extra.prep);
-}
+// GIO-4: the error formula lives in aimError.ts (aimSigma + aimEllipse); re-exported here for its callers.
+export { aimSigma };
 
 /** View of the current ball for the predictions (predictArrival / hitSpot): `incoming` = ball flying toward player 0. */
 export function ballView(s: MatchState, incoming: boolean): AutoMoveView {
@@ -220,11 +207,12 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
     // from the striker's view); the calibrated gesture direction in aimX adds at most 30%. Keyboard keeps its cursor.
     const aimX = clamp(hs.aimX + (hs.timingAim ? dev * SHOT.aim.timingAim : 0), -1, 1);
     const tgt = aimTarget(aimX, hs.aimY, shot);
-    // errore = base(difficoltà) × (1 + tempismo² × 3) × (1 + potenza² × 0.8) × stanchezza (F8) × scomodità × impatto
-    const sigma = aimSigma(s, by, q, power, dev, imp?.errMul ?? 1, { ballDiff: bd, prep: hs.prep });
+    // errore (GIO-4): ellisse base × difficoltà × tempismo × potenza × stanchezza × scomodità × impatto ×
+    // palla difficile × preparazione × corsa × allungo; semi-assi: sx in profondità (x), sz in larghezza (z).
+    const err = aimEllipse(s, by, q, power, dev, imp?.errMul ?? 1, { ballDiff: bd, prep: hs.prep });
     const shift = dev * T.sideShift * sideFactor(t);
-    depth = clamp(tgt.x + gaussian(s.rng) * sigma, 0.8, COURT.length / 2 + 3.2);
-    z = clamp(dir * (tgt.z + shift) + gaussian(s.rng) * sigma, -SHOT.aimMaxZ - 0.8, SHOT.aimMaxZ + 0.8);
+    depth = clamp(tgt.x + gaussian(s.rng) * err.sx, 0.8, COURT.length / 2 + 3.2);
+    z = clamp(dir * (tgt.z + shift) + gaussian(s.rng) * err.sz, -SHOT.aimMaxZ - 0.8, SHOT.aimMaxZ + 0.8);
     powerUsed = power;
     speedMul = 1;
     if (t <= T.perfectDev) {

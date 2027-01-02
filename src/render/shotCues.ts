@@ -28,6 +28,8 @@ export type ShotCuesDebug = {
   arcColor: string;
   reticle: string; // zone or 'off'
   reticleRadius: number;
+  reticleRx: number; // GIO-4: depth semi-axis of the ground ellipse (m)
+  reticleRz: number; // GIO-4: lateral semi-axis of the ground ellipse (m)
   reticleColor: string;
   flash: boolean;
 };
@@ -44,7 +46,6 @@ const GEO = {
   flashR: 1.5,
   feetPlane: 5.0,
   flashPlane: 3.4,
-  reticlePlane: 2.8,
   reticleY: 0.026,
 };
 
@@ -138,12 +139,12 @@ export function createShotCues(scene: THREE.Scene): ShotCuesView {
   const flash = groundPlane(flashMat, GEO.flashPlane, 0.003);
   feet.add(fixed, shrink, arc, flash);
   const retMat = makeMat(CUE_COLORS.aim.precise, 0.95);
-  const reticle = groundPlane(retMat, GEO.reticlePlane, GEO.reticleY);
+  const reticle = groundPlane(retMat, 1, GEO.reticleY);
   scene.add(reticle);
 
   let dbg: ShotCuesDebug = {
     mode: 'full', ring: 'off', shape: 'plain', ringRadius: 0, ringColor: '', arc: 'off', arcPower: 0, arcColor: '',
-    reticle: 'off', reticleRadius: 0, reticleColor: '', flash: false,
+    reticle: 'off', reticleRadius: 0, reticleRx: 0, reticleRz: 0, reticleColor: '', flash: false,
   };
 
   const update = (i: ShotCuesInput): void => {
@@ -183,8 +184,13 @@ export function createShotCues(scene: THREE.Scene): ShotCuesView {
     if (reticle.visible) {
       reticle.position.x = i.reticle.x;
       reticle.position.z = i.reticle.z;
+      // GIO-4: ground ellipse, semi-axes rx (depth, world x) and rz (lateral, world z). The plane is 1 x 1 and
+      // rotated flat: scale.x is world x, scale.y is world z. The band stays about w metres thick.
       const w = 0.045 + 0.05 * i.reticle.radius;
-      setRing(retMat, GEO.reticlePlane, i.reticle.radius - w, i.reticle.radius + w);
+      const band = w / ((i.reticle.rx + i.reticle.rz) / 2);
+      retMat.uniforms.uRIn.value = 1 - band;
+      retMat.uniforms.uROut.value = 1 + band;
+      reticle.scale.set(i.reticle.rx * 2, i.reticle.rz * 2, 1);
       retMat.uniforms.uColor.value.set(CUE_COLORS.aim[i.reticle.zone]);
       retMat.uniforms.uShape.value = shapeCode(i.reticle.shape);
       retMat.uniforms.uDashes.value = i.reticle.shape === 'broken' ? 14 : 26;
@@ -200,6 +206,8 @@ export function createShotCues(scene: THREE.Scene): ShotCuesView {
       arcColor: arcOn ? CUE_COLORS.power[i.arc.zone] : '',
       reticle: reticle.visible ? i.reticle.zone : 'off',
       reticleRadius: reticle.visible ? i.reticle.radius : 0,
+      reticleRx: reticle.visible ? i.reticle.rx : 0,
+      reticleRz: reticle.visible ? i.reticle.rz : 0,
       reticleColor: reticle.visible ? CUE_COLORS.aim[i.reticle.zone] : '',
       flash: flashOn,
     };

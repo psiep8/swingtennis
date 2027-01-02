@@ -198,6 +198,11 @@ export const SHOT = {
     discomfortLateral: 0.5, // scomodità: +50% error when the lateral score is 0
     ballHard: 0.3, // G5: error multiplier gain from the incoming ball difficulty (0..1): ×(1 + 0.3 × p)
     prepGain: 0.2, // G5: preparation factor: ×(1 + 0.2 × (0.5 − prep)) (prep 0 = instant tap ×1.1, 1 = full charge ×0.9)
+    runGain: 0.35, // GIO-4: error multiplier gain from running at contact: ×(1 + 0.35 × (speed / PLAYER.speed)²)
+    stretchGain: 0.5, // GIO-4: error multiplier gain from the lunge (contact past the comfortable spot): ×(1 + 0.5 × stretch)
+    // GIO-4: the error is an ellipse on the ground, wider sideways than deep: semi-axes as shares of sigma
+    // (depth along x toward the far court, lateral along z).
+    ellipse: { depth: 0.75, lateral: 1.1 },
   },
   power: {
     chargeTime: 0.8, // s to fill the bar from 0 to 1

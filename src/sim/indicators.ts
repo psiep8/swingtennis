@@ -9,7 +9,7 @@
 import { ASSIST, INDICATORS, NET_SPEC, PLAYER, SHOT } from '../config.ts';
 import { incomingDifficulty } from './ballDifficulty.ts';
 import { predictArrival } from './ai.ts';
-import { hitSpot, releaseDev } from './intent.ts';
+import { releaseDev, hitSpot } from './intent.ts';
 import { aimTarget, ballView, humanAimError } from './matchShots.ts';
 import { hitQuality } from './rules.ts';
 import type { MatchState } from './matchTypes.ts';
@@ -27,6 +27,8 @@ export const CUE_COLORS = {
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+/** GIO-4: the reticle has the same proportions as the real error ellipse (depth / lateral). */
+const ELLIPSE_RATIO = SHOT.aim.ellipse.depth / SHOT.aim.ellipse.lateral;
 
 export type TimingCue = {
   show: boolean;
@@ -81,7 +83,9 @@ export type AimCue = {
   x: number; // ground target (m): x toward the far court, z to the striker's right
   z: number;
   sigma: number; // predicted landing error (m)
-  radius: number; // reticle radius on the ground (m)
+  radius: number; // reticle lateral semi-axis on the ground (m)
+  rx: number; // GIO-4: reticle depth semi-axis (along x, m): the ellipse is wider sideways than deep
+  rz: number; // GIO-4: reticle lateral semi-axis (along z, m), same as radius
   zone: AimZone;
   shape: CueShape;
 };
@@ -89,12 +93,14 @@ export type AimCue = {
 /**
  * Ground reticle while the aim is active (G7: inside the hook, in the last window before contact with a reachable
  * ball, or with the right stick): the aimed target from the aim cursor and the predicted error size from the same
- * formula as hitBall (no random draw). The predicted contact uses the ball crossing the racket plane and the
- * assist's spot (PLAYER.auto.offset to the side).
+ * formula as hitBall (no random draw). The predicted contact uses the ball crossing the racket plane, the real
+ * player position and current running speed (GIO-4: the ellipse grows with running and lunge, and is wider
+ * sideways than deep).
  */
 export function aimCue(s: MatchState): AimCue {
+  const rMin = INDICATORS.aim.rMin;
   const empty: AimCue = {
-    show: false, x: 0, z: 0, sigma: 0, radius: INDICATORS.aim.rMin, zone: 'precise', shape: 'solid',
+    show: false, x: 0, z: 0, sigma: 0, radius: rMin, rx: rMin * ELLIPSE_RATIO, rz: rMin, zone: 'precise', shape: 'solid',
   };
   const I = s.intent;
   if (!s.aimActive) return empty;
@@ -105,17 +111,21 @@ export function aimCue(s: MatchState): AimCue {
   const volley = !s.isServe;
   const hp = predictArrival(s.ball, view, NET_SPEC, 5, s.surface, 0, s.playerX + PLAYER.contactX, volley);
   if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) return empty;
+  // GIO-4: quality from the feet at contact (the assist spot when the autopilot carries the feet, else the real
+  // stance: a lunge widens the ellipse) and from the running speed now (a run widens it too).
+  const assisted = s.hooked || (s.moveHelp ?? 'full') !== 'manual';
   const spot = hitSpot(view, s.playerX, volley);
-  const q = hitQuality(PLAYER.swing.contactSweet, hp.y, hp.z, spot ? spot.z : s.playerZ);
+  const contactZ = assisted && spot ? spot.z : s.playerZ;
+  const q = hitQuality(PLAYER.swing.contactSweet, hp.y, hp.z, contactZ, { speed: Math.hypot(s.auto.vx, s.auto.vz) });
   const dev = I.armed ? releaseDev(I.relErr, s.difficulty, false) : releaseDev(s.t - I.relT, s.difficulty, false);
   const power = I.armed ? I.power : clamp(s.holdT / SHOT.power.chargeTime, 0, 1);
   // G5: the reticle shows the same extra error the hit will get (incoming ball difficulty and preparation share).
-  const ballDiff = incomingDifficulty(s.ball.v, s.ball.w, hp.y, hp.z - (spot ? spot.z : s.playerZ)).p;
+  const ballDiff = incomingDifficulty(s.ball.v, s.ball.w, hp.y, hp.z - contactZ).p;
   const sigma = humanAimError(s, 0, q, { power, aimX: s.aimX, aimY: s.aimY, dev, ballDiff, prep: power }, shot);
   const A = INDICATORS.aim;
   const zone: AimZone = sigma <= A.precise ? 'precise' : sigma <= A.risky ? 'medium' : 'risky';
   const radius = A.rMin + (A.rMax - A.rMin) * clamp((sigma - A.precise) / (A.refMax - A.precise), 0, 1);
   const shape: CueShape = zone === 'precise' ? 'solid' : zone === 'medium' ? 'dashed' : 'broken';
-  return { show: true, x: tgt.x, z: tgt.z, sigma, radius, zone, shape };
+  return { show: true, x: tgt.x, z: tgt.z, sigma, radius, rx: radius * ELLIPSE_RATIO, rz: radius, zone, shape };
 }
 

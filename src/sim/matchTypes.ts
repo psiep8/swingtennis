@@ -132,6 +132,7 @@ export type MatchState = {
   holdShot: SwingType; // shot type of the held key
   intent: IntentState; // G1: shot intent of the keyboard / pad player (preparation, armed command, hook, ideal release)
   hooked: boolean; // G1: the assist is moving the player to the ball (so the arrow keys steer the aim cursor)
+  moveHelp?: MoveHelp; // GIO-1/GIO-4: help level of player 0 this step (the reticle predicts the contact feet)
   aimActive: boolean; // G7: the aim cursor can be steered this step (hook, last window before contact, right stick)
   swingPower: number; // F4: power 0..1 latched when the current swing started
   swingAimX: number; // F4: aim left/right -1..1 latched when the current swing started

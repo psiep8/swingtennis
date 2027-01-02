@@ -496,6 +496,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   const az0 = s.ai.z;
   const phoneInput = input.auto ?? true;
   const help: MoveHelp = input.moveHelp ?? (phoneInput ? 'full' : 'manual');
+  s.moveHelp = help;
   const incomingHuman = s.lastHitBy === 1 && b.v.x < 0;
   const view = ballView(s, incomingHuman);
   const vig0 = speedMul(s.stamina[0]); // F8: tired legs move slower and start slower
