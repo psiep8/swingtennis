@@ -17,7 +17,7 @@ import {
 } from '../src/sim/training.ts';
 
 const hit = (by: 0 | 1, label: 'perfect' | 'good' | 'weak', serve = false): MatchEvent =>
-  ({ type: 'hit', by, quality: label === 'perfect' ? 1 : label === 'good' ? 0.7 : 0.3, label, speedKmh: 100, serve });
+  ({ type: 'hit', by, quality: label === 'perfect' ? 1 : label === 'good' ? 0.7 : 0.3, label, speedKmh: 100, serve, shot: serve ? 'serve' : 'topspin' });
 const point = (winner: 0 | 1): MatchEvent => ({ type: 'point', winner, reason: 'winner' });
 
 test('G6 training: three 20-second drills, one minute total', () => {

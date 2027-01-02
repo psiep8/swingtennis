@@ -114,6 +114,18 @@ export const STROKES: Record<StrokeName, StrokeDef> = {
     leftContact: V(0.22, 1.1, -0.15),
     leftFinish: V(0.1, 1.1, 0.0),
   },
+  // GIO-5: stretched forehand (ball far to the forehand side): deep side lunge, racket low and wide.
+  forehandStretch: {
+    prep: V(-0.15, 0.8, 0.72),
+    finish: V(0.5, 1.45, -0.1),
+    twistStart: 0.45,
+    twistContact: 0.08,
+    twistFinish: -0.3,
+    leftStart: V(0.35, 1.0, 0.02),
+    leftContact: V(0.3, 0.95, -0.25),
+    leftFinish: V(0.08, 1.05, -0.4),
+    lunge: 1,
+  },
   recover: {
     prep: V(-0.1, 0.6, 0.7),
     finish: V(0.5, 1.2, 0.3),
@@ -125,6 +137,18 @@ export const STROKES: Record<StrokeName, StrokeDef> = {
     leftFinish: V(0.1, 0.9, -0.35),
     lunge: 1, // deep lunge, knees well bent
     mirror: true,
+  },
+  // GIO-5: between-the-legs recovery shot (ball passed behind the player, character turned around): racket low.
+  tweener: {
+    prep: V(0.1, 0.62, 0.05),
+    finish: V(0.4, 1.05, 0.0),
+    twistStart: 0.15,
+    twistContact: 0.0,
+    twistFinish: 0.1,
+    leftStart: V(0.25, 0.95, -0.2),
+    leftContact: V(0.22, 0.9, -0.18),
+    leftFinish: V(0.12, 1.0, -0.25),
+    lunge: 1,
   },
   serve: {
     prep: V(-0.18, 1.25, 0.42),

@@ -137,6 +137,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
           bounces: inp.bounces ?? 1,
           shot: inp.shot ?? 'topspin',
           backhand: opts.backhand ?? 2,
+          behind: (inp.ball.x - nowX) * opts.facing <= 0, // GIO-5: ball already passed behind
         });
       }
       if (inp.stroke) stroke = inp.stroke; // the sim decided it (live) or the replay recorded it

@@ -407,7 +407,7 @@ function intentSwing(s: MatchState, shot: SwingType, power: number, err: number,
   s.swingTimingAim = false;
   s.swingPrep = clamp(power, 0, 1); // G5: the charge share reached before the swing is the preparation share
   s.swingStroke = chooseStroke({
-    serve: false, ballY: b.p.y, ballZ: b.p.z - s.playerZ, bounces: s.bounces, shot, backhand: s.backhand,
+    serve: false, ballY: b.p.y, ballZ: b.p.z - s.playerZ, bounces: s.bounces, shot, backhand: s.backhand, behind: s.swingBack,
   });
   I.swBall = s.ballId;
   I.swErr = err;
@@ -711,6 +711,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       bounces: s.bounces,
       shot: s.swingShot,
       backhand: s.backhand,
+      behind: s.swingBack,
     });
   }
 
@@ -856,7 +857,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
         // Back shot: the ball is met behind the feet (turned around). From there, with the net 14 m away, the ball
         // must go up: a firm lob, the farther behind the weaker. The player's aim cursor still steers it sideways.
         q.q *= 1 - PLAYER.backPowerLoss * Math.min(1, Math.max(0, (s.playerX - b.p.x - PLAYER.contactX) / PLAYER.backReachX));
-        hitBall(s, 0, q, 'lob', { power: 1, aimX: s.swingAimX, aimY: 0.8, dev, timingAim: s.swingTimingAim, prep: s.swingPrep });
+        hitBall(s, 0, q, 'lob', { power: 1, aimX: s.swingAimX, aimY: 0.8, dev, timingAim: s.swingTimingAim, prep: s.swingPrep, behind: true });
       } else {
         hitBall(s, 0, q, s.swingShot, {
           power: s.swingPower,

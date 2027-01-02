@@ -59,6 +59,10 @@ export function gripFor(stroke: StrokeName, shot?: SwingType): GripName {
       return 'twoHandBack';
     case 'forehand':
       return shot === undefined || shot === 'topspin' ? 'semiWestern' : 'eastern';
+    case 'forehandStretch':
+      return 'eastern'; // GIO-5: dritto in allungo, presa chiusa ma meno del dritto normale
+    case 'tweener':
+      return 'continental'; // GIO-5: colpo fra le gambe di recupero
     default:
       return 'continental'; // recover: si torna in attesa col continental
   }

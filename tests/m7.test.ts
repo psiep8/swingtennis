@@ -10,7 +10,8 @@ test('M7 scambio di collaudo: the scripted rally plays to the end with every bea
   assert.equal(trace.point.reason, 'winner');
   assert.equal(trace.calls.length, 0, 'clean point: no faults or lets');
   assert.equal(trace.hits.length, 11, '6 human swings (serve + 5) and 5 AI swings');
-  assert.deepEqual(trace.hits.filter((h) => h.by === 0).map((h) => h.shot), ['serve', 'lob', 'topspin', 'lob', 'drop', 'topspin']);
+  // GIO-5: the last swing is a real volley at the net (was a topspin with the volley stroke); the drop volley stays a drop.
+  assert.deepEqual(trace.hits.filter((h) => h.by === 0).map((h) => h.shot), ['serve', 'lob', 'topspin', 'lob', 'drop', 'volley']);
   // Serve in at the sweet moment (kick serve), then the AI takes it moving in.
   const serve = trace.hits[0]!;
   assert.equal(serve.by, 0);

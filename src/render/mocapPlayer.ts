@@ -18,6 +18,9 @@ const BOUNCE_CLIP = -1.46; // serve clip time while waiting: left hand low, rack
 const CLIPS: Record<StrokeName, string | null> = {
   serve: 'serve', forehand: 'forehand', forehandSlice: 'forehand', backhand1: 'backhand1', backhand2: 'backhand2',
   backhandSlice: 'backhand1', smash: 'smash', volleyFh: 'volleyFh', volleyBh: 'volleyBh', recover: null,
+  // GIO-5: placeholder clips until captured stroke clips for every action (GIC-2): forehand clip for the stretched
+  // forehand, low compact volley clip for the between-the-legs recovery, both corrected below.
+  forehandStretch: 'forehand', tweener: 'volleyBh',
 };
 const AFTER: Record<string, number> = { forehand: 0.7, backhand1: 0.7, backhand2: 0.7, serve: 0.7, smash: 0.7, volleyFh: 0.5, volleyBh: 0.5 };
 const BEFORE: Record<string, number> = { forehand: 0.9, backhand1: 0.9, backhand2: 0.9, serve: 1.5, smash: 1.1, volleyFh: 0.6, volleyBh: 0.6 };
@@ -79,6 +82,29 @@ function sliceTweak(f: Frame, fromImpact: number): Frame {
   for (const j of ['rElbow', 'rWrist', 'rTip']) {
     const p = g[j];
     if (p) g[j] = [p[0] + 0.22 * down, p[1] + up - 0.45 * down, p[2]];
+  }
+  return g;
+}
+
+// GIO-5: stretched forehand adaptation (placeholder for the captured clip, GIC-2): lower lunge and a wider reach.
+function stretchTweak(f: Frame, fromImpact: number): Frame {
+  const g: Frame = { ...f };
+  const reach = Math.min(Math.max(1 - Math.abs(fromImpact) / 0.45, 0), 1);
+  const low = Math.min(Math.max((fromImpact - 0.1) / 0.35, 0), 1);
+  for (const j of ['rElbow', 'rWrist', 'rTip'] as const) {
+    const p = g[j];
+    if (p) g[j] = [p[0] + 0.12 * reach, p[1] - 0.22 * low - 0.05 * reach, p[2] + 0.06 * reach];
+  }
+  return g;
+}
+
+// GIO-5: between-the-legs adaptation (placeholder for the captured clip, GIC-2): racket dropped low until the end.
+function tweenerTweak(f: Frame, fromImpact: number): Frame {
+  const g: Frame = { ...f };
+  const low = Math.min(Math.max(1 - Math.max(fromImpact, 0) / 0.4, 0), 1);
+  for (const j of ['rElbow', 'rWrist', 'rTip'] as const) {
+    const p = g[j];
+    if (p) g[j] = [p[0], p[1] - 0.35 * low, p[2] - 0.05 * low];
   }
   return g;
 }
@@ -167,6 +193,8 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
       if (mode === 'swing' && clip) {
         frame = sampleStroke(set, clip, fromImpact);
         if (r.stroke === 'forehandSlice' || r.stroke === 'backhandSlice') frame = sliceTweak(frame, fromImpact);
+        if (r.stroke === 'forehandStretch') frame = stretchTweak(frame, fromImpact);
+        if (r.stroke === 'tweener') frame = tweenerTweak(frame, fromImpact);
         if (Math.abs(fromImpact) < 0.1) {
           const bz = (r.ball.z - r.z) * r.facing;
           const w = 1 - Math.abs(fromImpact) / 0.1;

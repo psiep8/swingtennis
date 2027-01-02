@@ -8,8 +8,7 @@ import { Howl, Howler } from 'howler';
 import { AUDIO_FILE, AUDIO_SPRITE } from './sprite.ts';
 import { NET_LEVEL, SHOT_LEVEL, VENUE_MIX, bounceLevel, cheerLevel, crowdLevel, musicLevel, stepLevel, windAudioLevel } from './mix.ts';
 import type { SurfaceName } from '../sim/ball.ts';
-import type { HitLabel, MatchPhase } from '../sim/matchTypes.ts';
-import type { SwingType } from '../net/protocol.ts';
+import type { HitLabel, HitShot, MatchPhase } from '../sim/matchTypes.ts';
 
 export type AudioTick = { phase: MatchPhase; rally: number; speed: number; surface: SurfaceName; wind?: number }; // wind: m/s at the court (V5)
 export type AudioStats = {
@@ -28,7 +27,7 @@ export type AudioStats = {
 };
 
 export type GameAudio = {
-  hit(shot: SwingType | 'serve', label: HitLabel, player: boolean): void;
+  hit(shot: HitShot, label: HitLabel, player: boolean): void;
   bounce(surface: SurfaceName, strength: number): void;
   net(kind: 'cord' | 'body'): void;
   cheer(level: 0 | 1 | 2): void;

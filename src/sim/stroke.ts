@@ -13,7 +13,9 @@ export const STROKE_NAMES = [
   'smash',
   'volleyFh',
   'volleyBh',
+  'forehandStretch',
   'recover',
+  'tweener',
 ] as const;
 export type StrokeName = (typeof STROKE_NAMES)[number];
 
@@ -24,27 +26,30 @@ export type StrokeInput = {
   bounces: number; // bounces since the last hit at swing start (0 = volley)
   shot: SwingType; // shot type chosen by the gesture/keys (slice, drop, ...)
   backhand: 1 | 2; // hands on the backhand
+  behind?: boolean; // GIO-5: ball already passed behind the player: recovery shot between the legs
 };
 
 /**
  * Pick the stroke animation, in this order:
- * serve, smash (ball above 1.8 m), volley (no bounce), recover (ball > 0.85 m to the side),
- * slice/drop (forehand or backhand slice), backhand (one or two hands), forehand.
+ * serve, tweener (ball passed behind: recovery only), smash (ball above 1.8 m), volley (no bounce),
+ * forehandStretch / recover (ball > 0.85 m to the side: forehand or backhand stretched), slice/drop (forehand or
+ * backhand slice), backhand (one or two hands), forehand.
  */
 export function chooseStroke(s: StrokeInput): StrokeName {
   if (s.serve) return 'serve';
   const right = s.ballZ >= 0;
+  if (s.behind) return 'tweener';
   if (s.ballY > STROKE.smashHeight) return 'smash';
   if (s.bounces === 0) return right ? 'volleyFh' : 'volleyBh';
-  if (Math.abs(s.ballZ) > STROKE.recoverLateral) return 'recover';
+  if (Math.abs(s.ballZ) > STROKE.recoverLateral) return right ? 'forehandStretch' : 'recover';
   if (s.shot === 'slice' || s.shot === 'drop') return right ? 'forehandSlice' : 'backhandSlice';
   if (!right) return s.backhand === 1 ? 'backhand1' : 'backhand2';
   return 'forehand';
 }
 
-/** Racket side at impact: +1 right (forehand), -1 left (backhand); recover follows the ball side. */
+/** Racket side at impact: +1 right (forehand), -1 left (backhand); recover and tweener follow the ball side. */
 export function strokeSide(stroke: StrokeName, ballZ: number): 1 | -1 {
   if (stroke === 'backhand1' || stroke === 'backhand2' || stroke === 'backhandSlice' || stroke === 'volleyBh') return -1;
-  if (stroke === 'recover') return ballZ >= 0 ? 1 : -1;
+  if (stroke === 'recover' || stroke === 'tweener') return ballZ >= 0 ? 1 : -1;
   return 1;
 }

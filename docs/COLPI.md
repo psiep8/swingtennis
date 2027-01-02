@@ -1,18 +1,29 @@
 # Colpi e animazioni (Tappa 3)
 
 > Nota (24/12, tappa F6): le volée ora si giocano. Vedi la sezione «Volée, schiacciata e gioco a rete» in fondo.
+> Nota (02/01, tappa GIO-5): i colpi sono otto tipi più il servizio; volée, schiacciata, dritto in allungo e colpo fra le gambe ora hanno tipo, tabella, animazione e nome propri. Vedi «Colpi veri e colpi situazionali (GIO-5)» qui sotto.
 > Nota (24/12, tappa F4; aggiornata il 30/12 con G0 e G1 e il 02/01 con GIO-3): tieni premuto il tasto del colpo per caricare, corri e rilascia per colpire. Dal 30/12 (G1) quando sei lontano dalla palla le frecce muovono il giocatore e quando entri nel raggio di aggancio l'aiuto fa gli ultimi passi e le frecce passano alla mira; dal 02/01 (GIO-3) tenere premuto non rallenta più la corsa (100% della velocità) e in aiuto Pieno le frecce mirano per tutta la carica mentre l'assist corre; il rilascio intorno al momento ideale (o tenerlo premuto in Facile/Normale) fa partire lo swing. Vedi «Mira, potenza e tempismo» in fondo.
 
-Dieci colpi, ognuno con preparazione, impatto e finale. Il tipo di colpo lo decide la simulazione quando parte lo swing (`src/sim/stroke.ts`, campo `swingStroke` / `aiStroke` in `match.ts`); il personaggio lo segue usando i punti chiave della racchetta in `src/render/strokes.ts`. Il nome resta fissato per tutta l'animazione, anche nel replay.
+Dodici colpi: i dieci della Tappa 3 più `forehandStretch` e `tweener` (GIO-5), ognuno con preparazione, impatto e finale. Il tipo di colpo lo decide la simulazione quando parte lo swing (`src/sim/stroke.ts`, campo `swingStroke` / `aiStroke` in `match.ts`); il personaggio lo segue usando i punti chiave della racchetta in `src/render/strokes.ts`. Il nome resta fissato per tutta l'animazione, anche nel replay.
 
 ## Ordine di scelta (`chooseStroke`)
 1. Servizio → `serve`
-2. Palla sopra 1,80 m → `smash` (`STROKE.smashHeight`)
-3. Palla senza rimbalzo → volée di diritto o di rovescio (`volleyFh`, `volleyBh`)
-4. Palla oltre 0,85 m di lato → `recover` (`STROKE.recoverLateral`), dal lato della palla
-5. Colpo `slice` o `drop` → diritto o rovescio slice (`forehandSlice`, `backhandSlice`)
-6. Palla sul rovescio → `backhand1` o `backhand2` secondo `backhand`
-7. Altrimenti → `forehand`
+2. Palla alle spalle del giocatore (`behind`, solo di recupero) → `tweener` (GIO-5)
+3. Palla sopra 1,80 m → `smash` (`STROKE.smashHeight`)
+4. Palla senza rimbalzo → volée di diritto o di rovescio (`volleyFh`, `volleyBh`)
+5. Palla oltre 0,85 m di lato → `forehandStretch` sul diritto, `recover` sul rovescio (`STROKE.recoverLateral`), dal lato della palla (GIO-5)
+6. Colpo `slice` o `drop` → diritto o rovescio slice (`forehandSlice`, `backhandSlice`)
+7. Palla sul rovescio → `backhand1` o `backhand2` secondo `backhand`
+8. Altrimenti → `forehand`
+
+## Colpi veri e colpi situazionali (GIO-5, 02/01)
+
+- **Tipo reale al contatto** (`contactShot` in `src/sim/shotKind.ts`, usata da `hitBall` in `matchShots.ts`): servizio → il suo tipo; palla alle spalle → `tweener`; palla sopra 1,80 m → `smash`; palla senza rimbalzo → `volley` (una smorzata in volo resta `drop`); altrimenti il colpo scelto. L'evento `hit` ora porta `shot` (`HitShot` in `matchTypes.ts`: `'serve'` più gli otto tipi `ShotKind`), e la scheda del colpo e i suoni usano quello (prima l'evento non diceva il tipo reale; la scheda ripeteva il tasto o «topspin» fisso).
+- **Tipi e tabelle** (`ShotKind` in `src/config.ts`): ai cinque di base (`flat`, `topspin`, `slice`, `lob`, `drop`) si aggiungono `volley` (velocità 0,95, spin 45, profondità 6,5–9,8 m, base 99 km/h), `smash` (1,2, 70, 7,5–10,4 m, base 118 km/h), `tweener` (0,65, 120, 9,5–11 m, base 56 km/h, come il lob). `impact.ts` (`racketHeadSpeed`) accetta anche i nuovi tipi.
+- **Dritto in allungo** (`forehandStretch`): palla oltre 0,85 m sul lato del diritto; sul rovescio resta `recover`. Usa la tabella del colpo scelto, impugnatura eastern, posa procedurale con allungo (`STROKES` in `render/strokes.ts`) e per ora la clip `forehand` con `stretchTweak` (`render/mocapPlayer.ts`). In scheda si chiama «Dritto in allungo».
+- **Colpo fra le gambe** (`tweener`): solo di recupero, quando la palla è alle spalle del giocatore (`behind` in `HumanShot`, latched con `swingBack` in `match.ts` e passato a `chooseStroke` anche da `player.ts` e `movimento.ts`). Non si sceglie con un tasto né col gesto; tira un pallonetto difensivo alto (mira 0,8) e la visuale lo chiama «Colpo fra le gambe». Impugnatura continental, posa procedurale con allungo e clip `volleyBh` con `tweenerTweak` (segnaposto fino alle clip vere di GIC-2).
+- **Collaudo M7** (`src/sim/checkRally.ts`, `tests/m7.test.ts`): nello scambio l'ultimo colpo umano dal netto ora è una `volley` vera (prima risultava `topspin`); la smorzata in volo resta `drop`. Beat invariati: vincente di volée 112 km/h a 1,80 m dalla rete, drop al volo 40 km/h, pallonetto, corsa al netto, sprint e affondo verdi. Il passante usa il piano `PASS` (topspin 0,85 verso il lato libero, `aimX` 1: l'IA è a z −1,3) perché l'IA a rete ora risponde di volée; ultimo colpo del punto: topspin a 105 km/h, piedi piantati (velocità 0), IA a x 2,37 m.
+- **Prove**: nuovo `tests/gio5.test.ts`, 5 test: tabella e `contactShot` (i cinque colpi scelti restano tali; volée in volo tranne la smorzata; smash sopra 1,80 m; tweener solo alle spalle; servizio invariato); cinque colpi scelti in passi veri di partita con volo reale (piatto > slice e top > slice come velocità, lob più alto di 0,5 m, smorzata oltre 3 m più corta); volée di diritto e rovescio, smash, dritto in allungo (colpo scelto invariato), rovescio in allungo `recover`, tweener (pallonetto oltre 2,5 m); tre servizi (piatto > slice > kick come velocità, kick più topspin, slice più spin laterale, evento `shot: 'serve'`); pose, impugnature e clip mocap in prestito per i due colpi nuovi. Aggiornati `tests/anim.test.ts` (ordine scelta e `strokeSide`), i letterali `shot` negli eventi `hit` di `f4`, `g6`, `hud`, `serve`, il test sorgente di `tests/ui.test.ts` (scheda con `SHOT_NAMES[e.shot]` e «Dritto in allungo»), `tests/m7.test.ts` (lista colpi umani con `volley`). `npx tsc --noEmit` 0, `npm test` 548/548, `npm run build` riuscita. **Prova nel browser** (Edge headless 1280×720, `?collaudo=1&avvio=1&qualita=bassa`, zero errori di pagina): la scheda del colpo mostra in sequenza «Lob 36 km/h», «Topspin 103 km/h», «Lob 40 km/h», «Smorzata 40 km/h» e «Volée 112 km/h» (Perfetto!), la volée dal netto è nello scatto `docs/screenshots/gio5/01-volley-scheda.png`. **Non guardate a schermo**: le pose segnaposto di dritto in allungo e colpo fra le gambe in partita (coperte dai test); clip mocap vere in GIC-2.
 
 ## Parametro
 - `?rovescio=1` rovescio a una mano; `?rovescio=2` (predefinito) rovescio a due mani.

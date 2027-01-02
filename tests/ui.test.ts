@@ -98,7 +98,7 @@ test('UI-7: in play only scoreboard, pause button, shot card, point outcome and 
   assert.ok(html.includes('id="pause-btn"') && html.includes('id="pause-btn" type="button"') === false || html.includes('id="pause-btn" type="button" aria-label="Pausa"'), 'pause button top-right in the HUD');
   assert.ok(html.includes('id="shot-note"') && html.includes('id="shot-name"') && html.includes('id="shot-quality"') && html.includes('id="shot-speed"'), 'shot card with shot name, quality and km/h');
   assert.ok(ingame.includes("document.querySelector<HTMLElement>('#shot-speed')") && ingame.includes('`${fxHit.speedKmh} km/h`'), 'shot card shows km/h');
-  assert.ok(game.includes('speedKmh: e.speedKmh, name: SHOT_NAMES[shot]') && game.includes("flat: 'Piatto'"), 'shot card gets shot name and speed from the hit event');
+  assert.ok(game.includes('name: shotName') && game.includes('SHOT_NAMES[e.shot]') && game.includes("flat: 'Piatto'") && game.includes("'Dritto in allungo'") && game.includes("tweener: 'Colpo fra le gambe'"), 'shot card gets the real shot name (volley, smash, tweener, stretched forehand) and speed from the hit event');
   assert.ok(theme.includes('body.playing .sb-clock,') && theme.includes('body.playing #server,') && theme.includes('body.playing #speed,') && theme.includes('body.playing #bottombar,') && theme.includes('body.playing #pair {'), 'clean play HUD hides clock, server line, speed, bottom bar and phone panel');
   assert.ok(!/body\.playing[^{]*#message/.test(theme), 'point outcome stays visible in play');
   assert.ok(theme.includes('#shot-note {') && theme.includes('bottom: 3.2vh;'), 'shot card bottom-left like the reference (top-right in portrait)');

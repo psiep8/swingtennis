@@ -75,7 +75,8 @@ import { forecastFor } from '../sim/forecast.ts';
 
 // UI-7: names on the shot card (game shot types, no brand names).
 const SHOT_NAMES: Record<string, string> = {
-  flat: 'Piatto', topspin: 'Topspin', slice: 'Slice', lob: 'Lob', drop: 'Smorzata', volley: 'Volée', smash: 'Smash', serve: 'Servizio',
+  flat: 'Piatto', topspin: 'Topspin', slice: 'Slice', lob: 'Lob', drop: 'Smorzata', volley: 'Volée', smash: 'Smash',
+  tweener: 'Colpo fra le gambe', serve: 'Servizio',
 };
 
 export async function startGame(): Promise<void> {
@@ -1112,9 +1113,11 @@ stage.renderer.setAnimationLoop(() => {
     if (e.type === 'hit') {
       rallyHits++;
       addLiveHit();
-      if (!replay) dbgHit = { by: e.by, t: match.t, stroke: e.serve ? 'serve' : e.by === 0 ? match.swingStroke : match.aiStroke };
-      const shot = e.serve ? 'serve' : e.by === 0 ? match.swingShot : twoPlayer ? match.aiShot : 'topspin';
-      audio.hit(shot, e.label, e.by === 0 || twoPlayer);
+      const strokeNow = e.serve ? 'serve' : e.by === 0 ? match.swingStroke : match.aiStroke;
+      if (!replay) dbgHit = { by: e.by, t: match.t, stroke: strokeNow };
+      // GIO-5: the card shows the real shot played (volley, smash, tweener) and names the stretched forehand.
+      const shotName = strokeNow === 'forehandStretch' ? 'Dritto in allungo' : SHOT_NAMES[e.shot] ?? 'Colpo';
+      audio.hit(e.shot, e.label, e.by === 0 || twoPlayer);
       // Tappa 3: light impact shake on the TV camera (it decays by itself in a fraction of a second).
       if (!replay && !uiSettings.reducedMotion) cam.tvCam.kick(0.4 + 0.6 * Math.min(1, e.speedKmh / 150));
       // F5: the quality of a human hit jolts the live camera a little (worse shot = stronger jolt).
@@ -1128,7 +1131,7 @@ stage.renderer.setAnimationLoop(() => {
         // near the player for noteTime s (serves keep the old feedback).
         if (e.by === 0 && !e.serve && sf) {
           const fb = feedbackForMatchEvent(e, 0);
-          lastHitFx = { at: nowMs(), text: fb?.text ?? '', color: sf.color, speedKmh: e.speedKmh, name: SHOT_NAMES[shot] ?? 'Colpo' };
+          lastHitFx = { at: nowMs(), text: fb?.text ?? '', color: sf.color, speedKmh: e.speedKmh, name: shotName };
           if (uiSettings.indicators === 'full') fx.trailTone(sf.color, INDICATORS.flashTime);
         }
       }

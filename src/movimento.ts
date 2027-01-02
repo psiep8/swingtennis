@@ -194,7 +194,7 @@ function stepSim(dt: number): void {
     swingBack = ball.p.x - px <= 0;
     swingShot = req;
     swingHit = false;
-    swingStroke = chooseStroke({ serve: false, ballY: ball.p.y, ballZ: ball.p.z - pz, bounces, shot: req, backhand: 2 });
+    swingStroke = chooseStroke({ serve: false, ballY: ball.p.y, ballZ: ball.p.z - pz, bounces, shot: req, backhand: 2, behind: swingBack });
   }
   if (swingT >= 0) {
     swingT += dt;

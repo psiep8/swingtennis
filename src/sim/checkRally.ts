@@ -23,6 +23,7 @@ const LOB: Plan = { shot: 'lob', power: 0.6, aimX: 0, aimY: 0.35 }; // pallonett
 const DEEP: Plan = { shot: 'topspin', power: 0.8, aimX: 0, aimY: 0.5 }; // scambio da fondo
 const DROP: Plan = { shot: 'drop', power: 0.55, aimX: 0.5, aimY: -0.6 }; // volée smorzata in corsa (GIO-2: taken low near the net)
 const WIN: Plan = { shot: 'topspin', power: 0.8, aimX: 0, aimY: 0.5 }; // volée vincente dal netto
+const PASS: Plan = { shot: 'topspin', power: 0.85, aimX: 1, aimY: 0.5 }; // passante: verso il lato libero (l'IA è a z ≈ -1,3)
 
 export type CheckRallyHit = {
   t: number; by: 0 | 1; serve: boolean; shot: string; kmh: number; quality: number;
@@ -87,7 +88,7 @@ export function createCheckRally(kind: CheckRallyKind = 'scambio'): CheckRallyDr
           dropped = true;
         } else if (hn === 1) plan = LOB;
         else if (hn === 2) plan = DEEP;
-        else if (hn === 3) plan = pass ? DEEP : LOB; // «passante»: the fourth swing is the deep pass from the baseline
+        else if (hn === 3) plan = pass ? PASS : LOB; // «passante»: the fourth swing is the deep pass from the baseline, away from the AI
         else if (dropped || hn >= 4) plan = WIN;
         else plan = DEEP;
       }
@@ -140,7 +141,7 @@ export function runCheckRally(kind: CheckRallyKind = 'scambio'): {
     for (const e of drainMatchEvents(s)) {
       if (e.type === 'hit') {
         trace.hits.push({
-          t: s.t, by: e.by, serve: e.serve, shot: e.serve ? 'serve' : e.by === 0 ? s.swingShot : s.aiShot,
+          t: s.t, by: e.by, serve: e.serve, shot: e.shot, // GIO-5: the real shot (volley, smash, ...) from the event
           kmh: e.speedKmh, quality: e.quality, bouncesBefore,
           px: s.playerX, pz: s.playerZ, speed, ax: s.ai.x, az: s.ai.z, tactic: s.ai.tactic,
           bx: s.ball.p.x, byY: s.ball.p.y, bz: s.ball.p.z,

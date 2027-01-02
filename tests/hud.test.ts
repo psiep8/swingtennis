@@ -52,7 +52,7 @@ test('hud: score and feedback are read from each player side in two-player mode'
   assert.deepEqual(feedbackForMatchEvent(point(1), 0), { text: 'Punto avversario', tone: 'bad' });
   assert.deepEqual(feedbackForMatchEvent(point(1), 1), { text: 'Vincente!', tone: 'good' });
   assert.deepEqual(feedbackForMatchEvent(point(0), 0), { text: 'Vincente!', tone: 'good' });
-  const hit1: MatchEvent = { type: 'hit', by: 1, quality: 0.9, label: 'perfect', speedKmh: 90, serve: false };
+  const hit1: MatchEvent = { type: 'hit', by: 1, quality: 0.9, label: 'perfect', speedKmh: 90, serve: false, shot: 'topspin' };
   assert.equal(feedbackForMatchEvent(hit1, 0), null);
   assert.deepEqual(feedbackForMatchEvent(hit1, 1), { text: 'Perfetto!', tone: 'perfect' });
 });

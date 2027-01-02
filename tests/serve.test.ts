@@ -397,7 +397,7 @@ test('M5 phone serve (no toss key): a phone swing arms the toss and strikes on t
 
 test('F5 shot feedback: colour, wash opacity, screen vibration and camera jolt grow as the shot quality falls', () => {
   const hit = (label: 'perfect' | 'good' | 'weak', timing?: 'early' | 'late', by: 0 | 1 = 0): MatchEvent => ({
-    type: 'hit', by, quality: 0.9, label, timing, speedKmh: 90, serve: false,
+    type: 'hit', by, quality: 0.9, label, timing, speedKmh: 90, serve: false, shot: 'topspin',
   });
   assert.deepEqual(shotFeedbackFor(hit('perfect')), SHOT_FEEDBACK.perfect);
   assert.deepEqual(shotFeedbackFor(hit('good')), SHOT_FEEDBACK.good);
@@ -406,7 +406,7 @@ test('F5 shot feedback: colour, wash opacity, screen vibration and camera jolt g
   assert.deepEqual(shotFeedbackFor(hit('perfect', 'late')), SHOT_FEEDBACK.bad);
   assert.equal(shotFeedbackFor(hit('perfect', undefined, 1)), null, 'AI hits get no human feedback');
   assert.equal(shotFeedbackFor({ type: 'point', winner: 0, reason: 'winner' }), null, 'other events get no shot feedback');
-  assert.equal(shotFeedbackFor({ type: 'hit', by: 0, quality: 1, label: 'perfect', speedKmh: 90, serve: true }), SHOT_FEEDBACK.perfect, 'serves count too');
+  assert.equal(shotFeedbackFor({ type: 'hit', by: 0, quality: 1, label: 'perfect', speedKmh: 90, serve: true, shot: 'serve' }), SHOT_FEEDBACK.perfect, 'serves count too');
   const order = [SHOT_FEEDBACK.perfect, SHOT_FEEDBACK.good, SHOT_FEEDBACK.weak, SHOT_FEEDBACK.bad];
   for (let i = 1; i < order.length; i++) {
     const prev = order[i - 1]!, cur = order[i]!;

@@ -2,8 +2,7 @@
 // Pure TS, no DOM. The shot solver still decides WHERE the ball must go: impact.ts says how much speed and spin that
 // swing and that contact point allow, and how much direction error an off-centre hit adds.
 import { BALL_RADIUS, type Vec3 } from './ball.ts';
-import { SHOT_TABLE } from '../config.ts';
-import type { SwingType } from '../net/protocol.ts';
+import { SHOT_TABLE, type ShotKind } from '../config.ts';
 
 export const IMPACT = {
   eA: 0.4, // apparent restitution at the centre of the strings [P, da tarare]
@@ -44,13 +43,13 @@ export function restitution(r: number): number {
   return IMPACT.eA - (IMPACT.eA - IMPACT.eAEdge) * Math.pow(clamp(r, 0, 1), IMPACT.edgePow);
 }
 
-/** Racket head speed (m/s) from power and shot type. */
-export function racketHeadSpeed(shot: SwingType, power: number): number {
+/** Racket head speed (m/s) from power and shot type (GIO-5: includes volley, smash and tweener). */
+export function racketHeadSpeed(shot: ShotKind, power: number): number {
   return IMPACT.headSpeed * SHOT_TABLE[shot].speed * (IMPACT.powerMin + IMPACT.powerGain * clamp(power, 0, 1));
 }
 
 export type ImpactInput = {
-  shot: SwingType;
+  shot: ShotKind;
   power: number; // 0..1
   qHeight: number; // 0..1 contact quality in height (1 = sweet height)
   qLateral: number; // 0..1 contact quality across the body (1 = centred)

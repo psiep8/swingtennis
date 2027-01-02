@@ -1,6 +1,6 @@
 // Shots of a match: event helper, solved launch, serve and racket contact. Pure TS, no DOM.
 import type { Vec3 } from './ball.ts';
-import { AI, COURT, PLAYER, REAL, SERVE, SHOT, SHOT_TABLE, SPEED } from '../config.ts';
+import { AI, COURT, PLAYER, REAL, SERVE, SHOT, SHOT_TABLE, SPEED, type ShotKind } from '../config.ts';
 import { incomingDifficulty } from './ballDifficulty.ts';
 import { aimEllipse, aimSigma } from './aimError.ts';
 import { racketImpact } from './impact.ts';
@@ -11,6 +11,7 @@ import { solveShot } from './shot.ts';
 import { drainSwing, errorMul } from './stamina.ts';
 import { dirOf, serveGeometry, type Quality } from './rules.ts';
 import { serveAimTarget, type ServeType } from './serve.ts';
+import { contactShot } from './shotKind.ts';
 import { AI_X, planAiShot, tuningOf } from './ai.ts';
 import type { AutoMoveView } from './autoMove.ts';
 import type { HitLabel, HitTiming, MatchEvent, MatchState } from './matchTypes.ts';
@@ -32,7 +33,7 @@ export const labelOf = (q: number): HitLabel => (q >= SHOT.perfectAt ? 'perfect'
  * x = metres from the net toward the far court; z = metres to the striker's right.
  * The shot type keeps its character (a drop stays short, a lob deep): aimY moves around its natural depth.
  */
-export function aimTarget(aimX: number, aimY: number, shot: SwingType = 'topspin'): { x: number; z: number } {
+export function aimTarget(aimX: number, aimY: number, shot: ShotKind = 'topspin'): { x: number; z: number } {
   const kind = SHOT_TABLE[shot];
   const natural = (kind.depthMin + kind.depthMax) / 2;
   const A = SHOT.aim;
@@ -53,6 +54,8 @@ export type HumanShot = {
   /** G5: incoming ball difficulty (0..1) and preparation share (0 = instant tap, 1 = full charge); default neutral. */
   ballDiff?: number;
   prep?: number;
+  /** GIO-5: recovery shot behind the feet (ball already passed the player): the shot becomes a tweener, only here. */
+  behind?: boolean;
 };
 
 const DEFAULT_HUMAN: HumanShot = { power: SHOT.aim.basePower, aimX: 0, aimY: 0, dev: 0 };
@@ -69,7 +72,7 @@ export function ballView(s: MatchState, incoming: boolean): AutoMoveView {
 }
 
 /** Racket impact of a human shot in Real mode (null in Arcade). */
-function humanImpact(s: MatchState, by: Player, q: Quality, shot: SwingType, power: number): ReturnType<typeof racketImpact> | null {
+function humanImpact(s: MatchState, by: Player, q: Quality, shot: ShotKind, power: number): ReturnType<typeof racketImpact> | null {
   if (!s.real) return null;
   const dir = dirOf(by);
   return racketImpact({
@@ -78,7 +81,7 @@ function humanImpact(s: MatchState, by: Player, q: Quality, shot: SwingType, pow
 }
 
 /** G2: the same error sigma a human shot would get now (racket impact of the Real mode included). */
-export function humanAimError(s: MatchState, by: Player, q: Quality, hs: HumanShot, shot: SwingType = 'topspin'): number {
+export function humanAimError(s: MatchState, by: Player, q: Quality, hs: HumanShot, shot: ShotKind = 'topspin'): number {
   const imp = humanImpact(s, by, q, shot, by === 0 || s.twoPlayer ? clamp(hs.power, 0, 1) : 0.6);
   return aimSigma(s, by, q, hs.power, hs.dev, imp?.errMul ?? 1, { ballDiff: hs.ballDiff, prep: hs.prep });
 }
@@ -162,7 +165,7 @@ export function launchServe(
   s.phase = 'serveFlight';
   s.ballId++;
   s.lastSpeedKmh = Math.round(Math.hypot(s.ball.v.x, s.ball.v.z) * 3.6);
-  emit(s, { type: 'hit', by: server, quality: q, label: labelOf(q), speedKmh: s.lastSpeedKmh, serve: true });
+  emit(s, { type: 'hit', by: server, quality: q, label: labelOf(q), speedKmh: s.lastSpeedKmh, serve: true, shot: 'serve' });
   return true;
 }
 
@@ -175,9 +178,11 @@ export function launchServe(
 export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType = 'topspin', human?: HumanShot): void {
   const b = s.ball;
   const dir = dirOf(by);
-  const kind = SHOT_TABLE[shot];
+  // GIO-5: the real shot at contact: volley in the air, smash overhead, tweener behind, or the chosen shot.
+  const kindShot: ShotKind = contactShot({ behind: human?.behind === true, ballY: b.p.y, bounces: s.bounces, shot });
+  const kind = SHOT_TABLE[kindShot];
   // M6: in Real mode the racket impact (§5.4) sets the pace, the spin and the extra error of an off-centre hit.
-  const imp = humanImpact(s, by, q, shot, by === 0 || s.twoPlayer ? (human?.power ?? SHOT.aim.basePower) : 0.6);
+  const imp = humanImpact(s, by, q, kindShot, by === 0 || s.twoPlayer ? (human?.power ?? SHOT.aim.basePower) : 0.6);
   // G5: difficulty of the incoming ball at contact (same for the human and the AI).
   const bd = incomingDifficulty(b.v, b.w, b.p.y, b.p.z - (by === 0 ? s.playerZ : s.ai.z)).p;
   const inSpeed = Math.hypot(b.v.x, b.v.z);
@@ -206,7 +211,7 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
     // F7: phone swings aim with the timing (MD: early = cross-court/left, right time = centre, late = down-the-line/right,
     // from the striker's view); the calibrated gesture direction in aimX adds at most 30%. Keyboard keeps its cursor.
     const aimX = clamp(hs.aimX + (hs.timingAim ? dev * SHOT.aim.timingAim : 0), -1, 1);
-    const tgt = aimTarget(aimX, hs.aimY, shot);
+    const tgt = aimTarget(aimX, hs.aimY, kindShot);
     // errore (GIO-4): ellisse base × difficoltà × tempismo × potenza × stanchezza × scomodità × impatto ×
     // palla difficile × preparazione × corsa × allungo; semi-assi: sx in profondità (x), sz in larghezza (z).
     const err = aimEllipse(s, by, q, power, dev, imp?.errMul ?? 1, { ballDiff: bd, prep: hs.prep });
@@ -235,13 +240,13 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
   const powerF = SPEED.powerMin + (SPEED.powerMax - SPEED.powerMin) * clamp(powerUsed, 0, 1);
   const precF = SPEED.precisionMin + (1 - SPEED.precisionMin) * clamp(q.q, 0, 1);
   const heightF = SPEED.heightMin + (1 - SPEED.heightMin) * clamp(q.qHeight, 0, 1);
-  const arcadeSpeed = ((SPEED.baseKmh[shot] / 3.6) * powerF * precF * heightF) * speedMul + SPEED.incoming * inSpeed;
+  const arcadeSpeed = ((SPEED.baseKmh[kindShot] / 3.6) * powerF * precF * heightF) * speedMul + SPEED.incoming * inSpeed;
   const speed = imp ? imp.speed : arcadeSpeed;
   // M6: Real mode topspin ≈ 2700 rpm (283 rad/s) on topspin/kick drives; arcade keeps the shot table spin.
-  const spinTop = imp && shot === 'topspin' ? REAL.rallyTopspin : imp && shot === 'flat' ? REAL.rallyFlat : kind.spin;
+  const spinTop = imp && kindShot === 'topspin' ? REAL.rallyTopspin : imp && kindShot === 'flat' ? REAL.rallyFlat : kind.spin;
   // Ball toward +x: -z spin is topspin. Table values use the topspin convention, so negate z for that direction.
   const spin = { x: 0, y: range(s.rng, -SHOT.sidespin, SHOT.sidespin), z: -dir * spinTop };
-  const high = shot === 'lob';
+  const high = kindShot === 'lob' || kindShot === 'tweener';
   if (!launch(s, { x: b.p.x, y: b.p.y, z: b.p.z }, { x: depth * dir, z }, speed, spin, high, vyMul)) return; // solver failed: ball plays on
   s.bounces = 0;
   s.isServe = false;
@@ -251,7 +256,7 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
   s.phase = 'rally';
   s.ballId++;
   s.lastSpeedKmh = Math.round(Math.hypot(s.ball.v.x, s.ball.v.z) * 3.6);
-  emit(s, { type: 'hit', by, quality: q.q, label, speedKmh: s.lastSpeedKmh, serve: false, ...(timing ? { timing } : {}) });
+  emit(s, { type: 'hit', by, quality: q.q, label, speedKmh: s.lastSpeedKmh, serve: false, shot: kindShot, ...(timing ? { timing } : {}) });
   // F8: the hit costs stamina (long rallies, full-power shots, lunges). The AI has no power value: rally and lunges only.
   s.rallyHits++;
   s.stamina[by] = drainSwing(s.stamina[by], {

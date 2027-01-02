@@ -23,6 +23,7 @@ export const PEAK_IT: Record<PeakName, string> = { hip: 'anche', chest: 'torace'
 export const STROKE_IT: Record<string, string> = {
   forehand: 'diritto', backhand1: 'rovescio', backhand2: 'rovescio', serve: 'servizio', smash: 'schiacciata',
   volleyFh: 'volley dritto', volleyBh: 'volley rovescio', lob: 'palloncino', drop: 'smorzata',
+  forehandStretch: 'dritto in allungo', recover: 'recupero', tweener: 'colpo fra le gambe',
 };
 export const PHASE_IT: Record<string, string> = { dead: 'punto morto', serve: 'battuta', serveFlight: 'battuta in volo', rally: 'scambio', over: 'fine' };
 

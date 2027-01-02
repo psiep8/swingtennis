@@ -201,16 +201,21 @@ test('anim: two-handed backhand keeps the left hand on the grip (right wrist)', 
   }
 });
 
-test('anim: stroke choice order is serve, smash, volley, recover, slice, backhand hands, forehand', () => {
+test('anim: stroke choice order is serve, tweener, smash, volley, stretch, slice, backhand hands, forehand', () => {
   const s: StrokeInput = { serve: false, ballY: 0.95, ballZ: 0.3, bounces: 2, shot: 'topspin', backhand: 2 };
-  assert.equal(chooseStroke({ ...s, serve: true, ballY: 2.3, bounces: 0 }), 'serve');
+  assert.equal(chooseStroke({ ...s, serve: true, ballY: 2.3, bounces: 0, behind: true }), 'serve');
+  // GIO-5: the recovery behind the player (colpo fra le gambe) wins over everything else.
+  assert.equal(chooseStroke({ ...s, behind: true }), 'tweener');
+  assert.equal(chooseStroke({ ...s, behind: true, ballY: 2.0, bounces: 0 }), 'tweener', 'tweener wins over smash and volley');
   assert.equal(chooseStroke({ ...s, ballY: 1.9 }), 'smash');
   assert.equal(chooseStroke({ ...s, ballY: 2.0, bounces: 0 }), 'smash', 'smash wins over volley');
   assert.equal(chooseStroke({ ...s, bounces: 0 }), 'volleyFh');
   assert.equal(chooseStroke({ ...s, bounces: 0, ballZ: -0.3 }), 'volleyBh');
-  assert.equal(chooseStroke({ ...s, ballZ: 0.9 }), 'recover');
+  // GIO-5: stretched forehand on the forehand side, stretched backhand (recover) on the backhand side.
+  assert.equal(chooseStroke({ ...s, ballZ: 0.9 }), 'forehandStretch');
+  assert.equal(chooseStroke({ ...s, ballZ: -0.9 }), 'recover');
   assert.equal(chooseStroke({ ...s, ballZ: -0.9, bounces: 0 }), 'volleyBh', 'volley wins over recover');
-  assert.equal(chooseStroke({ ...s, ballZ: 0.9, ballY: 1.9 }), 'smash', 'smash wins over recover');
+  assert.equal(chooseStroke({ ...s, ballZ: 0.9, ballY: 1.9 }), 'smash', 'smash wins over stretch');
   assert.equal(chooseStroke({ ...s, shot: 'slice' }), 'forehandSlice');
   assert.equal(chooseStroke({ ...s, shot: 'drop', ballZ: -0.3 }), 'backhandSlice');
   assert.equal(chooseStroke({ ...s, ballZ: -0.3, backhand: 1 }), 'backhand1');
@@ -219,6 +224,9 @@ test('anim: stroke choice order is serve, smash, volley, recover, slice, backhan
   assert.equal(strokeSide('backhand2', 0.4), -1);
   assert.equal(strokeSide('recover', -0.9), -1);
   assert.equal(strokeSide('recover', 0.9), 1);
+  assert.equal(strokeSide('forehandStretch', 0.9), 1);
+  assert.equal(strokeSide('tweener', 0.5), 1);
+  assert.equal(strokeSide('tweener', -0.5), -1);
 });
 
 test('anim: serve reaches the trophy pose before rising to the impact', () => {

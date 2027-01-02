@@ -282,7 +282,7 @@ test('F4 timing: a real swing through stepMatch shows Presto/Tardi, pulls the ba
 });
 
 test('F4 HUD: timing events read Presto/Tardi/Perfetto for the striker only', () => {
-  const base = { type: 'hit' as const, by: 0 as const, quality: 0.9, label: 'perfect' as const, speedKmh: 90, serve: false };
+  const base = { type: 'hit' as const, by: 0 as const, quality: 0.9, label: 'perfect' as const, speedKmh: 90, serve: false, shot: 'topspin' as const };
   assert.deepEqual(feedbackForMatchEvent({ ...base, timing: 'early' }, 0), { text: 'Presto!', tone: 'weak' });
   assert.deepEqual(feedbackForMatchEvent({ ...base, timing: 'late' }, 0), { text: 'Tardi!', tone: 'weak' });
   assert.equal(feedbackForMatchEvent({ ...base, timing: 'early' }, 1), null);

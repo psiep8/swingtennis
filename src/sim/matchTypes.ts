@@ -9,6 +9,9 @@ import type { StrokeName } from './stroke.ts';
 import type { ServePending, ServeStage, ServeType } from './serve.ts';
 import type { IntentState } from './intent.ts';
 import type { SwingType } from '../net/protocol.ts';
+import type { ShotKind } from '../config.ts';
+
+export type HitShot = ShotKind | 'serve';
 
 export type MatchPhase = 'serve' | 'serveFlight' | 'rally' | 'dead' | 'over';
 /** GIO-1: movement help for player 0: full autopilot (lateral + depth), lateral-only assist, or manual. */
@@ -22,7 +25,7 @@ export type CallKind = 'fault' | 'let' | 'out' | 'net' | 'doubleFault' | 'ace';
 export type NetPing = { id: number; kind: 'net' | 'cord' | 'post'; z: number; y: number; side: -1 | 1; speed: number };
 
 export type MatchEvent =
-  | { type: 'hit'; by: Player; quality: number; label: HitLabel; speedKmh: number; serve: boolean; timing?: HitTiming }
+  | { type: 'hit'; by: Player; quality: number; label: HitLabel; speedKmh: number; serve: boolean; shot: HitShot; timing?: HitTiming }
   | { type: 'call'; kind: CallKind }
   | { type: 'point'; winner: Player; reason: PointReason }
   | { type: 'game'; winner: Player }

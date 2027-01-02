@@ -167,6 +167,9 @@ export const INDICATORS = {
   aim: { rMin: 0.16, rMax: 0.72, precise: 0.16, risky: 0.26, refMax: 0.45 },
 } as const;
 
+/** GIO-5: every shot that can be played: the 5 chosen with keys / gesture / pad plus the 3 that depend on the situation. */
+export type ShotKind = SwingType | 'volley' | 'smash' | 'tweener';
+
 export const SHOT = {
   speedEasy: 21, // m/s at quality 0
   speedSweet: 27, // m/s at quality 1
@@ -225,7 +228,7 @@ export const SHOT = {
 // Real mode keeps the racket impact (impact.ts) which already includes the incoming ball; the base values are tuned
 // so Arcade stays a little below Real at the same power and the power range stays clearly visible on the meter.
 export const SPEED = {
-  baseKmh: { topspin: 100, flat: 112, slice: 78, lob: 56, drop: 36 } as Record<SwingType, number>,
+  baseKmh: { topspin: 100, flat: 112, slice: 78, lob: 56, drop: 36, volley: 99, smash: 118, tweener: 56 } as Record<ShotKind, number>,
   powerMin: 0.85, // power factor at power 0
   powerMax: 1.12, // power factor at power 1
   precisionMin: 0.75, // precision factor = 0.75 + 0.25 × q
@@ -402,12 +405,17 @@ export const PACE = { easy: 0.75, normal: 0.85, hard: 1 } as const;
 // Shot types. speed multiplies the Real-mode racket head speed, spin is around z in topspin convention (+ = topspin, rad/s),
 // depthMin..depthMax is the target landing distance from the net (m). Starting values: tune by playing.
 // The lob uses the high branch of the shot solver (steep launch, angles beyond the range peak).
-export const SHOT_TABLE: Record<SwingType, { speed: number; spin: number; depthMin: number; depthMax: number }> = {
+export const SHOT_TABLE: Record<ShotKind, { speed: number; spin: number; depthMin: number; depthMax: number }> = {
   flat: { speed: 1.08, spin: 60, depthMin: 8, depthMax: 10.6 },
   topspin: { speed: 1.0, spin: 260, depthMin: 7.5, depthMax: 10.6 },
   slice: { speed: 0.8, spin: -170, depthMin: 7, depthMax: 10 },
   lob: { speed: 0.65, spin: 120, depthMin: 9.5, depthMax: 11 },
   drop: { speed: 0.45, spin: -120, depthMin: 1.8, depthMax: 3 },
+  // GIO-5: situational shots (not chosen with a key): compact block volley, fast overhead smash, and the
+  // between-the-legs recovery lob (same high arc as a lob; only when the ball has passed the player).
+  volley: { speed: 0.95, spin: 45, depthMin: 6.5, depthMax: 9.8 },
+  smash: { speed: 1.2, spin: 70, depthMin: 7.5, depthMax: 10.4 },
+  tweener: { speed: 0.65, spin: 120, depthMin: 9.5, depthMax: 11 },
 };
 
 // Stroke animation thresholds (sim/stroke.ts): which move the character plays.
