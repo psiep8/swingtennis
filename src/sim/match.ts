@@ -77,6 +77,8 @@ function setupServe(s: MatchState): void {
   s.serveBounce0 = 0;
   s.swingT = -1; // a new point starts with no swing animation pending
   s.ai.swingT = -1;
+  s.swingContact = null; // GIO-6: no contact feel carries over from the previous point
+  s.aiContact = null;
   s.servePending = null;
   s.serveType = 'flat';
   s.serveQ = 0;
@@ -270,6 +272,7 @@ function startServeSwing(s: MatchState, shot: SwingType, power: number, aimX: nu
   s.swingT = 0;
   s.swingStroke = 'serve';
   s.swingShot = shot;
+  s.swingContact = null; // GIO-6: the serve has its own precision bar, not the rally contact feel
   s.swingPower = clamp(power, 0, 1);
   s.swingAimX = clamp(aimX, -1, 1);
   s.swingAimY = clamp(aimY, -1, 1);
@@ -366,6 +369,7 @@ function stepServeAi(s: MatchState, dt: number): void {
         s.ai.swingT = 0;
         s.aiStroke = 'serve';
         s.aiShot = 'topspin';
+        s.aiContact = null; // GIO-6: no rally contact feel on the serve
         s.servePending = null;
       } else if (!s.servePending && s.serveToss >= SERVE_T.drop) {
         s.serveStage = 'bounce';

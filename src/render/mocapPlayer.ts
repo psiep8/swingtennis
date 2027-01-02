@@ -198,7 +198,8 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
         if (r.stroke === 'forehandSlice' || r.stroke === 'backhandSlice') frame = sliceTweak(frame, fromImpact);
         if (r.stroke === 'forehandStretch') frame = stretchTweak(frame, fromImpact);
         if (r.stroke === 'tweener') frame = tweenerTweak(frame, fromImpact);
-        if (r.contact) frame = contactTweak(frame, fromImpact, r.contact); // GIO-6: time and balance show on the pose
+        // GIO-6: time and balance show on the pose; the serve keeps its own precision bar and never bends here.
+        if (r.contact && r.stroke !== 'serve') frame = contactTweak(frame, fromImpact, r.contact);
         if (Math.abs(fromImpact) < 0.1) {
           const bz = (r.ball.z - r.z) * r.facing;
           const w = 1 - Math.abs(fromImpact) / 0.1;

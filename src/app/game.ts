@@ -1249,13 +1249,13 @@ stage.renderer.setAnimationLoop(() => {
       t: rt, x: L(r0.px, r1.px), z: L(r0.pz, r1.pz), swingT: r0.pSw, stroke: r0.pStroke,
       serveT: r0.pSv, serveToss: r0.svTo, ball: rBallSim, incoming: rPlay && r0.hitBy === 1 && r0.bvx < 0,
       mood: r0.pMood, moodT: rMoodT, slide: r0.pSlide === 1, slideDir: r0.pSlideDir, surface, wind: windNow,
-      contact: r1.pContact,
+      contact: r0.pContact,
     });
     aiView.update({
       t: rt, x: L(r0.ax, r1.ax), z: L(r0.az, r1.az), swingT: r0.aSw, stroke: r0.aStroke,
       serveT: r0.aSv, serveToss: r0.svTo, ball: rBallSim, incoming: rPlay && r0.hitBy === 0 && r0.bvx > 0,
       mood: r0.aMood, moodT: rMoodT, slide: r0.aSlide === 1, slideDir: r0.aSlideDir, surface, wind: windNow,
-      contact: r1.aContact,
+      contact: r0.aContact,
     });
     applyRecordedLegs(rt); // the legs shown in the replay are the live game's legs
     contactShadows.update(L(r0.px, r1.px), L(r0.pz, r1.pz), L(r0.ax, r1.ax), L(r0.az, r1.az));

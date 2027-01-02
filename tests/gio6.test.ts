@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONTACT_FEEL, PLAYER } from '../src/config.ts';
-import { newMatchState, stepMatch } from '../src/sim/match.ts';
+import { awardPoint, newMatchState, stepMatch } from '../src/sim/match.ts';
 import { hitBall } from '../src/sim/matchShots.ts';
 import { hitQuality } from '../src/sim/rules.ts';
 import type { ContactFeel } from '../src/sim/matchTypes.ts';
@@ -73,6 +73,20 @@ test('GIO-6 sim: a new swing clears the previous contact feel', () => {
   assert.equal(p.aiContact, null, 'second player swing starts with no contact');
 });
 
+test('GIO-6 sim: a new point clears the last contact feel before the serve', () => {
+  const s = newMatchState(1);
+  s.phase = 'rally'; s.isServe = false; s.lastHitBy = 1;
+  s.swingT = 0.2; s.swingStroke = 'forehand';
+  s.swingContact = { timing: 0.9, balance: 0.5, lateral: 1 };
+  s.aiContact = { timing: -0.5, balance: 0.4, lateral: -1 };
+  awardPoint(s, 0, 'winner');
+  s.deadT = 0.0001; // end the point pause at the next step
+  stepMatch(s, { move: 0, swing: false });
+  assert.equal(s.phase, 'serve', 'the next point waits for the serve');
+  assert.equal(s.swingContact, null, 'no human contact feel carries over');
+  assert.equal(s.aiContact, null, 'no AI contact feel carries over');
+});
+
 test('GIO-6 strain: clean = none, timing and balance scale, fade after follow-through', () => {
   assert.equal(contactStrain(0.1, null), null);
   assert.equal(contactStrain(0.1, { timing: 0, balance: 1, lateral: 0 }), null);
@@ -119,13 +133,13 @@ test('GIO-6 pose: late, early and off-balance contacts move torso, free arm and 
 
 test('GIO-6 mocap: the driver shows the contact quality after the hit; perfect contact is unchanged', () => {
   const clips = JSON.parse(readFileSync(new URL('../public/mocap/strokes.json', import.meta.url), 'utf8')) as ClipSet;
-  const run = (contact: ContactFeel | null, perfect: boolean): Frame => {
+  const run = (contact: ContactFeel | null, perfect: boolean, stroke: 'forehand' | 'serve' = 'forehand'): Frame => {
     const d = createMocapDriver(clips);
     let last: Frame | null = null;
     for (let i = 0; i <= 22; i++) {
       const t = i / 60;
       const r = d.update({
-        t, x: PLAYER.x, z: 0, facing: 1, backhand: 2, swingT: t, serveT: -1, incoming: false, stroke: 'forehand',
+        t, x: PLAYER.x, z: 0, facing: 1, backhand: 2, swingT: t, serveT: -1, incoming: false, stroke,
         ball: { x: PLAYER.x + PLAYER.contactX, y: 0.95, z: 0.3 },
         contact: (i >= 8 || perfect) ? contact : null, // contact felt from the hit (swingT ≈ 0.13) onward
       });
@@ -144,6 +158,8 @@ test('GIO-6 mocap: the driver shows the contact quality after the hit; perfect c
   assert.ok(off.head![2] > clean.head![2], 'off-balance contact: head rolled with the run');
   assert.ok(off.lWrist![2] < clean.lWrist![2], 'off-balance contact: free arm flares out');
   assert.notDeepEqual(late, clean);
+  const serveBad = run({ timing: 1, balance: 0.4, lateral: 1 }, false, 'serve');
+  assert.deepEqual(serveBad, run(null, false, 'serve'), 'the serve pose ignores the contact feel even if stale');
 });
 
 test('GIO-6 replay: the recorded steps carry both contact feels to the views', () => {
@@ -160,6 +176,7 @@ test('GIO-6 replay: the recorded steps carry both contact feels to the views', (
   const app = readApp();
   assert.match(app, /contact: match\.swingContact/);
   assert.match(app, /contact: match\.aiContact/);
-  assert.match(app, /contact: r1\.pContact/);
-  assert.match(app, /contact: r1\.aContact/);
+  assert.match(app, /contact: r0\.pContact/);
+  assert.match(app, /contact: r0\.aContact/);
+  assert.doesNotMatch(app, /contact: r1\./, 'the replay passes contact from the same step as swingT and stroke');
 });
