@@ -6,9 +6,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BALL_RADIUS, DT, SURFACES, stepWithNet } from '../src/sim/ball.ts';
-import { NET_SPEC, PLAYER, SHOT_TABLE, SPEED, STROKE, type ShotKind } from '../src/config.ts';
+import { NET_SPEC, PLAYER, SHOT_TABLE, SPEED, type ShotKind } from '../src/config.ts';
 import type { SwingType } from '../src/net/protocol.ts';
 import { drainMatchEvents, launchServe, newMatchState, stepMatch, type MatchEvent, type MatchInput, type MatchState } from '../src/sim/match.ts';
+import { aimCue } from '../src/sim/indicators.ts';
+import { aimTarget } from '../src/sim/matchShots.ts';
 import { contactShot } from '../src/sim/shotKind.ts';
 import { STROKE_NAMES } from '../src/sim/stroke.ts';
 import { createMocapDriver } from '../src/render/mocapPlayer.ts';
@@ -82,21 +84,20 @@ test('GIO-5 shot table: eight kinds, and the real shot at contact is volley, sma
   assert.ok(SHOT_TABLE.lob.depthMin >= 9.5 && SHOT_TABLE.tweener.depthMin >= 9.5, 'lob and tweener land deep');
   assert.ok(SHOT_TABLE.smash.speed > SHOT_TABLE.flat.speed && SPEED.baseKmh.smash > SPEED.baseKmh.flat, 'smash is the fastest');
   assert.ok(SHOT_TABLE.volley.spin > 0 && SHOT_TABLE.volley.spin < SHOT_TABLE.topspin.spin, 'volley is flatter than a topspin');
-  // Contact choice (pure): serve keeps its type; behind → tweener; overhead → smash; in the air → volley; else chosen.
-  const base = { ballY: 0.95, bounces: 1, shot: 'topspin' as SwingType };
+  // Contact choice (pure): behind → tweener; overhead at swing start → smash; in the air → volley; else chosen.
+  const base = { bounces: 1, shot: 'topspin' as SwingType };
   for (const sh of ['flat', 'topspin', 'slice', 'lob', 'drop'] as const) assert.equal(contactShot({ ...base, shot: sh }), sh, `groundstroke ${sh}`);
   assert.equal(contactShot({ ...base, bounces: 0 }), 'volley', 'ball met in the air: volley');
   assert.equal(contactShot({ ...base, bounces: 0, shot: 'drop' }), 'drop', 'a drop met in the air stays a drop volley');
-  assert.equal(contactShot({ ...base, ballY: STROKE.smashHeight + 0.05 }), 'smash', 'ball overhead: smash');
-  assert.equal(contactShot({ ...base, bounces: 0, ballY: 2.05 }), 'smash', 'overhead wins over volley');
+  assert.equal(contactShot({ ...base, smash: true }), 'smash', 'ball overhead at swing start: smash');
+  assert.equal(contactShot({ ...base, smash: true, bounces: 0 }), 'smash', 'smash wins over volley');
   assert.equal(contactShot({ ...base, behind: true }), 'tweener', 'ball behind: recovery between the legs');
-  assert.equal(contactShot({ ...base, behind: true, ballY: 2.05, bounces: 0 }), 'tweener', 'behind wins over all');
-  assert.equal(contactShot({ ...base, serve: true, shot: 'slice' }), 'slice', 'a serve keeps its serve type');
+  assert.equal(contactShot({ ...base, behind: true, smash: true, bounces: 0 }), 'tweener', 'behind wins over all');
   // The tweener exists only as a recovery behind the player: never chosen by a key.
   for (const sh of ['flat', 'topspin', 'slice', 'lob', 'drop'] as const) {
-    for (const bounces of [0, 1, 2]) for (const ballY of [0.3, 0.95, 1.79]) {
-      const k = contactShot({ ballY, bounces, shot: sh });
-      assert.notEqual(k, 'tweener', `${sh} at ${ballY} m after ${bounces} bounces is not a tweener`);
+    for (const bounces of [0, 1, 2]) for (const smash of [false, true]) {
+      const k = contactShot({ bounces, smash, shot: sh });
+      assert.notEqual(k, 'tweener', `${sh} after ${bounces} bounces (smash ${smash}) is not a tweener`);
     }
   }
 });
@@ -170,6 +171,51 @@ test('GIO-5 situational shots: volley, smash, stretched forehand and between-the
   assert.ok(tw.swingBack, 'the swing was latched with the ball behind the feet');
   const fTw = landsIn(tw, 'tweener');
   assert.ok(fTw.maxY > 2.5, `tweener is a high defensive lob (top ${fTw.maxY.toFixed(2)} m)`);
+});
+
+test('GIO-5 smash threshold: animation and real shot use the same ball height at swing start', () => {
+  // Ball under 1.80 m at swing start, rising over 1.80 m before contact: volley stroke and real shot volley.
+  const low = rally(1, -2, 0);
+  setBall(low, [-2 + PLAYER.contactX + PLAYER.reachX + 0.25, 1.74, 0.4], [-2.5, 1.6, 0]);
+  low.bounces = 0;
+  const hitLow = hitFrom(low, { swing: true, shot: 'topspin' });
+  assert.ok(hitLow, 'rising ball: hit');
+  assert.equal(low.swingStroke, 'volleyFh', 'under 1.80 m at swing start: volley stroke');
+  assert.equal(hitLow.shot, 'volley', 'under 1.80 m at swing start: real shot volley, even if the ball rises over 1.80 m before contact');
+  landsIn(low, 'rising volley');
+  // Ball over 1.80 m at swing start, falling under it before contact: smash stroke and real shot smash.
+  const high = rally(1, -2, 0);
+  setBall(high, [-2 + PLAYER.contactX + PLAYER.reachX + 0.25, 2.0, 0.4], [-2.5, -3, 0]);
+  high.bounces = 0;
+  const hitHigh = hitFrom(high, { swing: true, shot: 'topspin' });
+  assert.ok(hitHigh, 'falling ball: hit');
+  assert.equal(high.swingStroke, 'smash', 'over 1.80 m at swing start: smash stroke');
+  assert.equal(hitHigh.shot, 'smash', 'over 1.80 m at swing start: real shot smash, even if the ball falls under 1.80 m before contact');
+  landsIn(high, 'falling smash');
+});
+
+test('GIO-5 reticle: the aimed target follows the real shot predicted at contact (volley, smash)', () => {
+  const reticleX = (ballY: number): number => {
+    const s = rally();
+    s.bounces = 0;
+    setBall(s, [PLAYER.x + PLAYER.contactX + 2.5, ballY, 0], [-12, 0, 0]);
+    s.holding = true;
+    s.holdShot = 'topspin';
+    s.holdT = 0.2;
+    s.aimActive = true;
+    s.intent.targetId = s.ballId;
+    s.intent.relT = 0.2;
+    s.intent.shot = 'topspin';
+    const cue = aimCue(s);
+    assert.ok(cue.show, `reticle shown with the ball at ${ballY} m`);
+    return cue.x;
+  };
+  const volleyX = reticleX(1.3);
+  assert.ok(Math.abs(volleyX - aimTarget(0, 0, 'volley').x) < 1e-9, `ball in the air: reticle on the volley target (${volleyX.toFixed(2)} m)`);
+  assert.ok(Math.abs(volleyX - aimTarget(0, 0, 'topspin').x) > 0.5, 'not on the chosen topspin depth');
+  const smashX = reticleX(2.25);
+  assert.ok(Math.abs(smashX - aimTarget(0, 0, 'smash').x) < 1e-9, `ball overhead: reticle on the smash target (${smashX.toFixed(2)} m)`);
+  assert.ok(Math.abs(smashX - aimTarget(0, 0, 'topspin').x) > 0.05, 'not on the chosen topspin depth');
 });
 
 test('GIO-5 three serves: flat, slice and kick launch as serves with their own speed and spin', () => {

@@ -6,12 +6,13 @@
 //   powerCue   — the power arc around the ring: hold time -> power and its colour zone (red above 90% = error risk);
 //   aimCue     — the ground reticle at the aimed target: its size is the predicted error of the shot, from the same
 //                formula as hitBall (aimSigma in matchShots.ts) with no random draw.
-import { ASSIST, INDICATORS, NET_SPEC, PLAYER, SHOT } from '../config.ts';
+import { ASSIST, INDICATORS, NET_SPEC, PLAYER, SHOT, STROKE } from '../config.ts';
 import { incomingDifficulty } from './ballDifficulty.ts';
 import { predictArrival } from './ai.ts';
 import { releaseDev, hitSpot } from './intent.ts';
 import { aimTarget, ballView, humanAimError } from './matchShots.ts';
 import { hitQuality } from './rules.ts';
+import { contactShot } from './shotKind.ts';
 import type { MatchState } from './matchTypes.ts';
 
 export type TimingStage = 'wait' | 'soon' | 'ready' | 'late' | 'veryLate';
@@ -106,11 +107,16 @@ export function aimCue(s: MatchState): AimCue {
   if (!s.aimActive) return empty;
   if (I.targetId !== s.ballId || !Number.isFinite(I.relT)) return empty;
   const shot = s.holding ? s.holdShot : I.shot;
-  const tgt = aimTarget(s.aimX, s.aimY, shot);
   const view = ballView(s, true);
   const volley = !s.isServe;
-  const hp = predictArrival(s.ball, view, NET_SPEC, 5, s.surface, 0, s.playerX + PLAYER.contactX, volley);
+  const ahead = s.playerX + PLAYER.contactX;
+  const hp = predictArrival(s.ball, view, NET_SPEC, 5, s.surface, 0, ahead, volley);
   if (!hp || hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) return empty;
+  // GIO-5: the reticle shows the real shot expected at contact (volley in the air, smash overhead, ...).
+  const ground = s.bounces > 0 || s.isServe ? hp : predictArrival(s.ball, view, NET_SPEC, 5, s.surface, 0, ahead, false);
+  const bouncesAtContact = s.bounces > 0 || s.isServe || (ground !== null && ground.t === hp.t) ? 1 : 0;
+  const kind = contactShot({ smash: hp.y > STROKE.smashHeight, bounces: bouncesAtContact, shot });
+  const tgt = aimTarget(s.aimX, s.aimY, kind);
   // GIO-4: quality from the feet at contact (the assist spot when the autopilot carries the feet, else the real
   // stance: a lunge widens the ellipse) and from the running speed now (a run widens it too).
   const assisted = s.hooked || (s.moveHelp ?? 'full') !== 'manual';
@@ -121,7 +127,7 @@ export function aimCue(s: MatchState): AimCue {
   const power = I.armed ? I.power : clamp(s.holdT / SHOT.power.chargeTime, 0, 1);
   // G5: the reticle shows the same extra error the hit will get (incoming ball difficulty and preparation share).
   const ballDiff = incomingDifficulty(s.ball.v, s.ball.w, hp.y, hp.z - contactZ).p;
-  const sigma = humanAimError(s, 0, q, { power, aimX: s.aimX, aimY: s.aimY, dev, ballDiff, prep: power }, shot);
+  const sigma = humanAimError(s, 0, q, { power, aimX: s.aimX, aimY: s.aimY, dev, ballDiff, prep: power }, kind);
   const A = INDICATORS.aim;
   const zone: AimZone = sigma <= A.precise ? 'precise' : sigma <= A.risky ? 'medium' : 'risky';
   const radius = A.rMin + (A.rMax - A.rMin) * clamp((sigma - A.precise) / (A.refMax - A.precise), 0, 1);

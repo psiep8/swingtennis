@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { DT, type SurfaceName } from '../sim/ball.ts';
 import { drainMatchEvents, newMatchState, stepMatch } from '../sim/match.ts';
 import { MatchRewindBuffer } from '../sim/matchRewind.ts';
-import type { MatchEvent, MatchInput } from '../sim/matchTypes.ts';
+import type { HitShot, MatchEvent, MatchInput } from '../sim/matchTypes.ts';
 import { serveAimPoint } from '../sim/serve.ts';
 import { CHECK_RALLY, createCheckRally } from '../sim/checkRally.ts';
 import { AI_X, type Difficulty } from '../sim/ai.ts';
@@ -74,7 +74,7 @@ import { createCloudShadows } from '../render/cloudShadow.ts';
 import { forecastFor } from '../sim/forecast.ts';
 
 // UI-7: names on the shot card (game shot types, no brand names).
-const SHOT_NAMES: Record<string, string> = {
+const SHOT_NAMES: Record<HitShot, string> = {
   flat: 'Piatto', topspin: 'Topspin', slice: 'Slice', lob: 'Lob', drop: 'Smorzata', volley: 'Volée', smash: 'Smash',
   tweener: 'Colpo fra le gambe', serve: 'Servizio',
 };
@@ -1115,8 +1115,10 @@ stage.renderer.setAnimationLoop(() => {
       addLiveHit();
       const strokeNow = e.serve ? 'serve' : e.by === 0 ? match.swingStroke : match.aiStroke;
       if (!replay) dbgHit = { by: e.by, t: match.t, stroke: strokeNow };
-      // GIO-5: the card shows the real shot played (volley, smash, tweener) and names the stretched forehand.
-      const shotName = strokeNow === 'forehandStretch' ? 'Dritto in allungo' : SHOT_NAMES[e.shot] ?? 'Colpo';
+      // GIO-5: the card shows the real shot played (volley, smash, tweener); a stretched topspin or flat on the
+      // forehand side is named «Dritto in allungo», other stretched shots keep their own name.
+      const stretchDrive = strokeNow === 'forehandStretch' && (e.shot === 'topspin' || e.shot === 'flat');
+      const shotName = stretchDrive ? 'Dritto in allungo' : SHOT_NAMES[e.shot];
       audio.hit(e.shot, e.label, e.by === 0 || twoPlayer);
       // Tappa 3: light impact shake on the TV camera (it decays by itself in a fraction of a second).
       if (!replay && !uiSettings.reducedMotion) cam.tvCam.kick(0.4 + 0.6 * Math.min(1, e.speedKmh / 150));

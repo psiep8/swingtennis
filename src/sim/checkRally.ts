@@ -10,7 +10,7 @@ import { DT } from './ball.ts';
 import { PLAYER, SERVE } from '../config.ts';
 import { drainMatchEvents, newMatchState, stepMatch, type MatchState } from './match.ts';
 import { inReach } from './rules.ts';
-import type { MatchInput } from './matchTypes.ts';
+import type { HitShot, MatchInput } from './matchTypes.ts';
 import type { SwingType } from '../net/protocol.ts';
 
 export const CHECK_RALLY = { seed: 7, surface: 'hard', difficulty: 'normal', real: false } as const;
@@ -26,7 +26,7 @@ const WIN: Plan = { shot: 'topspin', power: 0.8, aimX: 0, aimY: 0.5 }; // volée
 const PASS: Plan = { shot: 'topspin', power: 0.85, aimX: 1, aimY: 0.5 }; // passante: verso il lato libero (l'IA è a z ≈ -1,3)
 
 export type CheckRallyHit = {
-  t: number; by: 0 | 1; serve: boolean; shot: string; kmh: number; quality: number;
+  t: number; by: 0 | 1; serve: boolean; shot: HitShot; kmh: number; quality: number;
   bouncesBefore: number; // 0 = ball met in the air (volley / overhead), ≥1 = groundstroke
   px: number; pz: number; speed: number; // hitter position and speed at the hit (m/s)
   ax: number; az: number; tactic: string; // AI position and tactic at the hit

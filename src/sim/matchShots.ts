@@ -178,8 +178,14 @@ export function launchServe(
 export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType = 'topspin', human?: HumanShot): void {
   const b = s.ball;
   const dir = dirOf(by);
-  // GIO-5: the real shot at contact: volley in the air, smash overhead, tweener behind, or the chosen shot.
-  const kindShot: ShotKind = contactShot({ behind: human?.behind === true, ballY: b.p.y, bounces: s.bounces, shot });
+  // GIO-5: the real shot at contact: volley in the air, smash overhead (same decision as the stroke at swing
+  // start), tweener behind, or the chosen shot.
+  const kindShot: ShotKind = contactShot({
+    behind: human?.behind === true,
+    smash: (by === 0 ? s.swingStroke : s.aiStroke) === 'smash',
+    bounces: s.bounces,
+    shot,
+  });
   const kind = SHOT_TABLE[kindShot];
   // M6: in Real mode the racket impact (§5.4) sets the pace, the spin and the extra error of an off-centre hit.
   const imp = humanImpact(s, by, q, kindShot, by === 0 || s.twoPlayer ? (human?.power ?? SHOT.aim.basePower) : 0.6);
