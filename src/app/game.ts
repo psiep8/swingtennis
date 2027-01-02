@@ -1016,11 +1016,11 @@ stage.renderer.setAnimationLoop(() => {
           }
         }
       }
-      // G0/G1: holding a shot key never freezes the player. The keys keep moving him while the shot is held (the
-      // sim slows him to PLAYER.chargeSlow outside the hook); near the ball the sim's assist takes the last steps
-      // (match.hooked) and the arrows steer the aim cursor. The sim itself decides: outside the hook the arrows
-      // move the player, inside it they aim; in the serve they always aim. A short tap (pressed and released
-      // between two frames) is forwarded as a press with its release, so the sim sees a command, not a bare swing.
+      // G0/G1/GIO-3: holding a shot key never freezes or slows the player. The sim itself decides: with full help
+      // the assist runs the feet at full speed and the arrows steer the aim cursor for the whole charge; with
+      // partial or manual help the arrows move the player outside the hook / last window and aim inside it; in the
+      // serve they always aim. A short tap (pressed and released between two frames) is forwarded as a press with
+      // its release, so the sim sees a command, not a bare swing.
       // F7 phone: the swing itself carries its power (swing speed), its direction correction and its timing aim;
       // a phone never holds, so the arrows move the player.
       const holding = keyHeld !== null;

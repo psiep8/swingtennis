@@ -60,7 +60,7 @@ export const PLAYER = {
     grass: { xMin: -18.5, zLimit: 8.2 },
     indoor: { xMin: -19.0, zLimit: 8.2 },
   },
-  chargeSlow: 0.75, // G1: speed multiplier while a shot key is held OUTSIDE the hook radius (inside it the assist moves him)
+  chargeSlow: 1, // GIO-3: speed multiplier while a shot key is held; 1 = charging while running never slows the player (was 0.75 in G1)
   contactX: 0.55, // racket reaches this far in front of the player
   reachX: 0.55, // half length of the contact box
   reachZ: 1.15, // half width of the contact box

@@ -545,12 +545,18 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   s.hooked = hooked;
   // G7 aim: the arrow keys steer the cursor inside the hook or in the last AIM.keysWindow s before the ball crosses
   // the racket plane, when the ball is already inside the racket box; the right stick always steers the cursor.
+  // GIO-3 aim during the charge: with full help the assist runs the feet, so the arrows steer the cursor for the
+  // whole preparation (and while the command is armed) as soon as the coming ball is playable. Partial and manual
+  // help keep the G7 rule (the arrows move the player outside the hook / window and aim inside). While the arrows
+  // aim they never move the player; the left stick still moves.
   const padAimX = input.aimPadX ?? 0;
   const padAimY = input.aimPadY ?? 0;
   const padAiming = padAimX !== 0 || padAimY !== 0;
+  const chargeAim = help === 'full' && (s.holding || I.armed) && incomingHuman && I.targetId === s.ballId &&
+    Number.isFinite(I.relT) && s.swingT < 0;
   let keysAim = false;
   if (manual && incomingHuman && s.swingT < 0) {
-    if (hooked) keysAim = true;
+    if (hooked || chargeAim) keysAim = true;
     else if (I.targetId === s.ballId && Number.isFinite(I.relT)) {
       const left = I.relT + sw.contactSweet - s.t;
       if (left <= AIM.keysWindow) {
@@ -567,10 +573,11 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   }
   // G7 magnet: the reticle stays visible while the cursor is still coming back to the centre.
   s.aimActive = manual && incomingHuman && s.swingT < 0 && (keysAim || padAiming || s.aimX !== 0 || s.aimY !== 0);
-  // While a key is held (or the command is armed) outside the hook the player runs slower (PLAYER.chargeSlow).
-  const slow = manual ? (s.holding || I.armed) && !hooked ? PLAYER.chargeSlow : 1 : s.holding ? PLAYER.chargeSlow : 1;
-  const pushZ = clamp(input.move + (input.padMove ?? 0), -1, 1);
-  const pushX = clamp((input.moveX ?? 0) + (input.padMoveX ?? 0), -1, 1);
+  // GIO-3: holding a shot key no longer slows the run (PLAYER.chargeSlow = 1): the feet keep their full speed.
+  const slow = PLAYER.chargeSlow;
+  // GIO-3: when the arrows aim they do not move the player; the left stick always moves.
+  const pushZ = clamp((keysAim ? 0 : input.move) + (input.padMove ?? 0), -1, 1);
+  const pushX = clamp((keysAim ? 0 : (input.moveX ?? 0)) + (input.padMoveX ?? 0), -1, 1);
   const mv = Math.sign(pushZ) as -1 | 0 | 1;
   const mvX = Math.sign(pushX) as -1 | 0 | 1;
   if (help === 'full' || hooked) {

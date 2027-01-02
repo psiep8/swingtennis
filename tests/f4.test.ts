@@ -148,15 +148,16 @@ test('F4 power: the ball is faster with more power and less accurate; hold time 
   const high = meanErr(1);
   assert.ok(high > low * 1.5, `more power, more error: ${low.toFixed(3)} m vs ${high.toFixed(3)} m`);
 
-  // Through stepMatch: holding the key fills the bar and slows the player. G1: with no ball to play a press is only
-  // preparation: on foot the arrows do not steer the aim cursor (they move the player) and the release swings nothing.
+  // Through stepMatch: holding the key fills the bar and no longer slows the player (GIO-3). G1: with no ball to
+  // play a press is only preparation: on foot the arrows do not steer the aim cursor (they move the player) and the
+  // release swings nothing.
   const s = parked();
   const held: MatchInput = { ...MANUAL, hold: true, shot: 'topspin', aimX: 1, aimY: -1 };
   for (let i = 0; i < 48; i++) stepMatch(s, { ...held, moveX: 1 }, DT); // 0.2 s held, moving forward at reduced speed
   assert.equal(s.holding, true);
   assert.ok(Math.abs(s.holdT - 0.2) < 1e-6, `hold time ${s.holdT.toFixed(3)} s`);
   assert.ok(s.aimX === 0 && s.aimY === 0, `G1: outside the hook the arrows do not steer the aim: ${s.aimX.toFixed(2)}, ${s.aimY.toFixed(2)}`);
-  // M2: the keys follow the footwork law: start from rest at the start rate up to the reduced speed.
+  // M2/GIO-3: the keys follow the footwork law from rest at the start rate; holding the shot key does not slow the run.
   const a = moveRates('hard', PLAYER.auto.accel, PLAYER.auto.brake).start;
   const top = PLAYER.speed * PLAYER.chargeSlow;
   let x = PLAYER.x;
@@ -165,8 +166,8 @@ test('F4 power: the ball is faster with more power and less accurate; hold time 
     v = Math.min(top, v + a * DT);
     x += v * DT;
   }
-  assert.ok(Math.abs(s.playerX - x) < 1e-6, `the player slows down while charging: x ${s.playerX.toFixed(3)} vs ${x.toFixed(3)} (no charge would be ${(PLAYER.x + PLAYER.speed * 0.2).toFixed(3)})`);
-  assert.ok(s.playerX < PLAYER.x + PLAYER.speed * 0.2, 'charging reaches less far than a full-speed run');
+  assert.equal(PLAYER.chargeSlow, 1, 'GIO-3: holding a shot key does not slow the player');
+  assert.ok(Math.abs(s.playerX - x) < 1e-6, `GIO-3: charging reaches the same spot as a normal run: x ${s.playerX.toFixed(3)} vs ${x.toFixed(3)}`);
   stepMatch(s, { ...MANUAL, swing: true, shot: 'topspin', holdMs: 200 }, DT);
   assert.equal(s.holding, false);
   assert.equal(s.swingT, -1, 'G1: a press with no ball to play never starts a swing');
