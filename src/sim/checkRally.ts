@@ -19,9 +19,9 @@ export type CheckRallyKind = 'scambio' | 'passante';
 export const CHECK_RALLIES: readonly CheckRallyKind[] = ['scambio', 'passante'];
 
 type Plan = { shot: SwingType; power: number; aimX: number; aimY: number };
-const LOB: Plan = { shot: 'lob', power: 0.6, aimX: 0, aimY: 0.1 }; // pallonetto
+const LOB: Plan = { shot: 'lob', power: 0.6, aimX: 0, aimY: 0.25 }; // pallonetto (GIO-2: deeper, the AI reaches it from the baseline with the diagonal wall)
 const DEEP: Plan = { shot: 'topspin', power: 0.8, aimX: 0, aimY: 0.5 }; // scambio da fondo
-const DROP: Plan = { shot: 'drop', power: 0.6, aimX: 0.5, aimY: -0.6 }; // volée smorzata in corsa (GIO-2: slightly firmer, taken low near the net)
+const DROP: Plan = { shot: 'drop', power: 0.55, aimX: 0.5, aimY: -0.6 }; // volée smorzata in corsa (GIO-2: taken low near the net)
 const WIN: Plan = { shot: 'topspin', power: 0.8, aimX: 0, aimY: 0.5 }; // volée vincente dal netto
 
 export type CheckRallyHit = {

@@ -84,12 +84,66 @@ export function stepManual(p: number, v: number, dir: -1 | 0 | 1, lo: number, hi
 }
 
 /**
- * M2 manual keys on both axes with the footwork law of stepManual, plus a cap on the TOTAL speed: a diagonal
- * run is no faster than a straight one (7 m/s, not 7 m/s on each axis = 9.9 m/s). One axis at a time this is
- * exactly stepManual.
+ * M2 manual keys on both axes with the footwork law of stepManual, plus a cap on the TOTAL speed and acceleration:
+ * a diagonal run is no faster than a straight one, and it does not accelerate faster either. One axis at a time
+ * this is exactly stepManual.
  */
 export type PlanarStep = { x: number; vx: number; z: number; vz: number };
 export type Box = { xLo: number; xHi: number; zLo: number; zHi: number };
+
+/** Rate the axis used this step: start when speeding up, brake when slowing down, turn when reversing. */
+function axisRate(v0: number, v1: number, rates: MoveRates): number {
+  if (v1 === v0) return 0;
+  if (v0 * v1 < 0) return rates.turn;
+  return Math.abs(v1) > Math.abs(v0) ? rates.start : rates.brake;
+}
+
+/**
+ * GIO-2 wall: one acceleration budget for the whole plane while the speed grows. On a diagonal the two axis
+ * controllers used to add their pushes (6 on x and 6 on z = 8.5 m/s^2); here the change of the velocity vector
+ * is capped at the rate of the moving axes (6 normal, 7 during the split-step burst), and the total speed at
+ * maxV. Braking, arrival snaps and the F9 slide keep their own stop curves.
+ */
+export function limitPlanarAccel(
+  px0: number, pz0: number, vx0: number, vz0: number,
+  step: PlanarStep, rates: MoveRates, maxV: number, dt: number,
+): PlanarStep {
+  let vx = step.vx;
+  let vz = step.vz;
+  const dvx = vx - vx0;
+  const dvz = vz - vz0;
+  const grow = Math.hypot(vx, vz) > Math.hypot(vx0, vz0) + 1e-12;
+  const lim = Math.max(axisRate(vx0, vx, rates), axisRate(vz0, vz, rates)) * dt;
+  let capped = false;
+  if (grow && lim > 0 && Math.hypot(dvx, dvz) > lim + 1e-12) {
+    const k = lim / Math.hypot(dvx, dvz);
+    vx = vx0 + dvx * k;
+    vz = vz0 + dvz * k;
+    capped = true;
+  }
+  const sp = Math.hypot(vx, vz);
+  if (sp > maxV + 1e-12) {
+    const k = maxV / sp;
+    vx *= k;
+    vz *= k;
+    capped = true;
+  }
+  let px = capped ? px0 + vx * dt : step.x;
+  let pz = capped ? pz0 + vz * dt : step.z;
+  // The arrival snap (up to 2 cm in one step) must not read as a sprint: cap the displacement too.
+  const dist = Math.hypot(px - px0, pz - pz0);
+  if (dist > maxV * dt + 1e-12) {
+    const k = (maxV * dt) / dist;
+    px = px0 + (px - px0) * k;
+    pz = pz0 + (pz - pz0) * k;
+    vx *= k;
+    vz *= k;
+    capped = true;
+  }
+  if (!capped) return step;
+  return { x: px, vx, z: pz, vz };
+}
+
 export function stepManual2D(
   x: number, vx: number, z: number, vz: number, dirX: number, dirZ: number, lim: Box, maxV: number, rates: MoveRates, dt: number,
 ): PlanarStep {
@@ -120,12 +174,7 @@ export function stepManual2D(
   };
   const sx = one(x, vx, wx, dirX, lim.xLo, lim.xHi);
   const sz = one(z, vz, wz, dirZ, lim.zLo, lim.zHi);
-  const sp = Math.hypot(sx.v, sz.v);
-  if (sp > maxV) {
-    const k = maxV / sp;
-    return { x: sx.p, vx: sx.v * k, z: sz.p, vz: sz.v * k };
-  }
-  return { x: sx.p, vx: sx.v, z: sz.p, vz: sz.v };
+  return limitPlanarAccel(x, z, vx, vz, { x: sx.p, vx: sx.v, z: sz.p, vz: sz.v }, rates, maxV, dt);
 }
 
 /**

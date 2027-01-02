@@ -467,8 +467,10 @@ test('auto-move: without arrow keys the player reaches the incoming ball and ret
   assert.ok(swings >= 1, 'the human swung at an incoming ball');
   assert.ok(hits.length >= 2, `the autopilot player returned incoming balls without arrow keys (${hits.length} hits)`);
   for (const h of hits) {
-    assert.ok(h.offset > 0.4 && h.offset < 0.95, `ball ${h.offset.toFixed(2)} m to the side of the player, not on the body`);
+    assert.ok(h.offset > 0.4 && h.offset < PLAYER.reachZ + 1e-3, `ball ${h.offset.toFixed(2)} m to the side of the player, inside the racket reach and not on the body`);
   }
+  // GIO-2 wall: a wide ball is met at full stretch (within reach); the comfortable balls still get the 0.7 m side offset.
+  assert.ok(hits.filter((h) => h.offset < 0.95).length >= 2, `comfortable balls keep the side offset (${hits.map((h) => h.offset.toFixed(2)).join(', ')})`);
   assert.ok(hits.some((h) => h.label !== 'weak'), `hit qualities ${hits.map((h) => h.quality.toFixed(2)).join(', ')}`);
 });
 

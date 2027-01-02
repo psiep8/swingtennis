@@ -48,7 +48,8 @@ test('GIO-2: the autopilot waits 0.20 s for a new ball, then pushes at 7 m/s^2 f
   let z = s.playerZ;
   let firstMove = -1;
   let firstMoveT = NaN;
-  let prevV = 0;
+  let prevVx = 0;
+  let prevVz = 0;
   let burstPeak = 0;
   let latePeak = 0;
   let lateSteps = 0;
@@ -62,9 +63,10 @@ test('GIO-2: the autopilot waits 0.20 s for a new ball, then pushes at 7 m/s^2 f
       assert.ok(t >= PLAYER.auto.reaction - EPS, `no movement before the reaction: first at ${t.toFixed(3)} s`);
       assert.ok(t <= PLAYER.auto.reaction + 2 * DT, `starts right after the reaction: first at ${t.toFixed(3)} s`);
     }
-    const v = s.auto.vz;
-    const dv = (v - prevV) / DT;
-    if (dv > 0.01) {
+    const ax = (s.auto.vx - prevVx) / DT;
+    const az = (s.auto.vz - prevVz) / DT;
+    const dv = Math.hypot(ax, az);
+    if (ax > 0.01 && az > 0.01) {
       assert.ok(dv <= PLAYER.auto.accelPeak + EPS, `push acceleration ${dv.toFixed(2)} never above 7 m/s^2`);
       if (t <= PLAYER.auto.reaction + PLAYER.auto.splitBurst) burstPeak = Math.max(burstPeak, dv);
       else if (t > PLAYER.auto.reaction + PLAYER.auto.splitBurst + 2 * DT) {
@@ -72,8 +74,9 @@ test('GIO-2: the autopilot waits 0.20 s for a new ball, then pushes at 7 m/s^2 f
         lateSteps++;
       }
     }
-    peakSpeed = Math.max(peakSpeed, Math.abs(v));
-    prevV = v;
+    peakSpeed = Math.max(peakSpeed, Math.hypot(s.auto.vx, s.auto.vz));
+    prevVx = s.auto.vx;
+    prevVz = s.auto.vz;
     z = s.playerZ;
   }
   assert.ok(firstMove > 0, 'the autopilot moves after the reaction delay');
@@ -165,6 +168,60 @@ test('GIO-2: a diagonal run shares the 5.5 m/s budget in manual, partial and ful
     assert.ok(Math.abs(peakStep - PLAYER.speed) < 0.05, `${help}: diagonal reaches the cap (${peakStep.toFixed(2)} m/s)`);
     assert.ok(Math.abs(peakState - PLAYER.speed) < 0.05, `${help}: velocity state reaches the cap (${peakState.toFixed(2)} m/s)`);
     assert.ok(Math.abs(s.playerZ - z0) > 1 && Math.abs(s.playerX - x0) > 0.5, `${help}: both axes moved`);
+  }
+});
+
+test('GIO-2: a diagonal start grows the total speed at 6 m/s² in manual, partial and full help', () => {
+  for (const help of ['manual', 'partial', 'full'] as const) {
+    const s = parkedRally();
+    let vx = s.auto.vx;
+    let vz = s.auto.vz;
+    let maxAccel = 0;
+    for (let k = 1; k <= 120; k++) {
+      stepMatch(s, { move: 1, moveX: -1, auto: help !== 'manual', moveHelp: help, swing: false }, DT);
+      const accel = Math.hypot(s.auto.vx - vx, s.auto.vz - vz) / DT;
+      assert.ok(accel <= PLAYER.auto.accel + 0.02, `${help}: total acceleration ${accel.toFixed(2)} m/s² never above 6`);
+      maxAccel = Math.max(maxAccel, accel);
+      vx = s.auto.vx;
+      vz = s.auto.vz;
+    }
+    assert.ok(Math.abs(maxAccel - PLAYER.auto.accel) < 0.02, `${help}: diagonal push is 6 m/s² (got ${maxAccel.toFixed(2)})`);
+    const speed = Math.hypot(s.auto.vx, s.auto.vz);
+    assert.ok(Math.abs(speed - 3.0) < 0.05, `${help}: after 0.5 s total speed is 3.0 m/s (got ${speed.toFixed(2)})`);
+  }
+});
+
+test('GIO-2: a diagonal split-step push is 7 m/s² after the reaction and 6 m/s² after the burst', () => {
+  for (const help of ['partial', 'full'] as const) {
+    const s = parkedRally();
+    s.lastHitBy = 1;
+    s.bounces = 0;
+    s.playerZ = 0;
+    setBall(s, [8, 1.6, 3], [-16, 3, 0]);
+    let vx = s.auto.vx;
+    let vz = s.auto.vz;
+    let early = 0;
+    let burst = 0;
+    let late = 0;
+    for (let k = 1; k <= 180; k++) {
+      const t = k * DT;
+      const input = help === 'full'
+        ? { move: 1, moveX: -1, auto: true, moveHelp: help, swing: false }
+        : { move: 0, moveX: -1, auto: true, moveHelp: help, swing: false };
+      stepMatch(s, input, DT);
+      const accel = Math.hypot(s.auto.vx - vx, s.auto.vz - vz) / DT;
+      if (accel > 0.05) {
+        assert.ok(accel <= PLAYER.auto.accelPeak + 0.02, `${help}: total acceleration ${accel.toFixed(2)} m/s² never above 7`);
+        if (t < PLAYER.auto.reaction) early = Math.max(early, accel);
+        else if (t <= PLAYER.auto.reaction + PLAYER.auto.splitBurst) burst = Math.max(burst, accel);
+        else if (t > PLAYER.auto.reaction + PLAYER.auto.splitBurst + 2 * DT) late = Math.max(late, accel);
+      }
+      vx = s.auto.vx;
+      vz = s.auto.vz;
+    }
+    assert.ok(Math.abs(early - PLAYER.auto.accel) < 0.02, `${help}: before the reaction the keys push at 6 m/s² (got ${early.toFixed(2)})`);
+    assert.ok(Math.abs(burst - PLAYER.auto.accelPeak) < 0.02, `${help}: split-step diagonal push is 7 m/s² (got ${burst.toFixed(2)})`);
+    assert.ok(Math.abs(late - PLAYER.auto.accel) < 0.02, `${help}: after the burst the push is 6 m/s² (got ${late.toFixed(2)})`);
   }
 });
 

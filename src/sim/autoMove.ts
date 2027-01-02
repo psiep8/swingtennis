@@ -8,7 +8,7 @@ import { DT, type SurfaceName } from './ball.ts';
 import { FOOTWORK, NET_SPEC, PLAYER, spaceOf } from '../config.ts';
 import { predictArrival, type AiView } from './ai.ts';
 import { homeXOf, planeOffsetOf, planStance, stepDepth } from './autoDepth.ts';
-import { brakeSpeed, farDistance, hitRunSpeed, moveRates, planSlide, settleTime, slipsOnCut, stepManual, stepSpeed, type MoveRates } from './footwork.ts';
+import { brakeSpeed, farDistance, hitRunSpeed, limitPlanarAccel, moveRates, planSlide, settleTime, slipsOnCut, stepManual, stepSpeed, type MoveRates } from './footwork.ts';
 import type { Player } from './scoring.ts';
 
 export type AutoMoveView = Pick<AiView, 'ball' | 'ballId' | 'incoming' | 'isServe' | 'server' | 'serveSide' | 'bounces' | 'wind' | 'windT'> & {
@@ -271,6 +271,10 @@ export function stepAutoMoveAll(
   const scale = slow * vig;
   const maxV = cfg.speed * scale;
   const rates = autoRates(v.surface, vig, auto.burstT > 0);
+  const px0 = playerX;
+  const pz0 = playerZ;
+  const vx0 = auto.vx;
+  const vz0 = auto.vz;
 
   if (!v.incoming) auto.planId = -1;
   else if (auto.planId !== v.ballId) {
@@ -309,16 +313,9 @@ export function stepAutoMoveAll(
   const nextZ = stepLateral(auto, playerZ, move, v, dt, zLim, scale, rates, active);
   if (auto.burstT > 0) auto.burstT = Math.max(0, auto.burstT - dt);
   const nextX = stepDepth(auto, playerX, moveX, wantX, homeX, { side, space, active, scale, rates, maxV, dt });
-  // GIO-2 wall: the two axes share one speed budget, so a diagonal run never beats PLAYER.speed.
-  const dx = nextX - playerX;
-  const dz = nextZ - playerZ;
-  const dist = Math.hypot(dx, dz);
-  const lim = maxV * dt;
-  if (dist > lim + 1e-12) {
-    const k = lim / dist;
-    auto.vx *= k;
-    auto.vz *= k;
-    return { x: playerX + dx * k, z: playerZ + dz * k };
-  }
-  return { x: nextX, z: nextZ };
+  // GIO-2 wall: the two axes share one acceleration and speed budget (no 8.5 m/s^2 diagonal start).
+  const step = limitPlanarAccel(px0, pz0, vx0, vz0, { x: nextX, vx: auto.vx, z: nextZ, vz: auto.vz }, rates, maxV, dt);
+  auto.vx = step.vx;
+  auto.vz = step.vz;
+  return { x: step.x, z: step.z };
 }
