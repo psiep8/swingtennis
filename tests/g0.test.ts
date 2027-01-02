@@ -7,7 +7,7 @@ import { drainMatchEvents, newMatchState, stepMatch, type MatchInput, type Match
 import { solveShot } from '../src/sim/shot.ts';
 
 // G0 (docs/CONTINUAZIONE.md, PARTE A §8): numbers behind the first playability step.
-//  - while a shot key is held the player keeps moving with the keys (slowed to PLAYER.chargeSlow);
+//  - while a shot key is held the player keeps moving with the keys (full speed since GIO-3);
 //  - the timing windows of the release: a wide hit window, a 66 ms «Perfetto» window about 0.15-0.2 s BEFORE arrival.
 
 const SW = PLAYER.swing;

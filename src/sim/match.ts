@@ -573,9 +573,8 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   }
   // G7 magnet: the reticle stays visible while the cursor is still coming back to the centre.
   s.aimActive = manual && incomingHuman && s.swingT < 0 && (keysAim || padAiming || s.aimX !== 0 || s.aimY !== 0);
-  // GIO-3: holding a shot key no longer slows the run (PLAYER.chargeSlow = 1): the feet keep their full speed.
-  const slow = PLAYER.chargeSlow;
-  // GIO-3: when the arrows aim they do not move the player; the left stick always moves.
+  // GIO-3: holding a shot key never slows the run: no charge scale on the feet (was PLAYER.chargeSlow 0.75 in G1).
+  // When the arrows aim they do not move the player; the left stick always moves.
   const pushZ = clamp((keysAim ? 0 : input.move) + (input.padMove ?? 0), -1, 1);
   const pushX = clamp((keysAim ? 0 : (input.moveX ?? 0)) + (input.padMoveX ?? 0), -1, 1);
   const mv = Math.sign(pushZ) as -1 | 0 | 1;
@@ -584,7 +583,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     // Full help, or (G1) the hooked keyboard player: the autopilot's own feet (same engine and limits) run the
     // whole run; keys/joystick still win on an axis when pressed.
     const slideBefore = s.auto.slideId; // F9: entering a slide costs stamina once (F8 drainSlide)
-    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, mv, mvX, view, dt, 0, help === 'full' ? slow : 1, vig0);
+    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, mv, mvX, view, dt, 0, 1, vig0);
     s.playerX = pos.x;
     s.playerZ = pos.z;
     if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
@@ -597,11 +596,11 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     const burstBefore = s.auto.burstT > 0;
     const slideBefore = s.auto.slideId;
     const slidingBefore = s.auto.slideT > 0;
-    s.playerZ = stepAutoMove(s.auto, s.playerZ, mv, view, dt, 0, slow, vig0);
+    s.playerZ = stepAutoMove(s.auto, s.playerZ, mv, view, dt, 0, 1, vig0);
     if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
     const sp = spaceOf(s.surface);
     const rates = keysRates(s.surface, vig0);
-    const maxV = PLAYER.speed * slow * vig0 * (input.sprint ? PAD.sprintMul : 1);
+    const maxV = PLAYER.speed * vig0 * (input.sprint ? PAD.sprintMul : 1);
     const sx = stepManual(s.playerX, s.auto.vx, mvX, sp.xMin, PLAYER.xMax, maxV, rates, dt);
     s.playerX = sx.p;
     s.auto.vx = sx.v;
@@ -627,7 +626,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.auto.brakeStop = false;
     const sp = spaceOf(s.surface); // A6: per-venue movement limits
     const rates = keysRates(s.surface, vig0);
-    const maxV = PLAYER.speed * slow * vig0 * (input.sprint ? PAD.sprintMul : 1); // G3: pad right trigger sprint
+    const maxV = PLAYER.speed * vig0 * (input.sprint ? PAD.sprintMul : 1); // G3: pad right trigger sprint
     // Diagonal runs are capped at the same total speed (stepManual2D): no faster diagonally than straight.
     // G7: keyboard keys and joystick left stick both move the player.
     const st = stepManual2D(
@@ -644,7 +643,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     if (s.swingT > sw.duration) s.swingT = -1;
   }
   // G1 — keyboard / pad shot cycle (intent.ts).
-  //   PREPARAZIONE: key held (the player keeps moving, slower outside the hook);
+  //   PREPARAZIONE: key held (the player keeps running at full speed; GIO-3);
   //   ARMATO: released before the ideal release time -> the command waits in memory and swings at relT;
   //   held through relT in Facile / Normale -> the swing starts anyway, at most «Buono»;
   //   in Reale no auto swing: a late release starts the swing at once, late by the release error;

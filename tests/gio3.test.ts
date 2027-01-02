@@ -95,7 +95,6 @@ function idealT(s0: MatchState): number {
 }
 
 test('GIO-3: charging while running never slows the player: same feet at 5.5 m/s in full, partial and manual help', () => {
-  assert.equal(PLAYER.chargeSlow, 1, 'GIO-3: no speed loss while a shot key is held');
   /** Run from the side limit for 1.5 s with or without the shot key held; return end spot and peak speed. */
   const run = (help: 'full' | 'partial' | 'manual', hold: boolean, move: -1 | 0) => {
     const s = parked();
@@ -151,7 +150,6 @@ test('GIO-3: in full help the arrows aim for the whole charge while the assist r
   assert.ok(earlyLeft > 0.5, `full help: outside the last window before contact (${earlyLeft.toFixed(2)} s left)`);
   assert.ok(earlyAim > 0.4, `full help: the arrows already steer the aim during the charge (${earlyAim.toFixed(2)})`);
   assert.equal(earlyReticle, true, 'full help: the reticle is visible during the charge');
-  assert.ok(withArrow.playerZ > noArrow.playerZ - 0.1, 'the assist keeps running toward the ball');
 
   // Release 30 ms before the ideal release time (inside the 70 ms Perfetto window of Normale), arrows still right.
   const charge: MatchInput = { ...HOLD, move: 1, aimX: 1, aimY: 0 };
@@ -161,6 +159,7 @@ test('GIO-3: in full help the arrows aim for the whole charge while the assist r
   assert.ok(Math.abs(r.hit.swingAt - r.hit.relT) < 0.01, `the swing starts at the ideal release time (${r.hit.swingAt.toFixed(3)} vs ${r.hit.relT.toFixed(3)})`);
   assert.ok(r.s.swingAimX > 0.5, `aim kept steering the cursor to the right during the charge (${r.s.swingAimX.toFixed(2)})`);
   assert.ok(r.s.ball.v.z > 0.2, `ball sent to the aimed right side (v.z ${r.s.ball.v.z.toFixed(2)})`);
+  assert.ok(Math.abs(r.s.playerZ - (2.5 - PLAYER.auto.offset)) < 0.25, `the assist ran to the ball spot while the arrows aimed (z ${r.s.playerZ.toFixed(2)} m)`);
 
   // Outside the charge the same arrows move him (foot correction) in full help.
   const foot = parked();

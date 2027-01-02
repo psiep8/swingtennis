@@ -148,7 +148,7 @@ function applyPrediction(auto: AutoMoveState, playerZ: number, hp: { t: number; 
 
 /**
  * Lateral step for one frame: manual keys win; otherwise the M1 brake-curve controller, F9 slides and grass slips.
- * scale = slow * vig (charging a shot, F8 tired legs); active = the ball is coming and the autopilot is on it.
+ * scale = slow * vig (F8 tired legs; GIO-3: charging no longer slows, so slow stays 1); active = the ball is coming and the autopilot is on it.
  */
 function stepLateral(auto: AutoMoveState, playerZ: number, move: -1 | 0 | 1, v: AutoMoveView, dt: number, zLim: number, scale: number, rates: MoveRates, active: boolean): number {
   const cfg = PLAYER.auto;
@@ -255,7 +255,7 @@ export function stepAutoMove(
 
 /**
  * Full automatic movement (lateral + depth, see autoDepth.ts) for the phone player. Returns the new position.
- * move / moveX !== 0 (arrow keys) override that axis; slow (< 1) scales the speed (e.g. while charging a shot);
+ * move / moveX !== 0 (arrow keys) override that axis; slow (< 1) scales the speed (GIO-3: charging no longer slows, so slow stays 1);
  * vig (< 1, F8 stamina) scales speed and acceleration (tired legs: slower, slower start).
  */
 export function stepAutoMoveAll(
