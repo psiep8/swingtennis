@@ -159,6 +159,7 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     swingShot: 'topspin',
     swingStroke: 'forehand',
     swingBack: false,
+    swingContact: null,
     holding: false,
     holdT: 0,
     holdShot: 'topspin',
@@ -182,6 +183,7 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     ai: newAi(),
     aiStroke: 'forehand',
     aiShot: 'topspin',
+    aiContact: null,
     twoPlayer,
     auto2: newAutoMove(),
     difficulty,
@@ -399,6 +401,7 @@ function intentSwing(s: MatchState, shot: SwingType, power: number, err: number,
   s.swingT = 0;
   s.swingShot = shot;
   s.swingBack = b.p.x - s.playerX <= 0;
+  s.swingContact = null; // GIO-6: the new swing has not met the ball yet
   s.swingPower = Math.min(clamp(power, 0, 1), powerCap(s.stamina[0]));
   s.swingAimX = clamp(s.aimX, -1, 1);
   s.swingAimY = clamp(s.aimY, -1, 1);
@@ -689,6 +692,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.swingT = input.swingLead ?? 0;
     s.swingShot = input.shot ?? 'topspin'; // latched: the shot type stays for the whole swing
     s.swingBack = b.p.x - s.playerX <= 0; // the ball is already at/behind the feet: a back shot (turned around)
+    s.swingContact = null; // GIO-6: the new swing has not met the ball yet
     s.swingPower = powerNow; // F4: power and aim are latched at swing start
     // F7: a phone swing brings its own aim; keyboard uses the aim cursor.
     s.swingAimX = input.swingAimX !== undefined ? clamp(input.swingAimX, -1, 1) : s.aimX;
@@ -748,6 +752,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     p1Start = stepAi(s.ai, view1, tuningOf(s.difficulty), s.rng, dt, s.surface, speedMul(s.stamina[1]));
   }
   if (p1Start) {
+    s.aiContact = null; // GIO-6: new swing, no contact yet
     // AI: with the human at the net it answers with a lob or a passing shot (no extra RNG draws otherwise).
     if (!s.twoPlayer) s.aiShot = chooseAiShot(s.rng, s.playerX > AI.net.humanNetX);
     s.aiStroke = chooseStroke({

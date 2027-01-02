@@ -14,7 +14,7 @@ import { serveAimTarget, type ServeType } from './serve.ts';
 import { contactShot } from './shotKind.ts';
 import { AI_X, planAiShot, tuningOf } from './ai.ts';
 import type { AutoMoveView } from './autoMove.ts';
-import type { HitLabel, HitTiming, MatchEvent, MatchState } from './matchTypes.ts';
+import type { ContactFeel, HitLabel, HitTiming, MatchEvent, MatchState } from './matchTypes.ts';
 import type { Player } from './scoring.ts';
 
 export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -262,6 +262,15 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
   s.phase = 'rally';
   s.ballId++;
   s.lastSpeedKmh = Math.round(Math.hypot(s.ball.v.x, s.ball.v.z) * 3.6);
+  // GIO-6: the contact feel the animation shows: judged timing (same dev as the label), balance at contact
+  // (qBalance) and lateral speed toward the striker's right.
+  const vLat = by === 0 ? s.auto.vz : s.twoPlayer ? s.auto2.vz : s.ai.vz;
+  const feel: ContactFeel = {
+    timing: clamp(human?.dev ?? 0, -1, 1),
+    balance: clamp(q.qBalance ?? 1, 0, 1),
+    lateral: clamp((vLat * dir) / PLAYER.speed, -1, 1),
+  };
+  if (by === 0) s.swingContact = feel; else s.aiContact = feel;
   emit(s, { type: 'hit', by, quality: q.q, label, speedKmh: s.lastSpeedKmh, serve: false, shot: kindShot, ...(timing ? { timing } : {}) });
   // F8: the hit costs stamina (long rallies, full-power shots, lunges). The AI has no power value: rally and lunges only.
   s.rallyHits++;

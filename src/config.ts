@@ -424,6 +424,35 @@ export const STROKE = {
   recoverLateral: 0.85, // ball farther than this to the side: stretched lunge (m)
 } as const;
 
+// GIO-6: contact quality (time and balance) shown on the stroke animation. Amplitudes are metres of joint shift at
+// full timing error / zero balance (qBalance 0.4 = full-speed run); the strain fades out after the follow-through.
+export const CONTACT_FEEL = {
+  fadeStart: 0.28, // s after the visual sweet impact: the strain starts to fade
+  fadeEnd: 0.58, // s: gone before the follow-through clip ends
+  timing: {
+    racketX: 0.11, // racket tip behind (late) or ahead (early)
+    racketY: 0.12, // racket tip low (late) or high (early)
+    elbowX: 0.07,
+    wristX: 0.09,
+    torsoX: 0.07, // chest / neck / head forward (late) or back (early)
+    headX: 0.05,
+    freeX: 0.15, // free arm thrown back (late) or forward (early)
+    freeY: 0.05,
+    freeZ: 0.1,
+  },
+  balance: { // zero balance: torso rolls with the run, free arm flares out on the other side
+    chestZ: 0.045,
+    neckZ: 0.085,
+    headZ: 0.12,
+    shoulderZ: 0.06,
+    elbowZ: 0.1,
+    wristZ: 0.2,
+    freeY: 0.07,
+    racketX: 0.05,
+    racketY: 0.05,
+  },
+} as const;
+
 export const FEED = {
   startX: 6.0, // ball machine on the far side
   startY: 1.0,

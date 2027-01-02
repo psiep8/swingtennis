@@ -3,7 +3,7 @@
 import { AI_X } from '../sim/ai.ts';
 import { PLAYER } from '../config.ts';
 import type { MatchState } from '../sim/match.ts';
-import type { NetPing } from '../sim/matchTypes.ts';
+import type { ContactFeel, NetPing } from '../sim/matchTypes.ts';
 import type { StrokeName } from '../sim/stroke.ts';
 import type { Mood } from '../render/anim.ts';
 import type { PlayerSnapshot } from '../render/player.ts';
@@ -26,6 +26,7 @@ export type Rec = {
   // Presentation inputs the views got live (legs: mood, slide) so the replay redraws the same legs.
   pMood: Mood; aMood: Mood; mT: number; // mood passed to the view, seconds since it started
   pSlide: number; aSlide: number; pSlideDir: number; aSlideDir: number;
+  pContact: ContactFeel | null; aContact: ContactFeel | null; // GIO-6: contact feel the views got live
 };
 
 export function newHistory(): Rec[] {
@@ -34,7 +35,7 @@ export function newHistory(): Rec[] {
     pStroke: 'forehand', aStroke: 'forehand',
     npId: 0, npKind: '', npZ: 0, npY: 0, npSide: 1, npSpeed: 0,
     bwx: 0, bwy: 0, bwz: 0, hitN: 0,
-    pMood: 'none', aMood: 'none', mT: 0, pSlide: 0, aSlide: 0, pSlideDir: 1, aSlideDir: 1,
+    pMood: 'none', aMood: 'none', mT: 0, pSlide: 0, aSlide: 0, pSlideDir: 1, aSlideDir: 1, pContact: null, aContact: null,
   }));
 }
 
@@ -74,6 +75,8 @@ export function recordStep(
   r.pSlideDir = Math.sign(match.auto.slideV0) || (match.auto.vz >= 0 ? 1 : -1);
   r.aSlide = twoPlayer && match.auto2.slideT > 0 ? 1 : 0;
   r.aSlideDir = Math.sign(match.auto2.slideV0) || (match.auto2.vz >= 0 ? 1 : -1);
+  r.pContact = match.swingContact ?? null;
+  r.aContact = match.aiContact ?? null;
 }
 
 // Racket hits of the whole match, counted by the app loop (r.hitN is copied into every recorded step).

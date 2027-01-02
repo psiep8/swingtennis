@@ -3,6 +3,7 @@
 import type * as THREE from 'three';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { SwingType } from '../net/protocol.ts';
+import type { ContactFeel } from '../sim/matchTypes.ts';
 import { chooseStroke, type StrokeName } from '../sim/stroke.ts';
 import { HOP_LAND, HOP_TIME, ease, type Mood } from './anim.ts';
 import { movePose, poseFor } from './poses.ts';
@@ -40,6 +41,7 @@ export type PlayerInput = {
   slideDir?: number; // F9: lateral slide direction (+ = toward +z)
   surface?: SurfaceName; // F9: court surface (grass = low stance, small steps)
   wind?: { x: number; z: number }; // V2: world horizontal wind speed (m/s)
+  contact?: ContactFeel | null; // GIO-6: contact quality of the swing (timing and balance), from the sim
 };
 
 /** M2: surface slip of the feet this frame (m/s), world position and lateral sign for the dust at the feet. */
@@ -178,6 +180,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       const m = driver?.update({
         t: inp.t, x: nowX, z: inp.z, facing: opts.facing, backhand: opts.backhand ?? 2,
         swingT: inp.swingT, serveT: inp.serveT, serveToss: inp.serveToss, incoming: inp.incoming, stroke, ball: inp.ball,
+        contact: inp.contact,
       });
       // G7 fase 2: the shot preparation starts when the mocap driver enters prep: the run arms return to the racket.
       const prepNow = m?.prep === true;

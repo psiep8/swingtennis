@@ -19,6 +19,12 @@ export type MoveHelp = 'full' | 'partial' | 'manual';
 export type HitLabel = 'perfect' | 'good' | 'weak';
 export type PointReason = 'ace' | 'winner' | 'out' | 'net' | 'doubleFault';
 export type HitTiming = 'early' | 'late'; // F4: human swing far from the sweet moment (Presto / Tardi)
+/** GIO-6: feel of a contact read by the animation: judged timing, balance at the hit and lateral motion. */
+export type ContactFeel = {
+  timing: number; // signed timing error of the contact: -1 earliest .. 0 sweet .. +1 latest
+  balance: number; // 0..1 balance factor at contact (1 = still, 0.4 = full-speed run)
+  lateral: number; // -1..1 lateral speed toward the striker's right
+};
 export type CallKind = 'fault' | 'let' | 'out' | 'net' | 'doubleFault' | 'ace';
 
 /** Last contact of the ball with the net (for the net, tape and post animation). id grows on every contact. */
@@ -130,6 +136,8 @@ export type MatchState = {
   swingShot: SwingType; // shot type latched when the current swing started
   swingStroke: StrokeName; // stroke animation latched when the human swing started
   swingBack: boolean; // the human swing started with the ball already at/behind his feet: back shot (turned around)
+  swingContact?: ContactFeel | null; // GIO-6: feel of the human swing at contact (null before contact)
+  aiContact?: ContactFeel | null; // GIO-6: same for player 1's swing
   holding: boolean; // F4: a shot key is held (charging the power bar)
   holdT: number; // seconds the shot key has been held
   holdShot: SwingType; // shot type of the held key

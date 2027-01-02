@@ -4,7 +4,9 @@ import { PLAYER, SERVE } from '../config.ts';
 import { SERVE_T } from '../sim/serve.ts';
 import type { StrokeName } from '../sim/stroke.ts';
 import { strokeSide } from '../sim/stroke.ts';
+import type { ContactFeel } from '../sim/matchTypes.ts';
 import { contactTarget, ease } from './anim.ts';
+import { contactTweak } from './contactPose.ts';
 import { mixFrames, sampleStroke, type ClipSet, type Frame } from './mocapClips.ts';
 import { aimArm, twoHands, twoHandsAim } from './mocapArm.ts';
 import type { AimTarget } from './retarget.ts';
@@ -30,6 +32,7 @@ export type MocapRequest = {
   swingT: number; serveT: number; incoming: boolean; stroke: StrokeName;
   serveToss?: number; // M5: -1 while bouncing the ball, else seconds since the toss started
   ball: { x: number; y: number; z: number };
+  contact?: ContactFeel | null; // GIO-6: contact quality (timing and balance) shown on the stroke
 };
 // A1: `aim` è la mira di contatto in spazio personaggio (x avanti, y su, z destra, metri), tipo AimTarget di retarget.ts.
 export type MocapResult = { frame: Frame | null; blend: number; aim?: AimTarget; clip?: string; prep?: boolean };
@@ -195,6 +198,7 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
         if (r.stroke === 'forehandSlice' || r.stroke === 'backhandSlice') frame = sliceTweak(frame, fromImpact);
         if (r.stroke === 'forehandStretch') frame = stretchTweak(frame, fromImpact);
         if (r.stroke === 'tweener') frame = tweenerTweak(frame, fromImpact);
+        if (r.contact) frame = contactTweak(frame, fromImpact, r.contact); // GIO-6: time and balance show on the pose
         if (Math.abs(fromImpact) < 0.1) {
           const bz = (r.ball.z - r.z) * r.facing;
           const w = 1 - Math.abs(fromImpact) / 0.1;
